@@ -1049,6 +1049,11 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                     if (!it) net.prototux.aare.transport.wireless.CarInternet.withdraw(ctx)
                 }
             }
+            // System I-158: the car's Wi-Fi without internet forgotten (it kept the other apps offline) - the driver's choice
+            if (!wireless) {
+                var forget by remember { mutableStateOf(settings.forgetCarWifi) }
+                Toggle(stringResource(R.string.forget_car_wifi_title), stringResource(R.string.forget_car_wifi_sub), forget) { forget = it; settings.forgetCarWifi = it }
+            }
             Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.resumeMedia = it }
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(btAddr, { btAddr = it; settings.phoneBluetoothAddress = it.trim() }, Modifier.fillMaxWidth(),

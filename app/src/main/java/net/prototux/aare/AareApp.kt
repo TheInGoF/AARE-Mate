@@ -36,6 +36,12 @@ class AareApp : Application() {
             once.edit().putBoolean("car_wifi_off", true).apply()
             DiagLog.add("car Wi-Fi: left out - wireless Android Auto and the car's internet off, mobile data only (can be switched on again)", area = "NET")
         }
+        // System I-158: every Wi-Fi suggestion of Mate taken back for good (the one above was taken back by rebuilding it, which
+        // removes nothing when a detail differs) - while the car's Wi-Fi is not wanted
+        if (mainProcess && !once.getBoolean("car_wifi_off_2", false)) {
+            if (net.prototux.aare.transport.wireless.CarWifiForget.wanted(this)) runCatching { net.prototux.aare.transport.wireless.CarWifiForget.withdrawAll(this) }
+            once.edit().putBoolean("car_wifi_off_2", true).apply()
+        }
         // the wallpaper of the Android Auto style, left behind since the style went (E-044): looked for once per installation
         if (!once.getBoolean("wallpaper_gone", false)) Thread {
             runCatching { java.io.File(filesDir, "wallpaper.jpg").takeIf { it.exists() }?.let { if (it.delete()) DiagLog.add("old wallpaper removed") } }

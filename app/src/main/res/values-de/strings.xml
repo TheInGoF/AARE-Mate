@@ -1724,4 +1724,6 @@
     <string name="without_car_end_sub">Trennt sich das Auto während eines Gesprächs, legt Mate nach 15 Sekunden auf – kommt die Verbindung vorher zurück, läuft es weiter.</string>
     <string name="mate_navi_destination_replace">Zwischenziel ersetzen</string>
     <string name="mate_navi_plan_remove_own">Zwischenziel entfernen</string>
+    <string name="forget_car_wifi_title">Auto-WLAN vergessen</string>
+    <string name="forget_car_wifi_sub">Hängt das Tablet bei verbundenem Auto 45 Sekunden an einem WLAN ohne Internet, lässt Mate Android dieses WLAN vergessen (über Shizuku). Danach bleiben alle Apps im Mobilfunk. Das gespeicherte WLAN wird dabei vom Tablet gelöscht.</string>
 </resources>

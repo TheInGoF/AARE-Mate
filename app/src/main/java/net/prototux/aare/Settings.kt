@@ -61,6 +61,14 @@ class Settings(context: Context) {
      * Suggest the car's Wi-Fi to Android as a normal network, so the tablet takes the car's internet (CarInternet). Off by
      * default since System I-131 (26.11.2026: "das Auto-WLAN ganz weglassen, damit nur noch Mobilfunk genutzt wird").
      */
+    /**
+     * System I-158: a Wi-Fi without internet while the car is connected (the car's) forgotten through Shizuku, so the
+     * tablet stays on mobile data. It removes a saved network from the tablet: off until the driver switches it on.
+     */
+    var forgetCarWifi: Boolean
+        get() = prefs.getBoolean("forget_car_wifi", false)
+        set(v) = prefs.edit { putBoolean("forget_car_wifi", v) }
+
     var carInternet: Boolean
         get() = prefs.getBoolean("car_internet", false)
         set(v) = prefs.edit { putBoolean("car_internet", v) }

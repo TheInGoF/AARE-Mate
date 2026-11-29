@@ -1737,4 +1737,6 @@
     <string name="without_car_end_sub">If the car disconnects during a call, Mate hangs up after 15 seconds – if the link comes back before, the call goes on.</string>
     <string name="mate_navi_destination_replace">Replace stop</string>
     <string name="mate_navi_plan_remove_own">Remove stop</string>
+    <string name="forget_car_wifi_title">Forget the car\'s Wi-Fi</string>
+    <string name="forget_car_wifi_sub">If the tablet sits on a Wi-Fi without internet for 45 seconds while the car is connected, Mate has Android forget that Wi-Fi (through Shizuku). Then all apps stay on mobile data. The saved Wi-Fi is deleted from the tablet.</string>
 </resources>

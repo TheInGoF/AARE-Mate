@@ -161,6 +161,7 @@ class InternetWatch(private val context: Context) {
     }
 
     fun stop() {
+        main.removeCallbacks(forget)
         running = false
         runCatching { cm.unregisterNetworkCallback(callback) }
         mobileAsked = true; overMobile(false)
@@ -180,6 +181,15 @@ class InternetWatch(private val context: Context) {
         // A new network needs a moment to be checked, and a change of cells is over in one: only
         // what lasts is shown. Good news at once.
         main.postDelayed(tell, if (state == State.ONLINE) 0 else SETTLE_MS)
+        // System I-158: a Wi-Fi without internet (no login page) while the car is connected is the car's - forgotten once
+        // it lasted, so the other apps are not left without internet
+        main.removeCallbacks(forget)
+        if (state == State.WIFI_NO_INTERNET && kind == "wifi") main.postDelayed(forget, net.prototux.aare.transport.wireless.CarWifiForget.AFTER_MS)
+    }
+
+    private val forget = Runnable {
+        if (seen != State.WIFI_NO_INTERNET) return@Runnable
+        Thread { runCatching { net.prototux.aare.transport.wireless.CarWifiForget.forgetCurrent(context) } }.apply { isDaemon = true }.start()
     }
 
     private fun tellNow() {
