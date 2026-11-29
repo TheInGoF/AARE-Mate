@@ -1,0 +1,25 @@
+package net.prototux.aare.ui.car
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * System I-154 (29.11.2026: "beim Drücken des Dashboards komme ich nicht auf das Dashboard. Er öffnet es einfach nicht"):
+ * the split kept on (L-115) comes back with a navigation app only - the dashboard, a car app of the projected kind as
+ * well, opens as itself.
+ */
+class SplitAgainTest {
+    private val dash = CarAppEntry("car:net.prototux.aare/.dash.IdmateCarService", "net.prototux.aare", "Dashboard", null, CarAppKind.PROJECTED)
+    private val maps = CarAppEntry("car:com.google.android.apps.maps/x", "com.google.android.apps.maps", "Maps", null, CarAppKind.PROJECTED)
+    private val music = CarAppEntry("media:music", "app.music", "Musik", null, CarAppKind.MEDIA)
+    private val navi = listOf(maps)
+
+    @Test fun theDashboardOpensAsItself() = assertFalse(splitAgain(true, dash, navi + dash))
+
+    @Test fun theNavigationBringsTheSplitBack() {
+        assertTrue(splitAgain(true, maps, navi))
+        assertFalse("split switched off", splitAgain(false, maps, navi))
+        assertFalse("music alone", splitAgain(true, music, navi))
+    }
+}

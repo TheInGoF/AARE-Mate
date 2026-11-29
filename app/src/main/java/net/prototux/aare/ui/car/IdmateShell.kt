@@ -110,6 +110,10 @@ internal const val IDMATE_PACKAGE = "de.fredersdorf.idmate.auto"
  */
 private const val DASH_SERVICE = "net.prototux.aare.dash.IdmateCarService"
 internal fun isDash(app: CarAppEntry): Boolean = isDashId(app.id)
+
+/** System L-115, I-154: the split kept on comes back with a navigation app only - never with the dashboard or anything else. */
+internal fun splitAgain(kept: Boolean, app: CarAppEntry, naviList: List<CarAppEntry>): Boolean =
+    kept && !isDash(app) && naviList.any { it.id == app.id }
 internal fun isDashId(id: String): Boolean {
     val component = id.removePrefix("car:")
     return component.substringAfter('/') == DASH_SERVICE || component == "net.prototux.aare/.dash.IdmateCarService"
@@ -241,9 +245,11 @@ internal fun IdmateShell(
     val open: (CarAppEntry) -> Unit = { app ->
         usage.count(app.id)
         switcher = false
-        // L-115: back to the navigation with the split kept on: the split again; any other app hides it for now
-        split = splitKept.getBoolean("split_on", false) &&
-            (app.kind == CarAppKind.NAVIGATION || app.kind == CarAppKind.PROJECTED || app.kind == CarAppKind.MATE_NAVI)
+        // L-115: back to the navigation with the split kept on: the split again; any other app hides it for now.
+        // System I-154 (29.11.2026: "beim Drücken des Dashboards komme ich nicht auf das Dashboard. Er öffnet es einfach
+        // nicht"): the dashboard is a car app of the projected kind as well - it brought the split back instead of itself;
+        // only an app of the navigation list does now
+        split = splitAgain(splitKept.getBoolean("split_on", false), app, naviList)
         inner = null
         actions.openApp(app)
     }
