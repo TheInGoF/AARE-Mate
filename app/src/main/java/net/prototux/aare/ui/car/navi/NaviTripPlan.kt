@@ -157,6 +157,8 @@ internal object NaviTripPlan {
                     ChargerIndex.distanceM(mine.first, c.charger.at) > OWN_AT_CHARGER_M)) continue
             chargeAt[best] = c
         }
+        // Navi I-089: each planned stop once - a second waypoint at the same charger (the own stop beside it) is no row of its own
+        val shown = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<ChargePlanner.Stop, Boolean>())
         for ((k, m) in marks.withIndex()) {
             if (m.metres <= drivenM + PASSED_M) continue
             ferriesBefore(m.metres)
@@ -166,6 +168,7 @@ internal object NaviTripPlan {
             // stop at that charger (picked from the search, a little off the charger's own point)
             val c = if (exact != null) exact.takeIf { it.charger }?.let { v -> charges.minByOrNull { ChargerIndex.distanceM(it.charger.at, v.at) }
                 ?.takeIf { ChargerIndex.distanceM(it.charger.at, v.at) < SAME_M } } ?: chargeAt[k].takeIf { exact.charger } else chargeAt[k]
+            if (c != null && !shown.add(c)) continue
             if (c != null) {
                 out += Row(Kind.CHARGE, chargerName(c.charger), arrive, m.metres - drivenM, c.arrivePercent, c.leavePercent, c.chargeMinutes, c.charger.network,
                     charger = c.charger, overLimit = c.overLimit)

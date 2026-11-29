@@ -193,6 +193,11 @@ internal object NaviKeep {
             listOfNotNull(percent?.let { c to it })
     }
     private const val OVERRIDE_SAME_M = 60.0
+
+    /** Navi I-089: own stops at chargers where the driver took the charging out (all stops removed) - stops, not charging stops. */
+    val noCharge = mutableStateOf<List<Position>>(emptyList())
+    fun noChargeAt(p: Position) = noCharge.value.any { ChargerIndex.distanceM(it, p) < NaviTripPlan.OWN_AT_CHARGER_M }
+    fun noChargeHere(p: Position) { if (!noChargeAt(p)) noCharge.value = noCharge.value + listOf(p) }
     private var targetWatch: kotlinx.coroutines.Job? = null
     private var wayWatch: kotlinx.coroutines.Job? = null
     private const val TARGET_MS = 20_000L
@@ -791,7 +796,7 @@ internal object NaviKeep {
             session.state.collect { st ->
                 // arrived, shown or not: nothing left to go on with (it was offered again after an arrival behind the
                 // music and the car switched off)
-                if (guiding.value && st.tripState is TripState.Complete) { NaviResume.clear(app); notePin(app); etaArrived(); chargeOverrides.value = emptyList() }
+                if (guiding.value && st.tripState is TripState.Complete) { NaviResume.clear(app); notePin(app); etaArrived(); chargeOverrides.value = emptyList(); noCharge.value = emptyList() }
                 val t = if (guiding.value) st.tripState as? TripState.Navigating else null
                 if (t != null) session.route.value?.let { r ->
                     noteProgress(r, r.distance, t.progress.distanceRemaining)

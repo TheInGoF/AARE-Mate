@@ -149,7 +149,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
     val parts = remember { NaviServer.install(context); RouteOptions.of(net.prototux.aare.Settings(context)).let { o -> NaviKeep.parts(context, o) { sc, lv -> NaviSession(sc, NaviServer.valhalla(context), NaviServer.client(context), o, lv) } } }
     val session = parts.first
     // Navi I-088: an own stop at a charger is a charging stop of the plan - for every route asked for
-    remember(session) { val index = ChargerIndex.get(context); session.ownChargerAt = { p -> index.near(p, OWN_CHARGER_M, 0).isNotEmpty() }; 0 }
+    remember(session) { val index = ChargerIndex.get(context); session.ownChargerAt = { p -> !NaviKeep.noChargeAt(p) && index.near(p, OWN_CHARGER_M, 0).isNotEmpty() }; 0 }
     val live = parts.second
     // left while guiding, the trip goes on (the voice and the car's displays from NaviKeep); otherwise it ends here
     DisposableEffect(session) { onDispose { if (!NaviKeep.guiding.value) session.stop() } }
@@ -290,7 +290,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             net.prototux.aare.DiagLog.Level.INFO)
         // O225: a stop of the driver's at a charger is a charging stop - charged there, never left out
         // [fixed]: charging stops kept from the plan before (on the part of the route a move left as it was) - kept like these
-        val atOwn = via.mapNotNull { p -> index.near(p, OWN_CHARGER_M, 0).minByOrNull { ChargerIndex.distanceM(it.at, p) } }
+        val atOwn = via.filter { p -> !NaviKeep.noChargeAt(p) }.mapNotNull { p -> index.near(p, OWN_CHARGER_M, 0).minByOrNull { ChargerIndex.distanceM(it.at, p) } }
         // Navi L-064: a charger the driver set a level for stays a stop of the plan (it lies by this route) and is routed over
         val targeted = NaviKeep.chargeOverrides.value.map { it.first }.filter { ch ->
             (atOwn + fixed).none { ChargerIndex.distanceM(it.at, ch.at) < 60 } && NaviStops.offLineM(raw(c.route), ch.at) < TARGETED_OFF_M }
@@ -299,7 +299,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val options = RouteOptions.of(settings)
         // Navi L-029 step E: the chain on the device, one request for the route over its chargers, at most three in all
         val routing = ChargeRouting<uniffi.ferrostar.Route>(
-            route = { chargers -> (chargers + targeted).distinct().let { all -> session.planOne(c.kind, from, to, NaviStops.inOrder(raw(c.route), via + all.map { it.at }), options,
+            route = { chargers -> (chargers + targeted).distinct().let { all -> session.planOne(c.kind, from, to, NaviStops.inOrder(raw(c.route), waypointsOver(via, all.map { it.at })), options,
                 all.map { it.at }) } },
             trackOf = ::tr,
             matrix = { cands, track -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -495,7 +495,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val here = carAt ?: return
         scope.launch {
             val own = ownStops.map { it.first }
-            val r = runCatching { session.planOne(c.kind, here, to, NaviStops.inOrder(raw(c.route), own + stops.map { it.charger.at }), RouteOptions.of(net.prototux.aare.Settings(context)),
+            val r = runCatching { session.planOne(c.kind, here, to, NaviStops.inOrder(raw(c.route), waypointsOver(own, stops.map { it.charger.at })), RouteOptions.of(net.prototux.aare.Settings(context)),
                 stops.map { it.charger.at }) }
                 .onFailure { chargeLog("charging: plan done while driving, but the route over its stops failed: ${it.message ?: it} - the plan on the way takes over") }
                 .getOrNull() ?: return@launch
@@ -691,7 +691,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val line = raw(o.route)
         val chargers = NaviStops.inOrder(line, chargers0.map { it.at }).map { p -> chargers0.first { it.at == p } }
         scope.launch {
-            val r = runCatching { session.planOne(o.kind, from, to, NaviStops.inOrder(line, via + chargers.map { it.at }), RouteOptions.of(net.prototux.aare.Settings(context))) }
+            val r = runCatching { session.planOne(o.kind, from, to, NaviStops.inOrder(line, waypointsOver(via, chargers.map { it.at })), RouteOptions.of(net.prototux.aare.Settings(context))) }
                 .onFailure { e ->
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     Log.w(TAG, "charging: $what: $e")
@@ -724,6 +724,9 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
     }
     fun removeStop(c: Charger) {
         val o = routeOptions.getOrNull(chosen) ?: return
+        // Navi I-089: a charging stop that is one of the driver's own stops goes with it - planned anew without the stop
+        val at = pendingOwn.filter { ChargerIndex.distanceM(it.first, c.at) < NaviTripPlan.OWN_AT_CHARGER_M }
+        if (at.isNotEmpty()) { pending?.let { dest -> chargeLog("charging: own stop at the charger taken out by the driver"); choose(dest, pendingOwn - at.toSet()) }; return }
         setChargers(o.preview.stops.map { it.charger }.filter { it !== c }, o.preview.removed + c, "stop taken out by the driver")
     }
     fun restoreStop(c: Charger) {
@@ -732,6 +735,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
     }
     fun removeAllStops() {
         val o = routeOptions.getOrNull(chosen) ?: return
+        // Navi I-089: the driver's own stops at chargers stay as stops, without charging
+        pendingOwn.filter { (p, _) -> o.preview.stops.any { ChargerIndex.distanceM(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }.forEach { (p, _) -> NaviKeep.noChargeHere(p) }
         setChargers(emptyList(), o.preview.removed + o.preview.stops.map { it.charger }, "all stops taken out by the driver")
     }
     /**
@@ -793,7 +798,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         NaviKeep.speedLegs.value = null; NaviKeep.speedStep.value = null
         NaviResume.clear(context)
         NaviKeep.keptTarget.value = null
-        NaviKeep.chargeOverrides.value = emptyList()
+        NaviKeep.chargeOverrides.value = emptyList(); NaviKeep.noCharge.value = emptyList()
         Log.i(TAG, "guidance ended by the driver")
     }
     /**
@@ -861,7 +866,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val kind = r.kind?.let { k -> runCatching { NaviSession.Kind.valueOf(k) }.getOrNull() } ?: NaviSession.Kind.FAST
         val stops = r.stopsAhead(from)
         scope.launch {
-            val via = NaviStops.inOrder(r.line.ifEmpty { listOf(from, to) }, r.own.map { it.first } + stops.map { it.charger.at })
+            val via = NaviStops.inOrder(r.line.ifEmpty { listOf(from, to) }, waypointsOver(r.own.map { it.first }, stops.map { it.charger.at }))
             // Navi I-082: the way on kept at this charging stop - there at once, no request (the server's answer can wait
             // at a charger with poor reception); asked anew only when the car stands elsewhere or the plan changed
             val way = NaviResume.loadWay(context)?.takeIf { it.usableAt(from) && it.over(stops) }
@@ -1022,7 +1027,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         // only the stops still among the waypoints ahead (one passed is not driven back to)
         val keepAhead = keep.filter { s -> s.charger !in NaviKeep.visited && t.remainingWaypoints.any { w ->
             ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), s.charger.at) < NaviStops.STOP_MATCH_M } }
-        val via = NaviStops.inOrder(raw(r), ownAhead + keepAhead.map { it.charger.at })
+        val via = NaviStops.inOrder(raw(r), waypointsOver(ownAhead, keepAhead.map { it.charger.at }))
         scope.launch {
             val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)), keepAhead.map { it.charger.at }) }
                 .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
@@ -1038,6 +1043,13 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
     }
     fun dropCharging(c: Charger?) {
         val keep = if (c == null) emptyList() else chargeStops.filter { it.charger !== c }
+        // Navi I-089 ("dann lade halt nicht mehr bei IONITY - jetzt behält er IONITY aber als Zwischenziel drin"): a charging
+        // stop that is one of the driver's own stops goes with it; all stops out: the own stops stay, without charging
+        if (c != null) {
+            val at = ownStops.filter { ChargerIndex.distanceM(it.first, c.at) < NaviTripPlan.OWN_AT_CHARGER_M }
+            if (at.isNotEmpty()) { ownStops = ownStops - at.toSet(); chargeLog("charging: the own stop at it goes with it (${at.size})") }
+        } else ownStops.filter { (p, _) -> chargeStops.any { ChargerIndex.distanceM(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }
+            .forEach { (p, _) -> NaviKeep.noChargeHere(p) }
         routeOver(keep, (if (c == null) "all stops taken out by the driver" else "stop taken out by the driver: " + NaviTripPlan.chargerName(c)) +
             " - on with ${keep.size} stop(s), no new ones on the way")
     }
@@ -1109,7 +1121,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val end = t.remainingWaypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) } ?: return
         val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
             ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
-        val via = NaviStops.inOrder(raw(r), ownAhead + keep.map { it.charger.at })
+        val via = NaviStops.inOrder(raw(r), waypointsOver(ownAhead, keep.map { it.charger.at }))
         scope.launch {
             val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)), keep.map { it.charger.at }) }
                 .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
@@ -1191,7 +1203,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                     // the driver's own stops still ahead stay, the planned chargers are the new ones
                     val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
                         ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
-                    val via = NaviStops.inOrder(raw(r), ownAhead + d.chain.map { it.at })
+                    val via = NaviStops.inOrder(raw(r), waypointsOver(ownAhead, d.chain.map { it.at }))
                     val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)),
                         d.chain.map { it.at }) }
                         .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
@@ -1470,7 +1482,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                             .format(java.util.Locale.ROOT, NaviStops.offLineM(line, first.charger.at) / 1000), net.prototux.aare.DiagLog.Level.ERROR, area = "CHARGE")
                         val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
                             ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
-                        val via = NaviStops.inOrder(line, ownAhead + ahead.map { it.charger.at })
+                        val via = NaviStops.inOrder(line, waypointsOver(ownAhead, ahead.map { it.charger.at }))
                         val nr = runCatching { session.planOne(tripKind ?: NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)),
                             ahead.map { it.charger.at }) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
                         val reaches = nr != null && ahead.all { NaviStops.offLineM(raw(nr), it.charger.at) <= STOP_OFF_ROUTE_M }
@@ -2716,6 +2728,14 @@ private const val WORKS_PX = 40
 internal const val OWN_SNAP_M = 1_000.0
 /** A stop of the driver's this close to a charger is at it (O225). */
 private const val OWN_CHARGER_M = 120.0
+
+/**
+ * Navi I-089 (29.11.2026: "wenn ich die Ladestation Tesla einfüge, hatte ich zweimal Tesla drin … dieser ganze Workflow muss
+ * überdacht werden"): the waypoints over the driver's own stops and the planned chargers - a charger at one of the own
+ * stops (the stop is that charging stop) once, as the own stop; before, both went in and the place stood twice.
+ */
+internal fun waypointsOver(own: List<Position>, chargers: List<Position>): List<Position> =
+    own + chargers.filter { c -> own.none { ChargerIndex.distanceM(it, c) < NaviTripPlan.OWN_AT_CHARGER_M } }
 /** Navi L-064: a charger with a level set stays in the plan while it lies this close to the route. */
 private const val TARGETED_OFF_M = 1_000.0
 /** How often the charging plan is checked against the battery while guiding (F3). */

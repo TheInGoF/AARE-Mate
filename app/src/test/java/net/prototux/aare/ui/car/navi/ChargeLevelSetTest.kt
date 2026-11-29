@@ -59,4 +59,18 @@ class ChargeLevelSetTest {
         val old = NaviTripPlan.rows(marks, listOf(stop), listOf(ownAt to "IONITY Raststätte"), 0.0, 0.0, 120_000.0, 4000.0, 0L, "Ziel", 30.0)
         assertEquals(NaviTripPlan.Kind.CHARGE, old[0].kind)
     }
+
+    /** Navi I-089 ("zweimal Tesla drin"): an own stop at a charger and the charger itself are one waypoint and one row. */
+    @Test fun anOwnStopAtAChargerIsThereOnce() {
+        val charger = Charger(Position(longitude = 13.0, latitude = 52.0), 250, 12, "Tesla")
+        val ownAt = Position(longitude = 13.0010, latitude = 52.0)
+        val other = Position(longitude = 13.5, latitude = 52.0)
+        assertEquals("the own stop, not the charger beside it again", listOf(ownAt, other),
+            waypointsOver(listOf(ownAt), listOf(charger.at, other)))
+        val stop = ChargePlanner.Stop(charger, 50_000.0, 20.0, 70.0, 20.0)
+        val marks = listOf(NaviStops.Mark(ownAt, 50_000.0, 1800.0), NaviStops.Mark(charger.at, 50_050.0, 1805.0))
+        val rows = NaviTripPlan.rows(marks, listOf(stop), listOf(ownAt to "Tesla"), 0.0, 0.0, 120_000.0, 4000.0, 0L, "Ziel", 30.0,
+            vias = listOf(NaviSession.Via(ownAt, true), NaviSession.Via(charger.at, true)))
+        assertEquals("one charging row and the destination", listOf(NaviTripPlan.Kind.CHARGE, NaviTripPlan.Kind.DESTINATION), rows.map { it.kind })
+    }
 }
