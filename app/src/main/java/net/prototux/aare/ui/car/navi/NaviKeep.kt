@@ -52,6 +52,11 @@ internal object NaviKeep {
     val destination = mutableStateOf<Position?>(null)
     val routeJson = mutableStateOf<String?>(null)
     val drawnLine = mutableStateOf<List<Position>>(emptyList())
+    /**
+     * Navi I-083: the route [drawnLine] was drawn for. A guided route other than this one is drawn anew - not by Ferrostar's
+     * count of new routes, which starts at 0 again with every route Mate puts in itself (the line stayed on the old route).
+     */
+    @Volatile var drawnFor: uniffi.ferrostar.Route? = null
     val limits = mutableStateOf<NaviLimits?>(null)
     val chargeStops = mutableStateOf<List<ChargePlanner.Stop>>(emptyList())
     val ownStops = mutableStateOf<List<Pair<Position, String>>>(emptyList())
@@ -707,7 +712,7 @@ internal object NaviKeep {
         awayJob?.cancel(); awayJob = null; away = false; stillNearEnd = null
         made?.third?.muted = false
         made?.let { (session, _, speaker) -> session.stop(); speaker.stop() }
-        guiding.value = false; routeJson.value = null; drawnLine.value = emptyList(); limits.value = null
+        guiding.value = false; routeJson.value = null; drawnLine.value = emptyList(); drawnFor = null; limits.value = null
         target.value = null; chargeStops.value = emptyList(); ownStops.value = emptyList(); testDrive.value = null; rolling = null
         faster.value = null; aroundClosure.value = false; flowAhead.value = emptyList(); closuresHandled.clear()
         android.util.Log.i("MateNavi", "car gone: guidance stopped")

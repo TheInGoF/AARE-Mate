@@ -224,6 +224,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             }
         }
     }
+    /** The guided [route]'s line on the map (Navi I-083: noted with the route, so a new route is never left undrawn). */
+    fun drawRoute(route: uniffi.ferrostar.Route) { drawnLine = NaviRoute.smooth(raw(route)); NaviKeep.drawnFor = route }
     fun show(route: uniffi.ferrostar.Route) {
         val raw = route.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
         val drawn = NaviRoute.smooth(raw)
@@ -440,7 +442,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             }.stops
             session.go(free, simulate = testDrive)
             startRolling(free)
-            show(free); drawnLine = NaviRoute.smooth(raw(free)); limits = null
+            show(free); drawRoute(free); limits = null
             scope.launch { limits = NaviLimits.load(context, raw(free), free) }
         }
     }
@@ -473,7 +475,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             chargeStops = plan.stops
             session.go(r, simulate = testDrive)
             startRolling(r)
-            drawnLine = NaviRoute.smooth(raw(r))
+            drawRoute(r)
             limits = null
             scope.launch { limits = NaviLimits.load(context, raw(r), r) }
             chargeLog("charging: plan done while driving - now over " + plan.stops.joinToString { NaviTripPlan.chargerName(it.charger) } +
@@ -742,7 +744,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         (session.state.value.tripState as? TripState.Navigating)?.let { t ->
             if (guiding && !testDrive) { NaviKeep.notePin(context, t.progress.distanceRemaining < END_NEAR_M); pins = NaviPins.load(context) } }
         startedPending = null
-        session.stop(); guiding = false; panel = NaviStep.None; routeJson = null; drawnLine = emptyList(); target = null; limits = null
+        session.stop(); guiding = false; panel = NaviStep.None; routeJson = null; drawnLine = emptyList(); NaviKeep.drawnFor = null; target = null; limits = null
         NaviKeep.rolling = null
         NaviKeep.speedLegs.value = null; NaviKeep.speedStep.value = null
         NaviResume.clear(context)
@@ -789,7 +791,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         // the speed limits along it, asked once from Valhalla (the route itself brings none)
         limits = null
         scope.launch { limits = NaviLimits.load(context, raw(route), route).also { Log.i(TAG, "speed limits: " + (if (it == null) "none" else "loaded")) } }
-        drawnLine = NaviRoute.smooth(raw(route))
+        drawRoute(route)
         // a new trip plans its stops again (taken out only for the trip it was done on)
         if (!NaviKeep.continuing) NaviKeep.noNewStops = false
         // a trip going on after a stop keeps its way driven, its time and its level at the start
@@ -906,14 +908,17 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         }
     }
     // F1: a new route after leaving the old one - drawn, its limits loaded, the car glides on along it
+    // Navi I-083 (29.11.2026: "er zeigt an, dass ich in 350 Metern rechts abbiegen muss, aber die Routenlinie auf der Map
+    // geht einfach die Autobahn weiter geradeaus"): drawn whenever the guided route is not the one drawn - Ferrostar's count
+    // of new routes starts at 0 again with each route Mate puts in (charging plan, faster route, new speeds), so the first
+    // new routes after one were taken for seen and the turns followed a route the map did not show
     LaunchedEffect(session) {
-        var seen = 0
         session.route.collect { r ->
-            if (r == null || !guiding || session.reroutes == seen) return@collect
-            seen = session.reroutes
+            if (r == null || !guiding || r === NaviKeep.drawnFor) return@collect
+            net.prototux.aare.DiagLog.add("route line: drawn anew for the guided route (%.1f km, new route %d)".format(java.util.Locale.ROOT, r.distance / 1000, session.reroutes), area = "NAVI")
             // the warning "new route" is said from NaviKeep, shown or not
             show(r)
-            drawnLine = NaviRoute.smooth(raw(r))
+            drawRoute(r)
             limits = null
             launch { limits = NaviLimits.load(context, raw(r), r) }
         }
@@ -975,7 +980,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             if (nr == null) { chargeLog("charging: the route without the stop was refused - it stays as it was"); NaviKeep.noNewStops = false; return@launch }
             chargeStops = keep
             session.go(nr, simulate = testDrive)
-            show(nr); drawnLine = NaviRoute.smooth(raw(nr)); limits = null
+            show(nr); drawRoute(nr); limits = null
             scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
             startRolling(nr)
             chargeCheck = null; chargeCheckLeft = null
@@ -1020,7 +1025,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             if (nr == null) { chargeLog("charging: the route over the other charger was refused - it stays as it was"); return@launch }
             chargeStops = keep
             session.go(nr, simulate = testDrive)
-            show(nr); drawnLine = NaviRoute.smooth(raw(nr)); limits = null
+            show(nr); drawRoute(nr); limits = null
             scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
             startRolling(nr)
             chargeCheck = null; chargeCheckLeft = null
@@ -1128,7 +1133,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                     }
                     chargeStops = timed.stops()
                     session.go(nr, simulate = testDrive)
-                    show(nr); drawnLine = NaviRoute.smooth(raw(nr)); limits = null
+                    show(nr); drawRoute(nr); limits = null
                     scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
                     val next = timed.stops().firstOrNull()
                     val text = next?.let { context.getString(net.prototux.aare.R.string.mate_navi_charge_moved, NaviTripPlan.chargerName(it.charger), Math.round(it.atM / 1000).toInt()) }
@@ -1384,7 +1389,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                                 ChargePlanner.replay(guidedTrack(nr, car), car, car.socPercent, ahead.map { it.charger }, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)))
                             }.stops
                             session.go(nr, simulate = testDrive)
-                            show(nr); drawnLine = NaviRoute.smooth(raw(nr)); limits = null
+                            show(nr); drawRoute(nr); limits = null
                             scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
                             startRolling(nr)
                             saveTrip()
@@ -2433,7 +2438,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         fun takeFaster(r: uniffi.ferrostar.Route, why: String) {
             NaviKeep.faster.value = null; NaviKeep.aroundClosure.value = false
             session.go(r, simulate = testDrive)
-            show(r); drawnLine = NaviRoute.smooth(raw(r)); limits = null
+            show(r); drawRoute(r); limits = null
             scope.launch { limits = NaviLimits.load(context, raw(r), r) }
             net.prototux.aare.DiagLog.add("route: %s taken: %.1f km".format(java.util.Locale.ROOT, why, r.distance / 1000), area = "NAVI")
         }
