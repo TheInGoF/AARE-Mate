@@ -29,7 +29,13 @@ internal object ChargePlanner {
                      /** Navi O-015, Q-050: a stop that charges charges at least this long (0: as short as it needs). */
                      val minMinutes: Double = 0.0,
                      /** Navi L-061: what each further stop costs the plan besides its time (fewer, longer stops) */
-                     val stopPenaltyMin: Double = 0.0) {
+                     val stopPenaltyMin: Double = 0.0,
+                     /**
+                      * Navi L-064 (29.11.2026: "hier würde ich gerne bis 80 % laden oder weiter – sein vorgeschlagenes
+                      * Ladeziel überschreiben … oder für meine Montagewoche vorratsladen"): the level the driver wants to
+                      * leave a charger with, set once for this trip; null as planned. Above the highest level allowed.
+                      */
+                     val targetAt: (Charger) -> Double? = { null }) {
         /** Strictly the chosen networks (O213). */
         val strict get() = only && preferred.isNotEmpty()
         /** A charger outside the chosen networks, when there are some. */
@@ -42,7 +48,8 @@ internal object ChargePlanner {
             fun of(s: net.prototux.aare.Settings, style: TravelSpeed.Style = TravelSpeed.planStyle(s.appContext)) = style.shape(
                 Rules(s.chargeMinAtCharger.toDouble(), s.chargeMinAtDestination.toDouble(),
                 s.chargeMaxLevel.toDouble(), preferred = s.chargeNetworks, only = s.chargeNetworksOnly,
-                rating = { ch -> ChargerVisits.rating(s.appContext, ch) }, minMinutes = s.chargeMinMinutes.toDouble()))
+                rating = { ch -> ChargerVisits.rating(s.appContext, ch) }, minMinutes = s.chargeMinMinutes.toDouble(),
+                targetAt = { ch -> NaviKeep.chargeTargetFor(ch) }))
                 .also { stopExtraMinutes = s.chargeStopExtraMin.toDouble() }
         }
     }
@@ -89,8 +96,11 @@ internal object ChargePlanner {
             val i = at[k]
             val arrive = level - pct(track.wh[i] - track.wh[fromI])
             // a stop the plan had to charge above the highest level (O205) may do so on the new route too
-            val cap = if (c in above) FULL else rules.chargeUpTo
+            // Navi L-064: the level the driver set for this charger - at least that, beyond the highest level too
+            val wanted = rules.targetAt(c)?.coerceIn(0.0, FULL)
+            val cap = if (c in above || wanted != null) FULL else rules.chargeUpTo
             var leave = minOf(cap, maxOf(arrive, pct(track.wh.last() - track.wh[i]) + rules.atDestination + MARGIN))
+            if (wanted != null) leave = maxOf(leave, minOf(wanted, FULL))
             // enough at least for the next stop with its reserve - a stop moved earlier (F3, another charger chosen)
             // left the next one at 8 % (16.11.2026); more than the highest level only then, marked as over it
             at.getOrNull(k + 1)?.let { j ->
@@ -98,7 +108,7 @@ internal object ChargePlanner {
                 if (leave < needNext) leave = minOf(FULL, needNext)
             }
             leave = longEnough(leave, rules) { chargeMinutes(arrive, it, c.kw, car) }
-            Stop(c, track.metres[i], arrive, leave, chargeMinutes(arrive, leave, c.kw, car), leave > rules.chargeUpTo + 0.5)
+            Stop(c, track.metres[i], arrive, leave, chargeMinutes(arrive, leave, c.kw, car), leave > rules.chargeUpTo + 0.5 && wanted == null)
                 .also { level = leave; fromI = i }
         }
         return Plan(out, level - pct(track.wh.last() - track.wh[fromI]))

@@ -99,6 +99,32 @@ object CarRingtone {
     /** A note: frequency, start and length in seconds, how fast it fades (larger = shorter), and its overtones. */
     private class Note(val f: Double, val start: Double, val len: Double, val decay: Double = 4.0, val partials: List<Pair<Double, Double>> = listOf(1.0 to 1.0))
 
+    /**
+     * System I-159 (29.11.2026: "Es gibt keinen Ton für aufgelegte oder beendete Anrufe. Dass wenn jemand auflegt oder ich
+     * auflege, man akustisch hört: okay, es ist wirklich zu Ende"): a short falling sound once a call is over, whoever hung
+     * up - in the car, on the navigation channel as the ring, at the ring's volume. Any thread.
+     */
+    fun ended(context: Context, volume: Float) = main.postDelayed({
+        // a moment after the call: the car leaves its phone mode first
+        runCatching {
+            val pcm = levelled(renderEnded())
+            val t = AudioTrack.Builder()
+                .setAudioAttributes(attributes())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build()
+            t.write(pcm, 0, pcm.size)
+            t.setVolume(volume.coerceIn(0f, 1f))
+            t.play()
+            main.postDelayed({ runCatching { t.stop() }; t.release() }, pcm.size * 1000L / RATE + 300)
+            DiagLog.add("call: over - the end sound in the car")
+        }.onFailure { DiagLog.add("call: over - the end sound could not be played (${it.javaClass.simpleName})") }
+    }, ENDED_AFTER_MS)
+
+    /** Three short falling notes, as a phone says a call is over. */
+    fun renderEnded(): ShortArray = synth(listOf(Note(880.0, 0.0, 0.16, 2.0), Note(740.0, 0.2, 0.16, 2.0), Note(587.33, 0.4, 0.28, 2.5)), 0.75)
+    private const val ENDED_AFTER_MS = 400L
+
     /** One round of the ring with its pause after it, as 16-bit samples; the player loops it. */
     fun render(tone: Tone): ShortArray {
         val marimba = listOf(1.0 to 1.0, 4.0 to 0.25, 10.0 to 0.05)
@@ -115,6 +141,11 @@ object CarRingtone {
             Tone.SOFT -> listOf(Note(659.25, 0.0, 1.0, 2.5, listOf(1.0 to 1.0, 2.0 to 0.15)), Note(880.0, 0.6, 1.3, 2.5, listOf(1.0 to 1.0, 2.0 to 0.15))) to 3.6
             Tone.TABLET, Tone.OFF -> return ShortArray(0)
         }
+        return synth(notes, round)
+    }
+
+    /** [notes] over [round] seconds as 16-bit samples. */
+    private fun synth(notes: List<Note>, round: Double): ShortArray {
         val out = DoubleArray((round * RATE).toInt())
         for (n in notes) {
             val s0 = (n.start * RATE).toInt(); val count = (n.len * RATE).toInt()

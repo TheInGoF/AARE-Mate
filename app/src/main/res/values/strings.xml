@@ -1739,4 +1739,6 @@
     <string name="mate_navi_plan_remove_own">Remove stop</string>
     <string name="forget_car_wifi_title">Forget the car\'s Wi-Fi</string>
     <string name="forget_car_wifi_sub">If the tablet sits on a Wi-Fi without internet for 45 seconds while the car is connected, Mate has Android forget that Wi-Fi (through Shizuku). Then all apps stay on mobile data. The saved Wi-Fi is deleted from the tablet.</string>
+    <string name="mate_navi_plan_level">Charge to</string>
+    <string name="mate_navi_plan_level_planned">As planned · %1$s</string>
 </resources>

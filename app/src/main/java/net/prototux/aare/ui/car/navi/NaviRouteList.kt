@@ -72,6 +72,8 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
                            onReorder: (List<Pair<Position, String>>) -> Unit,
                            /** Navi I-086: an own stop taken out - the own stops left, in their order */
                            onRemoveOwn: ((List<Pair<Position, String>>) -> Unit)? = null,
+                           /** Navi L-064: the level set for a charging stop (null: as planned), and the one set now */
+                           onLevel: ((Charger, Double?) -> Unit)? = null, levelFor: (Charger) -> Double? = { null },
                            /** The driver's least level at the destination: below it the destination's level shows in the warning colour. */
                            reservePercent: Double = NaviCharge.reservePercent(androidx.compose.ui.platform.LocalContext.current)) {
     var dragKey by remember { mutableStateOf<Int?>(null) }
@@ -180,6 +182,11 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
                 }
                 // the other chargers near this stop (F3, as ABRP); one chosen plans the route over it
                 if (r.kind == NaviTripPlan.Kind.CHARGE && r.charger != null && open === r.charger) {
+                    // Navi L-064: the level to leave with, as planned or set once for this trip
+                    if (onLevel != null) {
+                        Spacer(Modifier.size(8.dp))
+                        ChargeLevelChips(r.leavePercent, levelFor(r.charger), Modifier.padding(start = 32.dp)) { open = null; onLevel(r.charger, it) }
+                    }
                     val alts = remember(r.charger, rows) { alternatives(r.charger) }
                     if (alts.isEmpty()) Text(stringResource(if (strict) R.string.mate_navi_alt_none_chosen else R.string.mate_navi_alt_none),
                         style = MaterialTheme.typography.bodySmall, color = Mate.textDim, modifier = Modifier.padding(start = 32.dp, top = 6.dp))

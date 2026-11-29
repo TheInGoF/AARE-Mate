@@ -106,7 +106,7 @@ internal object NaviResume {
         /** Over the same stops as [stops] (the chargers still ahead) - a plan changed since is asked for anew. */
         fun over(stops: List<ChargePlanner.Stop>): Boolean {
             val mine = vias.filter { it.charger }.map { it.at }
-            return mine.size == stops.size && mine.all { p -> stops.any { ChargerIndex.distanceM(it.charger.at, p) < 1.0 } }
+            return mine.size == stops.size && mine.all { p -> stops.any { ChargerIndex.distanceM(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }
         }
     }
     private fun wayFile(c: Context) = java.io.File(c.filesDir, "navi_way_on.json")

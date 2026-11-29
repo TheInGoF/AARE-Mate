@@ -181,6 +181,18 @@ internal object NaviKeep {
      * there - before the trip is guided again and [chargeTarget] is worked out live; with the stop it was for.
      */
     val keptTarget = mutableStateOf<Pair<ChargeTarget, ChargePlanner.Stop?>?>(null)
+
+    /**
+     * Navi L-064: the levels the driver set for chargers of this trip (charger, percent), once - planned with them
+     * ([ChargePlanner.Rules.targetAt]); forgotten when the trip ends.
+     */
+    val chargeOverrides = mutableStateOf<List<Pair<Charger, Double>>>(emptyList())
+    fun chargeTargetFor(c: Charger): Double? = chargeOverrides.value.firstOrNull { ChargerIndex.distanceM(it.first.at, c.at) < OVERRIDE_SAME_M }?.second
+    fun setChargeTarget(c: Charger, percent: Double?) {
+        chargeOverrides.value = chargeOverrides.value.filter { ChargerIndex.distanceM(it.first.at, c.at) >= OVERRIDE_SAME_M } +
+            listOfNotNull(percent?.let { c to it })
+    }
+    private const val OVERRIDE_SAME_M = 60.0
     private var targetWatch: kotlinx.coroutines.Job? = null
     private var wayWatch: kotlinx.coroutines.Job? = null
     private const val TARGET_MS = 20_000L
@@ -234,8 +246,8 @@ internal object NaviKeep {
         val least = if (next != null) rules.atCharger else rules.atDestination
         val used = car.socPercent - roll.levelAt(driven, car.socPercent, toM)
         val name = next?.let { NaviTripPlan.chargerName(it.charger) } ?: target.value?.name
-        return targetFrom(car.socPercent, used, least, rules.chargeUpTo, next != null, name, speedLegs.value?.before(next?.charger?.at)) { goal ->
-            ChargePlanner.chargeMinutes(car.socPercent, goal, stop.charger.kw, car) }
+        return targetFrom(car.socPercent, used, least, rules.chargeUpTo, next != null, name, speedLegs.value?.before(next?.charger?.at),
+            atLeast = rules.targetAt(stop.charger)) { goal -> ChargePlanner.chargeMinutes(car.socPercent, goal, stop.charger.kw, car) }
     }
 
     /**
@@ -243,12 +255,13 @@ internal object NaviKeep {
      * ([least]): that on top; reached already - "ready", the level at the end as it would be; [minutes] to charge to it.
      */
     fun targetFrom(soc: Double, used: Double, least: Double, chargeUpTo: Double, toCharger: Boolean, name: String?, kmh: Int?,
-                   minutes: (Double) -> Double): ChargeTarget {
-        val want = least + used
+                   /** Navi L-064: the level the driver set for this charger, at least */
+                   atLeast: Double? = null, minutes: (Double) -> Double): ChargeTarget {
+        val want = maxOf(least + used, atLeast ?: 0.0)
         val goal = want.coerceIn(0.0, 100.0)
         val ready = soc >= want
-        return ChargeTarget(goal, if (ready) 0.0 else minutes(goal), if (ready) soc - used else least, toCharger, name, kmh,
-            want > chargeUpTo + 0.5, ready)
+        return ChargeTarget(goal, if (ready) 0.0 else minutes(goal), if (ready) soc - used else goal - used, toCharger, name, kmh,
+            want > chargeUpTo + 0.5 && atLeast == null, ready)
     }
     @Volatile var leftWeighed: ChargePlanner.Stop? = null
     /** Navi L-056: one step slower (110, then 100) while the next stop is in doubt - and the stop it was for */
@@ -620,7 +633,7 @@ internal object NaviKeep {
         val left = (t.remainingWaypoints.size - 1).coerceAtLeast(0)
         if (vias != null && left <= vias.size) {
             val chargers = vias.takeLast(left).filter { it.charger }
-            val ahead = chargeStops.value.filter { s -> s.charger !in visited && chargers.any { ChargerIndex.distanceM(it.at, s.charger.at) < 1.0 } }
+            val ahead = chargeStops.value.filter { s -> s.charger !in visited && chargers.any { ChargerIndex.distanceM(it.at, s.charger.at) < NaviStops.STOP_MATCH_M } }
             return (listOfNotNull(atCharger.value) + ahead).distinct()
         }
         // a charger reached already is behind (I-080: a waypoint of the driver's own just after it is not the charger again)
@@ -778,7 +791,7 @@ internal object NaviKeep {
             session.state.collect { st ->
                 // arrived, shown or not: nothing left to go on with (it was offered again after an arrival behind the
                 // music and the car switched off)
-                if (guiding.value && st.tripState is TripState.Complete) { NaviResume.clear(app); notePin(app); etaArrived() }
+                if (guiding.value && st.tripState is TripState.Complete) { NaviResume.clear(app); notePin(app); etaArrived(); chargeOverrides.value = emptyList() }
                 val t = if (guiding.value) st.tripState as? TripState.Navigating else null
                 if (t != null) session.route.value?.let { r ->
                     noteProgress(r, r.distance, t.progress.distanceRemaining)
@@ -793,7 +806,8 @@ internal object NaviKeep {
                         val at = Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat)
                         // Navi I-081: the waypoint passed, as Mate asked for it - a planned charger or not, exactly
                         val passed = session.viasOf(session.route.value)?.let { v -> (lastWaypoints.size - 1).takeIf { it in 1..v.size }?.let { v.takeLast(it).first() } }
-                        approaching = if (passed != null) passed.takeIf { it.charger }?.let { p -> chargeStops.value.firstOrNull { ChargerIndex.distanceM(it.charger.at, p.at) < 1.0 } }
+                        approaching = if (passed != null) passed.takeIf { it.charger }?.let { p -> chargeStops.value.minByOrNull { ChargerIndex.distanceM(it.charger.at, p.at) }
+                                ?.takeIf { ChargerIndex.distanceM(it.charger.at, p.at) < NaviStops.STOP_MATCH_M } }
                             else chargeStops.value.firstOrNull { ChargerIndex.distanceM(it.charger.at, at) < NaviStops.STOP_MATCH_M }
                         closest = Double.MAX_VALUE
                     }

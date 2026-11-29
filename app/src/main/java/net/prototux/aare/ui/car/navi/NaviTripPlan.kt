@@ -151,7 +151,10 @@ internal object NaviTripPlan {
             val best = marks.indices.filter { marks[it].metres > drivenM + PASSED_M && it !in chargeAt }
                 .minByOrNull { ChargerIndex.distanceM(c.charger.at, marks[it].at) } ?: continue
             val d = ChargerIndex.distanceM(c.charger.at, marks[best].at)
-            if (d >= SAME_M || (own.minOfOrNull { ChargerIndex.distanceM(it.first, marks[best].at) } ?: Double.MAX_VALUE) < d) continue
+            // a waypoint nearer to an own stop stays the driver's - unless that stop lies at this very charger (I-088)
+            val mine = own.minByOrNull { ChargerIndex.distanceM(it.first, marks[best].at) }
+            if (d >= SAME_M || (mine != null && ChargerIndex.distanceM(mine.first, marks[best].at) < d &&
+                    ChargerIndex.distanceM(mine.first, c.charger.at) > OWN_AT_CHARGER_M)) continue
             chargeAt[best] = c
         }
         for ((k, m) in marks.withIndex()) {
@@ -159,8 +162,10 @@ internal object NaviTripPlan {
             ferriesBefore(m.metres)
             val arrive = nowMillis + (((m.seconds - drivenS).coerceAtLeast(0.0) + chargedS) * 1000).toLong()
             val exact = vias?.takeIf { it.size == marks.size }?.get(k)
-            val c = if (exact != null) exact.takeIf { it.charger }?.let { v -> charges.firstOrNull { ChargerIndex.distanceM(it.charger.at, v.at) < 1.0 } }
-                ?: chargeAt[k].takeIf { exact.charger } else chargeAt[k]
+            // Navi I-088: a waypoint asked as a charger is the planned stop nearest to it - the place asked, or the driver's own
+            // stop at that charger (picked from the search, a little off the charger's own point)
+            val c = if (exact != null) exact.takeIf { it.charger }?.let { v -> charges.minByOrNull { ChargerIndex.distanceM(it.charger.at, v.at) }
+                ?.takeIf { ChargerIndex.distanceM(it.charger.at, v.at) < SAME_M } } ?: chargeAt[k].takeIf { exact.charger } else chargeAt[k]
             if (c != null) {
                 out += Row(Kind.CHARGE, chargerName(c.charger), arrive, m.metres - drivenM, c.arrivePercent, c.leavePercent, c.chargeMinutes, c.charger.network,
                     charger = c.charger, overLimit = c.overLimit)
@@ -218,6 +223,8 @@ internal object NaviTripPlan {
     /** A waypoint and a stop this close are the same place. */
     /** A waypoint is a planned charger this close (I-078). */
     private const val SAME_M = NaviStops.STOP_MATCH_M
+    /** Navi I-088: an own stop this close to a planned charger is that charging stop (picked from the search or the lists). */
+    const val OWN_AT_CHARGER_M = 150.0
 }
 
 /**
@@ -247,7 +254,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                                /** Navi I-086: an own stop taken out - the own stops left, in their order */
                                onDropOwn: ((List<Pair<Position, String>>) -> Unit)? = null,
                                /** Navi I-086: an own stop held (not moved) - put another in its place */
-                               onReplaceOwn: ((Position) -> Unit)? = null) {
+                               onReplaceOwn: ((Position) -> Unit)? = null,
+                               /** Navi L-064: the level set for a charging stop (null: as planned), and the one set now */
+                               onLevel: ((Charger, Double?) -> Unit)? = null, levelFor: (Charger) -> Double? = { null }) {
     PanelHeader(stringResource(R.string.mate_navi_plan), onBack, onClose)
     // System L-097 (22.11.2026: "wenn wir unten auf das Ziel und das Zwischenziel drücken, dann geht erst der Routenplaner auf
     // und von dem Routenplaner aus kommen wir auf den Auswahlpanel … wie bei Tesla"): the usual steps right at the top
@@ -415,6 +424,11 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
             // Alternativen anzeigen. Und dann öffnet er auf der Map alle Stationen, die in der Nähe sind, so dass ich dann da
             // reinzoomen könnte und sagen kann, ja, die passt mir eher"): the button, then the stations on the map, one tapped
             // there comes here with "Nehmen"
+            // Navi L-064: the stop tapped - its level to leave with, as planned or set once
+            if (r.kind == NaviTripPlan.Kind.CHARGE && ch != null && onLevel != null && isSelected) {
+                Spacer(Modifier.size(8.dp))
+                ChargeLevelChips(r.leavePercent, levelFor(ch), Modifier.padding(start = 40.dp)) { onLevel(ch, it) }
+            }
             if (r.kind == NaviTripPlan.Kind.CHARGE && ch != null && onAlternatives != null && onSwap != null && (isSelected || altFor === ch)) {
                 Spacer(Modifier.size(6.dp))
                 if (altFor !== ch) {
@@ -483,6 +497,30 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
 }
 
 private fun pct(p: Double?) = "${(p ?: 0.0).coerceAtLeast(0.0).roundToInt()} %"
+
+/**
+ * Navi L-064 (29.11.2026: "beim Bearbeiten der Ladestationen möchte ich einmalig sagen: hier würde ich gerne bis 80 % laden
+ * oder weiter"): the level to leave a charging stop with - as planned, or one the driver sets for this trip.
+ */
+@Composable
+internal fun ChargeLevelChips(planned: Double?, chosen: Double?, modifier: Modifier = Modifier, onPick: (Double?) -> Unit) {
+    Column(modifier) {
+        Text(stringResource(R.string.mate_navi_plan_level), style = MaterialTheme.typography.bodyMedium, color = Mate.textDim)
+        Spacer(Modifier.size(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @Composable fun Chip(label: String, on: Boolean, pick: () -> Unit) =
+                androidx.compose.foundation.layout.Box(Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (on) Mate.accent else Mate.surface).clickable(onClick = pick).padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center) {
+                    Text(label, style = MaterialTheme.typography.titleSmall, color = if (on) Mate.surface else Mate.text, maxLines = 1)
+                }
+            Chip(stringResource(R.string.mate_navi_plan_level_planned, pct(planned)), chosen == null) { onPick(null) }
+            for (v in LEVEL_CHOICES) Chip("$v %", chosen != null && Math.round(chosen).toInt() == v) { onPick(v.toDouble()) }
+        }
+    }
+}
+/** Navi L-064: the levels offered to leave a charging stop with. */
+private val LEVEL_CHOICES = listOf(70, 80, 90, 100)
 /** How many alternatives the list shows (the map shows all of them). */
 private const val ALT_LIST_MAX = 8
 /** The height of a stretch's line between two stops. */

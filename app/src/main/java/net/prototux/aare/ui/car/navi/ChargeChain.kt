@@ -4,6 +4,7 @@ package net.prototux.aare.ui.car.navi
 
 import net.prototux.aare.host.EnergyModel
 import org.maplibre.spatialk.geojson.Position
+import kotlin.math.ceil
 import kotlin.math.floor
 
 /**
@@ -84,6 +85,11 @@ internal object ChargeChain {
         }
         fun bucket(p: Double) = floor(p / step + 1e-9).toInt().coerceIn(0, levels)
         fun over(level: Int) = if (level > capLevel) OVER_MIN else 0.0
+        /** Navi L-064: the least level step the driver wants to leave candidate [k] with (0 as planned). */
+        val minLevel = IntArray(n + 2) { k -> if (k in 1..n) rules.targetAt(cands[k - 1].charger)?.let {
+            ceil(it.coerceIn(0.0, 100.0) / step - 1e-9).toInt().coerceIn(0, levels) } ?: 0 else 0 }
+        /** Leaving [k] with [level]: its cost above the highest level - none where the driver set the level himself. */
+        fun overAt(k: Int, level: Int) = if (minLevel[k] > 0) 0.0 else over(level)
         fun shortCost(k: Int, arrive: Double) = SHORT_MIN * maxOf(0.0, required[k] - arrive)
         /** Arriving at charger [k] with [arrive]: the shortfall, and of equals the lower level (on the point, L-029). */
         fun arriveCost(k: Int, arrive: Double) = shortCost(k, arrive) + TIE_LOW * arrive
@@ -149,10 +155,11 @@ internal object ChargeChain {
                 val v = arrive[i][l] - m.charged(i, l)
                 if (v < best) { best = v; arg = l }
                 if (arg < 0) { depart[l] = inf; departArg[i][l] = -1; continue }
-                depart[l] = best + m.charged(i, l) + m.over(l)
+                depart[l] = best + m.charged(i, l) + m.overAt(i, l)
                 departArg[i][l] = arg
             }
-            for (l in 0..levels) if (depart[l] < inf) relax(i, depart[l], l * step, l)
+            // Navi L-064: not below the level the driver set for this charger
+            for (l in m.minLevel[i]..levels) if (depart[l] < inf) relax(i, depart[l], l * step, l)
         }
 
         // back from the destination: each stop with the step it left with
@@ -182,7 +189,7 @@ internal object ChargeChain {
             val min = m.chargeMinutes(k, a, leave)
             minutes += min + m.stopMinutes(k).coerceAtMost(STOP_MIN) + m.cands[k - 1].detourS / 60.0
             level = leave; prev = k
-            Link(m.cands[k - 1], a, leave, min, leave > m.rules.chargeUpTo + 0.5)
+            Link(m.cands[k - 1], a, leave, min, leave > m.rules.chargeUpTo + 0.5 && m.minLevel[k] == 0)
         }
         val end = level - m.used(prev, m.dest)
         short = maxOf(short, m.required(m.dest) - end)
@@ -206,8 +213,8 @@ internal object ChargeChain {
             val a = leave - m.used(prev, k)
             if (a < 0) return Double.POSITIVE_INFINITY
             val b = m.bucket(a)
-            if (l < b) return Double.POSITIVE_INFINITY
-            cost += m.stopMinutes(k) + m.arriveCost(k, a) + m.charged(k, l) - m.charged(k, b) + m.over(l)
+            if (l < b || l < m.minLevel[k]) return Double.POSITIVE_INFINITY
+            cost += m.stopMinutes(k) + m.arriveCost(k, a) + m.charged(k, l) - m.charged(k, b) + m.overAt(k, l)
             leave = l * m.step; prev = k
         }
         if (m.nextMandatory[prev] != m.dest) return Double.POSITIVE_INFINITY

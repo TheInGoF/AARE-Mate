@@ -368,7 +368,8 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
 
     private suspend fun planChoicesOnce(from: Position, to: Position, via: List<Position>, o: RouteOptions): List<Choice> = coroutineScope {
         val here = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
-        val points = (via + listOf(to)).map { Waypoint(GeographicCoordinate(it.latitude, it.longitude), WaypointKind.BREAK, null) }
+        val points = via.map { p -> GeographicCoordinate(p.latitude, p.longitude).let { if (ownChargerAt(p)) chargerWaypoint(it) else Waypoint(it, WaypointKind.BREAK, null) } } +
+            Waypoint(GeographicCoordinate(to.latitude, to.longitude), WaypointKind.BREAK, null)
         val fast = async(Dispatchers.IO) { planner(options(false, 2, o)).getRoutes(here, points) }
         val eco = async(Dispatchers.IO) { runCatching { planner(options(true, 0, o)).getRoutes(here, points).firstOrNull() }.getOrNull() }
         val f = fast.await()
@@ -388,11 +389,12 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         val here = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
         // Navi I-075: a planned charger among them as one (not taken to the motorway beside it)
         val points = waypoints.map { w -> GeographicCoordinate(w.latitude, w.longitude).let { at ->
-            if (chargers.any { ChargerIndex.distanceM(it, w) < CHARGER_SAME_M }) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null) } }
+            if (chargers.any { ChargerIndex.distanceM(it, w) < CHARGER_SAME_M } || ownChargerAt(w)) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null) } }
         // no exclusions right at the car: Valhalla finds no start on an excluded road and answers 400 (17.11.2026); the
         // points only, the areas are for the planning - given to this request, the trip's own closures stay as they are
         val json = options(false, 2, routeOptions, closures.filter { ChargerIndex.distanceM(it, from) > NEAR_CAR_M }, emptyList())
-        runCatching { planner(json).getRoutes(here, points).also { rs -> rs.forEach { keepVias(it, viasFrom(waypoints.dropLast(1), chargers)) } } }.getOrElse { e ->
+        // the waypoints here are where Valhalla put them on the road: a planned charger within its distance (Navi I-088)
+        runCatching { planner(json).getRoutes(here, points).also { rs -> rs.forEach { keepVias(it, viasFrom(waypoints.dropLast(1), chargers, CHARGER_SAME_M)) } } }.getOrElse { e ->
             // Valhalla's own words for the log (Ferrostar keeps only the status)
             runCatching {
                 val q = org.json.JSONObject(json).put("costing", "auto").put("locations", org.json.JSONArray(
@@ -422,7 +424,7 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
             val at = GeographicCoordinate(p.latitude, p.longitude)
             // a charger of the plan (Navi I-066): only a road right by it - one reached only from far off (a site behind a
             // fence, the village road behind a service area) is refused, and the plan takes another charger, not a way round
-            if (chargers.any { ChargerIndex.distanceM(it, p) < 1.0 }) chargerWaypoint(at)
+            if (chargers.any { ChargerIndex.distanceM(it, p) < 1.0 } || ownChargerAt(p)) chargerWaypoint(at)
             else Waypoint(at, WaypointKind.BREAK, null)
         }
         val places = listOf(from) + via + listOf(to)
@@ -452,7 +454,7 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         val here = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
         val points = (via + listOf(to)).map { p ->
             val at = GeographicCoordinate(p.latitude, p.longitude)
-            if (chargers.any { ChargerIndex.distanceM(it, p) < 1.0 }) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null)
+            if (chargers.any { ChargerIndex.distanceM(it, p) < 1.0 } || ownChargerAt(p)) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null)
         }
         val (keptPoints, keptAreas) = awayFrom(listOf(from) + via + listOf(to), closures, closureAreas, NEAR_STOP_M)
         fun ask(json: String): Pair<Route, ByteArray> {
@@ -510,8 +512,20 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
     /** The waypoints of [r] as Mate asked for them (in order, start and destination left out); null for a route it did not ask for. */
     fun viasOf(r: Route?): List<Via>? = r?.let { synchronized(vias) { vias.lastOrNull { it.first === r }?.second } }
         ?.takeIf { it.size == r.waypoints.size - 2 }
-    private fun viasFrom(points: List<Position>, chargers: List<Position>) =
-        points.map { p -> Via(p, chargers.any { ChargerIndex.distanceM(it, p) < 1.0 }) }
+    /**
+     * What each of [points] is: a planned charger of [chargers] - the place asked for ([tolM]: within this of it, for
+     * waypoints Valhalla put on the road) - or one of the driver's own stops at a charger ([ownChargerAt], Navi I-088), else
+     * the driver's own stop.
+     */
+    private fun viasFrom(points: List<Position>, chargers: List<Position>, tolM: Double = 1.0) =
+        points.map { p -> Via(p, chargers.any { ChargerIndex.distanceM(it, p) < tolM } || ownChargerAt(p)) }
+
+    /**
+     * Navi I-088 (29.11.2026: "bei eigenen Ladestopps, die ich als Zwischenziel hinzugefügt habe … erkennt er es nicht als
+     * Lader … und er sagt nicht, wie viel Prozent ich dort lade"): whether a stop of the driver's own lies at a charger -
+     * then it is a charging stop of the plan (it was planned so, O225), shown and counted as one. Set by the screen.
+     */
+    @Volatile var ownChargerAt: (Position) -> Boolean = { false }
     private val VIAS_KEPT = 24
     /** A waypoint this close to a planned charger is that charger (the route's waypoints are put on the road by Valhalla). */
     private val CHARGER_SAME_M = 350.0

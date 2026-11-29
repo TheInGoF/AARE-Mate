@@ -780,6 +780,8 @@ class CarRuntime(
                 // A call cuts into an audio book or a podcast: afterwards it goes on half a minute earlier.
                 if (ui.call == null && call != null) media.cutIn()
                 if (ui.call != null && call == null) media.cutOut(30_000)
+                // System I-159: a call that was talked over (not only rung) is over - a short sound says so
+                if (ui.call?.ringing == false && call == null) net.prototux.aare.car.CarRingtone.ended(context, settings.carRingtoneVolume / 100f)
                 ui.call = call
             }
             kotlinx.coroutines.delay(if (state == TelephonyManager.CALL_STATE_IDLE) 1_500 else 500)
