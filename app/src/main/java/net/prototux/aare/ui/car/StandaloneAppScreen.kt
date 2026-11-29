@@ -103,7 +103,22 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
     // the app's picture ends above Mate's controls (22.11.2026: "dass die Bedienleiste der YouTube-App unter dem
     // Bedienfeld unserer Mate-App ist"): its display is made the height left over, its own bar stays in sight
     val covered = net.prototux.aare.host.templates.LocalCarBottomInset.current
-    Box(modifier.background(Color.Black)) {
+    // System L-124: the keys beside Mate's bar (the shell draws them) - back in the app (held: closed, to the menu), the
+    // cinema's menu, Android's home and recent apps (gestures from the screen's edge do not reach the app)
+    fun press(code: Int) { val t = android.os.SystemClock.uptimeMillis(); launcher.key(t, KeyEvent.ACTION_DOWN, code); launcher.key(t, KeyEvent.ACTION_UP, code) }
+    DisposableEffect(packageName) {
+        CinemaControls.keys.value = CinemaControls.Keys(
+            back = { if (!started) leave() else press(KeyEvent.KEYCODE_BACK) }, backHeld = leave, apps = leave,
+            home = { if (started) press(KeyEvent.KEYCODE_HOME) }, recents = { if (started) press(KeyEvent.KEYCODE_APP_SWITCH) })
+        CinemaControls.touched()
+        onDispose { CinemaControls.clear() }
+    }
+    // hidden after a while without a touch only while the app plays (not while it starts, failed or is held for driving)
+    androidx.compose.runtime.SideEffect { CinemaControls.mayHide = started && !failed && !driving }
+    Box(modifier.background(Color.Black).pointerInput(Unit) {
+        // every touch anywhere brings the keys and the bar back - before the app gets it, nothing taken from it
+        awaitPointerEventScope { while (true) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); CinemaControls.touched() } }
+    }) {
         if (!driving) {
             androidx.compose.ui.viewinterop.AndroidView(
                 factory = { ctx ->
@@ -176,21 +191,9 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
             })
             if (failed) Placeholder(stringResource(R.string.standalone_failed), loading = false)
             else if (!started) Placeholder(stringResource(R.string.standalone_starting), loading = true)
-            // On-screen keys (19.11.2026: "weil ich habe ja keine On-Screen-Tasten"): back in the app (held: the app closed,
-            // back to the menu), and the menu - over the "starting" and "refused" too, so there is always a way out (L-116)
-            androidx.compose.foundation.layout.Row(Modifier.align(Alignment.TopStart).padding(12.dp),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                CinemaKey(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), onLongClick = leave) {
-                    if (!started) leave()
-                    else {
-                        val t = android.os.SystemClock.uptimeMillis()
-                        launcher.key(t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)
-                        launcher.key(t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)
-                    }
-                }
-                CinemaKey(androidx.compose.material.icons.Icons.Rounded.SpaceDashboard, stringResource(R.string.cinema_apps), onClick = leave)
-            }
-        } else {
+            // On-screen keys (19.11.2026: "weil ich habe ja keine On-Screen-Tasten"): since System L-124 at the bottom beside
+            // Mate's bar (CinemaControls, drawn by the shell) - the app's back (held: the app closed), the menu, Android's keys
+                } else {
             Placeholder(stringResource(R.string.standalone_paused_driving), loading = false, icon = Icons.Rounded.PauseCircle)
         }
     }
@@ -202,7 +205,7 @@ internal val LocalCinemaMenu = androidx.compose.runtime.compositionLocalOf<(() -
 /** A round key over the app: half see-through, so the app stays visible beneath. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun CinemaKey(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+internal fun CinemaKey(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     Box(Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.Black.copy(alpha = 0.55f))
         .combinedClickable(onClick = onClick, onLongClick = onLongClick), contentAlignment = Alignment.Center) {
         androidx.compose.material3.Icon(icon, label, tint = Color.White, modifier = Modifier.size(32.dp))
@@ -219,3 +222,28 @@ private fun cinemaDpi(appDpi: Int): Int = (appDpi * 1.4f).toInt()
 
 /** I-149: the second try at a refused display, after this. */
 private const val RETRY_MS = 800L
+
+/**
+ * System L-124 (29.11.2026: "Für den Kinomodus wäre hilfreich, wenn der Zurück- und App-Button, der oben links angezeigt
+ * wird, nach unten zu den anderen Bedienelementen wandert, nicht da rein, aber daneben, und daneben die Android-Buttons,
+ * damit ich in den Apps navigieren kann, weil Swipe zur Seite nicht übertragen wird. Alle Buttons nach 5 Sekunden
+ * ausgeblendet, wenn keine Eingaben auf dem Display passieren - sie müssen 100-prozentig wiederkommen"): the cinema's keys
+ * for the shell to draw beside the bar, and whether the bar and the keys are shown - hidden [HIDE_MS] after the last
+ * touch while the app plays, back with any touch anywhere.
+ */
+internal object CinemaControls {
+    class Keys(val back: () -> Unit, val backHeld: () -> Unit, val apps: () -> Unit, val home: () -> Unit, val recents: () -> Unit)
+    val keys = androidx.compose.runtime.mutableStateOf<Keys?>(null)
+    val shown = androidx.compose.runtime.mutableStateOf(true)
+    @Volatile var mayHide = false
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val hide: Runnable = Runnable { if (keys.value != null && mayHide) shown.value = false else touched() }
+
+    /** A touch: shown, and hidden again [HIDE_MS] after the last one. Any thread. */
+    fun touched(): Boolean = main.post { if (!shown.value) shown.value = true; main.removeCallbacks(hide); main.postDelayed(hide, HIDE_MS) }
+
+    /** The cinema left: the bar always shown again. */
+    fun clear(): Boolean = main.post { keys.value = null; shown.value = true; mayHide = false; main.removeCallbacks(hide) }
+
+    const val HIDE_MS = 5_000L
+}

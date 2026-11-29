@@ -1728,4 +1728,6 @@
     <string name="forget_car_wifi_sub">Hängt das Tablet bei verbundenem Auto 45 Sekunden an einem WLAN ohne Internet, lässt Mate Android dieses WLAN vergessen (über Shizuku). Danach bleiben alle Apps im Mobilfunk. Das gespeicherte WLAN wird dabei vom Tablet gelöscht.</string>
     <string name="mate_navi_plan_level">Laden bis</string>
     <string name="mate_navi_plan_level_planned">Wie geplant · %1$s</string>
+    <string name="cinema_home">Startseite</string>
+    <string name="cinema_recents">Letzte Apps</string>
 </resources>

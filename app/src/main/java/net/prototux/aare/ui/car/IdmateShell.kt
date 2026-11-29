@@ -4,6 +4,8 @@ package net.prototux.aare.ui.car
 
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -1152,8 +1154,38 @@ private fun Controls(
             }
         }
     }
-    Row(modifier.padding(ControlsMargin), verticalAlignment = Alignment.Bottom) {
-        if (rhd) { strip(); bar() } else { bar(); strip() }
+    // System L-124: in the cinema the app's keys beside the bar (not in it), and all of it hidden while the app plays alone
+    val cinemaKeys = CinemaControls.keys.value?.takeIf { cinemaFront }
+    val cinemaShown = cinemaKeys == null || CinemaControls.shown.value
+    val keysRow: @Composable () -> Unit = {
+        if (cinemaKeys != null) Row(Modifier.padding(start = if (rhd) 0.dp else ControlsMargin, end = if (rhd) ControlsMargin else 0.dp)
+            .height(ControlsHeight).clip(RoundedCornerShape(18.dp)).background(Dim).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val keys = listOf<@Composable () -> Unit>(
+                { CinemaBarKey(Icons.Rounded.SpaceDashboard, stringResource(R.string.cinema_apps)) { cinemaKeys.apps() } },
+                { CinemaBarKey(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), onLongClick = cinemaKeys.backHeld) { cinemaKeys.back() } },
+                { CinemaBarKey(Icons.Rounded.RadioButtonUnchecked, stringResource(R.string.cinema_home)) { cinemaKeys.home() } },
+                { CinemaBarKey(Icons.Rounded.CropSquare, stringResource(R.string.cinema_recents)) { cinemaKeys.recents() } })
+            (if (rhd) keys.reversed() else keys).forEach { it() }
+        }
+    }
+    androidx.compose.animation.AnimatedVisibility(cinemaShown, modifier, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+        // a touch on the bar or the keys counts as one too: they do not go while they are used
+        Row(Modifier.padding(ControlsMargin).then(if (cinemaKeys != null) Modifier.pointerInput(Unit) {
+            awaitPointerEventScope { while (true) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); CinemaControls.touched() } }
+        } else Modifier), verticalAlignment = Alignment.Bottom) {
+            if (rhd) { strip(); keysRow(); bar() } else { bar(); keysRow(); strip() }
+        }
+    }
+}
+
+/** System L-124: a key of the cinema beside the bar, in the bar's look. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun CinemaBarKey(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
+        .combinedClickable(onClick = onClick, onLongClick = onLongClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = Mate.text, modifier = Modifier.size(28.dp))
     }
 }
 

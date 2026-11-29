@@ -103,6 +103,24 @@ class CarScreenPreview {
         bar("leiste")
     }
 
+    /** System L-124: the cinema - its keys at the bottom beside Mate's bar (the apps menu, back, home, recent apps). */
+    @Test fun cinemaKeys() {
+        if (System.getProperty("preview") == null) return
+        val app = net.prototux.aare.ui.car.CarAppEntry("yt", "com.google.android.youtube", "YouTube", null, net.prototux.aare.ui.car.CarAppKind.STANDALONE)
+        net.prototux.aare.ui.car.CinemaControls.keys.value = net.prototux.aare.ui.car.CinemaControls.Keys({}, {}, {}, {}, {})
+        try {
+            val state = net.prototux.aare.ui.car.CarUiState().apply { apps.add(app); screen = net.prototux.aare.ui.car.CarScreen.App(app.id); headUnitName = "Volkswagen" }
+            shoot("kino-tasten") {
+                CompositionLocalProvider(LocalDensity provides car(1.3f)) {
+                    Box(Modifier.fillMaxSize().padding(top = 122.dp / (183f / 160f * 1.3f), bottom = 121.dp / (183f / 160f * 1.3f))) {
+                        net.prototux.aare.ui.car.IdmateShell(state, noActions, appContent = { _, m -> Box(m.background(Color(0xFF223344))) },
+                            navMap = { _, m -> Box(m) }, overlay = {})
+                    }
+                }
+            }
+        } finally { net.prototux.aare.ui.car.CinemaControls.keys.value = null }
+    }
+
     /** System I-156: a long album - artist and title whole and bright, the album dimmed after them and cut short. */
     @Test fun barLongAlbum() {
         if (System.getProperty("preview") == null) return
