@@ -92,7 +92,7 @@ internal object ChargeChain {
         private fun stopCost(c: ChargeCorridor.Candidate): Double {
             if (c.mandatory) return 0.0
             val rank = ChargerVisits.rank(rules.rating(c.charger))
-            return STOP_MIN + c.detourS / 60.0 +
+            return STOP_MIN + rules.stopPenaltyMin + c.detourS / 60.0 +
                 (if (rules.preferred.isNotEmpty() && !ChargeCorridor.preferred(c.charger, rules)) OUTSIDE_MIN else 0.0) +
                 (when (rank) { 0 -> POOR_MIN; 1 -> UNRATED_MIN; else -> 0.0 }) +
                 // of equals the stronger charger, then the one further along

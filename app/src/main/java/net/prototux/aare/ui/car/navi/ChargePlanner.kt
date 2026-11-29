@@ -25,16 +25,22 @@ internal object ChargePlanner {
                      /** Navi L-029 step D: percent on top of the least levels for a stop this many km ahead. */
                      val buffer: (Double) -> Double = { 0.0 },
                      /** Navi O-015, Q-050: a stop that charges charges at least this long (0: as short as it needs). */
-                     val minMinutes: Double = 0.0) {
+                     val minMinutes: Double = 0.0,
+                     /** Navi L-061: what each further stop costs the plan besides its time (fewer, longer stops) */
+                     val stopPenaltyMin: Double = 0.0) {
         /** Strictly the chosen networks (O213). */
         val strict get() = only && preferred.isNotEmpty()
         /** A charger outside the chosen networks, when there are some. */
         fun outside(c: Charger) = preferred.isNotEmpty() && (c.network == null || c.network !in preferred)
         companion object {
-            /** The driver's own values from the phone app (O205). */
-            fun of(s: net.prototux.aare.Settings) = Rules(s.chargeMinAtCharger.toDouble(), s.chargeMinAtDestination.toDouble(),
+            /**
+             * The driver's own values from the phone app (O205), shaped by the journey's travel style (Navi L-061:
+             * short stops, or few long ones) - every plan of the trip, before it and on the way, goes by the same.
+             */
+            fun of(s: net.prototux.aare.Settings, style: TravelSpeed.Style = TravelSpeed.planStyle(s.appContext)) = style.shape(
+                Rules(s.chargeMinAtCharger.toDouble(), s.chargeMinAtDestination.toDouble(),
                 s.chargeMaxLevel.toDouble(), preferred = s.chargeNetworks, only = s.chargeNetworksOnly,
-                rating = { ch -> ChargerVisits.rating(s.appContext, ch) }, minMinutes = s.chargeMinMinutes.toDouble())
+                rating = { ch -> ChargerVisits.rating(s.appContext, ch) }, minMinutes = s.chargeMinMinutes.toDouble()))
                 .also { stopExtraMinutes = s.chargeStopExtraMin.toDouble() }
         }
     }

@@ -34,9 +34,9 @@ class TravelSpeedTest {
     @Test fun aStyleForTheJourney() {
         TravelSpeed.setStyle(ctx, TravelSpeed.Style.EFFICIENT, evening)
         assertEquals(TravelSpeed.Style.EFFICIENT, TravelSpeed.style(ctx, evening + 3 * h))
-        assertEquals(TravelSpeed.Style.FAST, TravelSpeed.style(ctx, evening + 7 * h))
+        assertEquals("six hours on: optimal again", TravelSpeed.Style.OPTIMAL, TravelSpeed.style(ctx, evening + 7 * h))
         TravelSpeed.set(ctx, 130, evening)
-        assertEquals(130, TravelSpeed.today(ctx, evening)); assertEquals(TravelSpeed.Style.FAST, TravelSpeed.style(ctx, evening))
+        assertEquals(130, TravelSpeed.today(ctx, evening)); assertEquals(TravelSpeed.Style.OPTIMAL, TravelSpeed.style(ctx, evening))
         TravelSpeed.setStyle(ctx, TravelSpeed.Style.OPTIMAL, evening)
         assertNull(TravelSpeed.today(ctx, evening))
     }

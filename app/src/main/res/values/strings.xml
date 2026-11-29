@@ -926,9 +926,9 @@
     <string name="mate_navi_travel_speed">Travel style of this journey</string>
     <string name="mate_navi_travel_speed_auto">Automatic – quickest arrival</string>
     <string name="mate_navi_travel_speed_hint">For this journey on the open motorway, across midnight too – until the car has rested six hours. Limits stay; the charging plan and the arrival count with it, the route stays the quickest.</string>
-    <string name="mate_navi_style_efficient">Efficient – up to 120</string>
-    <string name="mate_navi_style_optimal">Optimal – up to 140</string>
-    <string name="mate_navi_style_fast">Fast – quickest arrival</string>
+    <string name="mate_navi_style_efficient">Efficient – few, longer stops</string>
+    <string name="mate_navi_style_optimal">Optimal – quickest arrival</string>
+    <string name="mate_navi_style_fast">Fast – short charging stops</string>
     <string name="mate_navi_travel_speed_fixed">or one fixed speed</string>
     <string name="mate_navi_style_advice">%1$s: %2$s km/h</string>
     <string name="mate_navi_style_short_efficient">Efficient</string>

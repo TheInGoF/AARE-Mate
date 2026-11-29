@@ -213,8 +213,31 @@ internal object TravelSpeed {
      * fallen"): the travel style - the speeds weighed per stretch and how much quicker a faster one must be.
      */
     enum class Style(val speeds: List<Int>, val tieMin: Double) {
-        EFFICIENT(listOf(120), 0.0), OPTIMAL(listOf(120, 130, 140), 5.0), FAST(ChargeSpeed.SPEEDS, ChargeSpeed.TIE_MIN)
+        /** Navi L-061: few, longer stops and a moderate speed where the road allows more - the least energy */
+        EFFICIENT(listOf(120), 0.0),
+        /** the quickest arrival in all: the speed per stretch weighed (where the road allows), the stops as they come */
+        OPTIMAL(ChargeSpeed.SPEEDS, ChargeSpeed.TIE_MIN),
+        /** short stops: charged only in the quick part of the curve, rather one stop more */
+        FAST(ChargeSpeed.SPEEDS, ChargeSpeed.TIE_MIN);
+
+        /**
+         * Navi L-061 (29.11.2026: "bis auf Deutschland gibt es kein anderes Land, wo man schneller als 120, 130 fahren
+         * kann. Dieses schnell, effizient und optimal sollte sich auf die Ladepausengestaltung beziehen … optimal: du kommst
+         * am schnellsten an, schnell: kürzere Ladestopps, das andere: längere Ladestopps"): the charging rules of the style.
+         */
+        fun shape(r: ChargePlanner.Rules): ChargePlanner.Rules = when (this) {
+            EFFICIENT -> r.copy(stopPenaltyMin = FEWER_STOPS_MIN)
+            OPTIMAL -> r
+            FAST -> r.copy(chargeUpTo = minOf(r.chargeUpTo, maxOf(SHORT_UP_TO, r.atCharger + 30.0)))
+        }
     }
+    /** Efficient: each further stop counts this much more than its time (fewer, longer stops). */
+    const val FEWER_STOPS_MIN = 15.0
+    /** Fast: charged up to this at most (the quick part of the curve). */
+    const val SHORT_UP_TO = 65.0
+
+    /** The style the plans go by: the journey's; with one fixed speed chosen, the quickest arrival's rules. */
+    fun planStyle(c: android.content.Context): Style = if (today(c) != null) Style.OPTIMAL else style(c)
 
     /**
      * Navi L-060 (29.11.2026: "dass er nach Mitternacht auf Automatik zurückspringt … Problem ist, dass ich sehr oft über
@@ -232,10 +255,10 @@ internal object TravelSpeed {
         if (alive(c, nowMs)) prefs(c).edit().putLong("active", nowMs).apply()
     }
 
-    /** The travel style of this journey (FAST, the quickest arrival, unless another was chosen). */
+    /** The travel style of this journey (OPTIMAL, the quickest arrival, unless another was chosen). */
     fun style(c: android.content.Context, nowMs: Long = System.currentTimeMillis()): Style =
-        if (!alive(c, nowMs)) Style.FAST
-        else runCatching { Style.valueOf(prefs(c).getString("style", null) ?: "FAST") }.getOrDefault(Style.FAST)
+        if (!alive(c, nowMs)) Style.OPTIMAL
+        else runCatching { Style.valueOf(prefs(c).getString("style", null) ?: "OPTIMAL") }.getOrDefault(Style.OPTIMAL)
 
     fun setStyle(c: android.content.Context, s: Style, nowMs: Long = System.currentTimeMillis()) {
         prefs(c).edit().clear().putString("style", s.name).putLong("active", nowMs).apply()

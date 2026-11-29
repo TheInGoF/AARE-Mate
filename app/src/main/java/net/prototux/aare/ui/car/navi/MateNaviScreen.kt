@@ -311,6 +311,21 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             chargeLog("charging: ${c.kind} speed advice " + (advised?.describe() ?: "none (too little open road, or no plan at the speeds weighed)") +
                 " (%.0f ms)".format(java.util.Locale.ROOT, (System.nanoTime() - t0) / 1e6), net.prototux.aare.DiagLog.Level.INFO)
         }
+        // Navi L-061: what each travel style comes to on this route (its rules and speeds, worked out on the tablet - no
+        // request to the map server), for the choice in the preview; beside the routing
+        val styleEstimates = if (!overStops) null else scope.async(kotlinx.coroutines.Dispatchers.Default) {
+            TravelSpeed.Style.entries.associateWith { st -> runCatching {
+                val r = ChargePlanner.Rules.of(settings, st).let { if (home) it.copy(atDestination = settings.chargeMinAtHome.toDouble()) else it }
+                val a = planLimits?.let { lim -> ChargeSpeed.advise(trackAt = { fn -> ChargePlanner.track(c.route, car, heights = heights, weather = weather, speed = fn) },
+                    limitFor = { lim.walker() },
+                    plan = { t -> ChargeChain.plan(t, car, car.socPercent, index::near, r, mandatory = ownChargers) },
+                    solve = { t, ch -> ChargeChain.solve(t, ChargeCorridor.candidates(t, { _, _, _ -> emptyList() }, r, 0, ownChargers,
+                        ch.filter { it !in ownChargers }), car, car.socPercent, r) },
+                    speeds = st.speeds, tieMin = st.tieMin) }
+                val res = a?.plan ?: ChargeChain.plan(tr(c.route), car, car.socPercent, index::near, r, mandatory = ownChargers)
+                (res.tripMinutes + res.links.size * ChargePlanner.stopExtraMinutes) to res.links.size
+            }.getOrNull() }.filterValues { it != null }.mapValues { it.value!! }
+        }
         val out = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             routing.plan(c.route, car, car.socPercent, index::near, rules, ownChargers, overStops)
         }
@@ -325,9 +340,12 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             chargeLog("charging: ${c.kind} falls short - charged up to ${rules.chargeUpTo.toInt()} %, preferred: ${rules.preferred.ifEmpty { setOf("none") }.joinToString()}")
         // the speeds on the route as planned over its chargers (each stretch ends at a stop of the plan)
         val speed = advised?.along(plan.stops.map { it.atM }, out.route.distance)
-        if (plan.stops.isEmpty()) return NaviSession.Choice(c.kind, c.route, plan, speed)
+        val styles = styleEstimates?.await().orEmpty()
+        if (styles.isNotEmpty()) chargeLog("charging: ${c.kind} travel styles - " + styles.entries.joinToString { (st, v) ->
+            "%s %.0f min, %d stop(s)".format(java.util.Locale.ROOT, st.name.lowercase(), v.first, v.second) })
+        if (plan.stops.isEmpty()) return NaviSession.Choice(c.kind, c.route, plan, speed, styles)
         if (!overStops) return null
-        return NaviSession.Choice(c.kind, out.route, plan, speed)
+        return NaviSession.Choice(c.kind, out.route, plan, speed, styles)
     }
     /** One of the routes chosen in the preview: on the map, its figures in the panel, the countdown afresh. */
     fun pick(i: Int) {
@@ -384,7 +402,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val pct = plan?.arrivePercent ?: if (car != null && wh != null) car.socPercent - wh / car.capacityWh * 100 else null
         return RouteOption(c.kind, r, Preview(name, r.distance / 1000, r.steps.sumOf { it.duration } / 60.0 + (plan?.stayMinutes ?: 0.0),
             wh?.let { it / 1000 }, pct, pct != null && pct < NaviCharge.reservePercent(context), plan?.stops.orEmpty(),
-            NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct), c.speed?.kmh), pending = pendingCharge, speed = c.speed))
+            NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
+            styles = c.styles))
     }
     /**
      * The trip began before its charging plan was done: from where the car is now over the planned chargers ([c]'s stops,
@@ -640,7 +659,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             val speed = prev.speed?.along(plan.stops.map { it.atM }, r.distance)
             val updated = RouteOption(o.kind, r, Preview(prev.name, r.distance / 1000, r.steps.sumOf { it.duration } / 60.0 + plan.stayMinutes,
                 wh / 1000, plan.arrivePercent, plan.arrivePercent < rules.atDestination, plan.stops,
-                NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent), speed?.kmh), removed, speed = speed))
+                NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent), speed?.kmh), removed, speed = speed,
+                styles = prev.styles))
             if (panel !is NaviStep.Preview) return@launch
             planError = null
             routeOptions = routeOptions.toMutableList().also { it[chosen] = updated }

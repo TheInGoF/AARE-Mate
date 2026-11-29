@@ -170,7 +170,9 @@ internal class Preview(val name: String, val km: Double, val minutes: Double, va
                        /** the charging stops are still being planned (the route can start already) */
                        val pending: Boolean = false,
                        /** Navi L-056: the speed recommended, and what driving faster would bring */
-                       val speed: ChargeSpeed.Advice? = null)
+                       val speed: ChargeSpeed.Advice? = null,
+                       /** Navi L-061: each travel style's trip - minutes in all, charging stops */
+                       val styles: Map<TravelSpeed.Style, Pair<Double, Int>> = emptyMap())
 
 @Composable
 internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Preview?, error: String?, placeName: String, options: List<Pair<NaviSession.Kind, Preview>>, chosen: Int, countdown: Int,
@@ -246,13 +248,19 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (st in TravelSpeed.Style.entries) {
                     val on = style == st
-                    Box(Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
-                        .background(if (on) Mate.accent else Mate.surface).clickable { onStyle(st) }, contentAlignment = Alignment.Center) {
+                    Column(Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (on) Mate.accent else Mate.surface).clickable { onStyle(st) }.padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Text(stringResource(when (st) {
                             TravelSpeed.Style.EFFICIENT -> R.string.mate_navi_style_short_efficient
                             TravelSpeed.Style.OPTIMAL -> R.string.mate_navi_style_short_optimal
                             TravelSpeed.Style.FAST -> R.string.mate_navi_style_short_fast
                         }), style = MaterialTheme.typography.titleSmall, color = if (on) Mate.onAccent else Mate.text, fontWeight = FontWeight.SemiBold)
+                        // L-061: what the style comes to on this route - the trip in all and its stops (worked out on the tablet)
+                        p.styles[st]?.let { (min, stops) ->
+                            Text(shortDuration(min) + " · " + androidx.compose.ui.res.pluralStringResource(R.plurals.mate_navi_idmate_stops, stops, stops),
+                                style = MaterialTheme.typography.bodySmall, color = if (on) Mate.onAccent else Mate.textDim, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -437,3 +445,6 @@ internal fun NaviRecent(pins: List<NaviPins.Pin>, onPick: (NaviPins.Pin) -> Unit
         }
     }
 }
+
+/** Navi L-061: a trip's minutes in short, "3:35 h" or "48 min". */
+private fun shortDuration(min: Double): String = Math.round(min).toInt().let { m -> if (m >= 60) "%d:%02d h".format(m / 60, m % 60) else "$m min" }

@@ -240,7 +240,9 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
     enum class Kind { FAST, ECO, ALT }
     class Choice(val kind: Kind, val route: Route, val charging: ChargePlanner.Plan? = null,
                  /** Navi L-056: the speed recommended per stretch from stop to stop, the plan made with it */
-                 val speed: ChargeSpeed.Advice? = null)
+                 val speed: ChargeSpeed.Advice? = null,
+                 /** Navi L-061: each travel style's trip on this route - minutes in all and charging stops - for the choice */
+                 val styles: Map<TravelSpeed.Style, Pair<Double, Int>> = emptyMap())
 
     /**
      * Valhalla's options for the driver's route settings (O181: ferries, motorways, borders, tolls) and, for the

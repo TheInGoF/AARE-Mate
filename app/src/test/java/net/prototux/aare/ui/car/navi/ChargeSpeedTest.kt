@@ -57,17 +57,24 @@ class ChargeSpeedTest {
         assertTrue("slower takes longer", a.plan.tripMinutes >= quick.plan.tripMinutes)
     }
 
-    /** Navi L-059: the styles - efficient at 120, optimal 120 to 140 and faster only for 5 min or more, fast up to 160. */
+    /**
+     * Navi L-059, L-061: the styles shape the stops - optimal the quickest arrival, fast short stops (charged only up to
+     * 65 %, rather one more), efficient few long ones at a moderate speed.
+     */
     @Test fun travelStyles() {
-        fun with(st: TravelSpeed.Style) = ChargeSpeed.advise(trackAt = { fn -> trackAt(600, 120.0, fn) }, limitFor = { { _ -> NaviLimits.UNLIMITED } },
-            plan = { t -> ChargeChain.plan(t, car, car.socPercent, w.near(everyFifty), rules) },
-            solve = { t, ch -> ChargeChain.solve(t, ChargeCorridor.candidates(t, { _, _, _ -> emptyList() }, rules, 0, emptyList(), ch), car, car.socPercent, rules) },
-            speeds = st.speeds, tieMin = st.tieMin)!!
+        fun with(st: TravelSpeed.Style): ChargeSpeed.Advice {
+            val r = st.shape(rules.copy(chargeUpTo = 90.0))
+            return ChargeSpeed.advise(trackAt = { fn -> trackAt(600, 120.0, fn) }, limitFor = { { _ -> NaviLimits.UNLIMITED } },
+                plan = { t -> ChargeChain.plan(t, car, car.socPercent, w.near(everyFifty), r) },
+                solve = { t, ch -> ChargeChain.solve(t, ChargeCorridor.candidates(t, { _, _, _ -> emptyList() }, r, 0, emptyList(), ch), car, car.socPercent, r) },
+                speeds = st.speeds, tieMin = st.tieMin)!!
+        }
         val eff = with(TravelSpeed.Style.EFFICIENT); val opt = with(TravelSpeed.Style.OPTIMAL); val fast = with(TravelSpeed.Style.FAST)
         assertTrue(eff.kmh.all { it == 120 })
-        assertTrue("${opt.kmh}", opt.kmh.all { it in 120..140 })
-        assertTrue("fast is quickest", fast.plan.tripMinutes <= opt.plan.tripMinutes + ChargeSpeed.TIE_MIN + 0.1)
-        assertTrue("optimal not slower than efficient", opt.plan.tripMinutes <= eff.plan.tripMinutes + 0.1)
+        assertTrue("fast: short stops ${fast.plan.links.map { it.leave }}", fast.plan.links.all { it.leave <= TravelSpeed.SHORT_UP_TO + 0.5 })
+        assertTrue("fast: no fewer stops", fast.plan.links.size >= opt.plan.links.size)
+        assertTrue("efficient: no more stops", eff.plan.links.size <= opt.plan.links.size)
+        assertTrue("optimal is the quickest", opt.plan.tripMinutes <= minOf(eff.plan.tripMinutes, fast.plan.tripMinutes) + ChargeSpeed.TIE_MIN + 0.1)
     }
 
     @Test fun noOpenRoadNoAdvice() {

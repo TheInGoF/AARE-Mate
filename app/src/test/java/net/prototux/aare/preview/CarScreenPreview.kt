@@ -383,7 +383,9 @@ class CarScreenPreview {
                 fun res(min: Double) = net.prototux.aare.ui.car.navi.ChargeChain.Result(emptyList(), 24.0, 0.0, 0.0, min, 0, 0L)
                 net.prototux.aare.ui.car.navi.ChargeSpeed.Advice(listOf(130, 140), listOf(158_000.0, 301_000.0), res(215.0),
                     listOf(net.prototux.aare.ui.car.navi.ChargeSpeed.Option(130, res(216.0)), net.prototux.aare.ui.car.navi.ChargeSpeed.Option(150, res(219.0))))
-            })
+            },
+            styles = mapOf(net.prototux.aare.ui.car.navi.TravelSpeed.Style.EFFICIENT to (232.0 to 1),
+                net.prototux.aare.ui.car.navi.TravelSpeed.Style.OPTIMAL to (215.0 to 1), net.prototux.aare.ui.car.navi.TravelSpeed.Style.FAST to (221.0 to 2)))
         shoot("navi-routenliste") {
             CompositionLocalProvider(LocalDensity provides car(1f)) {
                 Row(Modifier.padding(start = 16.dp, top = 130.dp, bottom = 130.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
