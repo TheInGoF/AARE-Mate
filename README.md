@@ -160,7 +160,8 @@ AARE changes are taken over and which are still candidates (`aareBase` and `aare
 
 ## License
 
-GPL-3.0-or-later (see [LICENSE](LICENSE)), like AARE, of which Mate is a fork. The protobuf definitions
+GPL-3.0-or-later (see [LICENSE](LICENSE)), like AARE, of which Mate is a fork. Which parts come from AARE and which
+are Mate's own development, and who holds the copyright: [NOTICE.md](NOTICE.md). The protobuf definitions
 come from aasdk (GPL-3.0-or-later, see [aap/src/main/proto/NOTICE.md](aap/src/main/proto/NOTICE.md)).
 Libraries, fonts, voices and data and their licences: [THIRD_PARTY.md](THIRD_PARTY.md); the app shows the same
 under *Licences and sources* at the bottom of the phone app's start page.
