@@ -203,7 +203,9 @@ private const val BREATHE_MS = 20_000L
  * large keys, one tap.
  */
 @Composable
-internal fun NaviTravelSpeedCard(current: Int?, modifier: Modifier, onPick: (Int?) -> Unit, onClose: () -> Unit) {
+internal fun NaviTravelSpeedCard(current: Int?, modifier: Modifier, onPick: (Int?) -> Unit, onClose: () -> Unit,
+                                 /** Navi L-059: the travel style for today (null: a speed is chosen) */
+                                 style: TravelSpeed.Style? = null, onStyle: (TravelSpeed.Style) -> Unit = {}) {
     Column(modifier.floatEdge(RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Mate.cardSolid).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -216,7 +218,10 @@ internal fun NaviTravelSpeedCard(current: Int?, modifier: Modifier, onPick: (Int
             .background(if (on) Mate.accent else Mate.surface).clickable(onClick = pick), contentAlignment = Alignment.Center) {
             Text(label, style = MaterialTheme.typography.titleMedium, color = if (on) Mate.onAccent else Mate.text, fontWeight = FontWeight.SemiBold)
         }
-        key(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_travel_speed_auto), current == null) { onPick(null) }
+        // Navi L-059: the three styles; then one fixed speed
+        for (st in TravelSpeed.Style.entries) key(styleLabel(st), current == null && style == st) { onStyle(st) }
+        Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_travel_speed_fixed), style = MaterialTheme.typography.labelLarge,
+            color = Mate.textDim)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (v in TravelSpeed.CHOICES) Box(Modifier.weight(1f)) { key("$v", current == v) { onPick(v) } }
         }
@@ -224,3 +229,11 @@ internal fun NaviTravelSpeedCard(current: Int?, modifier: Modifier, onPick: (Int
             color = Mate.textDim)
     }
 }
+
+/** Navi L-059: a travel style's name with what it means. */
+@Composable
+internal fun styleLabel(st: TravelSpeed.Style): String = androidx.compose.ui.res.stringResource(when (st) {
+    TravelSpeed.Style.EFFICIENT -> net.prototux.aare.R.string.mate_navi_style_efficient
+    TravelSpeed.Style.OPTIMAL -> net.prototux.aare.R.string.mate_navi_style_optimal
+    TravelSpeed.Style.FAST -> net.prototux.aare.R.string.mate_navi_style_fast
+})

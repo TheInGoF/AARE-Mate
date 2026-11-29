@@ -57,6 +57,19 @@ class ChargeSpeedTest {
         assertTrue("slower takes longer", a.plan.tripMinutes >= quick.plan.tripMinutes)
     }
 
+    /** Navi L-059: the styles - efficient at 120, optimal 120 to 140 and faster only for 5 min or more, fast up to 160. */
+    @Test fun travelStyles() {
+        fun with(st: TravelSpeed.Style) = ChargeSpeed.advise(trackAt = { fn -> trackAt(600, 120.0, fn) }, limitFor = { { _ -> NaviLimits.UNLIMITED } },
+            plan = { t -> ChargeChain.plan(t, car, car.socPercent, w.near(everyFifty), rules) },
+            solve = { t, ch -> ChargeChain.solve(t, ChargeCorridor.candidates(t, { _, _, _ -> emptyList() }, rules, 0, emptyList(), ch), car, car.socPercent, rules) },
+            speeds = st.speeds, tieMin = st.tieMin)!!
+        val eff = with(TravelSpeed.Style.EFFICIENT); val opt = with(TravelSpeed.Style.OPTIMAL); val fast = with(TravelSpeed.Style.FAST)
+        assertTrue(eff.kmh.all { it == 120 })
+        assertTrue("${opt.kmh}", opt.kmh.all { it in 120..140 })
+        assertTrue("fast is quickest", fast.plan.tripMinutes <= opt.plan.tripMinutes + ChargeSpeed.TIE_MIN + 0.1)
+        assertTrue("optimal not slower than efficient", opt.plan.tripMinutes <= eff.plan.tripMinutes + 0.1)
+    }
+
     @Test fun noOpenRoadNoAdvice() {
         // a country road (80 by the route): no speed changes it
         assertNull(advise(200, 80.0, everyFifty))

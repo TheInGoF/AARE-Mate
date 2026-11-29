@@ -305,8 +305,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                     plan = { t -> ChargeChain.plan(t, car, car.socPercent, index::near, rules, mandatory = ownChargers) },
                     solve = { t, ch -> ChargeChain.solve(t, ChargeCorridor.candidates(t, { _, _, _ -> emptyList() }, rules, 0, ownChargers,
                         ch.filter { it !in ownChargers }), car, car.socPercent, rules) },
-                    // Navi L-058: the driver's own travel speed for today, else the quickest of those weighed
-                    speeds = TravelSpeed.today(context)?.let { listOf(it) } ?: ChargeSpeed.SPEEDS)
+                    // Navi L-058, L-059: the driver's own travel speed for today, else the travel style's speeds
+                    speeds = TravelSpeed.speeds(context).first, tieMin = TravelSpeed.speeds(context).second)
             }.onFailure { chargeLog("charging: ${c.kind} speed advice failed: ${it.message}") }.getOrNull() }
             chargeLog("charging: ${c.kind} speed advice " + (advised?.describe() ?: "none (too little open road, or no plan at the speeds weighed)") +
                 " (%.0f ms)".format(java.util.Locale.ROOT, (System.nanoTime() - t0) / 1e6), net.prototux.aare.DiagLog.Level.INFO)
@@ -1234,8 +1234,10 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching {
             val trackAt = { fn: ((Double, Position, Double) -> Double)? -> ChargePlanner.track(g, car, heights = NaviKeep.heights, weather = NaviKeep.weather, speed = fn) }
             val from = trackAt(null).metres.indexOfFirst { it >= driven }.coerceAtLeast(0)
+            val (speeds, tie) = TravelSpeed.speeds(context)
             ChargeSpeed.perStretch(trackAt, { lim.walker() }, { tr -> ChargeChain.solve(tr, ChargeCorridor.candidates(tr, { _, _, _ -> emptyList() }, rules, from,
-                ahead.map { it.charger }), car, car.socPercent, rules, from) }, ahead.map { it.atM } + g.distance, before)
+                ahead.map { it.charger }), car, car.socPercent, rules, from) }, ahead.map { it.atM } + g.distance,
+                before.map { v -> v.coerceIn(speeds.first(), speeds.last()) }, speeds = speeds, tieMin = tie)
         }.onFailure { chargeLog("charging: $why - speeds ahead not weighed anew: ${it.message}") }.getOrNull() } ?: return
         val (kmh, plan) = got
         if (!guiding || session.route.value !== g) return
@@ -1253,8 +1255,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         // once per stop left (the screen shown anew runs this again; the key is not reset, that would end this run)
         val left = leftNow?.takeIf { it !== NaviKeep.leftWeighed } ?: return@LaunchedEffect
         NaviKeep.leftWeighed = left
-        // Navi L-058: a travel speed chosen for today stays as it is
-        if (NaviKeep.speedLegs.value == null || TravelSpeed.today(context) != null) return@LaunchedEffect
+        // Navi L-058, L-059: a travel speed chosen for today, or a style of one speed, stays as it is
+        if (NaviKeep.speedLegs.value == null || TravelSpeed.speeds(context).first.size < 2) return@LaunchedEffect
         reweighAhead(left.charger, "left the charging stop")
     }
     // Navi L-058: the travel speed for today, chosen with a long press on the advice sign (or in the preview)
@@ -1266,6 +1268,18 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         if (guiding) {
             if (v != null) { NaviKeep.speedLegs.value = TravelSpeed.legs(v, chargeStops); NaviKeep.speedStep.value = null; saveTrip() }
             else scope.launch { reweighAhead(null, "automatic travel speed again") }
+        } else if (panel is NaviStep.Preview) recalcStops()
+    }
+    // Navi L-059: the travel style for today - efficient, optimal, fast - before the start in the preview, or on the way
+    var styleNow by remember { mutableStateOf(TravelSpeed.style(context)) }
+    fun pickStyle(st: TravelSpeed.Style) {
+        TravelSpeed.setStyle(context, st)
+        styleNow = st
+        speedChooser = false
+        chargeLog("charging: travel style for today ${st.name.lowercase()} (${st.speeds.joinToString("/")} km/h) - chosen by the driver")
+        if (guiding) {
+            if (st.speeds.size == 1) { NaviKeep.speedLegs.value = TravelSpeed.legs(st.speeds.first(), chargeStops); NaviKeep.speedStep.value = null; saveTrip() }
+            else scope.launch { reweighAhead(null, "travel style ${st.name.lowercase()}") }
         } else if (panel is NaviStep.Preview) recalcStops()
     }
     // Navi I-075 (27.11.2026: "Ich wurde an der Ladestation vorbei navigiert … Er hat sie auch dort angezeigt und die war auch
@@ -2133,7 +2147,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 onRecalc = { recalcStops() }, canPlan = net.prototux.aare.host.CarDataService.car(context) != null,
                 onReorder = { order -> reorderStops(order) },
                 onOptions = { panel = NaviStep.Options(st) }, onPick = { pick(it) }, onStart = { start() },
-                onSpeed = { speedChooser = true },
+                onSpeed = { speedChooser = true }, style = styleNow.takeIf { TravelSpeed.today(context) == null },
+                onStyle = { holdStart = true; pickStyle(it) },
                 onBack = { panel = book.categories.firstOrNull { it.id == st.place.category }?.let { NaviStep.List(it) } ?: NaviStep.Lists; dropPreview() },
                 onClose = { panel = NaviStep.None; dropPreview() }) }
         }
@@ -2344,7 +2359,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 minutesText(trip.progress.durationRemaining / 60.0 + NaviKeep.stillToCharge(trip).filter { it !== atStop }.sumOf { it.stayMinutes }), it) },
             hintMod) { NaviKeep.atCharger.value = null }
         // Navi L-058: the travel speed for today, over the hints
-        if (speedChooser) NaviTravelSpeedCard(TravelSpeed.today(context), hintMod.width(520.dp), onPick = { pickSpeed(it) }, onClose = { speedChooser = false })
+        if (speedChooser) NaviTravelSpeedCard(TravelSpeed.today(context), hintMod.width(560.dp), onPick = { pickSpeed(it) }, onClose = { speedChooser = false },
+            style = if (TravelSpeed.today(context) == null) styleNow else null, onStyle = { pickStyle(it) })
         // F2: a faster route round a jam, top right, before all other hints (O218)
         val fasterNow = NaviKeep.faster.value?.takeIf { atStop == null && panel == NaviStep.None && trip != null }
         fun takeFaster(r: uniffi.ferrostar.Route, why: String) {

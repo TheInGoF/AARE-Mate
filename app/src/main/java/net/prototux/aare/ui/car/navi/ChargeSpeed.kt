@@ -114,7 +114,9 @@ internal object ChargeSpeed {
                plan: (ChargePlanner.Track) -> ChargeChain.Result,
                solve: (ChargePlanner.Track, List<Charger>) -> ChargeChain.Result,
                /** Navi L-058: the speeds weighed; one only - the driver's own travel speed, planned with as it is */
-               speeds: List<Int> = SPEEDS): Advice? {
+               speeds: List<Int> = SPEEDS,
+               /** Navi L-059: of speeds this close in time at the destination, the slower (the travel style's) */
+               tieMin: Double = TIE_MIN): Advice? {
         // a fresh look-up of the limits for each track made (a walker goes along the line once); local, as routes are
         // weighed side by side
         var current: ((Position) -> Int?)? = null
@@ -135,11 +137,11 @@ internal object ChargeSpeed {
         }
         if (uniform.size < 2) return null
         val quickest = uniform.minOf { it.totalMinutes }
-        val first = uniform.filter { it.totalMinutes <= quickest + TIE_MIN }.minByOrNull { it.kmh } ?: return null
+        val first = uniform.filter { it.totalMinutes <= quickest + tieMin }.minByOrNull { it.kmh } ?: return null
         // each stretch on its own, the stops kept
         val ends = first.plan.links.map { it.cand.alongM } + total
         val (kmh, best) = perStretch(trackAt, limitFor, { t -> solve(t, first.plan.links.map { it.cand.charger }) }, ends,
-            List(ends.size) { first.kmh }, first.plan)
+            List(ends.size) { first.kmh }, first.plan, speeds = speeds, tieMin = tieMin)
         return Advice(kmh, ends, best, uniform)
     }
 
@@ -150,18 +152,19 @@ internal object ChargeSpeed {
      */
     fun perStretch(trackAt: (((Double, Position, Double) -> Double)?) -> ChargePlanner.Track, limitFor: () -> ((Position) -> Int?),
                    solve: (ChargePlanner.Track) -> ChargeChain.Result, endsM: List<Double>, kmh: List<Int>,
-                   start: ChargeChain.Result? = null, from: Int = 0): Pair<List<Int>, ChargeChain.Result> {
+                   start: ChargeChain.Result? = null, from: Int = 0, speeds: List<Int> = SPEEDS,
+                   tieMin: Double = TIE_MIN): Pair<List<Int>, ChargeChain.Result> {
         var current: ((Position) -> Int?)? = null
         val limitAt: (Position) -> Int? = { p -> current?.invoke(p) }
         fun run(k: List<Int>): ChargeChain.Result { current = limitFor(); return solve(trackAt(legs(k, endsM, limitAt))) }
         val out = kmh.toMutableList()
         var best = start ?: run(out)
-        for (k in from until out.size) for (v in SPEEDS) {
+        for (k in from until out.size) for (v in speeds) {
             if (v == out[k]) continue
             val trial = out.toMutableList().also { it[k] = v }
             val r = run(trial)
             if (r.shortPercent > ChargeChain.SHORT_OK) continue
-            if (r.tripMinutes < best.tripMinutes - TIE_MIN || (r.tripMinutes <= best.tripMinutes + 0.1 && v < out[k])) { out[k] = v; best = r }
+            if (r.tripMinutes < best.tripMinutes - tieMin || (r.tripMinutes <= best.tripMinutes + 0.1 && v < out[k])) { out[k] = v; best = r }
         }
         return out to best
     }
@@ -203,6 +206,29 @@ internal object ChargeSpeed {
 internal object TravelSpeed {
     val CHOICES = listOf(110, 120, 130, 140)
 
+    /**
+     * Navi L-059 (29.11.2026: "vor der Routenberechnung sagen, man will die Route effizient gestalten, optimal oder
+     * schnell … effizient: 120 maximal … optimal: man hält sich ans Tempolimit, darf aber auch Abschnitte mit 140 fahren
+     * … schnell, aber trotzdem pro Streckenabschnitt sagen: hier nicht ganz so schnell, das würde dir auf die Füße
+     * fallen"): the travel style - the speeds weighed per stretch and how much quicker a faster one must be.
+     */
+    enum class Style(val speeds: List<Int>, val tieMin: Double) {
+        EFFICIENT(listOf(120), 0.0), OPTIMAL(listOf(120, 130, 140), 5.0), FAST(ChargeSpeed.SPEEDS, ChargeSpeed.TIE_MIN)
+    }
+
+    /** The travel style for today (FAST, the quickest arrival, unless another was chosen). */
+    fun style(c: android.content.Context, nowMs: Long = System.currentTimeMillis()): Style = prefs(c).let { p ->
+        if (p.getString("day", null) != day(nowMs)) Style.FAST
+        else runCatching { Style.valueOf(p.getString("style", null) ?: "FAST") }.getOrDefault(Style.FAST) }
+
+    fun setStyle(c: android.content.Context, s: Style, nowMs: Long = System.currentTimeMillis()) {
+        prefs(c).edit().clear().putString("style", s.name).putString("day", day(nowMs)).apply()
+    }
+
+    /** What the plan weighs today: the one speed chosen, else the style's speeds and its tie. */
+    fun speeds(c: android.content.Context): Pair<List<Int>, Double> =
+        today(c)?.let { listOf(it) to 0.0 } ?: style(c).let { it.speeds to it.tieMin }
+
     private fun prefs(c: android.content.Context) = c.getSharedPreferences("navi_travel_speed", android.content.Context.MODE_PRIVATE)
     private fun day(nowMs: Long) = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
 
@@ -211,7 +237,7 @@ internal object TravelSpeed {
         p.getInt("kmh", 0).takeIf { it > 0 && p.getString("day", null) == day(nowMs) } }
 
     fun set(c: android.content.Context, kmh: Int?, nowMs: Long = System.currentTimeMillis()) {
-        prefs(c).edit().apply { if (kmh == null) clear() else putInt("kmh", kmh).putString("day", day(nowMs)) }.apply()
+        prefs(c).edit().apply { if (kmh == null) clear() else clear().putInt("kmh", kmh).putString("day", day(nowMs)) }.apply()
     }
 
     /** One speed for every stretch of the trip. */

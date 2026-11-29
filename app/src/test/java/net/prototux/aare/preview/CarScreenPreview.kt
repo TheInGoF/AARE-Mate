@@ -301,7 +301,8 @@ class CarScreenPreview {
         shoot("reisetempo") {
             CompositionLocalProvider(LocalDensity provides car(1f)) {
                 Box(Modifier.fillMaxSize().background(Color(0xFF3A4A40))) {
-                    net.prototux.aare.ui.car.navi.NaviTravelSpeedCard(120, Modifier.align(Alignment.TopEnd).padding(top = 140.dp, end = 40.dp).then(Modifier.size(520.dp, 400.dp)), {}, {})
+                    net.prototux.aare.ui.car.navi.NaviTravelSpeedCard(null, Modifier.align(Alignment.TopEnd).padding(top = 110.dp, end = 40.dp).then(Modifier.size(560.dp, 640.dp)), {}, {},
+                        style = net.prototux.aare.ui.car.navi.TravelSpeed.Style.EFFICIENT)
                 }
             }
         }
@@ -388,7 +389,8 @@ class CarScreenPreview {
                 Row(Modifier.padding(start = 16.dp, top = 130.dp, bottom = 130.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     // the preview as the car shows it (scrolled to the top), and the list on its own as it scrolls into view
                     net.prototux.aare.ui.car.navi.NaviPanel(Modifier.size(560.dp, 830.dp)) {
-                        NaviPreview(p, null, "Musterstadt", emptyList(), 0, 0, onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true)
+                        NaviPreview(p, null, "Musterstadt", emptyList(), 0, 0, onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
+                            style = net.prototux.aare.ui.car.navi.TravelSpeed.Style.OPTIMAL, onStyle = {})
                     }
                     net.prototux.aare.ui.car.navi.NaviPanel(Modifier.size(560.dp, 830.dp)) {
                         net.prototux.aare.ui.car.navi.NaviRouteList(rows, listOf(enbw), true, { emptyList() }, false, {}, { _, _ -> }, {}, {}, {}, {}, {})

@@ -180,7 +180,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                          onRemoveStop: (Charger) -> Unit = {}, onRestoreStop: (Charger) -> Unit = {}, onRemoveAll: () -> Unit = {},
                          onRecalc: () -> Unit = {}, canPlan: Boolean = false, onReorder: (List<Pair<org.maplibre.spatialk.geojson.Position, String>>) -> Unit = {},
                          /** Navi L-058: the travel speed for today, chosen from the advice */
-                         onSpeed: (() -> Unit)? = null) {
+                         onSpeed: (() -> Unit)? = null,
+                         /** Navi L-059: the travel style for today (null: one speed chosen), picked here before the start */
+                         style: TravelSpeed.Style? = null, onStyle: ((TravelSpeed.Style) -> Unit)? = null) {
     PanelHeader(p?.name ?: if (error != null) placeName else stringResource(R.string.mate_navi_planning), onBack, onClose)
     Spacer(Modifier.size(20.dp))
     if (p == null) {
@@ -237,6 +239,24 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
         }
         // Navi L-056 ("das lohnt sich, wenn du mit 120 bis nach Potsdam fährst … als wenn du mit 150 bis nach Beelitz fährst"):
         // the speed worth driving on the open motorway, per stretch where they differ, and what the quickest faster one brings
+        // L-059 ("vor der Routenberechnung sagen, man will die Route effizient gestalten, optimal oder schnell"): the
+        // three styles at hand before the start; a pick plans the stops anew
+        if (onStyle != null) {
+            Spacer(Modifier.size(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (st in TravelSpeed.Style.entries) {
+                    val on = style == st
+                    Box(Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (on) Mate.accent else Mate.surface).clickable { onStyle(st) }, contentAlignment = Alignment.Center) {
+                        Text(stringResource(when (st) {
+                            TravelSpeed.Style.EFFICIENT -> R.string.mate_navi_style_short_efficient
+                            TravelSpeed.Style.OPTIMAL -> R.string.mate_navi_style_short_optimal
+                            TravelSpeed.Style.FAST -> R.string.mate_navi_style_short_fast
+                        }), style = MaterialTheme.typography.titleSmall, color = if (on) Mate.onAccent else Mate.text, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
         // L-058: a tap (or a long press) on it chooses the travel speed for today
         p.speed?.let { a ->
             Spacer(Modifier.size(14.dp))
@@ -245,8 +265,13 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                 AdviceSign(a.kmh.first(), 40.dp, onSpeed)
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text(if (a.chosen) stringResource(R.string.mate_navi_speed_chosen, a.kmh.first())
-                        else stringResource(R.string.mate_navi_speed_advice, a.kmh.filterIndexed { i, v -> i == 0 || a.kmh[i - 1] != v }.joinToString(" → ")),
+                    val seq = a.kmh.filterIndexed { i, v -> i == 0 || a.kmh[i - 1] != v }.joinToString(" → ")
+                    Text(when {
+                        style == null && a.chosen -> stringResource(R.string.mate_navi_speed_chosen, a.kmh.first())
+                        style == TravelSpeed.Style.EFFICIENT -> stringResource(R.string.mate_navi_style_advice, stringResource(R.string.mate_navi_style_short_efficient), seq)
+                        style == TravelSpeed.Style.OPTIMAL -> stringResource(R.string.mate_navi_style_advice, stringResource(R.string.mate_navi_style_short_optimal), seq)
+                        else -> stringResource(R.string.mate_navi_speed_advice, seq)
+                    },
                         style = MaterialTheme.typography.titleSmall, color = Mate.text)
                     a.faster?.let { f ->
                         val more = (f.totalMinutes - a.plan.tripMinutes).roundToInt()

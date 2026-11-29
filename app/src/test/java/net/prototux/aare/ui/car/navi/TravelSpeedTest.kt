@@ -22,4 +22,16 @@ class TravelSpeedTest {
         TravelSpeed.set(ctx, null, noon)
         assertNull(TravelSpeed.today(ctx, noon))
     }
+
+    /** Navi L-059: the style for the day; a fixed speed takes its place and the other way round. */
+    @Test fun aStyleForTheDay() {
+        val noon = java.time.LocalDate.of(2026, 11, 29).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        TravelSpeed.setStyle(ctx, TravelSpeed.Style.EFFICIENT, noon)
+        assertEquals(TravelSpeed.Style.EFFICIENT, TravelSpeed.style(ctx, noon))
+        assertEquals(TravelSpeed.Style.FAST, TravelSpeed.style(ctx, noon + 24 * 3600_000L))
+        TravelSpeed.set(ctx, 130, noon)
+        assertEquals(130, TravelSpeed.today(ctx, noon)); assertEquals(TravelSpeed.Style.FAST, TravelSpeed.style(ctx, noon))
+        TravelSpeed.setStyle(ctx, TravelSpeed.Style.OPTIMAL, noon)
+        assertNull(TravelSpeed.today(ctx, noon))
+    }
 }
