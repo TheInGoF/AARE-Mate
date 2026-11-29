@@ -169,8 +169,48 @@ internal object NaviKeep {
     class ChargeTarget(val percent: Double, val minutes: Double, val arrivePercent: Double, val toCharger: Boolean,
                        val toName: String?, val kmh: Int?, val beyondMax: Boolean, val ready: Boolean)
     val chargeTarget = mutableStateOf<ChargeTarget?>(null)
+    /**
+     * Navi I-082: the charge target kept at a charging stop ([NaviResume.Target]), shown at once when the car comes back on
+     * there - before the trip is guided again and [chargeTarget] is worked out live; with the stop it was for.
+     */
+    val keptTarget = mutableStateOf<Pair<ChargeTarget, ChargePlanner.Stop?>?>(null)
     private var targetWatch: kotlinx.coroutines.Job? = null
+    private var wayWatch: kotlinx.coroutines.Job? = null
     private const val TARGET_MS = 20_000L
+
+    /**
+     * Navi I-082 (29.11.2026: "ob man vielleicht alle paar Minuten ein Backup machen sollte von der aktuellen
+     * Reiseplanung"): while the car stands at the charging stop [stop], the way on from here - over the waypoints still
+     * ahead, each as Mate asked for it (I-081) - is asked for and kept with the trip, again every [WAY_EVERY_MS] (the
+     * traffic and the closures change); the trip goes on from it at once when the car comes back on here.
+     */
+    private fun keepWayOn(app: Context, session: NaviSession, stop: ChargePlanner.Stop) {
+        wayWatch?.cancel()
+        wayWatch = scope.launch {
+            kotlinx.coroutines.delay(WAY_FIRST_MS)
+            while (stoppedAt.value === stop && guiding.value) {
+                runCatching {
+                    val t = session.state.value.tripState as? TripState.Navigating ?: return@runCatching
+                    val r = session.route.value ?: return@runCatching
+                    val ahead = t.remainingWaypoints
+                    val vias = session.viasOf(r)?.takeLast((ahead.size - 1).coerceAtLeast(0))?.takeIf { it.size == ahead.size - 1 } ?: return@runCatching
+                    val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
+                    val to = target.value?.let { Position(longitude = it.lon, latitude = it.lat) }
+                        ?: ahead.last().coordinate.let { Position(longitude = it.lng, latitude = it.lat) }
+                    val kind = NaviResume.load(app)?.kind?.let { k -> runCatching { NaviSession.Kind.valueOf(k) }.getOrNull() } ?: NaviSession.Kind.FAST
+                    val (way, bytes) = session.wayOn(kind, here, to, vias.map { it.at }, vias.filter { it.charger }.map { it.at })
+                    if (stoppedAt.value !== stop) return@runCatching
+                    NaviResume.saveWay(app, here, kind.name, vias, bytes)
+                    net.prototux.aare.DiagLog.add("navigation: the way on from this charging stop kept (%.1f km, %d stop(s)) - going on after the stop needs no request".format(
+                        java.util.Locale.ROOT, way.distance / 1000, vias.size), area = "NAVI")
+                }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e
+                    net.prototux.aare.DiagLog.add("navigation: keeping the way on from the charging stop failed: ${e.message ?: e}", area = "NAVI") }
+                kotlinx.coroutines.delay(WAY_EVERY_MS)
+            }
+        }
+    }
+    private const val WAY_FIRST_MS = 30_000L
+    private const val WAY_EVERY_MS = 10 * 60_000L
 
     /** The charge target now, null away from a charging stop or without the plan's reckoning on this route. */
     internal fun chargeTargetNow(app: Context, session: NaviSession): ChargeTarget? {
@@ -712,7 +752,10 @@ internal object NaviKeep {
                     it.arrivePercent, if (it.toCharger) "next charger" else "destination", it.kmh?.let { k -> " at $k km/h" } ?: "")
                     // into the log when it moves by a percent or more
                     val key = "${Math.round(it.percent)}/${it.ready}"
-                    if (key != said) { said = key; net.prototux.aare.DiagLog.add(line, area = "CHARGE") } }
+                    if (key != said) { said = key; net.prototux.aare.DiagLog.add(line, area = "CHARGE")
+                        // Navi I-082: kept with the trip - there at once when the car comes back on here
+                        val stop = stoppedAt.value; val soc = net.prototux.aare.host.CarDataService.car(app)?.socPercent
+                        if (stop != null && soc != null) runCatching { NaviResume.saveTarget(app, stop.charger.at, stop.charger.kw, it, soc) } } }
                 kotlinx.coroutines.delay(if (stoppedAt.value != null) TARGET_MS else 5_000)
             }
         }
@@ -758,6 +801,7 @@ internal object NaviKeep {
                             atCharger.value = stop
                             stoppedAt.value = stop
                             visited += stop.charger
+                            if (testDrive.value != true) keepWayOn(app, session, stop)
                             // the charger planned, put first when a charge is noticed here (not in test drives); no visit yet -
                             // the car may drive on without charging (System I-143)
                             if (testDrive.value != true) ChargeAsk.plannedReached(app, stop.charger)
@@ -772,6 +816,8 @@ internal object NaviKeep {
                     stoppedAt.value?.let { s ->
                         if (ChargerIndex.distanceM(s.charger.at, here) > LEAVE_M) {
                             stoppedAt.value = null; chargeTarget.value = null
+                            // Navi I-082: what was kept for going on from this stop is done with
+                            wayWatch?.cancel(); keptTarget.value = null; runCatching { NaviResume.clearKept(app) }
                             // its card closed before: the stop left all the same (Navi L-056 step 2 weighs the speeds ahead anew)
                             if (leftCharger.value !== s) leftCharger.value = s
                         }

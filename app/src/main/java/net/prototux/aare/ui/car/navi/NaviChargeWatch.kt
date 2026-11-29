@@ -106,7 +106,8 @@ internal fun NaviPreheatHint(advice: NaviPreheat.Advice?, modifier: androidx.com
 @androidx.compose.runtime.Composable
 internal fun NaviAtCharger(stop: ChargePlanner.Stop, after: String?, modifier: androidx.compose.ui.Modifier, onDismiss: () -> Unit) {
     // Navi L-062: the target worked out live from the level now, once there is one
-    NaviKeep.chargeTarget.value?.let { tg -> ChargeTargetCard(tg, stop, modifier, onDismiss); return }
+    // Navi I-082: till then the one kept at this stop (back on here, the trip going on)
+    (NaviKeep.chargeTarget.value ?: NaviKeep.keptTarget.value?.first)?.let { tg -> ChargeTargetCard(tg, stop, modifier, onDismiss); return }
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
     androidx.compose.foundation.layout.Row(modifier.floatEdge(shape).clip(shape).background(Mate.cardSolid)
         .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

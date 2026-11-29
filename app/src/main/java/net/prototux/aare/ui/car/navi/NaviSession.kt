@@ -29,6 +29,7 @@ import uniffi.ferrostar.Waypoint
 import uniffi.ferrostar.WaypointAdvanceMode
 import uniffi.ferrostar.WaypointKind
 import uniffi.ferrostar.WellKnownRouteProvider
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import uniffi.ferrostar.stepAdvanceDistanceEntryAndExit
 import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
 import java.time.Instant
@@ -438,6 +439,40 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         keepVias(r, viasFrom(via, chargers))
         r
     }
+
+    /**
+     * Navi I-082 (29.11.2026: "wenn ich nach der Ladung losfahre, wäre es cool, wenn erstmal alles da ist wie vor der
+     * Ladung auch … statt sich erst darauf zu berufen, was der Server so antwortet"): the way on from a charging stop -
+     * one route of [kind] from [from] over [via] to [to], as [planOne] asks for it - with Valhalla's answer as it came,
+     * so the trip can go on from it without asking again ([routeOf]).
+     */
+    suspend fun wayOn(kind: Kind, from: Position, to: Position, via: List<Position>, chargers: List<Position>): Pair<Route, ByteArray> = withContext(Dispatchers.IO) {
+        val here = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
+        val points = (via + listOf(to)).map { p ->
+            val at = GeographicCoordinate(p.latitude, p.longitude)
+            if (chargers.any { ChargerIndex.distanceM(it, p) < 1.0 }) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null)
+        }
+        val (keptPoints, keptAreas) = awayFrom(listOf(from) + via + listOf(to), closures, closureAreas, NEAR_STOP_M)
+        fun ask(json: String): Pair<Route, ByteArray> {
+            val a = uniffi.ferrostar.RouteAdapter.fromWellKnownRouteProvider(WellKnownRouteProvider.Valhalla("$valhalla/route", "auto", json))
+            val q = a.generateRequest(here, points) as? uniffi.ferrostar.RouteRequest.HttpPost ?: error("no request")
+            val b = okhttp3.Request.Builder().url(q.url).post(q.body.toRequestBody((q.headers["Content-Type"] ?: "application/json").toMediaTypeOrNull()))
+            q.headers.forEach { (k, v) -> b.header(k, v) }
+            val bytes = routeHttp.newCall(b.build()).execute().use { r -> if (!r.isSuccessful) error("status ${r.code}"); r.body.bytes() }
+            return a.parseResponse(bytes).first() to bytes
+        }
+        val out = runCatching { ask(options(kind == Kind.ECO, 0, routeOptions, keptPoints, keptAreas)) }
+            .recoverCatching { e -> if (e is kotlinx.coroutines.CancellationException || (keptPoints.isEmpty() && keptAreas.isEmpty())) throw e
+                ask(options(kind == Kind.ECO, 0, routeOptions, emptyList(), emptyList())) }.getOrThrow()
+        keepVias(out.first, viasFrom(via, chargers))
+        out
+    }
+
+    /** Navi I-082: a route from Valhalla's answer kept by [wayOn] - no request; its waypoints' meaning from [vias]. */
+    fun routeOf(bytes: ByteArray, vias: List<Via>): Route? = runCatching {
+        val a = uniffi.ferrostar.RouteAdapter.fromWellKnownRouteProvider(WellKnownRouteProvider.Valhalla("$valhalla/route", "auto", "{}"))
+        a.parseResponse(bytes).first().also { r -> if (vias.size == r.waypoints.size - 2) keepVias(r, vias) }
+    }.getOrNull()
 
     /** Valhalla's own words for a refused request (Ferrostar keeps only the status), into the diagnosis log - no places. */
     private fun explain(json: String, places: List<Position>, what: String) {

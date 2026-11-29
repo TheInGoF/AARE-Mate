@@ -744,6 +744,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         NaviKeep.rolling = null
         NaviKeep.speedLegs.value = null; NaviKeep.speedStep.value = null
         NaviResume.clear(context)
+        NaviKeep.keptTarget.value = null
         Log.i(TAG, "guidance ended by the driver")
     }
     /**
@@ -778,6 +779,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         startRolling(route)
         // kept for "Fortsetzen" over a lost connection - a real trip only; with its charging stops and its line (L-055)
         tripKind = routeOptions.getOrNull(chosen)?.kind ?: tripKind ?: NaviSession.Kind.FAST
+        // Navi I-082: the way on and the charge target kept at a stop belong to the trip that goes on, not to a new one
+        if (!NaviKeep.continuing && !testDrive) { runCatching { NaviResume.clearKept(context) }; NaviKeep.keptTarget.value = null }
         saveTrip()
         resume = null
         guiding = true
@@ -810,7 +813,13 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val stops = r.stopsAhead(from)
         scope.launch {
             val via = NaviStops.inOrder(r.line.ifEmpty { listOf(from, to) }, r.own.map { it.first } + stops.map { it.charger.at })
-            val route = runCatching { session.planOne(kind, from, to, via, RouteOptions.of(net.prototux.aare.Settings(context)), stops.map { it.charger.at }) }
+            // Navi I-082: the way on kept at this charging stop - there at once, no request (the server's answer can wait
+            // at a charger with poor reception); asked anew only when the car stands elsewhere or the plan changed
+            val way = NaviResume.loadWay(context)?.takeIf { it.usableAt(from) && it.over(stops) }
+            val kept = way?.let { w -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { session.routeOf(w.bytes, w.vias) } }
+            if (kept != null) net.prototux.aare.DiagLog.add("navigation: going on over the way kept at the charging stop (%d min old) - no request".format(
+                java.util.Locale.ROOT, (System.currentTimeMillis() - way.atMillis) / 60_000), area = "NAVI")
+            val route = kept ?: runCatching { session.planOne(kind, from, to, via, RouteOptions.of(net.prototux.aare.Settings(context)), stops.map { it.charger.at }) }
                 .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
             if (guiding) return@launch
             if (route == null) {
@@ -832,6 +841,14 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             net.prototux.aare.DiagLog.add("navigation: the trip goes on as it was - %d charging stop(s) kept (%d done), %d own stop(s), %.1f km; one request, no new plan".format(
                 java.util.Locale.ROOT, stops.size, r.stops.size - stops.size, r.own.size, route.distance / 1000), area = "NAVI")
             start()
+            // Navi I-082: the car stands at a charging stop of the trip (it came back on there) - the stop counts as reached,
+            // so the charge target is worked out live on the way on and the way is kept again while it stands
+            r.stops.filter { s -> stops.none { it === s } }.minByOrNull { ChargerIndex.distanceM(it.charger.at, from) }
+                ?.takeIf { ChargerIndex.distanceM(it.charger.at, from) <= NaviResume.AT_STOP_M }?.let { s ->
+                    NaviKeep.visited += s.charger
+                    NaviKeep.stoppedAt.value = s; NaviKeep.atCharger.value = s
+                    NaviKeep.keptTarget.value?.let { (tg, _) -> NaviKeep.keptTarget.value = tg to s }
+                }
         }
     }
     // the trip goes on by itself after a stop (19.11.2026: "dass nach einem Ladestopp die Route weiterläuft, inklusive
@@ -868,6 +885,24 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
     val guided by session.route.collectAsState()
     // the trip kept up to date for going on (L-055): a new route, stops moved, an own stop reached
     LaunchedEffect(guided, chargeStops, guiding) { if (guiding) saveTrip() }
+    // Navi I-082 ("ob man vielleicht alle paar Minuten ein Backup machen sollte von der aktuellen Reiseplanung"): the trip
+    // as it is kept every [BACKUP_MS] too - the own stops ahead, the speeds, the line and the time it was last seen
+    LaunchedEffect(guiding) { while (guiding) { kotlinx.coroutines.delay(BACKUP_MS); saveTrip() } }
+    // Navi I-082 ("mit wie viel Prozent ich dort abfahren sollte"): back on at the charging stop - the charge target kept
+    // there at once, the minutes from the level now; till the trip is guided again and works it out live
+    LaunchedEffect(resume, carAt != null, guiding) {
+        if (guiding || testDrive) return@LaunchedEffect
+        val r = resume ?: run { NaviKeep.keptTarget.value = null; return@LaunchedEffect }
+        while (!guiding) {
+            val here = carAt
+            val kept = NaviResume.loadTarget(context)?.takeIf { here != null && ChargerIndex.distanceM(it.at, here) <= NaviResume.AT_STOP_M }
+            val car = net.prototux.aare.host.CarDataService.car(context)
+            NaviKeep.keptTarget.value = kept?.let { k ->
+                k.now(car?.socPercent) { from, to -> if (car != null) ChargePlanner.chargeMinutes(from, to, k.kw, car) else 0.0 } to
+                    r.stops.minByOrNull { ChargerIndex.distanceM(it.charger.at, k.at) }?.takeIf { ChargerIndex.distanceM(it.charger.at, k.at) < 1.0 } }
+            kotlinx.coroutines.delay(KEPT_TARGET_MS)
+        }
+    }
     // F1: a new route after leaving the old one - drawn, its limits loaded, the car glides on along it
     LaunchedEffect(session) {
         var seen = 0
@@ -2378,6 +2413,9 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 10.dp,
                     bottom = net.prototux.aare.host.templates.LocalCarBottomInset.current + 40.dp).fillMaxHeight(), labels = false,
                 totalM = stripG?.distance ?: trip.progress.distanceRemaining, incidents = stripIncidents)
+        // Navi I-082: back on at a charging stop, before the trip is guided again - the charge target kept there
+        if (trip == null && panel == NaviStep.None) NaviKeep.keptTarget.value?.let { (tg, s) ->
+            ChargeTargetCard(tg, s, hintMod) { NaviKeep.keptTarget.value = null } }
         // at a planned charging stop: what to charge to and how long (as ABRP), top right; the plan's hint waits meanwhile
         val atStop = NaviKeep.atCharger.value
         if (atStop != null && panel == NaviStep.None && trip != null) NaviAtCharger(atStop,
@@ -2558,6 +2596,9 @@ private const val OWN_CHARGER_M = 120.0
 private const val CHARGE_CHECK_MS = 30_000L
 /** A trip lost with the connection this recently goes on by itself (a charging stop, a break). */
 private const val AUTO_RESUME_MS = 3 * 60 * 60_000L
+/** Navi I-082: the trip kept this often while guided; the kept charge target looked at this often before it is. */
+private const val BACKUP_MS = 2 * 60_000L
+private const val KEPT_TARGET_MS = 20_000L
 /** Navi I-071: how long a charging plan waits for the route's speed limits (asked beside the heights). */
 private const val LIMITS_WAIT_MS = 6_000L
 private const val STOP_PX = 64

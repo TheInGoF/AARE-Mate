@@ -65,4 +65,46 @@ class NaviResumeTest {
         assertTrue(r.stops.isEmpty() && r.line.isEmpty())
         assertEquals(null, r.kind)
     }
+
+    /**
+     * Navi I-082 (29.11.2026: "wenn ich nach der Ladung losfahre, wäre es cool, wenn erstmal alles da ist wie vor der
+     * Ladung auch"): the way on kept at a charging stop is taken where it was asked from, over the same stops, and goes
+     * with the stop once the car left it or a new trip began.
+     */
+    @Test fun theWayOnKeptAtTheStop() {
+        val at = north(100.0)
+        val vias = listOf(NaviSession.Via(stop(220.0).charger.at, true), NaviSession.Via(north(250.0), false))
+        NaviResume.saveWay(ctx, at, "FAST", vias, "{\"routes\":[]}".toByteArray(), nowMillis = 1_000_000)
+        val w = NaviResume.loadWay(ctx)!!
+        assertEquals("{\"routes\":[]}", String(w.bytes))
+        assertEquals(listOf(true, false), w.vias.map { it.charger })
+        assertTrue("the car where it was asked from", w.usableAt(north(100.1), nowMillis = 1_000_000 + 40 * 60_000))
+        assertTrue("the car gone on: asked anew", !w.usableAt(north(101.0), nowMillis = 1_000_000))
+        assertTrue("from the night before: asked anew", !w.usableAt(at, nowMillis = 1_000_000 + NaviResume.WAY_VALID_MS + 1))
+        assertTrue("over the same charger", w.over(listOf(stop(220.0))))
+        assertTrue("the plan changed since", !w.over(listOf(stop(200.0))))
+        assertTrue("a stop more", !w.over(listOf(stop(220.0), stop(280.0))))
+        NaviResume.clearKept(ctx)
+        assertEquals(null, NaviResume.loadWay(ctx))
+    }
+
+    /** Navi I-082 ("mit wie viel Prozent ich dort abfahren sollte"): the charge target kept, the minutes from the level then. */
+    @Test fun theChargeTargetKept() {
+        val tg = NaviKeep.ChargeTarget(75.0, 18.0, 10.0, true, "IONITY Musterstadt", 120, false, false)
+        NaviResume.saveTarget(ctx, stop(100.0).charger.at, 300, tg, soc = 40.0)
+        val k = NaviResume.loadTarget(ctx)!!
+        assertEquals(75.0, k.percent, 1e-9)
+        assertEquals(120, k.kmh)
+        val later = k.now(60.0) { from, to -> (to - from) / 2 }
+        assertEquals("the minutes from the level now", 7.5, later.minutes, 1e-9)
+        assertEquals(10.0, later.arrivePercent, 1e-9)
+        val done = k.now(80.0) { _, _ -> 99.0 }
+        assertTrue(done.ready)
+        assertEquals("charged beyond: more at the end", 15.0, done.arrivePercent, 1e-9)
+        // reached already when it was kept: the level at the end as charged to the target
+        NaviResume.saveTarget(ctx, stop(100.0).charger.at, 300, NaviKeep.ChargeTarget(70.0, 0.0, 18.0, true, null, null, false, true), soc = 78.0)
+        assertEquals(10.0, NaviResume.loadTarget(ctx)!!.arrivePercent, 1e-9)
+        NaviResume.clear(ctx)
+        assertEquals(null, NaviResume.loadTarget(ctx))
+    }
 }

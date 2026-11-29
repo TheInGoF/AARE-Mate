@@ -87,7 +87,78 @@ internal object NaviResume {
             p.getDouble("lat"), p.getDouble("lon")), own, at, j.optString("kind").ifBlank { null }, stops, line, speeds)
     }.getOrNull()
 
-    fun clear(c: Context) = prefs(c).edit { remove("trip") }
+    fun clear(c: Context) { prefs(c).edit { remove("trip") }; clearKept(c) }
+    /** Navi I-082: the way on and the charge target kept at a charging stop - done with once the car left it, or a new trip began. */
+    fun clearKept(c: Context) { prefs(c).edit { remove("way"); remove("target") }; runCatching { wayFile(c).delete() } }
+
+    /**
+     * Navi I-082 (29.11.2026: "wenn ich die Route fortsetze, dass einfach sofort alles da ist, statt sich erst darauf zu
+     * berufen, was der Server so antwortet"): the way on from a charging stop, asked for while the car stands there -
+     * Valhalla's answer as it came ([NaviSession.routeOf]), where it starts, what each waypoint is (I-081) and the
+     * charger it starts at. Kept with the trip; the trip goes on from it without a request.
+     */
+    class Way(val from: Position, val atMillis: Long, val kind: String?, val vias: List<NaviSession.Via>, val bytes: ByteArray) {
+        /** Usable for a car at [here]: it starts where the car stands and is not too old. */
+        fun usableAt(here: Position, nowMillis: Long = System.currentTimeMillis()) =
+            ChargerIndex.distanceM(from, here) <= WAY_NEAR_M && nowMillis - atMillis in 0..WAY_VALID_MS
+        /** Over the same stops as [stops] (the chargers still ahead) - a plan changed since is asked for anew. */
+        fun over(stops: List<ChargePlanner.Stop>): Boolean {
+            val mine = vias.filter { it.charger }.map { it.at }
+            return mine.size == stops.size && mine.all { p -> stops.any { ChargerIndex.distanceM(it.charger.at, p) < 1.0 } }
+        }
+    }
+    private fun wayFile(c: Context) = java.io.File(c.filesDir, "navi_way_on.json")
+
+    fun saveWay(c: Context, from: Position, kind: String?, vias: List<NaviSession.Via>, bytes: ByteArray, nowMillis: Long = System.currentTimeMillis()) {
+        runCatching {
+            wayFile(c).writeBytes(bytes)
+            prefs(c).edit { putString("way", JSONObject().put("at", nowMillis).put("lat", from.latitude).put("lon", from.longitude).put("kind", kind)
+                .put("vias", JSONArray(vias.map { JSONObject().put("lat", it.at.latitude).put("lon", it.at.longitude).put("charger", it.charger) })).toString()) }
+        }
+    }
+
+    fun loadWay(c: Context): Way? = runCatching {
+        val j = JSONObject(prefs(c).getString("way", null) ?: return null)
+        val f = wayFile(c).takeIf { it.exists() } ?: return null
+        val vias = j.optJSONArray("vias")?.let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let {
+            NaviSession.Via(Position(longitude = it.getDouble("lon"), latitude = it.getDouble("lat")), it.optBoolean("charger")) } } }.orEmpty()
+        Way(Position(longitude = j.getDouble("lon"), latitude = j.getDouble("lat")), j.getLong("at"), j.optString("kind").ifBlank { null }, vias, f.readBytes())
+    }.getOrNull()
+
+    /**
+     * Navi I-082 ("mit wie viel Prozent ich dort abfahren sollte, um mit der Route weiterzumachen"): the charge target last
+     * worked out at a charging stop ([NaviKeep.ChargeTarget]) and the charger - shown at once when the car comes back on
+     * there, before the trip is guided again; the minutes from the level then.
+     */
+    class Target(val at: Position, val kw: Int, val percent: Double, val arrivePercent: Double, val toCharger: Boolean, val toName: String?,
+                 val kmh: Int?, val beyondMax: Boolean, val atMillis: Long) {
+        fun now(soc: Double?, minutes: (Double, Double) -> Double): NaviKeep.ChargeTarget {
+            val ready = soc != null && soc >= percent
+            return NaviKeep.ChargeTarget(percent, if (ready || soc == null) 0.0 else minutes(soc, percent),
+                if (ready && soc != null) arrivePercent + (soc - percent) else arrivePercent, toCharger, toName, kmh, beyondMax, ready)
+        }
+    }
+
+    fun saveTarget(c: Context, at: Position, kw: Int, t: NaviKeep.ChargeTarget, soc: Double, nowMillis: Long = System.currentTimeMillis()) {
+        // the level at the end when charged to the target (one found reached says the level from the level now)
+        val arrive = if (t.ready) t.arrivePercent - (soc - t.percent) else t.arrivePercent
+        prefs(c).edit { putString("target", JSONObject().put("lat", at.latitude).put("lon", at.longitude).put("kw", kw).put("percent", t.percent)
+            .put("arrive", arrive).put("toCharger", t.toCharger).put("toName", t.toName).put("kmh", t.kmh ?: -1).put("beyond", t.beyondMax)
+            .put("at", nowMillis).toString()) }
+    }
+
+    fun loadTarget(c: Context, nowMillis: Long = System.currentTimeMillis()): Target? = runCatching {
+        val j = JSONObject(prefs(c).getString("target", null) ?: return null)
+        val at = j.getLong("at")
+        if (nowMillis - at !in 0..VALID_MS) return null
+        Target(Position(longitude = j.getDouble("lon"), latitude = j.getDouble("lat")), j.optInt("kw"), j.getDouble("percent"), j.getDouble("arrive"),
+            j.optBoolean("toCharger"), j.optString("toName").ifBlank { null }, j.optInt("kmh", -1).takeIf { it > 0 }, j.optBoolean("beyond"), at)
+    }.getOrNull()
+
+    /** The way kept starts this close to the car (it stands at the charger it was asked from). */
+    const val WAY_NEAR_M = 300.0
+    /** A way kept is taken for this long (a charging stop, a night at a hotel's charger). */
+    const val WAY_VALID_MS = 12 * 60 * 60 * 1000L
 
     const val VALID_MS = 12 * 60 * 60 * 1000L
 }

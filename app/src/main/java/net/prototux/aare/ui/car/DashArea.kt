@@ -64,8 +64,10 @@ fun DashArea(runtime: CarRuntime, modifier: Modifier = Modifier) {
             Icon(Icons.Rounded.Refresh, stringResource(R.string.dash_reload), tint = Mate.text, modifier = Modifier.size(30.dp))
         }
         // Navi L-062: at a charging stop of the trip, the level to charge to for the next stretch, at the top
-        net.prototux.aare.ui.car.navi.NaviKeep.chargeTarget.value?.let { tg ->
-            net.prototux.aare.ui.car.navi.ChargeTargetCard(tg, net.prototux.aare.ui.car.navi.NaviKeep.stoppedAt.value,
+        // Navi I-082: the one kept there at once when the car comes back on at the stop
+        val keep = net.prototux.aare.ui.car.navi.NaviKeep
+        (keep.chargeTarget.value?.let { it to keep.stoppedAt.value } ?: keep.keptTarget.value)?.let { (tg, stop) ->
+            net.prototux.aare.ui.car.navi.ChargeTargetCard(tg, stop,
                 Modifier.align(Alignment.TopCenter).padding(top = 16.dp).widthIn(max = 640.dp))
         }
     }
