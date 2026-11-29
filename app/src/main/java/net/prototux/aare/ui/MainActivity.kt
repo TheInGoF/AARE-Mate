@@ -22,6 +22,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.ElectricCar
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Star
@@ -220,6 +221,8 @@ private enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: Image
     MESSAGES(R.string.msg_settings_title, R.string.msg_page_subtitle, Icons.Rounded.Forum, Group.MESSENGER),
     // System: the connection, the car's data, the developer things, and all settings into one file and back
     // (17.11.2026: the first release comes with a new key - Mate installed afresh)
+    // System L-119: Mate's three models of the car, to look at (consumption, charging, warming the battery)
+    VEHICLE(R.string.vehicle_title, R.string.vehicle_sub, Icons.Rounded.ElectricCar, Group.SYSTEM),
     CONNECTION(R.string.setup_page_connection_title, R.string.setup_page_connection_subtitle, Icons.Rounded.Bluetooth, Group.SYSTEM),
     CAR_DATA(R.string.setup_page_car_data_title, R.string.setup_page_car_data_subtitle, Icons.Rounded.DirectionsCar, Group.SYSTEM),
     ADVANCED(R.string.setup_page_advanced_title, R.string.setup_page_advanced_subtitle, Icons.Rounded.Tune, Group.SYSTEM),
@@ -448,6 +451,7 @@ private fun Home() {
                         }
                         Page.CONNECTION -> item { ConnectionSettings(settings, refresh) }
                         Page.CAR_DATA -> item { CarDataCard() }
+                        Page.VEHICLE -> item { VehicleModelsPage() }
                         Page.ADVANCED -> {
                             item { HeadUnitServerSettings(settings) }
                             item { CertificatesCard(certs, state) }

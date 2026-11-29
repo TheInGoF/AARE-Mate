@@ -180,6 +180,9 @@ internal object NaviPreheat {
             return Rates(seen + (b to ((seen[b] ?: emptyList()) + kPerMin).takeLast(KEEP)))
         }
 
+        /** System L-119: the warmings seen in all, for the vehicle page. */
+        fun learnedCount(): Int = seen.values.sumOf { it.size }
+
         fun encode(): String = seen.entries.joinToString(";") { (b, l) -> "$b:" + l.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it) } }
 
         override fun toString() = if (seen.isEmpty()) "start value %.1f K/min".format(java.util.Locale.ROOT, START_RATE_K_MIN)

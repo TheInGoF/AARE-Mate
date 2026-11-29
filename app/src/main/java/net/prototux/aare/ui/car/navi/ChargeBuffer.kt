@@ -27,6 +27,9 @@ internal class ChargeBuffer(private val samples: List<Sample>) {
         Math.sqrt(s.map { it.missedPercent / it.km * 100.0 }.sumOf { it * it } / s.size)
     }
 
+    /** System L-119: the stretches the hit list rests on. */
+    val stretches: Int get() = samples.count { it.km >= MIN_KM }
+
     /** For the log: the hit list - what the model missed on the stretches driven (no buffer comes of it, E-030). */
     fun describe(): String = learned?.let { (mean, spread) ->
         "hit list of %d stretches: the model missed %+.1f %%/100 km on average, spread %.1f (±%.1f %%/100 km on the tile)"
