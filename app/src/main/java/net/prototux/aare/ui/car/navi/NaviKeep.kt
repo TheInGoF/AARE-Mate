@@ -568,7 +568,8 @@ internal object NaviKeep {
      * (16.11.2026: once its waypoint was passed the tile said "0 % am Ziel" and the arrival lost its 24 min).
      */
     fun stillToCharge(t: TripState.Navigating): List<ChargePlanner.Stop> {
-        val ahead = chargeStops.value.filter { s -> t.remainingWaypoints.any { w ->
+        // a charger reached already is behind (I-080: a waypoint of the driver's own just after it is not the charger again)
+        val ahead = chargeStops.value.filter { s -> s.charger !in visited && t.remainingWaypoints.any { w ->
             ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), s.charger.at) < NaviStops.STOP_MATCH_M } }
         return (listOfNotNull(atCharger.value) + ahead).distinct()
     }

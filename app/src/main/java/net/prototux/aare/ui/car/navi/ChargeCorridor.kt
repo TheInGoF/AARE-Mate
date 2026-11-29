@@ -58,7 +58,7 @@ internal object ChargeCorridor {
             .values.map { same -> same.firstOrNull { it.mandatory || it.charger in keep } ?: same.maxWith(compareBy<Candidate> { it.charger.kw }.thenBy { it.charger.operator }) }
         val kept = sites.groupBy { (it.alongM / BIN_M).toInt() }.values.flatMap { bin ->
             bin.sortedWith(compareByDescending<Candidate> { it.mandatory || it.charger in keep }.thenByDescending { preferred(it.charger, rules) }
-                .thenByDescending { ChargerVisits.rank(rules.rating(it.charger)) }.thenByDescending { it.charger.kw }
+                .thenByDescending { ChargerVisits.rank(rules.rating(it.charger)) }.thenByDescending { rules.rating(it.charger) }.thenByDescending { it.charger.kw }
                 .thenBy { it.offM }.thenBy { it.charger.at.latitude }.thenBy { it.charger.at.longitude }).let { s ->
                 val fixed = s.filter { it.mandatory || it.charger in keep }
                 fixed + (s - fixed.toSet()).take(PER_BIN) }

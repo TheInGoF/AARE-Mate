@@ -135,11 +135,22 @@ internal object NaviTripPlan {
                     (f.metres - drivenM).coerceAtLeast(0.0), ferryMinutes = f.rideSeconds / 60, seaM = f.seaM)
             }
         }
-        for (m in marks) {
+        // Navi I-078, I-080 (29.11.2026: "nicht dass er einfach irgendeine Ladestation in der Nähe des echten Zwischenziels
+        // raussucht … an dem echten Zwischenziel hatte ich nicht vorgehabt zu laden"): each planned charger goes to the one
+        // waypoint nearest to it (within SAME_M) - once; a waypoint nearer to one of the driver's own stops stays theirs
+        val chargeAt = HashMap<Int, ChargePlanner.Stop>()
+        for (c in charges) {
+            val best = marks.indices.filter { marks[it].metres > drivenM + PASSED_M && it !in chargeAt }
+                .minByOrNull { ChargerIndex.distanceM(c.charger.at, marks[it].at) } ?: continue
+            val d = ChargerIndex.distanceM(c.charger.at, marks[best].at)
+            if (d >= SAME_M || (own.minOfOrNull { ChargerIndex.distanceM(it.first, marks[best].at) } ?: Double.MAX_VALUE) < d) continue
+            chargeAt[best] = c
+        }
+        for ((k, m) in marks.withIndex()) {
             if (m.metres <= drivenM + PASSED_M) continue
             ferriesBefore(m.metres)
             val arrive = nowMillis + (((m.seconds - drivenS).coerceAtLeast(0.0) + chargedS) * 1000).toLong()
-            val c = charges.firstOrNull { ChargerIndex.distanceM(it.charger.at, m.at) < SAME_M }
+            val c = chargeAt[k]
             if (c != null) {
                 out += Row(Kind.CHARGE, chargerName(c.charger), arrive, m.metres - drivenM, c.arrivePercent, c.leavePercent, c.chargeMinutes, c.charger.network,
                     charger = c.charger, overLimit = c.overLimit)

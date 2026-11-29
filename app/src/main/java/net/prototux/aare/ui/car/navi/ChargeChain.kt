@@ -95,6 +95,9 @@ internal object ChargeChain {
             return STOP_MIN + rules.stopPenaltyMin + c.detourS / 60.0 +
                 (if (rules.preferred.isNotEmpty() && !ChargeCorridor.preferred(c.charger, rules)) OUTSIDE_MIN else 0.0) +
                 (when (rank) { 0 -> POOR_MIN; 1 -> UNRATED_MIN; else -> 0.0 }) +
+                // Navi I-079 (29.11.2026: "wenn im Umkreis Tesla und IONITY liegen, beides meine bevorzugten … dann müsste er
+                // Tesla auswählen, weil ich den besser bewertet habe"): of the well rated, five stars before four
+                (if (rules.rating(c.charger) == 4) FOUR_STAR_MIN else 0.0) +
                 // of equals the stronger charger, then the one further along
                 TIE_KW * (MAX_KW - minOf(c.charger.kw, MAX_KW))
         }
@@ -245,6 +248,8 @@ internal object ChargeChain {
     const val OUTSIDE_MIN = 15.0
     const val POOR_MIN = 20.0
     const val UNRATED_MIN = 3.0
+    /** A charger rated four stars counts this much more than one rated five (I-079). */
+    const val FOUR_STAR_MIN = 1.0
     const val OVER_MIN = 60.0
     const val SHORT_MIN = 1000.0
     /** A shortfall below this counts as none (the steps' rounding). */
