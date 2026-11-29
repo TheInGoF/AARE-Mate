@@ -518,10 +518,10 @@ internal fun IdmateShell(
                     heard.durationMs >= 15 * 60_000L -> settings.dashTitleBooks
                     else -> settings.dashTitleMusic
                 }
-                // artist · album · title: the subtitle carries the first two, as the app gives them
-                if (wanted) listOf(heard.subtitle, heard.title).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null } else null
+                // System I-156: artist · title, then the album dimmed (it is the one cut short)
+                if (wanted) TitleLine.of(heard) else null
             }
-            androidx.compose.runtime.SideEffect { ShellDebug.onDashboard = onDashboard; ShellDebug.title = playingTitle; ShellDebug.titleShown = playingTitle != null }
+            androidx.compose.runtime.SideEffect { ShellDebug.onDashboard = onDashboard; ShellDebug.title = playingTitle?.toString(); ShellDebug.titleShown = playingTitle != null }
             // The navigation app is in front (O154): no clock, message sign, reception or battery - the map shows the
             // arrival and the car the time; the music as everywhere else (O191). Not only while a route runs: Google Maps tells
             // no host that it guides (no notification, no call), and the time and reception are the car's anyway.
@@ -880,7 +880,7 @@ private fun areas(
 @Composable
 private fun Controls(
     state: CarUiState, actions: CarActions, areas: List<Area>, overview: Boolean, switcher: Boolean, modifier: Modifier,
-    mediaFront: Boolean, title: String?, playing: Boolean?, toggleSplit: () -> Unit, showPlaying: () -> Unit, call: (() -> Unit)?,
+    mediaFront: Boolean, title: TitleLine?, playing: Boolean?, toggleSplit: () -> Unit, showPlaying: () -> Unit, call: (() -> Unit)?,
     naviFront: Boolean = false, toggle: () -> Unit,
 ) {
     val current = if (overview) null else areas.firstOrNull { it.selected }
@@ -1143,7 +1143,10 @@ private fun Controls(
             ) {
                 Icon(Icons.Rounded.GraphicEq, null, tint = Teal, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(title, color = Mate.text, fontSize = Mate.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // artist · title whole first (measured first, so it keeps its room), the album in what is left, dimmed
+                Text(title.main, color = Mate.text, fontSize = Mate.caption, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                title.album?.let { a -> Text(" · $a", color = TextDim, fontSize = Mate.caption, maxLines = 1, softWrap = false,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
             }
         }
     }

@@ -101,9 +101,17 @@ class CarScreenPreview {
         bar("leiste")
     }
 
-    private fun bar(name: String) {
+    /** System I-156: a long album - artist and title whole and bright, the album dimmed after them and cut short. */
+    @Test fun barLongAlbum() {
+        if (System.getProperty("preview") == null) return
+        bar("leiste-album", net.prototux.aare.ui.car.NowPlaying("music", "Achterbahn", "Die Toten Hosen · Auf dem Kreuzzug ins Glück – 125 Jahre Die Toten Hosen",
+            null, true, 60_000, 200_000, 0, "Die Toten Hosen", "Auf dem Kreuzzug ins Glück – 125 Jahre Die Toten Hosen"))
+    }
+
+    private fun bar(name: String, playing: net.prototux.aare.ui.car.NowPlaying =
+        net.prototux.aare.ui.car.NowPlaying("music", "Titel des Stücks", "Interpret", null, true, 60_000, 200_000, 0)) {
         val state = net.prototux.aare.ui.car.CarUiState().apply {
-            nowPlaying = net.prototux.aare.ui.car.NowPlaying("music", "Titel des Stücks", "Interpret", null, true, 60_000, 200_000, 0)
+            nowPlaying = playing
             headUnitName = "Volkswagen"
         }
         val actions = object : net.prototux.aare.ui.car.CarActions {

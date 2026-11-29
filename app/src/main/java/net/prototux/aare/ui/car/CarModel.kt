@@ -35,7 +35,31 @@ class NowPlaying(
     val positionMs: Long,
     val durationMs: Long,
     val updatedAtMs: Long,
+    /** System I-156: artist and album on their own (the bar names artist · title bright, the album dimmed after). */
+    val artist: String = "",
+    val album: String = "",
 )
+
+/**
+ * System I-156 (29.11.2026: "der Interpret ist weiße Schrift, der Titel ist weiße Schrift und der Albumname soll bitte
+ * ausgegraut sein … die Reihenfolge Interpret, Titel und danach der Albumname … der Albumname kann auch ausgepunktet
+ * sein, wenn er zu lang ist"): the strip under the bar - [main] (artist · title) whole, [album] after it, dimmed, cut short.
+ */
+@Stable
+class TitleLine(val main: String, val album: String?) {
+    override fun toString() = listOfNotNull(main, album).joinToString(" · ")
+
+    companion object {
+        /** What plays as the strip names it; a player that gives no artist and album apart: its subtitle before the title. */
+        fun of(p: NowPlaying): TitleLine? {
+            if (p.artist.isBlank() && p.album.isBlank())
+                return listOf(p.subtitle, p.title).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }?.let { TitleLine(it, null) }
+            val main = listOf(p.artist, p.title).filter { it.isNotBlank() }.joinToString(" · ")
+            val album = p.album.takeIf { it.isNotBlank() && !it.equals(p.title, ignoreCase = true) }
+            return if (main.isBlank()) album?.let { TitleLine(it, null) } else TitleLine(main, album)
+        }
+    }
+}
 
 /** The car UI's navigation: the dashboard, the app grid, or one app full screen. */
 sealed interface CarScreen {
