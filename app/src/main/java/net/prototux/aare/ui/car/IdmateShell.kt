@@ -260,7 +260,12 @@ internal fun IdmateShell(
     MaterialTheme(colorScheme = remember { idmateColors() }, typography = MaterialTheme.typography) {
         // Text without a colour of its own takes the content colour: light, as everything here is on dark.
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Mate.text) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Ink).then(modifier).onGloballyPositioned { shellOrigin = it.positionInRoot() }) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Ink).then(modifier).onGloballyPositioned { shellOrigin = it.positionInRoot() }
+            // System L-124, L-125: any touch on the car's screen (the app, its black edges, the controls) brings the cinema's
+            // controls back - watched before anyone takes it, nothing taken from it
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) {
+                awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (CinemaControls.keys.value != null) CinemaControls.touched() } } }) {
             val anim = remember(switcher, split, dragged) { settingsAnim.carAnimations }
             val idmate = state.apps.firstOrNull { isDash(it) }
             // One dashboard, not two: wherever AARE would show its own start view, the IDmate app comes up instead.
@@ -436,8 +441,11 @@ internal fun IdmateShell(
                             // Car apps with templates (navigation and others) keep the whole display for their map and are
                             // told what the controls cover: their panels and what matters on the map stay out of there.
                             val told = if (templated) ControlsHeight + ControlsMargin * 2 else 0.dp
+                            // System L-125: the cinema's app the whole height, beside the rail of controls on the driver's side
+                            val cinemaApp = app.kind == CarAppKind.STANDALONE
                             androidx.compose.runtime.CompositionLocalProvider(net.prototux.aare.host.templates.LocalCarBottomInset provides told) {
-                                appContent(app, Modifier.fillMaxSize().padding(bottom = clear))
+                                appContent(app, if (cinemaApp) Modifier.fillMaxSize().padding(start = if (state.driverOnRight) 0.dp else CinemaRailRoom,
+                                    end = if (state.driverOnRight) CinemaRailRoom else 0.dp) else Modifier.fillMaxSize().padding(bottom = clear))
                             }
                         } ?: Drawer(state, usage, open)
                     }
@@ -585,7 +593,11 @@ internal fun IdmateShell(
                 net.prototux.aare.ui.car.navi.ChargeAsk.pending.value = null }
             if (faultNote) FaultNoteCard(Modifier.align(side).padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2),
                 send = { actions.faultNote(it) }, close = { faultNote = false })
-            Controls(state, actions, areas, overview, switcher, Modifier.align(side), mediaFront, playingTitle,
+            // System L-125 (29.11.2026: "die Bedienmenüs vertikal links anordnen … Navigationsanzeige brauche ich, während ich
+            // ein Video gucke, nicht"): in the cinema a rail at the driver's side instead of the bar
+            val cinemaNow = (state.screen as? CarScreen.App)?.let { sc -> state.app(sc.appId)?.kind == CarAppKind.STANDALONE } == true
+            if (cinemaNow) CinemaRail(state, actions, Modifier.align(if (state.driverOnRight) Alignment.CenterEnd else Alignment.CenterStart)) { switcher = !switcher }
+            else Controls(state, actions, areas, overview, switcher, Modifier.align(side), mediaFront, playingTitle,
                 playing = if (player != null && state.nowPlaying != null) splitOn else null, toggleSplit = { keepSplit(!split); switcher = false },
                 showPlaying = { player?.let { net.prototux.aare.media.NowPlayingRequest.count++; if (!splitOn) open(it) } },
                 call = if (state.call?.ringing == false) ({ callOpen = !callOpen; switcher = false }) else null, naviFront = naviFront) { switcher = !switcher }
@@ -1154,36 +1166,53 @@ private fun Controls(
             }
         }
     }
-    // System L-124: in the cinema the app's keys beside the bar (not in it), and all of it hidden while the app plays alone
-    val cinemaKeys = CinemaControls.keys.value?.takeIf { cinemaFront }
-    val cinemaShown = cinemaKeys == null || CinemaControls.shown.value
-    val keysRow: @Composable () -> Unit = {
-        if (cinemaKeys != null) Row(Modifier.padding(start = if (rhd) 0.dp else ControlsMargin, end = if (rhd) ControlsMargin else 0.dp)
-            .height(ControlsHeight).clip(RoundedCornerShape(18.dp)).background(Dim).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val keys = listOf<@Composable () -> Unit>(
-                { CinemaBarKey(Icons.Rounded.SpaceDashboard, stringResource(R.string.cinema_apps)) { cinemaKeys.apps() } },
-                { CinemaBarKey(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), onLongClick = cinemaKeys.backHeld) { cinemaKeys.back() } },
-                { CinemaBarKey(Icons.Rounded.RadioButtonUnchecked, stringResource(R.string.cinema_home)) { cinemaKeys.home() } },
-                { CinemaBarKey(Icons.Rounded.CropSquare, stringResource(R.string.cinema_recents)) { cinemaKeys.recents() } })
-            (if (rhd) keys.reversed() else keys).forEach { it() }
-        }
+    Row(modifier.padding(ControlsMargin), verticalAlignment = Alignment.Bottom) {
+        if (rhd) { strip(); bar() } else { bar(); strip() }
     }
-    androidx.compose.animation.AnimatedVisibility(cinemaShown, modifier, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
-        // a touch on the bar or the keys counts as one too: they do not go while they are used
-        Row(Modifier.padding(ControlsMargin).then(if (cinemaKeys != null) Modifier.pointerInput(Unit) {
-            awaitPointerEventScope { while (true) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); CinemaControls.touched() } }
-        } else Modifier), verticalAlignment = Alignment.Bottom) {
-            if (rhd) { strip(); keysRow(); bar() } else { bar(); keysRow(); strip() }
+}
+
+/** System L-125: the room the cinema's rail takes at the driver's side. */
+private val CinemaRailRoom = 72.dp + ControlsMargin * 2
+
+/**
+ * System L-124, L-125: the cinema's controls as a rail at the driver's side - the microphone, the areas, the cinema's menu
+ * and Android's keys for the app (back - held: the app closed -, home, recent apps); hidden while the app plays alone
+ * ([CinemaControls]), back with any touch.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun CinemaRail(state: CarUiState, actions: CarActions, modifier: Modifier, toggleAreas: () -> Unit) {
+    val ctx = LocalContext.current
+    val keys = CinemaControls.keys.value
+    androidx.compose.animation.AnimatedVisibility(keys == null || CinemaControls.shown.value, modifier,
+        enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+        Column(Modifier.padding(ControlsMargin).width(72.dp).clip(RoundedCornerShape(22.dp)).background(Dim).padding(vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val listening = state.listening || net.prototux.aare.speech.VoiceAssistant.phase != net.prototux.aare.speech.VoiceAssistant.Phase.IDLE
+            Box(Modifier.size(56.dp).pointerInput(Unit) { detectTapGestures(
+                onTap = { net.prototux.aare.speech.VoiceAssistant.tap(ctx, net.prototux.aare.speech.VoiceAssistant.Hint.NONE) },
+                onLongPress = { actions.assistant() }) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).clip(CircleShape).background(if (listening) Teal else PanelHigh), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Mic, stringResource(R.string.idmate_voice), tint = if (listening) Ink else Color.White, modifier = Modifier.size(22.dp))
+                }
+            }
+            CinemaBarKey(Icons.Rounded.Apps, stringResource(R.string.idmate_areas)) { toggleAreas() }
+            Box(Modifier.width(40.dp).height(1.dp).background(Mate.textSoft.copy(alpha = 0.3f)))
+            if (keys != null) {
+                CinemaBarKey(Icons.Rounded.SpaceDashboard, stringResource(R.string.cinema_apps)) { keys.apps() }
+                CinemaBarKey(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), onLongClick = keys.backHeld) { keys.back() }
+                CinemaBarKey(Icons.Rounded.RadioButtonUnchecked, stringResource(R.string.cinema_home)) { keys.home() }
+                CinemaBarKey(Icons.Rounded.CropSquare, stringResource(R.string.cinema_recents)) { keys.recents() }
+            }
         }
     }
 }
 
-/** System L-124: a key of the cinema beside the bar, in the bar's look. */
+/** System L-124: a key of the cinema, in the bar's look. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun CinemaBarKey(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
+    Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape)
         .combinedClickable(onClick = onClick, onLongClick = onLongClick), contentAlignment = Alignment.Center) {
         Icon(icon, label, tint = Mate.text, modifier = Modifier.size(28.dp))
     }

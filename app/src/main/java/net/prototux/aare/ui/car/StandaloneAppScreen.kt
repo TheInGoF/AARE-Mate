@@ -115,10 +115,8 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
     }
     // hidden after a while without a touch only while the app plays (not while it starts, failed or is held for driving)
     androidx.compose.runtime.SideEffect { CinemaControls.mayHide = started && !failed && !driving }
-    Box(modifier.background(Color.Black).pointerInput(Unit) {
-        // every touch anywhere brings the keys and the bar back - before the app gets it, nothing taken from it
-        awaitPointerEventScope { while (true) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); CinemaControls.touched() } }
-    }) {
+    // every touch anywhere brings the controls back: watched by the shell over the whole car screen (System L-125)
+    Box(modifier.background(Color.Black)) {
         if (!driving) {
             androidx.compose.ui.viewinterop.AndroidView(
                 factory = { ctx ->
@@ -191,8 +189,8 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
             })
             if (failed) Placeholder(stringResource(R.string.standalone_failed), loading = false)
             else if (!started) Placeholder(stringResource(R.string.standalone_starting), loading = true)
-            // On-screen keys (19.11.2026: "weil ich habe ja keine On-Screen-Tasten"): since System L-124 at the bottom beside
-            // Mate's bar (CinemaControls, drawn by the shell) - the app's back (held: the app closed), the menu, Android's keys
+            // On-screen keys (19.11.2026: "weil ich habe ja keine On-Screen-Tasten"): since System L-124/L-125 in the shell's rail
+            // at the driver's side (CinemaControls) - the app's back (held: the app closed), the menu, Android's keys
                 } else {
             Placeholder(stringResource(R.string.standalone_paused_driving), loading = false, icon = Icons.Rounded.PauseCircle)
         }
