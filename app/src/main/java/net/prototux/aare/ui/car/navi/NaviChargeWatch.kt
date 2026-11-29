@@ -105,6 +105,8 @@ internal fun NaviPreheatHint(advice: NaviPreheat.Advice?, modifier: androidx.com
  */
 @androidx.compose.runtime.Composable
 internal fun NaviAtCharger(stop: ChargePlanner.Stop, after: String?, modifier: androidx.compose.ui.Modifier, onDismiss: () -> Unit) {
+    // Navi L-062: the target worked out live from the level now, once there is one
+    NaviKeep.chargeTarget.value?.let { tg -> ChargeTargetCard(tg, stop, modifier, onDismiss); return }
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
     androidx.compose.foundation.layout.Row(modifier.floatEdge(shape).clip(shape).background(Mate.cardSolid)
         .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -198,5 +200,33 @@ internal fun NaviRerouteHint(failing: Boolean, modifier: androidx.compose.ui.Mod
             if (failing) androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_reroute_offline_more),
                 style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = Mate.textDim)
         }
+    }
+}
+
+/**
+ * Navi L-062: the charge target at a charging stop - "Laden bis 75 % · noch 12 min", or "Weiterfahren möglich" once the
+ * level reaches it - and what it is for: the next charger or the destination with the least level there, at the
+ * stretch's speed. In Mate Navi at the stop and on the dashboard while charging.
+ */
+@androidx.compose.runtime.Composable
+internal fun ChargeTargetCard(tg: NaviKeep.ChargeTarget, stop: ChargePlanner.Stop?, modifier: androidx.compose.ui.Modifier, onDismiss: (() -> Unit)? = null) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+    androidx.compose.foundation.layout.Row(modifier.floatEdge(shape).clip(shape).background(Mate.cardSolid)
+        .padding(start = 16.dp, end = if (onDismiss != null) 8.dp else 16.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        if (stop != null) { NetworkLogo(stop.charger.network, 36.dp); androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(14.dp)) }
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.weight(1f, fill = false)) {
+            androidx.compose.material3.Text(if (tg.ready) androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_target_ready)
+                else androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_target, tg.percent.roundToInt(), tg.minutes.roundToInt().coerceAtLeast(1)),
+                style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = if (tg.ready) Mate.accent else Mate.text)
+            val to = tg.toName ?: androidx.compose.ui.res.stringResource(if (tg.toCharger) net.prototux.aare.R.string.mate_navi_target_next else net.prototux.aare.R.string.mate_navi_target_dest)
+            androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_target_arrive, to, tg.arrivePercent.roundToInt()) +
+                (tg.kmh?.let { " · " + androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_target_kmh, it) } ?: ""),
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = Mate.textDim, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (tg.beyondMax) androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_target_beyond),
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Mate.warn)
+        }
+        if (onDismiss != null) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = Mate.textDim,
+            modifier = androidx.compose.ui.Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onDismiss).padding(16.dp).size(26.dp))
     }
 }

@@ -156,6 +156,53 @@ internal object NaviKeep {
     val speedLegs = mutableStateOf<ChargeSpeed.Legs?>(null)
     /** Navi L-056 step 2: the charging stop the car drove away from (not a card closed by a tap) - the speeds ahead anew */
     val leftCharger = mutableStateOf<ChargePlanner.Stop?>(null)
+    /** Navi L-062: the planned charging stop the car stands at (also with its card closed), until it drives away */
+    val stoppedAt = mutableStateOf<ChargePlanner.Stop?>(null)
+
+    /**
+     * Navi L-062 (29.11.2026: "das Ladeziel weiterhin anzeigen während der Ladung, damit man weiß, wann man weiterfahren
+     * kann … nicht was das Auto denkt anhand der letzten Geschwindigkeiten, sondern was Mate berechnet, wenn ich jetzt 120
+     * fahre den nächsten Abschnitt: lad bitte bis 75 %, dann kommst du mit deinen 5 % an"): at a charging stop, the level
+     * to charge to - what the next stretch takes (the plan's own model on this route, at the stretch's speed) on top of the
+     * least level at the next charger or the destination - and the minutes to it; worked out anew every [TARGET_MS].
+     */
+    class ChargeTarget(val percent: Double, val minutes: Double, val arrivePercent: Double, val toCharger: Boolean,
+                       val toName: String?, val kmh: Int?, val beyondMax: Boolean, val ready: Boolean)
+    val chargeTarget = mutableStateOf<ChargeTarget?>(null)
+    private var targetWatch: kotlinx.coroutines.Job? = null
+    private const val TARGET_MS = 20_000L
+
+    /** The charge target now, null away from a charging stop or without the plan's reckoning on this route. */
+    internal fun chargeTargetNow(app: Context, session: NaviSession): ChargeTarget? {
+        val stop = stoppedAt.value ?: return null
+        val t = session.state.value.tripState as? TripState.Navigating ?: return null
+        val roll = rolling ?: return null
+        val r = rollingRoute?.takeIf { it === session.route.value } ?: return null
+        val car = net.prototux.aare.host.CarDataService.car(app) ?: return null
+        val driven = r.distance - t.progress.distanceRemaining
+        val next = stillToCharge(t).firstOrNull { ChargerIndex.distanceM(it.charger.at, stop.charger.at) > 150 }
+        val toM = next?.let { roll.alongM(it.charger) } ?: roll.endM
+        if (toM <= driven) return null
+        val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(app))
+        val least = if (next != null) rules.atCharger else rules.atDestination
+        val used = car.socPercent - roll.levelAt(driven, car.socPercent, toM)
+        val name = next?.let { NaviTripPlan.chargerName(it.charger) } ?: target.value?.name
+        return targetFrom(car.socPercent, used, least, rules.chargeUpTo, next != null, name, speedLegs.value?.before(next?.charger?.at)) { goal ->
+            ChargePlanner.chargeMinutes(car.socPercent, goal, stop.charger.kw, car) }
+    }
+
+    /**
+     * The target from the level [soc] now, what the next stretch takes ([used] percent) and the least level at its end
+     * ([least]): that on top; reached already - "ready", the level at the end as it would be; [minutes] to charge to it.
+     */
+    fun targetFrom(soc: Double, used: Double, least: Double, chargeUpTo: Double, toCharger: Boolean, name: String?, kmh: Int?,
+                   minutes: (Double) -> Double): ChargeTarget {
+        val want = least + used
+        val goal = want.coerceIn(0.0, 100.0)
+        val ready = soc >= want
+        return ChargeTarget(goal, if (ready) 0.0 else minutes(goal), if (ready) soc - used else least, toCharger, name, kmh,
+            want > chargeUpTo + 0.5, ready)
+    }
     @Volatile var leftWeighed: ChargePlanner.Stop? = null
     /** Navi L-056: one step slower (110, then 100) while the next stop is in doubt - and the stop it was for */
     val speedStep = mutableStateOf<Pair<Position?, Int>?>(null)
@@ -644,6 +691,22 @@ internal object NaviKeep {
         }
         warnWatch?.cancel()
         warnWatch = scope.launch { warnings(app, session, speaker) }
+        // Navi L-062: the charge target at a charging stop, whatever is on the screen (the dashboard shows it too)
+        targetWatch?.cancel()
+        targetWatch = scope.launch {
+            var said: String? = null
+            while (true) {
+                val tg = if (stoppedAt.value != null && testDrive.value != true) runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { chargeTargetNow(app, session) } }.getOrNull() else null
+                chargeTarget.value = tg
+                tg?.let { val line = "charging: target %.0f %% (%.0f min), %.0f %% at the %s%s".format(java.util.Locale.ROOT, it.percent, it.minutes,
+                    it.arrivePercent, if (it.toCharger) "next charger" else "destination", it.kmh?.let { k -> " at $k km/h" } ?: "")
+                    // into the log when it moves by a percent or more
+                    val key = "${Math.round(it.percent)}/${it.ready}"
+                    if (key != said) { said = key; net.prototux.aare.DiagLog.add(line, area = "CHARGE") } }
+                kotlinx.coroutines.delay(if (stoppedAt.value != null) TARGET_MS else 5_000)
+            }
+        }
         watching = scope.launch {
             var lastHeadUp: Pair<Int, Long>? = null
             var lastHeadUpMs = 0L
@@ -680,6 +743,7 @@ internal object NaviKeep {
                         if (there) {
                             approaching = null
                             atCharger.value = stop
+                            stoppedAt.value = stop
                             visited += stop.charger
                             // the charger planned, put first when a charge is noticed here (not in test drives); no visit yet -
                             // the car may drive on without charging (System I-143)
@@ -692,7 +756,14 @@ internal object NaviKeep {
                     atCharger.value?.let { s ->
                         if (ChargerIndex.distanceM(s.charger.at, here) > LEAVE_M) { atCharger.value = null; leftCharger.value = s; android.util.Log.i("MateNavi", "charging stop left") }
                     }
-                } else { lastWaypoints = emptyList(); atCharger.value = null; approaching = null }
+                    stoppedAt.value?.let { s ->
+                        if (ChargerIndex.distanceM(s.charger.at, here) > LEAVE_M) {
+                            stoppedAt.value = null; chargeTarget.value = null
+                            // its card closed before: the stop left all the same (Navi L-056 step 2 weighs the speeds ahead anew)
+                            if (leftCharger.value !== s) leftCharger.value = s
+                        }
+                    }
+                } else { lastWaypoints = emptyList(); atCharger.value = null; stoppedAt.value = null; chargeTarget.value = null; approaching = null }
                 // only when what the bar shows changes, not with every position
                 val turn = t?.let { tt -> NaviManeuver.routingInfo(tt, withNext = false)?.currentStep?.maneuver?.let { m ->
                     NextTurn(m.type, m.roundaboutExitAngle, NaviManeuver.distance(tt.progress.distanceToNextManeuver)) } }

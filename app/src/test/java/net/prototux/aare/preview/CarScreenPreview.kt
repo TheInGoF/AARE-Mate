@@ -295,6 +295,22 @@ class CarScreenPreview {
         }
     }
 
+    /** Navi L-062: the charge target at a charging stop. */
+    @Test fun chargeTarget() { if (System.getProperty("preview") == null) return
+        net.prototux.aare.ui.car.Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val ionity = net.prototux.aare.ui.car.navi.Charger(org.maplibre.spatialk.geojson.Position(longitude = 10.5, latitude = 54.0), 350, 6, "IONITY")
+        val stop = net.prototux.aare.ui.car.navi.ChargePlanner.Stop(ionity, 100_000.0, 12.0, 70.0, 22.0)
+        val k = net.prototux.aare.ui.car.navi.NaviKeep
+        shoot("ladeziel") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Column(Modifier.fillMaxSize().background(Color(0xFF3A4A40)).padding(top = 160.dp, start = 60.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    net.prototux.aare.ui.car.navi.ChargeTargetCard(k.targetFrom(41.0, 70.0, 5.0, 80.0, true, "EnBW · 300 kW", 120) { 14.0 }, stop, Modifier.size(640.dp, 110.dp)) {}
+                    net.prototux.aare.ui.car.navi.ChargeTargetCard(k.targetFrom(78.0, 70.0, 5.0, 80.0, false, "Musterstadt", 130) { 0.0 }, null, Modifier.size(640.dp, 110.dp))
+                }
+            }
+        }
+    }
+
     /** System L-118: Mate EQ on the car screen. */
     @Test fun mateEq() { if (System.getProperty("preview") == null) return
         net.prototux.aare.ui.car.Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())

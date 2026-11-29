@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -61,6 +62,11 @@ fun DashArea(runtime: CarRuntime, modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.Refresh, stringResource(R.string.dash_reload), tint = Mate.text, modifier = Modifier.size(30.dp))
+        }
+        // Navi L-062: at a charging stop of the trip, the level to charge to for the next stretch, at the top
+        net.prototux.aare.ui.car.navi.NaviKeep.chargeTarget.value?.let { tg ->
+            net.prototux.aare.ui.car.navi.ChargeTargetCard(tg, net.prototux.aare.ui.car.navi.NaviKeep.stoppedAt.value,
+                Modifier.align(Alignment.TopCenter).padding(top = 16.dp).widthIn(max = 640.dp))
         }
     }
 }

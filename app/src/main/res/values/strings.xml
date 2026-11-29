@@ -954,6 +954,13 @@
     <string name="mate_navi_stop_rerouted_say">The route now goes over the charging stop %1$s.</string>
     <string name="mate_navi_stop_off_route_say">Attention: the charging stop %1$s is not on the route. Please check the trip plan.</string>
     <string name="mate_navi_idmate_plan">Route from IDmate</string>
+    <string name="mate_navi_target">Charge to %1$d %% · %2$d min left</string>
+    <string name="mate_navi_target_ready">Ready to go on – charged enough</string>
+    <string name="mate_navi_target_arrive">Arriving at %1$s with %2$d %%</string>
+    <string name="mate_navi_target_next">next charger</string>
+    <string name="mate_navi_target_dest">destination</string>
+    <string name="mate_navi_target_kmh">at %1$d km/h</string>
+    <string name="mate_navi_target_beyond">More than your charge limit – the plan adds another stop.</string>
     <plurals name="mate_navi_idmate_stops"><item quantity="one">%d charging stop</item><item quantity="other">%d charging stops</item></plurals>
     <string name="mate_navi_route_list">Route</string>
     <string name="mate_navi_stop_remove">Take this charging stop out</string>
