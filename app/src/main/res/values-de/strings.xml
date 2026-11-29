@@ -1716,4 +1716,10 @@
     <string name="vehicle_heat_key_warm">Vorheizen</string>
     <string name="vehicle_heat_key_saves">Zeit gespart am Lader</string>
     <string name="vehicle_heat_example">Beispiel: Akku %1$d °C, an %2$d kW von %3$d auf %4$d %%, draußen %5$d °C.</string>
+    <string name="without_car_title">Telefon ohne Auto</string>
+    <string name="without_car_hint">Für ein Gerät, das im Auto bleibt (Spendergerät). Nutzt du dein Alltags-Handy für Mate, schalte beides aus.</string>
+    <string name="without_car_mute_title">Ohne Auto nicht klingeln</string>
+    <string name="without_car_mute_sub">Solange Android Auto nicht verbunden ist, ist der Klingelton stumm. Mit dem Auto klingelt es wieder wie gewohnt.</string>
+    <string name="without_car_end_title">Gespräch beim Aussteigen beenden</string>
+    <string name="without_car_end_sub">Trennt sich das Auto während eines Gesprächs, legt Mate nach 15 Sekunden auf – kommt die Verbindung vorher zurück, läuft es weiter.</string>
 </resources>

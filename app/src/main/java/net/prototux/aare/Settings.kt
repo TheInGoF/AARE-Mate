@@ -435,6 +435,25 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("group_messages", v) }
 
     /** Do Not Disturb (priority only) while connected to the car. */
+    /**
+     * System I-157, O-043 (29.11.2026: "Das Tablet soll nicht klingeln, wenn es nicht mit Android Auto verbunden ist. Das
+     * Tablet dient in dem Fall nur als Spendergerät. Sollte jemand einen Daily Driver als Mate-Grundlage nutzen, dann wäre
+     * es sinnvoll, das als Einstellung zu machen"): without the car the tablet's ring is muted. On for a donor device.
+     */
+    var muteCallsWithoutCar: Boolean
+        get() = prefs.getBoolean("mute_calls_without_car", true)
+        set(v) = prefs.edit { putBoolean("mute_calls_without_car", v) }
+
+    /**
+     * System I-157, O-043 ("Sobald Android Auto nicht mehr verbunden ist, sollte er als Spendergerät den Anruf definitiv
+     * unterbrechen, weil ich das Tablet nicht aus der Sitztasche hole, um aufzulegen … und ich nicht möchte, dass jemand
+     * ewig lange nichts hört oder hört, wie ich das Auto ausräume"): a call going on when the car goes is ended. On for a
+     * donor device.
+     */
+    var endCallWhenCarGone: Boolean
+        get() = prefs.getBoolean("end_call_when_car_gone", true)
+        set(v) = prefs.edit { putBoolean("end_call_when_car_gone", v) }
+
     var dndWhileDriving: Boolean
         get() = prefs.getBoolean("dnd_driving", false)
         set(v) = prefs.edit { putBoolean("dnd_driving", v) }

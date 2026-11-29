@@ -1729,4 +1729,10 @@
     <string name="vehicle_heat_key_warm">Preheating</string>
     <string name="vehicle_heat_key_saves">Time saved at the charger</string>
     <string name="vehicle_heat_example">Example: battery %1$d °C, at %2$d kW from %3$d to %4$d %%, %5$d °C outside.</string>
+    <string name="without_car_title">Phone without the car</string>
+    <string name="without_car_hint">For a device that stays in the car (donor device). If you use your everyday phone for Mate, switch both off.</string>
+    <string name="without_car_mute_title">No ringing without the car</string>
+    <string name="without_car_mute_sub">While Android Auto is not connected, the ringtone is muted. With the car it rings as usual again.</string>
+    <string name="without_car_end_title">End the call when leaving the car</string>
+    <string name="without_car_end_sub">If the car disconnects during a call, Mate hangs up after 15 seconds – if the link comes back before, the call goes on.</string>
 </resources>

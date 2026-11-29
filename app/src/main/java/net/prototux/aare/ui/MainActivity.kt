@@ -449,6 +449,8 @@ private fun Home() {
                             item { AudioSettings(settings, state, refresh) { refresh++ } }
                             // the ring in the car while a call comes in (18.11.2026: "verschiedene Klingeltöne, die wir in der App einstellen können")
                             item { RingtoneSection(settings) }
+                            // System I-157, O-043: the tablet without the car - a donor device stays silent
+                            item { WithoutCarSection(settings) }
                             item { PromptDuckSection(settings) }
                             item { DuckSection(settings) }
                         }
@@ -2285,6 +2287,25 @@ private fun MessageSettings(settings: Settings, refresh: Int) {
             label = { Text(stringResource(R.string.msg_autoreply_field_label)) }, singleLine = true)
     }
     }
+}
+
+/**
+ * System I-157, O-043 (29.11.2026: "das als Einstellung im Telefonmenü … anders ist es, wenn der Benutzer einen Daily Driver
+ * als Spendergerät nutzt"): calls while no car is there - the ring muted, a call going on ended when the car goes. Both on
+ * for a device that lives in the car; off for one's everyday phone.
+ */
+@Composable
+private fun WithoutCarSection(settings: net.prototux.aare.Settings) = Section(stringResource(R.string.without_car_title)) {
+    val ctx = LocalContext.current
+    var mute by remember { mutableStateOf(settings.muteCallsWithoutCar) }
+    var end by remember { mutableStateOf(settings.endCallWhenCarGone) }
+    Text(stringResource(R.string.without_car_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Toggle(stringResource(R.string.without_car_mute_title), stringResource(R.string.without_car_mute_sub), mute) { mute = it; settings.muteCallsWithoutCar = it }
+    if (mute) Check(stringResource(R.string.msg_check_dnd_access_title), stringResource(R.string.msg_check_dnd_access_subtitle),
+        net.prototux.aare.car.QuietWithoutCar.accessGranted(ctx)) {
+        ctx.startSafely(Intent(AndroidSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS), appDetails(ctx))
+    }
+    Toggle(stringResource(R.string.without_car_end_title), stringResource(R.string.without_car_end_sub), end) { end = it; settings.endCallWhenCarGone = it }
 }
 
 @Composable
