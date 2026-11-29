@@ -113,6 +113,20 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         resume = if (testDrive) null else NaviResume.load(context)
         resume?.let { Log.i(TAG, "resume offered: ${it.own.size} own stop(s), saved ${(System.currentTimeMillis() - it.atMillis) / 60_000} min ago") }
     }
+    // Navi L-057 (IDMate L-017): a trip planned in IDmate's route tab and sent to the car - offered like a trip to go on
+    // with, looked for at the start and every minute while nothing is guided
+    var fromIdmate by remember { mutableStateOf<IdmatePlan.Plan?>(null) }
+    LaunchedEffect(testDrive, NaviKeep.guiding.value) {
+        if (testDrive) { fromIdmate = null; return@LaunchedEffect }
+        while (!NaviKeep.guiding.value) {
+            val p = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { IdmatePlan.fetch(context) }
+            if (p?.id != fromIdmate?.id) {
+                fromIdmate = p
+                p?.let { net.prototux.aare.DiagLog.add("navigation: a trip from IDmate's planner waits - ${it.stops} charging stop(s)", area = "NAVI") }
+            }
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
     val night = net.prototux.aare.ui.theme.LocalCarNight.current
     // with the net the map server, without it the package on the device that covers where the map starts (one at a time)
     remember { naviFpsSetting = net.prototux.aare.Settings(context).naviFps }
@@ -1909,6 +1923,21 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             NaviStep.None -> if (trip == null && done == null) androidx.compose.foundation.layout.Column(Modifier.align(Alignment.BottomStart)
                 .padding(start = 20.dp, bottom = net.prototux.aare.host.templates.LocalCarBottomInset.current + 12.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                fromIdmate?.takeIf { !testDrive }?.let { p ->
+                    NaviResumeButton(p.saved.place.name + if (p.stops > 0) " · " + context.resources.getQuantityString(
+                        net.prototux.aare.R.plurals.mate_navi_idmate_stops, p.stops, p.stops) else "", Modifier,
+                        onGo = {
+                            if (carAt == null) net.prototux.aare.DiagLog.add("navigation: IDmate's trip waits for the car's position", area = "NAVI")
+                            else {
+                                net.prototux.aare.DiagLog.add("navigation: IDmate's trip taken over - ${p.stops} charging stop(s)", area = "NAVI")
+                                scope.launch(kotlinx.coroutines.Dispatchers.IO) { IdmatePlan.taken(context, p.id) }
+                                fromIdmate = null
+                                continueTrip(p.saved)
+                            }
+                        },
+                        onForget = { scope.launch(kotlinx.coroutines.Dispatchers.IO) { IdmatePlan.taken(context, p.id) }; fromIdmate = null },
+                        label = context.getString(net.prototux.aare.R.string.mate_navi_idmate_plan))
+                }
                 resume?.takeIf { !testDrive }?.let { r ->
                     NaviResumeButton(r.place.name.ifBlank { r.place.address },
                         // where it is, for the tests without a picture (a live position must not be photographed)

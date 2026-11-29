@@ -317,7 +317,9 @@ private fun Figure(value: String, label: String, color: Color) {
  * again from here (the charging anew with the level now), the cross forgets it.
  */
 @Composable
-internal fun NaviResumeButton(name: String, modifier: Modifier, onGo: () -> Unit, onForget: () -> Unit) {
+internal fun NaviResumeButton(name: String, modifier: Modifier, onGo: () -> Unit, onForget: () -> Unit,
+                              /** what the button is (Navi L-057: "Route aus IDmate"); "Fortsetzen" when not given */
+                              label: String? = null) {
     Row(modifier.floatEdge(RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Mate.cardSolid)
         .heightIn(min = 76.dp).widthIn(max = 560.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f, fill = false).clickable(onClick = onGo).heightIn(min = 76.dp).padding(start = 26.dp, end = 12.dp),
@@ -325,7 +327,7 @@ internal fun NaviResumeButton(name: String, modifier: Modifier, onGo: () -> Unit
             Icon(Icons.Rounded.Navigation, null, tint = Mate.accent, modifier = Modifier.size(32.dp))
             Spacer(Modifier.width(14.dp))
             Column {
-                Text(stringResource(R.string.mate_navi_resume), style = MaterialTheme.typography.labelLarge, color = Mate.textDim)
+                Text(label ?: stringResource(R.string.mate_navi_resume), style = MaterialTheme.typography.labelLarge, color = Mate.textDim)
                 Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Mate.text,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
