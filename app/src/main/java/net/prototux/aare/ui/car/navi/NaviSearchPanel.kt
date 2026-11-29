@@ -197,7 +197,10 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviSearchPanel(near
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(h.name, style = MaterialTheme.typography.titleMedium, color = Mate.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (h.address.isNotBlank()) Text(h.address, style = MaterialTheme.typography.bodySmall, color = Mate.textDim,
+                            // Navi I-076: how far, beside the address - the nearest are first
+                            val far = near?.takeIf { !h.charger }?.let { n -> NaviSearch.distanceText(ChargerIndex.distanceM(n, h.at), 100) }
+                            val line = listOfNotNull(far, h.address.ifBlank { null }).joinToString(" · ")
+                            if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodySmall, color = Mate.textDim,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }

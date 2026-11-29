@@ -34,6 +34,13 @@ internal object ChargeSpeed {
     /** A recommendation only where the open stretches a speed changes are this long at least. */
     const val MIN_OPEN_KM = 20.0
 
+    /**
+     * Navi I-077: the speed the way ahead is counted with on the way - the advised [v] on the open road, but no faster than
+     * the driver's own learned speed there ([cruise], NaviPace; null: not learned yet, the advice as it is).
+     */
+    fun asDriven(v: Double, base: Double, cruise: Double?): Double =
+        if (cruise == null || base < OPEN_KMH || v <= cruise) v else cruise
+
     /** The speed at a place: [v] on an open stretch where [limit] allows it, else the route's own ([base]). */
     fun speedAt(v: Int, base: Double, limit: Int?): Double = if (base < OPEN_KMH) base else when (limit) {
         NaviLimits.UNLIMITED -> v.toDouble()

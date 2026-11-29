@@ -347,11 +347,16 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val lim = NaviKeep.limits.value?.takeIf { it.of(r) }?.walker()
         val works = if (session.route.value === r) NaviKeep.trafficAhead.value.filter { NaviTraffic.onOurWay(it) && NaviTraffic.shownKind(it) == 9 }
             .map { it.alongM to maxOf(it.endM, it.alongM + 100) } else emptyList()
-        // Navi L-056: the speeds recommended per stretch, where the trip has them (the driver's own speed otherwise)
+        // Navi L-056: the speeds recommended per stretch, where the trip has them (the driver's own speed otherwise).
+        // Navi I-077 (29.11.2026: "laut Auto 260 km Restreichweite und Mate sagt, ich komme in 140 km mit 10 % an … als
+        // wenn der Ladestopp zu früh kalkuliert wird"): the way ahead counted at the advice only as far as the driver
+        // really drives - no faster than the speed learned on the open motorway (NaviPace); the advice stays the sign
         NaviKeep.speedLegs.value?.let { legs ->
             val stops = chargeStops.sortedBy { it.atM }
             val f = ChargeSpeed.legs(legs.of(stops), stops.map { it.atM } + r.distance, lim ?: { null })
-            return { m, p, base -> f(m, p, base).let { v -> if (works.any { (a, b) -> m in a..b }) minOf(v, NaviPace.WORKS_KMH) else v } }
+            val cruise = NaviPace.cruise(context)
+            return { m, p, base -> f(m, p, base).let { v -> ChargeSpeed.asDriven(v, base, cruise) }
+                .let { v -> if (works.any { (a, b) -> m in a..b }) minOf(v, NaviPace.WORKS_KMH) else v } }
         }
         return NaviPace.along(lim, NaviPace.cruise(context), works)
     }
@@ -1199,7 +1204,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             roll.replaceTrack(t)
             chargeLog("charging on the way: the plan counts with the map's limits%s and %d road works ahead (I-071); on open motorway %s".format(
                 java.util.Locale.ROOT, if (limits?.of(g) == true) "" else " (not loaded)", worksKey.size,
-                legsKey?.let { "the advised speeds per stretch, " + it.describe() }
+                legsKey?.let { "the advised speeds per stretch, " + it.describe() + (NaviPace.cruise(context)?.let { c ->
+                    ", no faster than yours (%.0f km/h)".format(java.util.Locale.ROOT, c) } ?: "") }
                     ?: NaviPace.cruise(context)?.let { "your speed, %.0f km/h".format(java.util.Locale.ROOT, it) } ?: "the route's (your speed not learned yet)"))
         }
     }

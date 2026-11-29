@@ -2,6 +2,7 @@ package net.prototux.aare.ui.car.navi
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
@@ -68,7 +69,27 @@ internal object NaviSearch {
     /** A hit of the search: what it is called, its address line, where it lies; [own] one of the driver's places. */
     /** [charger]: a charger found by category, with its [network] for the logo (O210). */
     class Hit(val name: String, val address: String, val at: Position, val own: Boolean = false,
-              val charger: Boolean = false, val network: String? = null)
+              val charger: Boolean = false, val network: String? = null,
+              /** Navi I-076: its town (postcode, city, locality, county) and whether it is a town itself, for the ranking */
+              val town: String = "", val settlement: Boolean = false)
+
+    /**
+     * Navi I-076 (29.11.2026: "ich gebe ein LUV, das ist ein Einkaufszentrum in Lübeck, dann zeigt er mir sämtliche
+     * LUV-Ziele in ganz Deutschland an … am besten immer nach Entfernung sortieren … Wenn ich an 600 Kilometer die Adresse
+     * in Zwickau suche, dann ist das wieder was anderes"): the nearest first - but a town named by the query itself
+     * ("Hamburg") stays on top, and hits in a town the query names ("Luv Zwickau") come before the others, nearest first.
+     */
+    fun ranked(hits: List<Hit>, query: String, near: Position?): List<Hit> {
+        if (near == null || hits.size < 2) return hits
+        val words = words(query)
+        if (words.isEmpty()) return hits
+        fun d(h: Hit) = ChargerIndex.distanceM(near, h.at)
+        val town = hits.filter { h -> h.settlement && words(h.name).containsAll(words) }
+        val inTown = (hits - town.toSet()).filter { h -> val name = words(h.name); words.any { it !in name && it in words(h.town) } }
+        val rest = hits - town.toSet() - inTown.toSet()
+        return town + inTown.sortedBy(::d) + rest.sortedBy(::d)
+    }
+    private fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 2 }.toSet()
 
     /**
      * The driver's own places for what was typed, forgiving typos (F6, O190: "eigene Ziele zuerst"): the lists' places by
@@ -116,9 +137,30 @@ internal object NaviSearch {
 
     private suspend fun searchOnce(context: Context, query: String, near: Position?): List<Hit>? = withContext(Dispatchers.IO) {
         val b = base(context) ?: run { lastFailure = Failure.NO_SERVER; return@withContext null }
-        runCatching {
+        // Navi I-076: beside the search over all, one only around the car (about 60 km) - what is meant lies near, and
+        // the wide one alone left it out among the same names all over the country; then nearest first (ranked)
+        val local = near?.let { n -> async { askPhoton(context, b, query, n, around = true) } }
+        val wide = askPhoton(context, b, query, near, around = false)
+        val nearHits = local?.await()
+        if (wide == null && nearHits == null) return@withContext null
+        val all = nearHits.orEmpty() + wide.orEmpty().filter { w -> nearHits.orEmpty().none { it.name == w.name && ChargerIndex.distanceM(it.at, w.at) < 50 } }
+        ranked(oneEach(all), query, near).take(MAX_HITS)
+    }
+    private const val MAX_HITS = 8
+    /** Around the car: half the side of the box asked, degrees of latitude (about 60 km). */
+    private const val AROUND_DEG = 0.55
+
+    private fun askPhoton(context: Context, b: String, query: String, near: Position?, around: Boolean): List<Hit>? {
+        return runCatching {
             val url = (b + "/api").toHttpUrl().newBuilder()
-                .addQueryParameter("q", query).addQueryParameter("lang", net.prototux.aare.Language.code).addQueryParameter("limit", "6").apply {
+                .addQueryParameter("q", query).addQueryParameter("lang", net.prototux.aare.Language.code)
+                .addQueryParameter("limit", if (around) "8" else "10").apply {
+                    if (around && near != null) {
+                        val dLon = AROUND_DEG / Math.cos(Math.toRadians(near.latitude))
+                        addQueryParameter("bbox", "%.4f,%.4f,%.4f,%.4f".format(java.util.Locale.ROOT, near.longitude - dLon,
+                            near.latitude - AROUND_DEG, near.longitude + dLon, near.latitude + AROUND_DEG))
+                    }
+                }.apply {
                     near?.let {
                         addQueryParameter("lat", "%.5f".format(java.util.Locale.ROOT, it.latitude))
                         addQueryParameter("lon", "%.5f".format(java.util.Locale.ROOT, it.longitude))
@@ -143,8 +185,10 @@ internal object NaviSearch {
                     val name = s("name") ?: street ?: return@mapNotNull null
                     val town = listOfNotNull(s("postcode"), s("city") ?: s("locality") ?: s("county")).joinToString(" ")
                     val address = listOfNotNull(street?.takeIf { it != name }, town.ifBlank { null }).joinToString(", ")
-                    Hit(name, address, Position(longitude = c.getDouble(0), latitude = c.getDouble(1)))
-                }.distinctBy { it.name + it.address }.let(::oneEach)
+                    val allTown = listOfNotNull(s("postcode"), s("city"), s("locality"), s("district"), s("county"), s("state")).joinToString(" ")
+                    val settlement = s("osm_key") == "place" && s("type") in setOf("city", "town", "village", "district", "locality")
+                    Hit(name, address, Position(longitude = c.getDouble(0), latitude = c.getDouble(1)), town = allTown, settlement = settlement)
+                }.distinctBy { it.name + it.address }
             }
         }.onFailure { e ->
             // a broken JSON answer is the server's; anything on the way (timeout, no route, no name) the connection's

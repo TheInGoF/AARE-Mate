@@ -60,6 +60,14 @@ class ChargeSpeedTest {
         assertEquals(120.0, f(200_000.0, w.pos(200.0), 130.0), 1e-9)
     }
 
+    /** Navi I-077: on the way the way ahead is counted no faster than the driver really drives on the open road. */
+    @Test fun countedAsDriven() {
+        assertEquals("advice 150, drives 137", 137.0, ChargeSpeed.asDriven(150.0, 130.0, 137.0), 1e-9)
+        assertEquals("advice below the own speed stays", 120.0, ChargeSpeed.asDriven(120.0, 130.0, 137.0), 1e-9)
+        assertEquals("not learned yet: the advice", 150.0, ChargeSpeed.asDriven(150.0, 130.0, null), 1e-9)
+        assertEquals("a town stays as it is", 50.0, ChargeSpeed.asDriven(50.0, 50.0, 30.0), 1e-9)
+    }
+
     @Test fun stepByStepOnlyWhenTheStopIsInDoubt() {
         // arrival by speed: 1 % more for each 10 km/h slower
         val arrive = { base: Double -> { v: Int -> base + (130 - v) / 10.0 } }
