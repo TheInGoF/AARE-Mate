@@ -556,6 +556,8 @@ class CarRuntime(
         }
         // Mate's own navigation (O34), built in like the music: a navigation app the user picks in the navigation area.
         entries += CarAppEntry(MATE_NAVI_ID, context.packageName, context.getString(R.string.mate_navi_label), builtinIcon(R.drawable.ic_car_mate_navi), CarAppKind.MATE_NAVI)
+        // System L-118: Mate EQ, the sound's presets and bands on the car screen
+        entries += CarAppEntry(MATE_EQ_ID, context.packageName, context.getString(R.string.mate_eq_label), builtinIcon(R.drawable.ic_car_mate_eq), CarAppKind.MATE_EQ)
         if (settings.carDataApp) {
             entries += CarAppEntry(CAR_DATA_ID, context.packageName, context.getString(R.string.car_data_app_label), builtinIcon(R.drawable.ic_car_data), CarAppKind.CAR_DATA)
         }
@@ -1101,6 +1103,7 @@ class CarRuntime(
                                     CarAppKind.BROWSER -> BrowserScreen(this@CarRuntime, ui.drivingRestricted, settings.browserUrl, mod)
                                     CarAppKind.CAR_DATA -> CarDataScreen(mod)
                                     CarAppKind.MATE_NAVI -> net.prototux.aare.ui.car.navi.MateNaviScreen(mod, ui.drivingRestricted, ui.headUnitName, ui.driverOnRight)
+                                    CarAppKind.MATE_EQ -> net.prototux.aare.ui.car.MateEqScreen(mod)
                                     CarAppKind.PHONE -> PhoneScreen(this@CarRuntime, mod)
                                     CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod)
                                     CarAppKind.NOTIFICATIONS -> NotificationsScreen(ui, mod)
@@ -1139,6 +1142,7 @@ class CarRuntime(
         const val BROWSER_ID = "browser"
         const val CAR_DATA_ID = "car-data"
         const val MATE_NAVI_ID = "mate-navi"
+        const val MATE_EQ_ID = "mate-eq"
         const val PHONE_ID = "phone"
         const val SETTINGS_ID = "car-settings"
         const val NOTIFICATIONS_ID = "notifications"

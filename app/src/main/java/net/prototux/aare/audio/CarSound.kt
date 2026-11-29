@@ -181,6 +181,34 @@ object CarSound {
     fun follow(c: Context, pkg: String?) {
         if (pkg == null || pkg == playing) return
         playing = pkg
+        // System L-118, E-056: a kind switched by hand holds until the next app that plays
+        handKind = null
+        apply(c, lastCar)
+    }
+
+    // ---------------------------------------------------------------- Mate EQ (System L-118)
+
+    /**
+     * The kind switched by hand in Mate EQ (E-056: "gilt bis zur nächsten erkannten Quelle"): what plays now goes by it,
+     * the automatic choice for the app stays as it is; the next app that plays ends it.
+     */
+    @Volatile var handKind: Kind? = null
+        private set
+    /** Bands being shaped in Mate EQ, heard at once before they are saved; null: the preset's. */
+    @Volatile var trial: FloatArray? = null
+        private set
+
+    /** The kind the sound goes by now: by hand, else the playing app's, else music. */
+    fun kindNow(c: Context): Kind = handKind ?: playing?.let { kind(c, it) } ?: Kind.MUSIC
+
+    fun setHandKind(c: Context, k: Kind?) { handKind = k; trial = null; apply(c, lastCar) }
+    fun tryGains(c: Context, g: FloatArray?) { trial = g?.copyOf(); apply(c, lastCar) }
+
+    /** The filter switch of the car connected last (as the phone app's sound page). */
+    fun filterOn(c: Context): Boolean = net.prototux.aare.Settings(c).eqOn(lastCar)
+    fun setFilter(c: Context, on: Boolean) {
+        val s = net.prototux.aare.Settings(c)
+        s.setEq(lastCar, on, s.eqGains(lastCar))
         apply(c, lastCar)
     }
 
@@ -192,15 +220,17 @@ object CarSound {
         val car = car0.ifBlank { net.prototux.aare.Settings(c).knownCars.maxByOrNull { it.value }?.key.orEmpty() }
         lastCar = car
         val on = net.prototux.aare.Settings(c).eqOn(car)
-        val kind = playing?.let { kind(c, it) } ?: Kind.MUSIC
-        val sum = combined(correction(c, car), preset(c, presetKey(c, kind)).gains)
+        val kind = kindNow(c)
+        val sum = combined(correction(c, car), trial ?: preset(c, presetKey(c, kind)).gains)
         CarEq.set(on, sum)
         // System L-104: the bass lift for music only (an audio book's voice needs none)
         CarEq.bassLevel = net.prototux.aare.Settings(c).bassLevel && kind == Kind.MUSIC
         // into the kept log once it changes (24.11.2026: whether a preset sticks after a prompt could not be seen)
         val line = "sound for ${car.ifBlank { "any car" }}: filter ${if (on) "on" else "off"}, ${kind.key} preset ${presetKey(c, kind)} " +
-            "(${text(sum)} dB), measurement ${activeMeasure(c, car)}, bass lift ${if (CarEq.bassLevel) "on" else "off"}, playing ${playing ?: "-"}"
-        if (line != said) { said = line; net.prototux.aare.DiagLog.add(line, area = "AUDIO") }
+            "(${text(sum)} dB), measurement ${activeMeasure(c, car)}, bass lift ${if (CarEq.bassLevel) "on" else "off"}, playing ${playing ?: "-"}" +
+            (if (handKind != null) ", kind by hand" else "")
+        // while the bands are being shaped in Mate EQ: no line for each move (the saved preset gets its line)
+        if (line != said && trial == null) { said = line; net.prototux.aare.DiagLog.add(line, area = "AUDIO") }
     }
 
     /** The two layers added, band by band, within the filter's range. */

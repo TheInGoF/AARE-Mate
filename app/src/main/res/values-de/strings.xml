@@ -668,6 +668,17 @@
     <string name="sound_section_filter">Klangfilter</string>
     <string name="sound_toggle_title">Klangfilter verwenden</string>
     <string name="sound_toggle_subtitle">Wirkt auf alles, was Mate ans Auto schickt: eigene Musik, Hörbücher, fremde Apps. Navi-Ansagen bleiben unverändert.</string>
+    <string name="mate_eq_label">Mate EQ</string>
+    <string name="mate_eq_filter">Klangfilter</string>
+    <string name="mate_eq_off_hint">Der Klangfilter ist aus – Presets und Regler wirken erst, wenn er an ist.</string>
+    <string name="mate_eq_preset_for">Preset für %1$s</string>
+    <string name="mate_eq_save">Speichern</string>
+    <string name="mate_eq_save_new">Als eigenes Preset speichern</string>
+    <string name="mate_eq_discard">Verwerfen</string>
+    <string name="mate_eq_own_name">Eigenes Preset %1$d</string>
+    <string name="mate_eq_now">Läuft gerade: %1$s</string>
+    <string name="mate_eq_by_hand">von Hand</string>
+    <string name="mate_eq_kind_hint">Umschalten gilt bis zur nächsten App, die spielt – die Erkennung je App bleibt, wie sie ist.</string>
     <string name="sound_preset_flat">Flach</string>
     <string name="sound_preset_bass">Bass</string>
     <string name="sound_preset_treble">Höhen</string>

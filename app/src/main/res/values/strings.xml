@@ -729,6 +729,17 @@
     <string name="sound_section_filter">Sound filter</string>
     <string name="sound_toggle_title">Use the sound filter</string>
     <string name="sound_toggle_subtitle">Works on everything Mate sends to the car: its own music, audiobooks, other apps. Navigation prompts stay as they are.</string>
+    <string name="mate_eq_label">Mate EQ</string>
+    <string name="mate_eq_filter">Sound filter</string>
+    <string name="mate_eq_off_hint">The sound filter is off – presets and bands work once it is on.</string>
+    <string name="mate_eq_preset_for">Preset for %1$s</string>
+    <string name="mate_eq_save">Save</string>
+    <string name="mate_eq_save_new">Save as own preset</string>
+    <string name="mate_eq_discard">Discard</string>
+    <string name="mate_eq_own_name">Own preset %1$d</string>
+    <string name="mate_eq_now">Playing now: %1$s</string>
+    <string name="mate_eq_by_hand">by hand</string>
+    <string name="mate_eq_kind_hint">A switch holds until the next app plays – the detection per app stays as it is.</string>
     <string name="sound_preset_flat">Flat</string>
     <string name="sound_preset_bass">Bass</string>
     <string name="sound_preset_treble">Treble</string>

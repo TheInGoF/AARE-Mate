@@ -295,6 +295,18 @@ class CarScreenPreview {
         }
     }
 
+    /** System L-118: Mate EQ on the car screen. */
+    @Test fun mateEq() { if (System.getProperty("preview") == null) return
+        net.prototux.aare.ui.car.Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        shoot("mate-eq") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Box(Modifier.fillMaxSize().background(net.prototux.aare.ui.car.Mate.cardSolid)) {
+                    net.prototux.aare.ui.car.MateEqScreen(Modifier.fillMaxSize())
+                }
+            }
+        }
+    }
+
     /** Navi L-058: the travel speed for today. */
     @Test fun travelSpeed() { if (System.getProperty("preview") == null) return
         net.prototux.aare.ui.car.Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())

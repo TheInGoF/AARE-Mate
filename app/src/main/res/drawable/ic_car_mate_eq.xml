@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Mate EQ" in the car launcher: three equalizer sliders on a round tile in Mate's accent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="@color/mate_accent" android:pathData="M24,0a24,24 0 1 1 0,48a24,24 0 1 1 0,-48z" />
+    <path android:fillColor="@color/mate_on_accent" android:pathData="M14,11h3v26h-3zM22.5,11h3v26h-3zM31,11h3v26h-3z" />
+    <path android:fillColor="@color/mate_on_accent" android:pathData="M11,26h9v4h-9zM19.5,16h9v4h-9zM28,22h9v4h-9z" />
+</vector>
