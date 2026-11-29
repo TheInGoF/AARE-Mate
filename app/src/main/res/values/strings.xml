@@ -1735,4 +1735,6 @@
     <string name="without_car_mute_sub">While Android Auto is not connected, the ringtone is muted. With the car it rings as usual again.</string>
     <string name="without_car_end_title">End the call when leaving the car</string>
     <string name="without_car_end_sub">If the car disconnects during a call, Mate hangs up after 15 seconds – if the link comes back before, the call goes on.</string>
+    <string name="mate_navi_destination_replace">Replace stop</string>
+    <string name="mate_navi_plan_remove_own">Remove stop</string>
 </resources>

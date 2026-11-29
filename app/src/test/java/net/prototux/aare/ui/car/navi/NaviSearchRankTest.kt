@@ -31,4 +31,14 @@ class NaviSearchRankTest {
         val hits = listOf(hit("Hamburg", 60.0, "Hamburg", settlement = true), hit("Hamburger Straße", 2.0, "23554 Lübeck"))
         assertEquals("Hamburg", NaviSearch.ranked(hits, "hamburg", here).first().name)
     }
+
+    /** Navi I-087 ("Wenn ich Lidl ausschreibe, sagt er Suchergebnisse für Lüdinghausen"): a name found as typed stays as it is. */
+    @Test fun aShopFoundAsTypedIsNoMistypedTown() {
+        val found = listOf(hit("Lidl", 10.0, "07545 Gera"), hit("Lidl", 40.0, "08523 Plauen"))
+        assertEquals(true, NaviSearch.foundAsTyped(found, "Lidl"))
+        assertEquals("the start of a word is enough while typing", true, NaviSearch.foundAsTyped(found, "lid"))
+        assertEquals(false, NaviSearch.foundAsTyped(listOf(hit("Lüdinghausen", 300.0, "59348 Lüdinghausen", settlement = true)), "Lidl"))
+        assertEquals(false, NaviSearch.foundAsTyped(emptyList(), "Lidl"))
+        assertEquals("each word must be there", false, NaviSearch.foundAsTyped(found, "Lidl Zwickau"))
+    }
 }

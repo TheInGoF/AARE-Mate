@@ -151,12 +151,28 @@ internal object NaviSearch {
     private const val MAX_HITS = 8
     /** Around the car: half the side of the box asked, degrees of latitude (about 60 km). */
     private const val AROUND_DEG = 0.55
+    /** Around the car: this many hits asked (a chain has dozens of shops within 60 km). */
+    private const val AROUND_LIMIT = "30"
+
+    /**
+     * Navi I-087 ("Wenn ich Lidl ausschreibe, sagt er Suchergebnisse für Lüdinghausen, kommt überhaupt nicht mehr auf Lidl"):
+     * whether the server found what was typed itself - a hit with each typed word at the start of a word of its name. Then
+     * the word is a name (a shop, a brand), not a mistyped town, and no town is put in its place.
+     */
+    fun foundAsTyped(hits: List<Hit>?, query: String): Boolean {
+        val typed = words(query).filter { it.length >= 3 }
+        if (typed.isEmpty() || hits.isNullOrEmpty()) return false
+        return hits.any { h -> val name = words(h.name); typed.all { t -> name.any { it.startsWith(t) } } }
+    }
 
     private fun askPhoton(context: Context, b: String, query: String, near: Position?, around: Boolean): List<Hit>? {
         return runCatching {
             val url = (b + "/api").toHttpUrl().newBuilder()
                 .addQueryParameter("q", query).addQueryParameter("lang", net.prototux.aare.Language.code)
-                .addQueryParameter("limit", if (around) "8" else "10").apply {
+                // Navi I-087 (29.11.2026: "bei LID fängt er an, Lidl in der Nähe zu suchen, zeigt aber nicht die, die wirklich in
+                // der Nähe sind … in 10 Kilometern wäre einer"): around the car many more, the nearness weighed fully - eight
+                // of all the shops of a chain within 60 km left the nearest out; [ranked] takes the nearest of them
+                .addQueryParameter("limit", if (around) AROUND_LIMIT else "10").apply {
                     if (around && near != null) {
                         val dLon = AROUND_DEG / Math.cos(Math.toRadians(near.latitude))
                         addQueryParameter("bbox", "%.4f,%.4f,%.4f,%.4f".format(java.util.Locale.ROOT, near.longitude - dLon,
@@ -168,8 +184,8 @@ internal object NaviSearch {
                         addQueryParameter("lon", "%.5f".format(java.util.Locale.ROOT, it.longitude))
                         // near first, but not only near: at full weight "hamburg" from Berlin found only Berlin's streets
                         // (16.11.2026) - a weaker weight over a wide area lets cities come first
-                        addQueryParameter("zoom", "9")
-                        addQueryParameter("location_bias_scale", "0.3")
+                        addQueryParameter("zoom", if (around) "12" else "9")
+                        addQueryParameter("location_bias_scale", if (around) "1.0" else "0.3")
                     }
                 }.build()
             NaviServer.client(context).newCall(Request.Builder().url(url).build()).execute().use { r ->

@@ -183,6 +183,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                          onStopOpened: () -> Unit = {}, onReplaceStop: (Charger, Charger) -> Unit = { _, _ -> },
                          onRemoveStop: (Charger) -> Unit = {}, onRestoreStop: (Charger) -> Unit = {}, onRemoveAll: () -> Unit = {},
                          onRecalc: () -> Unit = {}, canPlan: Boolean = false, onReorder: (List<Pair<org.maplibre.spatialk.geojson.Position, String>>) -> Unit = {},
+                         onRemoveOwn: ((List<Pair<org.maplibre.spatialk.geojson.Position, String>>) -> Unit)? = null,
                          /** Navi L-058: the travel speed for today, chosen from the advice */
                          onSpeed: (() -> Unit)? = null,
                          /** Navi L-059: the travel style for today (null: one speed chosen), picked here before the start */
@@ -318,7 +319,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
         if (p.plan.isNotEmpty()) {
             Spacer(Modifier.size(16.dp))
             NaviRouteList(p.plan, p.removed, canPlan, alternatives, rules.strict, onStopOpened, onReplaceStop, onRemoveStop, onRestoreStop,
-                onRemoveAll, onRecalc, onReorder)
+                onRemoveAll, onRecalc, onReorder, onRemoveOwn)
         }
     }
     Spacer(Modifier.size(16.dp))

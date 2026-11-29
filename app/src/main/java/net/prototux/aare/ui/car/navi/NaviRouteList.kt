@@ -70,6 +70,8 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
                            onOpened: () -> Unit, onReplace: (Charger, Charger) -> Unit, onRemove: (Charger) -> Unit,
                            onRestore: (Charger) -> Unit, onRemoveAll: () -> Unit, onRecalc: () -> Unit,
                            onReorder: (List<Pair<Position, String>>) -> Unit,
+                           /** Navi I-086: an own stop taken out - the own stops left, in their order */
+                           onRemoveOwn: ((List<Pair<Position, String>>) -> Unit)? = null,
                            /** The driver's least level at the destination: below it the destination's level shows in the warning colour. */
                            reservePercent: Double = NaviCharge.reservePercent(androidx.compose.ui.platform.LocalContext.current)) {
     var dragKey by remember { mutableStateOf<Int?>(null) }
@@ -165,6 +167,12 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
                     when {
                         r.kind == NaviTripPlan.Kind.CHARGE && r.charger != null ->
                             RowButton(Icons.Rounded.Close, stringResource(R.string.mate_navi_stop_remove)) { open = null; onRemove(r.charger) }
+                        r.kind == NaviTripPlan.Kind.OWN && r.at != null && onRemoveOwn != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            RowButton(Icons.Rounded.Close, stringResource(R.string.mate_navi_plan_remove_own)) {
+                                open = null; onRemoveOwn(shown.filter { it.kind == NaviTripPlan.Kind.OWN && it.at != null && it !== r }.map { it.at!! to it.name }) }
+                            if (canDrag) Icon(Icons.Rounded.DragIndicator, stringResource(R.string.mate_navi_plan_grip), tint = Mate.textDim,
+                                modifier = Modifier.padding(horizontal = 8.dp).size(width = 22.dp, height = 32.dp))
+                        }
                         canDrag -> Icon(Icons.Rounded.DragIndicator, stringResource(R.string.mate_navi_plan_grip), tint = Mate.textDim,
                             modifier = Modifier.padding(horizontal = 8.dp).size(width = 22.dp, height = 32.dp))
                         else -> Spacer(Modifier.width(8.dp))

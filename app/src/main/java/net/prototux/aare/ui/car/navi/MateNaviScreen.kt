@@ -111,6 +111,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
     } }
     // a trip lost with the connection (the car switched off at a charging stop): offered as "Fortsetzen", not in tests
     var resume by remember { mutableStateOf<NaviResume.Saved?>(null) }
+    /** Navi I-086: the own stop held in the trip plan to put another in its place (its place), till a place is picked */
+    var replacingStop by remember { mutableStateOf<Position?>(null) }
     LaunchedEffect(testDrive) {
         resume = if (testDrive) null else NaviResume.load(context)
         resume?.let { Log.i(TAG, "resume offered: ${it.own.size} own stop(s), saved ${(System.currentTimeMillis() - it.atMillis) / 60_000} min ago") }
@@ -537,6 +539,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         if (wasChosen) pick(i) else pick(chosen)
     }
     fun choose(place: net.prototux.aare.places.Places.Place, resumeOwn: List<Pair<Position, String>>? = null) {
+        // Navi I-086: an own stop being replaced (held in the trip plan) - the place picked takes its place
+        val replacing = replacingStop; replacingStop = null
         panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList()
         // from where the car is now; a stop goes before the destination that is guided to
         val from = if (testDrive) (if (guiding) carAt ?: testFrom() else testFrom()) else carAt ?: run {
@@ -551,7 +555,11 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         // the nearest one, so its waypoint can lie a few hundred metres off (17.11.: the first stop got lost)
         val ownAhead = if (stop) ownStops.filter { (p, _) -> (session.state.value.tripState as? TripState.Navigating)?.remainingWaypoints?.any { w ->
             ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } == true } else emptyList()
-        val newOwn = resumeOwn ?: if (stop) {
+        val newOwn = resumeOwn ?: if (stop && replacing != null && ownAhead.any { ChargerIndex.distanceM(it.first, replacing) < 1.0 }) {
+            val picked = Position(longitude = place.lon, latitude = place.lat) to place.name
+            Log.i(TAG, "stop replaced: ${ownAhead.size} own stop(s) ahead")
+            ownAhead.map { if (ChargerIndex.distanceM(it.first, replacing) < 1.0) picked else it }
+        } else if (stop) {
             // the new stop where it lies along the guided route (17.11.: added last, the trip grew to 522 km)
             val all = ownAhead + (Position(longitude = place.lon, latitude = place.lat) to place.name)
             session.route.value?.let { g -> val order = NaviStops.inOrder(raw(g), all.map { it.first }); order.map { p -> all.first { it.first == p } } } ?: all
@@ -900,6 +908,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         purpose = Purpose.NEW
         choose(r.place, r.own)
     }
+    // Navi I-086: back to the map or the plan without a place picked - no stop is being replaced any more
+    LaunchedEffect(panel) { if (panel == NaviStep.None || panel == NaviStep.Plan) replacingStop = null }
     // F4: Mate Navi's voice (loud / only warnings / mute, O192)
     val speaker = parts.third
     var voiceMode by remember { mutableStateOf(speaker.mode) }
@@ -2024,7 +2034,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         // the heading of the lists and the search says what is chosen - a stop is easily taken for the destination otherwise
         // (bauplan step 12)
         val pickTitle = androidx.compose.ui.res.stringResource(when (purpose) {
-            Purpose.STOP -> net.prototux.aare.R.string.mate_navi_destination_stop
+            Purpose.STOP -> if (replacingStop != null) net.prototux.aare.R.string.mate_navi_destination_replace else net.prototux.aare.R.string.mate_navi_destination_stop
             Purpose.CHANGE -> net.prototux.aare.R.string.mate_navi_destination_change
             else -> net.prototux.aare.R.string.mate_navi_destination })
         // the card of a place or charger picked on the map, as a panel of its own or beside the trip plan / preview (L-096)
@@ -2166,7 +2176,13 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                     onReorder = { order -> target?.let { tg -> Log.i(TAG, "stops reordered: ${order.size}"); purpose = Purpose.NEW; choose(tg, order) } },
                     // L-035: the route from here into the preview, where its charging stops can be taken out, in, or planned anew
                     onEdit = { order -> target?.let { tg -> Log.i(TAG, "trip plan: edit the route (${order.size} own stop(s) ahead)"); purpose = Purpose.NEW; choose(tg, order) } },
-                    onDropCharge = { c -> panel = NaviStep.None; dropCharging(c) })
+                    onDropCharge = { c -> panel = NaviStep.None; dropCharging(c) },
+                    // Navi I-086 (29.11.2026: "Ich möchte ein Zwischenziel ändern können und nicht die komplette Route abbrechen"):
+                    // an own stop taken out - the route from here over the ones left, into the preview as when moved
+                    onDropOwn = { order -> target?.let { tg -> Log.i(TAG, "trip plan: own stop taken out (${order.size} left)"); purpose = Purpose.NEW; choose(tg, order) } },
+                    // held: another place in its place, from the lists and the search
+                    onReplaceOwn = { at -> Log.i(TAG, "trip plan: own stop to be replaced"); replacingStop = at
+                        book = net.prototux.aare.places.Places.load(context); purpose = Purpose.STOP; panel = NaviStep.Lists })
             }
             NaviStep.Search -> NaviPanel(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp,
                 bottom = net.prototux.aare.host.templates.LocalCarBottomInset.current + 12.dp).fillMaxHeight()
@@ -2249,6 +2265,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 onRemoveStop = { removeStop(it) }, onRestoreStop = { restoreStop(it) }, onRemoveAll = { removeAllStops() },
                 onRecalc = { recalcStops() }, canPlan = net.prototux.aare.host.CarDataService.car(context) != null,
                 onReorder = { order -> reorderStops(order) },
+                // Navi I-086: an own stop taken out in the preview - planned anew without it
+                onRemoveOwn = { order -> pending?.let { dest -> Log.i(TAG, "preview: own stop taken out (${order.size} left)"); choose(dest, order) } },
                 onOptions = { panel = NaviStep.Options(st) }, onPick = { pick(it) }, onStart = { start() },
                 onSpeed = { speedChooser = true }, style = styleNow.takeIf { TravelSpeed.today(context) == null },
                 onStyle = { holdStart = true; pickStyle(it) },

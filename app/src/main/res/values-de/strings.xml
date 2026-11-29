@@ -1722,4 +1722,6 @@
     <string name="without_car_mute_sub">Solange Android Auto nicht verbunden ist, ist der Klingelton stumm. Mit dem Auto klingelt es wieder wie gewohnt.</string>
     <string name="without_car_end_title">Gespräch beim Aussteigen beenden</string>
     <string name="without_car_end_sub">Trennt sich das Auto während eines Gesprächs, legt Mate nach 15 Sekunden auf – kommt die Verbindung vorher zurück, läuft es weiter.</string>
+    <string name="mate_navi_destination_replace">Zwischenziel ersetzen</string>
+    <string name="mate_navi_plan_remove_own">Zwischenziel entfernen</string>
 </resources>

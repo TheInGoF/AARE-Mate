@@ -105,15 +105,18 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviSearchPanel(near
         if (own.isNotEmpty()) hits = own
         // a mistyped town set right (F6 step 2): its hits first, then those for what was typed - nothing lost
         val fixed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { NaviTowns.correct(context, query.trim()) }
+        var fixedUsed = false
         val server = kotlinx.coroutines.coroutineScope {
             val typed = async { NaviSearch.search(context, query.trim(), near) }
             val right = fixed?.let { f -> async { NaviSearch.search(context, f, near) } }
             val r = right?.await(); val t = typed.await()
-            if (r == null) t else r + t.orEmpty().filter { h -> r.none { ChargerIndex.distanceM(it.at, h.at) < 50 } }
+            // Navi I-087: what was typed found as it is ("Lidl") - no town in its place ("Lüdinghausen")
+            if (fixed != null && NaviSearch.foundAsTyped(t, query.trim())) { fixedUsed = false; t }
+            else { fixedUsed = fixed != null; if (r == null) t else r + t.orEmpty().filter { h -> r.none { ChargerIndex.distanceM(it.at, h.at) < 50 } } }
         }
-        corrected = fixed
+        corrected = fixed?.takeIf { fixedUsed }
         hits = NaviSearch.merged(own, server)
-        android.util.Log.i("MateNavi", "search: ${own.size} own, ${(hits?.size ?: 0) - own.size} from the server" + (fixed?.let { ", set right to \"$it\"" } ?: ""))
+        android.util.Log.i("MateNavi", "search: ${own.size} own, ${(hits?.size ?: 0) - own.size} from the server" + (fixed?.let { if (fixedUsed) ", set right to \"$it\"" else ", \"$it\" not taken (found as typed)" } ?: ""))
         searching = false
     }
 

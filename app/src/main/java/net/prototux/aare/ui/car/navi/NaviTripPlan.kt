@@ -243,7 +243,11 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                                onAlternatives: ((Charger) -> Unit)? = null, onAltClose: () -> Unit = {},
                                onSwap: ((Charger, Charger) -> Unit)? = null,
                                /** System L-097: the plan is the first thing while guiding - a stop, another destination, the menu */
-                               onAddStop: (() -> Unit)? = null, onChangeDestination: (() -> Unit)? = null, onMenu: (() -> Unit)? = null) {
+                               onAddStop: (() -> Unit)? = null, onChangeDestination: (() -> Unit)? = null, onMenu: (() -> Unit)? = null,
+                               /** Navi I-086: an own stop taken out - the own stops left, in their order */
+                               onDropOwn: ((List<Pair<Position, String>>) -> Unit)? = null,
+                               /** Navi I-086: an own stop held (not moved) - put another in its place */
+                               onReplaceOwn: ((Position) -> Unit)? = null) {
     PanelHeader(stringResource(R.string.mate_navi_plan), onBack, onClose)
     // System L-097 (22.11.2026: "wenn wir unten auf das Ziel und das Zwischenziel drücken, dann geht erst der Routenplaner auf
     // und von dem Routenplaner aus kommen wir auf den Auswahlpanel … wie bei Tesla"): the usual steps right at the top
@@ -281,6 +285,8 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
     val shown = if (dragKey != null) held else rows
     var list by androidx.compose.runtime.remember(shown) { androidx.compose.runtime.mutableStateOf(shown) }
     var dragY by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var movedPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val holdSlopPx = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
     val sortable = shown.count { it.kind == NaviTripPlan.Kind.OWN && it.at != null } >= 2
     val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) { (88.dp + LEG_H + 4.dp).toPx() }
     // one key per row of the plan, kept while rows move (two charging stops of one network have the same name - the
@@ -291,7 +297,8 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
     LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items(list, key = { key(it) }) { r ->
             val dragging = dragKey == key(r)
-            val canDrag = sortable && r.kind == NaviTripPlan.Kind.OWN && r.at != null
+            // Navi I-086: held without moving, an own stop is put another in its place (held and moved: it moves, O222)
+            val canDrag = (sortable || onReplaceOwn != null) && r.kind == NaviTripPlan.Kind.OWN && r.at != null
             val place = r.charger?.at ?: r.at
             val isSelected = selected != null && place != null && ChargerIndex.distanceM(selected, place) < 30
             Column(Modifier.then(if (dragging) Modifier else Modifier.animateItem()).zIndex(if (dragging) 1f else 0f)
@@ -317,10 +324,10 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                 .then(if (onPick != null && place != null) Modifier.clickable { onPick(r) } else Modifier)
                 .then(if (!canDrag) Modifier else Modifier.pointerInput(key(r), shown) {
                     detectDragGesturesAfterLongPress(
-                        onDragStart = { held = shown; dragKey = key(r); dragY = 0f },
+                        onDragStart = { held = shown; dragKey = key(r); dragY = 0f; movedPx = 0f },
                         onDrag = { ch, d ->
                             ch.consume()
-                            dragY += d.y
+                            dragY += d.y; movedPx += Math.abs(d.y) + Math.abs(d.x)
                             val cur = list.indexOfFirst { key(it) == key(r) }
                             // past half a row: it takes the place of the next own stop that way (charging stops are passed over)
                             val target = when {
@@ -338,6 +345,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                             val order = list.filter { it.kind == NaviTripPlan.Kind.OWN && it.at != null }.map { it.at!! to it.name }
                             val before = shown.filter { it.kind == NaviTripPlan.Kind.OWN && it.at != null }.map { it.at!! to it.name }
                             if (order != before) onReorder(order)
+                            else if (movedPx < holdSlopPx) onReplaceOwn?.invoke(r.at!!)
                         },
                         onDragCancel = { dragKey = null; dragY = 0f; list = shown })
                 })
@@ -379,6 +387,16 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                     androidx.compose.foundation.layout.Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Mate.surfaceHigh)
                         .clickable { onDropCharge(r.charger) }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Close, stringResource(R.string.mate_navi_plan_remove_charge), tint = Mate.text, modifier = Modifier.size(28.dp))
+                    }
+                }
+                // Navi I-086 (29.11.2026: "Zwischenziele brauchen genauso das X wie Ladestopps"): an own stop taken out, the
+                // route planned anew over the ones left
+                if (r.kind == NaviTripPlan.Kind.OWN && r.at != null && onDropOwn != null) {
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.foundation.layout.Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Mate.surfaceHigh)
+                        .clickable { onDropOwn(shown.filter { it.kind == NaviTripPlan.Kind.OWN && it.at != null && it !== r }.map { it.at!! to it.name }) },
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.mate_navi_plan_remove_own), tint = Mate.text, modifier = Modifier.size(28.dp))
                     }
                 }
                 // the grip: here a stop can be held and moved
