@@ -388,6 +388,8 @@ class ProjectionService : Service() {
         acquireWakeLock(wireless)
         // what the battery lost while the car was away (System I-135)
         BatteryWatch.carBack(this)
+        // System I-157: the tablet's sound goes to the car again
+        net.prototux.aare.car.QuietWithoutCar.carBack(this)
         sessionStart = SystemClock.elapsedRealtime()
         val s = CarSession(this, transport, cert.identity, settings, media, { projection }, wireless, peerKey, trustOnFirstUse, sessionListener, mirror)
         session = s
@@ -410,6 +412,8 @@ class ProjectionService : Service() {
             this@ProjectionService.session = null
             releaseWakeLock()
             BatteryWatch.carGone(this@ProjectionService)
+            // System I-157: without the car the tablet stays silent (a player held for a call would start again on its speaker)
+            net.prototux.aare.car.QuietWithoutCar.carGone(this@ProjectionService)
             if (lanSession && pinRefusal != null && tcpServerLan) {
                 // Refused at the handshake, before any car screen: keep listening so it can reconnect after Trust.
                 lanSession = false

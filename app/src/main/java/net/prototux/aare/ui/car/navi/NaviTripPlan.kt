@@ -129,9 +129,11 @@ internal object NaviTripPlan {
              /** Navi I-081: what each waypoint is, as Mate asked for the route (NaviSession.viasOf) - then no guessing by distance */
              vias: List<NaviSession.Via>? = null,
              /** Navi I-084: the level at so many metres along the route ([levelAlong]) - for the driver's own stops, and the destination without [destinationPercent] */
-             levelAt: ((Double) -> Double?)? = null): List<Row> {
+             levelAt: ((Double) -> Double?)? = null,
+             /** Navi I-085: seconds before the car goes on (what is left to charge at the stop it stands at) */
+             waitS: Double = 0.0): List<Row> {
         val out = ArrayList<Row>()
-        var chargedS = 0.0
+        var chargedS = waitS
         val ahead = ferries.filter { it.metres + it.seaM > drivenM + PASSED_M }.toMutableList()
         /** the ferries before [metres] (all left with null) into the plan, in their place */
         fun ferriesBefore(metres: Double?) {

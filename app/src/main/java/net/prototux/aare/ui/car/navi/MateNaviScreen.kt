@@ -400,6 +400,20 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val ahead = NaviKeep.stillToCharge(t).filter { it !== here }.map { roll.alongM(it.charger) to it.leavePercent }
         return NaviTripPlan.levelAlong(soc, driven, { m -> soc - roll.levelAt(driven, soc, m) }, ahead, chargingTo)
     }
+    /**
+     * Navi I-085 (29.11.2026: "die Zeiten bleiben nicht aktuell. Da steht dauerhaft die Zeit der Berechnung und nicht die
+     * Zeit, wenn ich jetzt losfahren würde"): seconds the car still stands at the charging stop it is at - what is left to
+     * its charge target (L-062), 0 once reached; the stop's whole planned stay only before a target is worked out.
+     */
+    fun waitHereS(): Double {
+        val here = NaviKeep.stoppedAt.value ?: NaviKeep.atCharger.value ?: return 0.0
+        return NaviKeep.chargeTarget.value?.let { if (it.ready) 0.0 else it.minutes * 60 } ?: (here.stayMinutes * 60)
+    }
+    /** The charging still ahead in seconds: the stops ahead with their stay, the one the car stands at with what is left (I-085). */
+    fun chargingAheadOf(t: TripState.Navigating): Double {
+        val here = NaviKeep.stoppedAt.value ?: NaviKeep.atCharger.value
+        return NaviKeep.stillToCharge(t).filter { it !== here }.sumOf { it.stayMinutes } * 60 + waitHereS()
+    }
     fun guidedTrack(r: uniffi.ferrostar.Route, car: net.prototux.aare.host.EnergyModel.Car) =
         ChargePlanner.track(r, car, heights = NaviKeep.heights, weather = NaviKeep.weather, speed = paceOf(r))
     fun startRolling(route: uniffi.ferrostar.Route) {
@@ -2105,11 +2119,13 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 val routeS = r.steps.sumOf { it.duration }
                 // once per 50 m is enough for the minutes and the kilometres
                 val socKey = net.prototux.aare.host.CarDataService.car(context)?.socPercent?.roundToLong()
+                // Navi I-085: the times from the clock now too (standing, the distance does not move)
                 val rows = remember(t.progress.distanceRemaining.roundToLong() / 50, stopMarks, chargeStops, ownStops, arrivalNow?.percent?.roundToLong(),
-                    socKey, NaviKeep.stoppedAt.value, NaviKeep.chargeTarget.value?.percent?.roundToLong()) {
+                    socKey, NaviKeep.stoppedAt.value, NaviKeep.chargeTarget.value?.percent?.roundToLong(), System.currentTimeMillis() / TIMES_MS,
+                    NaviKeep.chargeTarget.value?.minutes?.roundToLong()) {
                     NaviTripPlan.rows(stopMarks, chargeStops, ownStops, r.distance - t.progress.distanceRemaining, routeS - t.progress.durationRemaining,
                         r.distance, routeS, System.currentTimeMillis(), target?.name.orEmpty(), arrivalNow?.percent, ferries = NaviTripPlan.ferries(r),
-                        vias = session.viasOf(r), levelAt = levelsNow(t, r))
+                        vias = session.viasOf(r), levelAt = levelsNow(t, r), waitS = waitHereS())
                         .let { NaviTripPlan.legSpeeds(it, NaviKeep.speedLegs.value) }
                 }
                 LaunchedEffect(Unit) { Log.i(TAG, "trip plan: " + rows.joinToString { "%s %s %.1f km".format(it.kind, it.name, it.metresLeft / 1000) }) }
@@ -2247,7 +2263,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         // the charging still ahead counts into the arrival, as the preview and Google show it (it said 3 h 28 min where the
         // preview said 3 h 56 min with two stops, 16.11.2026)
         // with the stop the car stands at now (it charges there before going on)
-        val chargingAheadS = if (trip == null) 0.0 else NaviKeep.stillToCharge(trip).sumOf { it.stayMinutes } * 60 +
+        val chargingAheadS = if (trip == null) 0.0 else chargingAheadOf(trip) +
             // F2: and what the incidents ahead cost (Valhalla's times know no traffic), as Google's arrival does
             (guided?.let { g -> NaviKeep.trafficDelayS(g.distance - trip.progress.distanceRemaining) } ?: 0.0)
         // O237: inside a jam, the time to its end and how far it still goes
@@ -2413,10 +2429,10 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             val routeS = stripG.steps.sumOf { it.duration }
             val drivenM = stripG.distance - trip.progress.distanceRemaining
             val rows = remember(trip.progress.distanceRemaining.roundToLong() / 100, stopMarks, chargeStops, ownStops, arrivalNow?.percent?.roundToLong(),
-                NaviKeep.stoppedAt.value) {
+                NaviKeep.stoppedAt.value, System.currentTimeMillis() / TIMES_MS) {
                 NaviTripPlan.rows(stopMarks, chargeStops, ownStops, drivenM, routeS - trip.progress.durationRemaining,
                     stripG.distance, routeS, System.currentTimeMillis(), target?.name.orEmpty(), arrivalNow?.percent, ferries = NaviTripPlan.ferries(stripG),
-                    vias = session.viasOf(stripG), levelAt = levelsNow(trip, stripG))
+                    vias = session.viasOf(stripG), levelAt = levelsNow(trip, stripG), waitS = waitHereS())
             }
             // each jam ahead in metres from here, its level from how much slower it is than free flow
             val stripJams = jams.map { j ->
@@ -2632,6 +2648,8 @@ private const val AUTO_RESUME_MS = 3 * 60 * 60_000L
 /** Navi I-082: the trip kept this often while guided; the kept charge target looked at this often before it is. */
 private const val BACKUP_MS = 2 * 60_000L
 private const val KEPT_TARGET_MS = 20_000L
+/** Navi I-085: the trip plan's times worked out anew this often, also standing. */
+private const val TIMES_MS = 30_000L
 /** Navi I-071: how long a charging plan waits for the route's speed limits (asked beside the heights). */
 private const val LIMITS_WAIT_MS = 6_000L
 private const val STOP_PX = 64
