@@ -148,6 +148,8 @@ private val WIND_SIZE = listOf(17, 21, 25, 25)
  */
 private const val WIND_SCALE = 160f / 208f
 private const val NEAR_ZOOM = 13.0
+/** I-155: a map moved by hand is not zoomed out to the range area for this long. */
+private const val MOVED_HOLD_MS = 120_000L
 /** The car's place looked at this often; the car drawn 25 times a second in between (I-148, I-150). */
 private const val POLL_MS = 1_000L
 private const val FRAME_MS = 40L
@@ -170,6 +172,8 @@ private fun DashMap(go: (String) -> Unit) {
     var car by remember { mutableStateOf<Position?>(null) }
     var heading by remember { mutableStateOf<Double?>(null) }
     var rangeKm by remember { mutableStateOf<Double?>(null) }
+    // System I-155: the car charging (the range area grows with the level)
+    var charging by remember { mutableStateOf(false) }
     // System I-151 (27.11.2026, after I-150: "Der Pfeil läuft, bleibt stehen, springt … ob er sich mehrere GPS-Quellen
     // reinholt"): the car's own GPS as Mate Navi takes it - about once a second, with its direction - while the car sends
     // it; IDmate's position (stick or server, some seconds apart) only without it
@@ -195,6 +199,7 @@ private fun DashMap(go: (String) -> Unit) {
             }
             if (!carGps) heading = DashData.number(context, "heading", 10 * 60_000L)
             rangeKm = DashData.rangeKm(context)
+            charging = DashData.charging(context)
             delay(POLL_MS)
         }
     }
@@ -234,6 +239,8 @@ private fun DashMap(go: (String) -> Unit) {
     // the zoom the following keeps: the car's moves must not undo a zoom on its way (they took the glide in back to 7)
     var followZoom by remember { mutableStateOf(NEAR_ZOOM) }
     var introDone by remember { mutableStateOf(DashMapView.introDone) }
+    // when a finger last moved the map (I-155: the charge's zooming out leaves it alone for a while)
+    var movedAt by remember { mutableStateOf(0L) }
     /** The whole range: the road area, else the circle of the range around the car. */
     fun rangeBox(): DoubleArray? = area?.box ?: run {
         val c = car ?: return null; val km = rangeKm ?: return null
@@ -262,6 +269,20 @@ private fun DashMap(go: (String) -> Unit) {
         if (rangeBox() != null) { overview(); delay(3_000) }
         introDone = true; DashMapView.introDone = true
         toCar(NEAR_ZOOM)
+    }
+    // System I-155 (29.11.2026: "beim Schnellladen berechnet er den Umkreis alle paar Prozent neu … er müsste dann auch mit
+    // rauszoomen, bei 20 % füllt er schon fast die komplette Karte blau aus"): while the car charges, the whole range area
+    // in view, zoomed out with it as it grows - not while the driver moved the map lately; after the charge the car again
+    val areaKey = rangeBox()?.let { b -> b.map { Math.round(it * 20) } }
+    LaunchedEffect(charging, areaKey, introDone) {
+        if (!charging || !introDone || areaKey == null) return@LaunchedEffect
+        if (android.os.SystemClock.uptimeMillis() - movedAt < MOVED_HOLD_MS) return@LaunchedEffect
+        overview()
+    }
+    var wasCharging by remember { mutableStateOf(false) }
+    LaunchedEffect(charging) {
+        if (wasCharging && !charging && introDone && android.os.SystemClock.uptimeMillis() - movedAt >= MOVED_HOLD_MS) toCar(NEAR_ZOOM)
+        wasCharging = charging
     }
     // the ferries come: range and ferries together in view, held while the button is on (IDmate's drawFerries)
     LaunchedEffect(ferries) {
@@ -319,7 +340,8 @@ private fun DashMap(go: (String) -> Unit) {
             awaitPointerEventScope {
                 while (true) {
                     val e = awaitPointerEvent(PointerEventPass.Initial)
-                    if (e.changes.any { it.pressed && it.previousPressed && (it.position - it.previousPosition).getDistance() > 6f }) follow = false
+                    if (e.changes.any { it.pressed && it.previousPressed && (it.position - it.previousPosition).getDistance() > 6f }) {
+                        follow = false; movedAt = android.os.SystemClock.uptimeMillis() }
                 }
             }
         }, baseStyle = style, cameraState = camera, options = options,
