@@ -8,30 +8,36 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
-/** Navi L-058 ("ich fahre doch lieber nur 120 heute"): the travel speed holds for the day it was chosen, then Automatik. */
+/**
+ * Navi L-058 ("ich fahre doch lieber nur 120 heute"), L-060 ("sehr oft über Mitternacht unterwegs … die Unterbrechung
+ * der Fahrt sollte 6 Stunden gedauert haben"): the choice holds for the journey, across midnight, until six hours of rest.
+ */
 @RunWith(RobolectricTestRunner::class)
 @org.robolectric.annotation.Config(sdk = [36])
 class TravelSpeedTest {
     private val ctx: Context = RuntimeEnvironment.getApplication()
 
-    @Test fun forTheDay() {
-        val noon = java.time.LocalDate.of(2026, 11, 29).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        TravelSpeed.set(ctx, 120, noon)
-        assertEquals(120, TravelSpeed.today(ctx, noon + 3 * 3600_000L))
-        assertNull("the next day: Automatik", TravelSpeed.today(ctx, noon + 24 * 3600_000L))
-        TravelSpeed.set(ctx, null, noon)
-        assertNull(TravelSpeed.today(ctx, noon))
+    private val evening = java.time.LocalDate.of(2026, 11, 29).atTime(22, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private val h = 3600_000L
+
+    @Test fun acrossMidnightWhileDriving() {
+        TravelSpeed.set(ctx, 120, evening)
+        // guided on through the night: kept alive every minute or so
+        for (m in 1..6 * 60) TravelSpeed.touch(ctx, evening + m * 60_000L)
+        assertEquals("04:00, still on the way", 120, TravelSpeed.today(ctx, evening + 6 * h))
+        assertEquals("a break of five hours", 120, TravelSpeed.today(ctx, evening + 11 * h))
+        assertNull("six hours of rest: a new journey", TravelSpeed.today(ctx, evening + 12 * h + 60_000L))
+        TravelSpeed.set(ctx, null, evening)
+        assertNull(TravelSpeed.today(ctx, evening))
     }
 
-    /** Navi L-059: the style for the day; a fixed speed takes its place and the other way round. */
-    @Test fun aStyleForTheDay() {
-        val noon = java.time.LocalDate.of(2026, 11, 29).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        TravelSpeed.setStyle(ctx, TravelSpeed.Style.EFFICIENT, noon)
-        assertEquals(TravelSpeed.Style.EFFICIENT, TravelSpeed.style(ctx, noon))
-        assertEquals(TravelSpeed.Style.FAST, TravelSpeed.style(ctx, noon + 24 * 3600_000L))
-        TravelSpeed.set(ctx, 130, noon)
-        assertEquals(130, TravelSpeed.today(ctx, noon)); assertEquals(TravelSpeed.Style.FAST, TravelSpeed.style(ctx, noon))
-        TravelSpeed.setStyle(ctx, TravelSpeed.Style.OPTIMAL, noon)
-        assertNull(TravelSpeed.today(ctx, noon))
+    @Test fun aStyleForTheJourney() {
+        TravelSpeed.setStyle(ctx, TravelSpeed.Style.EFFICIENT, evening)
+        assertEquals(TravelSpeed.Style.EFFICIENT, TravelSpeed.style(ctx, evening + 3 * h))
+        assertEquals(TravelSpeed.Style.FAST, TravelSpeed.style(ctx, evening + 7 * h))
+        TravelSpeed.set(ctx, 130, evening)
+        assertEquals(130, TravelSpeed.today(ctx, evening)); assertEquals(TravelSpeed.Style.FAST, TravelSpeed.style(ctx, evening))
+        TravelSpeed.setStyle(ctx, TravelSpeed.Style.OPTIMAL, evening)
+        assertNull(TravelSpeed.today(ctx, evening))
     }
 }

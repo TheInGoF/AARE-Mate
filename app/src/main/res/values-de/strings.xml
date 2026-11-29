@@ -910,9 +910,9 @@
     <string name="mate_navi_plan_leg">%1$s · %2$s Fahrt</string>
     <string name="mate_navi_plan_leg_speed">Richtwert %1$d km/h</string>
     <string name="mate_navi_speed_advice">Empfehlung Autobahn: %1$s km/h</string>
-    <string name="mate_navi_travel_speed">Reisestil heute</string>
+    <string name="mate_navi_travel_speed">Reisestil dieser Reise</string>
     <string name="mate_navi_travel_speed_auto">Automatisch – schnellste Ankunft</string>
-    <string name="mate_navi_travel_speed_hint">Gilt für heute auf freier Autobahn; Tempolimits bleiben. Ladeplan und Ankunft rechnen damit, die Route bleibt die schnellste.</string>
+    <string name="mate_navi_travel_speed_hint">Gilt für diese Reise auf freier Autobahn, auch über Mitternacht – bis das Auto 6 Stunden steht. Tempolimits bleiben; Ladeplan und Ankunft rechnen damit, die Route bleibt die schnellste.</string>
     <string name="mate_navi_style_efficient">Effizient – bis 120</string>
     <string name="mate_navi_style_optimal">Optimal – bis 140</string>
     <string name="mate_navi_style_fast">Schnell – schnellste Ankunft</string>

@@ -200,8 +200,8 @@ internal object ChargeSpeed {
  * Navi L-058 (29.11.2026: "was ist, wenn ich nicht 150 fahren möchte, sondern nur 130 oder 120? … mit lange auf die
  * Tempoempfehlung drücken seine Reisegeschwindigkeit von Automatik auf ich fahre doch lieber nur 120 heute ändern …
  * 150 ist die effektiv schnellste Empfehlung, aber es geht auch effektiv ökologischer, wenn man langsamer fährt"): the
- * driver's own travel speed on the open road for today - the plan, the forecast and the sign go with it; Automatik
- * (null) is the quickest arrival as before. Kept until the day ends.
+ * driver's own travel speed on the open road for the journey - the plan, the forecast and the sign go with it;
+ * Automatik (null) is the quickest arrival as before. Kept until the car has rested six hours (L-060).
  */
 internal object TravelSpeed {
     val CHOICES = listOf(110, 120, 130, 140)
@@ -216,28 +216,41 @@ internal object TravelSpeed {
         EFFICIENT(listOf(120), 0.0), OPTIMAL(listOf(120, 130, 140), 5.0), FAST(ChargeSpeed.SPEEDS, ChargeSpeed.TIE_MIN)
     }
 
-    /** The travel style for today (FAST, the quickest arrival, unless another was chosen). */
-    fun style(c: android.content.Context, nowMs: Long = System.currentTimeMillis()): Style = prefs(c).let { p ->
-        if (p.getString("day", null) != day(nowMs)) Style.FAST
-        else runCatching { Style.valueOf(p.getString("style", null) ?: "FAST") }.getOrDefault(Style.FAST) }
+    /**
+     * Navi L-060 (29.11.2026: "dass er nach Mitternacht auf Automatik zurückspringt … Problem ist, dass ich sehr oft über
+     * Mitternacht unterwegs bin … die Unterbrechung der Fahrt sollte 6 Stunden gedauert haben, damit er sagt, für mich
+     * ist jetzt ein neuer Tag angegangen"): a choice holds for the journey - until the car has rested [REST_MS] (no
+     * guidance for that long, see [touch]); then Schnell again.
+     */
+    const val REST_MS = 6 * 3600_000L
 
-    fun setStyle(c: android.content.Context, s: Style, nowMs: Long = System.currentTimeMillis()) {
-        prefs(c).edit().clear().putString("style", s.name).putString("day", day(nowMs)).apply()
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("navi_travel_speed", android.content.Context.MODE_PRIVATE)
+    private fun alive(c: android.content.Context, nowMs: Long) = prefs(c).getLong("active", 0L).let { it > 0 && nowMs - it <= REST_MS }
+
+    /** The trip goes on (guided, every minute or so): the choice holds on from now. */
+    fun touch(c: android.content.Context, nowMs: Long = System.currentTimeMillis()) {
+        if (alive(c, nowMs)) prefs(c).edit().putLong("active", nowMs).apply()
     }
 
-    /** What the plan weighs today: the one speed chosen, else the style's speeds and its tie. */
+    /** The travel style of this journey (FAST, the quickest arrival, unless another was chosen). */
+    fun style(c: android.content.Context, nowMs: Long = System.currentTimeMillis()): Style =
+        if (!alive(c, nowMs)) Style.FAST
+        else runCatching { Style.valueOf(prefs(c).getString("style", null) ?: "FAST") }.getOrDefault(Style.FAST)
+
+    fun setStyle(c: android.content.Context, s: Style, nowMs: Long = System.currentTimeMillis()) {
+        prefs(c).edit().clear().putString("style", s.name).putLong("active", nowMs).apply()
+    }
+
+    /** What the plan weighs now: the one speed chosen, else the style's speeds and its tie. */
     fun speeds(c: android.content.Context): Pair<List<Int>, Double> =
         today(c)?.let { listOf(it) to 0.0 } ?: style(c).let { it.speeds to it.tieMin }
 
-    private fun prefs(c: android.content.Context) = c.getSharedPreferences("navi_travel_speed", android.content.Context.MODE_PRIVATE)
-    private fun day(nowMs: Long) = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
-
-    /** The travel speed chosen for today, null: Automatik. */
-    fun today(c: android.content.Context, nowMs: Long = System.currentTimeMillis()): Int? = prefs(c).let { p ->
-        p.getInt("kmh", 0).takeIf { it > 0 && p.getString("day", null) == day(nowMs) } }
+    /** The travel speed chosen for this journey, null: a style. */
+    fun today(c: android.content.Context, nowMs: Long = System.currentTimeMillis()): Int? =
+        prefs(c).getInt("kmh", 0).takeIf { it > 0 && alive(c, nowMs) }
 
     fun set(c: android.content.Context, kmh: Int?, nowMs: Long = System.currentTimeMillis()) {
-        prefs(c).edit().apply { if (kmh == null) clear() else clear().putInt("kmh", kmh).putString("day", day(nowMs)) }.apply()
+        prefs(c).edit().apply { if (kmh == null) clear() else clear().putInt("kmh", kmh).putLong("active", nowMs) }.apply()
     }
 
     /** One speed for every stretch of the trip. */

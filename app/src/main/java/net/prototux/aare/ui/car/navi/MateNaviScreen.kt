@@ -1270,8 +1270,14 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             else scope.launch { reweighAhead(null, "automatic travel speed again") }
         } else if (panel is NaviStep.Preview) recalcStops()
     }
-    // Navi L-059: the travel style for today - efficient, optimal, fast - before the start in the preview, or on the way
+    // Navi L-059: the travel style - efficient, optimal, fast - before the start in the preview, or on the way
     var styleNow by remember { mutableStateOf(TravelSpeed.style(context)) }
+    // Navi L-060: the choice holds for the journey, across midnight - kept alive while guiding, until six hours of rest
+    LaunchedEffect(guiding) {
+        TravelSpeed.touch(context)
+        styleNow = TravelSpeed.style(context)
+        while (guiding) { kotlinx.coroutines.delay(60_000); TravelSpeed.touch(context) }
+    }
     fun pickStyle(st: TravelSpeed.Style) {
         TravelSpeed.setStyle(context, st)
         styleNow = st
