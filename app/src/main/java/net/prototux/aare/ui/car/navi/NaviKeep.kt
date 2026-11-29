@@ -568,6 +568,14 @@ internal object NaviKeep {
      * (16.11.2026: once its waypoint was passed the tile said "0 % am Ziel" and the arrival lost its 24 min).
      */
     fun stillToCharge(t: TripState.Navigating): List<ChargePlanner.Stop> {
+        // Navi I-081: the waypoints still ahead as Mate asked for them - the planned chargers among them, exactly
+        val vias = made?.first?.let { it.viasOf(it.route.value) }
+        val left = (t.remainingWaypoints.size - 1).coerceAtLeast(0)
+        if (vias != null && left <= vias.size) {
+            val chargers = vias.takeLast(left).filter { it.charger }
+            val ahead = chargeStops.value.filter { s -> s.charger !in visited && chargers.any { ChargerIndex.distanceM(it.at, s.charger.at) < 1.0 } }
+            return (listOfNotNull(atCharger.value) + ahead).distinct()
+        }
         // a charger reached already is behind (I-080: a waypoint of the driver's own just after it is not the charger again)
         val ahead = chargeStops.value.filter { s -> s.charger !in visited && t.remainingWaypoints.any { w ->
             ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), s.charger.at) < NaviStops.STOP_MATCH_M } }
@@ -733,7 +741,11 @@ internal object NaviKeep {
                     // Ferrostar passes a waypoint 100 m before it: the stop is noted then, said and shown once the car is there
                     if (now.size < lastWaypoints.size) lastWaypoints.firstOrNull()?.let { w ->
                         val at = Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat)
-                        approaching = chargeStops.value.firstOrNull { ChargerIndex.distanceM(it.charger.at, at) < NaviStops.STOP_MATCH_M }; closest = Double.MAX_VALUE
+                        // Navi I-081: the waypoint passed, as Mate asked for it - a planned charger or not, exactly
+                        val passed = session.viasOf(session.route.value)?.let { v -> (lastWaypoints.size - 1).takeIf { it in 1..v.size }?.let { v.takeLast(it).first() } }
+                        approaching = if (passed != null) passed.takeIf { it.charger }?.let { p -> chargeStops.value.firstOrNull { ChargerIndex.distanceM(it.charger.at, p.at) < 1.0 } }
+                            else chargeStops.value.firstOrNull { ChargerIndex.distanceM(it.charger.at, at) < NaviStops.STOP_MATCH_M }
+                        closest = Double.MAX_VALUE
                     }
                     val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
                     approaching?.let { stop ->

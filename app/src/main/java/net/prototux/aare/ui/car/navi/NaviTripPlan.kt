@@ -123,7 +123,9 @@ internal object NaviTripPlan {
      */
     fun rows(marks: List<NaviStops.Mark>, charges: List<ChargePlanner.Stop>, own: List<Pair<Position, String>>,
              drivenM: Double, drivenS: Double, routeM: Double, routeS: Double, nowMillis: Long,
-             destination: String, destinationPercent: Double?, destinationAt: Position? = null, ferries: List<Ferry> = emptyList()): List<Row> {
+             destination: String, destinationPercent: Double?, destinationAt: Position? = null, ferries: List<Ferry> = emptyList(),
+             /** Navi I-081: what each waypoint is, as Mate asked for the route (NaviSession.viasOf) - then no guessing by distance */
+             vias: List<NaviSession.Via>? = null): List<Row> {
         val out = ArrayList<Row>()
         var chargedS = 0.0
         val ahead = ferries.filter { it.metres + it.seaM > drivenM + PASSED_M }.toMutableList()
@@ -150,13 +152,16 @@ internal object NaviTripPlan {
             if (m.metres <= drivenM + PASSED_M) continue
             ferriesBefore(m.metres)
             val arrive = nowMillis + (((m.seconds - drivenS).coerceAtLeast(0.0) + chargedS) * 1000).toLong()
-            val c = chargeAt[k]
+            val exact = vias?.takeIf { it.size == marks.size }?.get(k)
+            val c = if (exact != null) exact.takeIf { it.charger }?.let { v -> charges.firstOrNull { ChargerIndex.distanceM(it.charger.at, v.at) < 1.0 } }
+                ?: chargeAt[k].takeIf { exact.charger } else chargeAt[k]
             if (c != null) {
                 out += Row(Kind.CHARGE, chargerName(c.charger), arrive, m.metres - drivenM, c.arrivePercent, c.leavePercent, c.chargeMinutes, c.charger.network,
                     charger = c.charger, overLimit = c.overLimit)
                 chargedS += c.stayMinutes * 60
             } else {
-                val mine = own.minByOrNull { ChargerIndex.distanceM(it.first, m.at) }?.takeIf { ChargerIndex.distanceM(it.first, m.at) < OWN_SNAP_M }
+                val mine = exact?.let { v -> own.firstOrNull { ChargerIndex.distanceM(it.first, v.at) < 1.0 } }
+                    ?: own.minByOrNull { ChargerIndex.distanceM(it.first, m.at) }?.takeIf { ChargerIndex.distanceM(it.first, m.at) < OWN_SNAP_M }
                 // the stop as the driver chose it (its place and name), for moving it in the plan
                 out += Row(Kind.OWN, mine?.second.orEmpty(), arrive, m.metres - drivenM, at = mine?.first ?: m.at)
             }

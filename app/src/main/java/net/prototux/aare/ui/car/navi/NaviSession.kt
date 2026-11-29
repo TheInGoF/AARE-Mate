@@ -151,6 +151,8 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
                 if (pick != 0) net.prototux.aare.DiagLog.add("reroute: not Valhalla's first route but number ${pick + 1}, round a known jam (${desc.joinToString("; ")})")
             }
             val r = routes.getOrNull(pick) ?: return@AlternativeRouteProcessor
+            // I-081: the new route's waypoints are those still ahead on the one before - their meaning goes with them
+            viasOf(_route.value)?.let { before -> (r.waypoints.size - 2).takeIf { it in 0..before.size }?.let { keepVias(r, before.takeLast(it)) } }
             c.replaceRoute(r, config)
             if (simulating) simulated.setRoute(r, LocationBias.None)
             reroutes++
@@ -370,6 +372,8 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         val out = mutableListOf(Choice(Kind.FAST, f.first()))
         eco.await()?.let { e -> if (!same(e, f.first())) out += Choice(Kind.ECO, e) }
         f.drop(1).firstOrNull { a -> out.none { same(it.route, a) } }?.let { out += Choice(Kind.ALT, it) }
+        // I-081: the driver's own stops, none a charger planned
+        out.forEach { keepVias(it.route, viasFrom(via, emptyList())) }
         out
     }
 
@@ -385,7 +389,7 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         // no exclusions right at the car: Valhalla finds no start on an excluded road and answers 400 (17.11.2026); the
         // points only, the areas are for the planning - given to this request, the trip's own closures stay as they are
         val json = options(false, 2, routeOptions, closures.filter { ChargerIndex.distanceM(it, from) > NEAR_CAR_M }, emptyList())
-        runCatching { planner(json).getRoutes(here, points) }.getOrElse { e ->
+        runCatching { planner(json).getRoutes(here, points).also { rs -> rs.forEach { keepVias(it, viasFrom(waypoints.dropLast(1), chargers)) } } }.getOrElse { e ->
             // Valhalla's own words for the log (Ferrostar keeps only the status)
             runCatching {
                 val q = org.json.JSONObject(json).put("costing", "auto").put("locations", org.json.JSONArray(
@@ -423,7 +427,7 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         if (keptPoints.size < closures.size || keptAreas.size < closureAreas.size)
             net.prototux.aare.DiagLog.add("route over the stops: ${closures.size - keptPoints.size} closure point(s) and ${closureAreas.size - keptAreas.size} area(s) near a stop left out")
         val json = options(kind == Kind.ECO, 0, o, keptPoints, keptAreas)
-        try { planner(json).getRoutes(here, points).first() }
+        val r = try { planner(json).getRoutes(here, points).first() }
         catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             explain(json, places, "route over the stops")
@@ -431,6 +435,8 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
             net.prototux.aare.DiagLog.add("route over the stops: refused with ${keptPoints.size} closure point(s) and ${keptAreas.size} area(s) - asked again without them")
             planner(options(kind == Kind.ECO, 0, o, emptyList(), emptyList())).getRoutes(here, points).first()
         }
+        keepVias(r, viasFrom(via, chargers))
+        r
     }
 
     /** Valhalla's own words for a refused request (Ferrostar keeps only the status), into the diagnosis log - no places. */
@@ -451,6 +457,25 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
     private val NEAR_STOP_M = 1500.0
     /** A charger's stop is put on a road no further off than this (Valhalla's search_cutoff, metres). */
     private val CHARGER_CUTOFF_M = 300u
+
+    /**
+     * Navi I-081 (29.11.2026: "Warum speichern wir nicht die Zwischenziele vernünftig ein bei der Route? … nicht nur die Orte
+     * und Namen, sondern den Sinn des Zwischenziels … fest eingespeichert, statt so windig wiederhergestellt"): what each
+     * waypoint of a route is - the place Mate asked with, and whether it was a planned charger - in the route's order,
+     * without the start and the destination. Kept with the route when it is asked for (Mate knows then what each one is),
+     * handed on to Ferrostar's new routes (the waypoints still ahead); no guessing by distance afterwards.
+     */
+    class Via(val at: Position, val charger: Boolean)
+    private val vias = ArrayDeque<Pair<Route, List<Via>>>()
+    private fun keepVias(r: Route, v: List<Via>) = synchronized(vias) {
+        vias.removeAll { it.first === r }; vias.addLast(r to v); while (vias.size > VIAS_KEPT) vias.removeFirst()
+    }
+    /** The waypoints of [r] as Mate asked for them (in order, start and destination left out); null for a route it did not ask for. */
+    fun viasOf(r: Route?): List<Via>? = r?.let { synchronized(vias) { vias.lastOrNull { it.first === r }?.second } }
+        ?.takeIf { it.size == r.waypoints.size - 2 }
+    private fun viasFrom(points: List<Position>, chargers: List<Position>) =
+        points.map { p -> Via(p, chargers.any { ChargerIndex.distanceM(it, p) < 1.0 }) }
+    private val VIAS_KEPT = 24
     /** A waypoint this close to a planned charger is that charger (the route's waypoints are put on the road by Valhalla). */
     private val CHARGER_SAME_M = 350.0
 

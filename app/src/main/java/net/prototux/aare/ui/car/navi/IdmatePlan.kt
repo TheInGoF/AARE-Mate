@@ -41,7 +41,10 @@ internal object IdmatePlan {
         val kmh = d.optJSONArray("speed")?.let { a -> (0 until a.length()).map { a.getInt(it) } }
         val legs = if (kmh != null && kmh.size == stops.size + 1) ChargeSpeed.Legs(stops.mapIndexed { i, s -> s.charger.at to kmh[i] }, kmh.last()) else null
         val kind = when (d.optString("kind")) { "eco" -> NaviSession.Kind.ECO.name; else -> NaviSession.Kind.FAST.name }
-        return Plan(d.getLong("id"), NaviResume.Saved(place, emptyList(), System.currentTimeMillis(), kind, stops, line, legs), stops.size)
+        // Navi I-081: the driver's own stops of the plan go with it as stops of their own (not chargers), with their names
+        val own = d.optJSONArray("via")?.let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let {
+            Position(longitude = it.getDouble("lon"), latitude = it.getDouble("lat")) to it.optString("name").ifBlank { "Zwischenziel" } } } }.orEmpty()
+        return Plan(d.getLong("id"), NaviResume.Saved(place, own, System.currentTimeMillis(), kind, stops, line, legs), stops.size)
     }
 
     private fun request(context: Context, path: String, post: String?): String? =

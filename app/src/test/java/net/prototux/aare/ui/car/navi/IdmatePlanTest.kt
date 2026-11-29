@@ -17,6 +17,7 @@ class IdmatePlanTest {
         "from":{"lat":52.0,"lon":13.0},"to":{"lat":54.0,"lon":13.0,"name":"Ziel"},"kind":"fast","soc":80,
         "stops":[{"name":"IONITY","operator":"IONITY GmbH","network":"ionity","kw":350,"points":6,"lat":52.9,"lon":13.0,
                   "at_m":100000,"arrive_pct":12,"leave_pct":60,"charge_min":18,"leg_kmh":140}],
+        "via":[{"lat":53.5,"lon":13.0,"name":"Freunde"}],
         "speed":[140,130],"line":[[52.0,13.0],[53.0,13.0],[54.0,13.0]]}}"""
 
     @Test fun readAsATripToGoOnWith() {
@@ -29,6 +30,7 @@ class IdmatePlanTest {
         assertEquals(3, p.saved.line.size)
         assertEquals(listOf(140, 130), p.saved.speeds!!.of(p.saved.stops))
         assertEquals("FAST", p.saved.kind)
+        assertEquals("the own stop kept as one", "Freunde", p.saved.own.single().second)
     }
 
     @Test fun nothingWaiting() = assertNull(IdmatePlan.parse("""{"v":1,"type":"route_plan","data":{}}"""))

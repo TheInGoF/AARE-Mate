@@ -402,7 +402,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val pct = plan?.arrivePercent ?: if (car != null && wh != null) car.socPercent - wh / car.capacityWh * 100 else null
         return RouteOption(c.kind, r, Preview(name, r.distance / 1000, r.steps.sumOf { it.duration } / 60.0 + (plan?.stayMinutes ?: 0.0),
             wh?.let { it / 1000 }, pct, pct != null && pct < NaviCharge.reservePercent(context), plan?.stops.orEmpty(),
-            NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
+            NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct, session.viasOf(r)), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
             styles = c.styles))
     }
     /**
@@ -659,7 +659,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             val speed = prev.speed?.along(plan.stops.map { it.atM }, r.distance)
             val updated = RouteOption(o.kind, r, Preview(prev.name, r.distance / 1000, r.steps.sumOf { it.duration } / 60.0 + plan.stayMinutes,
                 wh / 1000, plan.arrivePercent, plan.arrivePercent < rules.atDestination, plan.stops,
-                NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent), speed?.kmh), removed, speed = speed,
+                NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent, session.viasOf(r)), speed?.kmh), removed, speed = speed,
                 styles = prev.styles))
             if (panel !is NaviStep.Preview) return@launch
             planError = null
@@ -2048,7 +2048,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 // once per 50 m is enough for the minutes and the kilometres
                 val rows = remember(t.progress.distanceRemaining.roundToLong() / 50, stopMarks, chargeStops, ownStops, arrivalNow?.percent?.roundToLong()) {
                     NaviTripPlan.rows(stopMarks, chargeStops, ownStops, r.distance - t.progress.distanceRemaining, routeS - t.progress.durationRemaining,
-                        r.distance, routeS, System.currentTimeMillis(), target?.name.orEmpty(), arrivalNow?.percent, ferries = NaviTripPlan.ferries(r))
+                        r.distance, routeS, System.currentTimeMillis(), target?.name.orEmpty(), arrivalNow?.percent, ferries = NaviTripPlan.ferries(r),
+                        vias = session.viasOf(r))
                         .let { NaviTripPlan.legSpeeds(it, NaviKeep.speedLegs.value) }
                 }
                 LaunchedEffect(Unit) { Log.i(TAG, "trip plan: " + rows.joinToString { "%s %s %.1f km".format(it.kind, it.name, it.metresLeft / 1000) }) }
@@ -2810,12 +2811,12 @@ private fun raw(route: uniffi.ferrostar.Route) = route.geometry.map { Position(l
  * own stops [own] and the charging stops [stops]), each with the clock time from now and the way, the destination last.
  */
 internal fun planRows(r: uniffi.ferrostar.Route, own: List<Pair<Position, String>>, stops: List<ChargePlanner.Stop>, destination: String,
-                      destinationPercent: Double?): List<NaviTripPlan.Row> {
+                      destinationPercent: Double?, vias: List<NaviSession.Via>? = null): List<NaviTripPlan.Row> {
     val marks = NaviStops.marks(raw(r), r.steps.map { it.distance to it.duration },
         r.waypoints.drop(1).dropLast(1).map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) })
     val at = r.waypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }
     return NaviTripPlan.rows(marks, stops, own, 0.0, 0.0, r.distance, r.steps.sumOf { it.duration }, System.currentTimeMillis(), destination, destinationPercent, at,
-        ferries = NaviTripPlan.ferries(r))
+        ferries = NaviTripPlan.ferries(r), vias = vias)
 }
 
 /** What a place chosen in the lists is for: a new trip, another destination, or a stop on the way. */

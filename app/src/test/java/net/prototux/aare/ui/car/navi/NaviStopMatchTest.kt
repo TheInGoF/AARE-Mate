@@ -33,6 +33,23 @@ class NaviStopMatchTest {
         assertEquals("Freunde", rows[0].name)
     }
 
+    /**
+     * Navi I-081 ("die Zwischenziele vernünftig einspeichern … fest eingespeichert, statt so windig wiederhergestellt"): with
+     * the waypoints as Mate asked for them, each is what it was asked as - however far the road put it, however near the
+     * other one lies.
+     */
+    @Test fun whatMateAskedForDecides() {
+        val charger = Charger(at(100.0, 450.0), 300, 8, "IONITY")
+        val freunde = at(100.2, 100.0)
+        // the charger's waypoint 450 m off, the own stop's right beside the charger's
+        val marks = listOf(NaviStops.Mark(at(100.0), 100_000.0, 3600.0), NaviStops.Mark(at(100.2), 100_200.0, 3605.0))
+        val vias = listOf(NaviSession.Via(charger.at, charger = true), NaviSession.Via(freunde, charger = false))
+        val rows = NaviTripPlan.rows(marks, listOf(ChargePlanner.Stop(charger, 100_000.0, 12.0, 70.0, 20.0)), listOf(freunde to "Freunde"),
+            0.0, 0.0, 200_000.0, 7200.0, 0L, "Ziel", 20.0, vias = vias)
+        assertEquals(listOf(NaviTripPlan.Kind.CHARGE, NaviTripPlan.Kind.OWN, NaviTripPlan.Kind.DESTINATION), rows.map { it.kind })
+        assertEquals("Freunde", rows[1].name)
+    }
+
     @Test fun anOwnStopFarFromAnyChargerStaysOwn() {
         val charger = Charger(at(100.0, 2_000.0), 300, 8, "IONITY")
         val marks = listOf(NaviStops.Mark(at(100.0), 100_000.0, 3600.0))
