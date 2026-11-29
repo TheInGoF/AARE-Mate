@@ -295,6 +295,18 @@ class CarScreenPreview {
         }
     }
 
+    /** Navi L-058: the travel speed for today. */
+    @Test fun travelSpeed() { if (System.getProperty("preview") == null) return
+        net.prototux.aare.ui.car.Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        shoot("reisetempo") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF3A4A40))) {
+                    net.prototux.aare.ui.car.navi.NaviTravelSpeedCard(120, Modifier.align(Alignment.TopEnd).padding(top = 140.dp, end = 40.dp).then(Modifier.size(520.dp, 400.dp)), {}, {})
+                }
+            }
+        }
+    }
+
     @Test fun trafficSigns() { if (System.getProperty("preview") == null) return
         net.prototux.aare.ui.car.Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         shoot("verkehrszeichen") {

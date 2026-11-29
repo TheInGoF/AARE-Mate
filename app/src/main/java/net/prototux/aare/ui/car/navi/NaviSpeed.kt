@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,8 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun NaviSpeed(kmh: Double?, limitKmh: Int?, modifier: Modifier, from: NaviSpeedSource.From? = null, adviseKmh: Int? = null,
+                       /** Navi L-058: a long press on the advice sign - the travel speed for today */
+                       onAdviceHold: (() -> Unit)? = null,
                        clock: () -> Long = { 0L }) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         val over = kmh != null && limitKmh != null && limitKmh > 0 && kmh > limitKmh + 3
@@ -64,14 +67,17 @@ internal fun NaviSpeed(kmh: Double?, limitKmh: Int?, modifier: Modifier, from: N
         if (limitKmh != null && (limitKmh > 0 || limitKmh == NaviLimits.UNLIMITED)) LimitSign(limitKmh, over, clock)
         // Navi L-056: the speed recommended for this stretch, as the blue sign of an advisory speed - only where the road
         // is known to allow more (no limit, or a higher one); a friendly hint, no tone
-        if (adviseKmh != null && limitKmh != null && (limitKmh == NaviLimits.UNLIMITED || limitKmh > adviseKmh)) AdviceSign(adviseKmh, 64.dp)
+        if (adviseKmh != null && limitKmh != null && (limitKmh == NaviLimits.UNLIMITED || limitKmh > adviseKmh))
+            AdviceSign(adviseKmh, 64.dp, onAdviceHold)
     }
 }
 
-/** The blue square of an advisory speed (Germany's sign 380): white number on blue. */
+/** The blue square of an advisory speed (Germany's sign 380): white number on blue; [onHold]: a long press on it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun AdviceSign(kmh: Int, size: androidx.compose.ui.unit.Dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size / 8)).background(Color(0xFF0B57A4)).padding(size / 16)
+internal fun AdviceSign(kmh: Int, size: androidx.compose.ui.unit.Dp, onHold: (() -> Unit)? = null) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size / 8)).background(Color(0xFF0B57A4))
+        .then(if (onHold == null) Modifier else Modifier.combinedClickable(onClick = {}, onLongClick = onHold)).padding(size / 16)
         .border(size / 32, Color.White, RoundedCornerShape(size / 10)), contentAlignment = Alignment.Center) {
         Text(kmh.toString(), color = Color.White, fontWeight = FontWeight.Bold,
             fontSize = (size.value * (if (kmh >= 100) 0.36f else 0.46f)).sp)
@@ -191,3 +197,30 @@ private fun EtaValue(value: String, label: String, color: androidx.compose.ui.gr
 
 /** How long the limit sign breathes in one overspeed (O195). */
 private const val BREATHE_MS = 20_000L
+
+/**
+ * Navi L-058: the travel speed for today - Automatik (the quickest arrival, as advised) or one speed on the open road;
+ * large keys, one tap.
+ */
+@Composable
+internal fun NaviTravelSpeedCard(current: Int?, modifier: Modifier, onPick: (Int?) -> Unit, onClose: () -> Unit) {
+    Column(modifier.floatEdge(RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Mate.cardSolid).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_travel_speed), style = MaterialTheme.typography.titleLarge,
+                color = Mate.text, modifier = Modifier.weight(1f))
+            Text("✕", color = Mate.textDim, fontSize = 26.sp, modifier = Modifier.clickable(onClick = onClose).padding(8.dp))
+        }
+        @Composable
+        fun key(label: String, on: Boolean, pick: () -> Unit) = Box(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(16.dp))
+            .background(if (on) Mate.accent else Mate.surface).clickable(onClick = pick), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.titleMedium, color = if (on) Mate.onAccent else Mate.text, fontWeight = FontWeight.SemiBold)
+        }
+        key(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_travel_speed_auto), current == null) { onPick(null) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (v in TravelSpeed.CHOICES) Box(Modifier.weight(1f)) { key("$v", current == v) { onPick(v) } }
+        }
+        Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_travel_speed_hint), style = MaterialTheme.typography.bodySmall,
+            color = Mate.textDim)
+    }
+}

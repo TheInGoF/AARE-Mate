@@ -178,7 +178,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                          onOptions: () -> Unit = {}, alternatives: (Charger) -> List<ChargePlanner.Alternative> = { emptyList() },
                          onStopOpened: () -> Unit = {}, onReplaceStop: (Charger, Charger) -> Unit = { _, _ -> },
                          onRemoveStop: (Charger) -> Unit = {}, onRestoreStop: (Charger) -> Unit = {}, onRemoveAll: () -> Unit = {},
-                         onRecalc: () -> Unit = {}, canPlan: Boolean = false, onReorder: (List<Pair<org.maplibre.spatialk.geojson.Position, String>>) -> Unit = {}) {
+                         onRecalc: () -> Unit = {}, canPlan: Boolean = false, onReorder: (List<Pair<org.maplibre.spatialk.geojson.Position, String>>) -> Unit = {},
+                         /** Navi L-058: the travel speed for today, chosen from the advice */
+                         onSpeed: (() -> Unit)? = null) {
     PanelHeader(p?.name ?: if (error != null) placeName else stringResource(R.string.mate_navi_planning), onBack, onClose)
     Spacer(Modifier.size(20.dp))
     if (p == null) {
@@ -235,13 +237,16 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
         }
         // Navi L-056 ("das lohnt sich, wenn du mit 120 bis nach Potsdam fährst … als wenn du mit 150 bis nach Beelitz fährst"):
         // the speed worth driving on the open motorway, per stretch where they differ, and what the quickest faster one brings
+        // L-058: a tap (or a long press) on it chooses the travel speed for today
         p.speed?.let { a ->
             Spacer(Modifier.size(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AdviceSign(a.kmh.first(), 40.dp)
+            Row(Modifier.then(if (onSpeed == null) Modifier else Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onSpeed)),
+                verticalAlignment = Alignment.CenterVertically) {
+                AdviceSign(a.kmh.first(), 40.dp, onSpeed)
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text(stringResource(R.string.mate_navi_speed_advice, a.kmh.filterIndexed { i, v -> i == 0 || a.kmh[i - 1] != v }.joinToString(" → ")),
+                    Text(if (a.chosen) stringResource(R.string.mate_navi_speed_chosen, a.kmh.first())
+                        else stringResource(R.string.mate_navi_speed_advice, a.kmh.filterIndexed { i, v -> i == 0 || a.kmh[i - 1] != v }.joinToString(" → ")),
                         style = MaterialTheme.typography.titleSmall, color = Mate.text)
                     a.faster?.let { f ->
                         val more = (f.totalMinutes - a.plan.tripMinutes).roundToInt()

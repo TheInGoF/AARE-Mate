@@ -910,6 +910,10 @@
     <string name="mate_navi_plan_leg">%1$s · %2$s Fahrt</string>
     <string name="mate_navi_plan_leg_speed">Richtwert %1$d km/h</string>
     <string name="mate_navi_speed_advice">Empfehlung Autobahn: %1$s km/h</string>
+    <string name="mate_navi_travel_speed">Reisetempo heute</string>
+    <string name="mate_navi_travel_speed_auto">Automatisch – schnellste Ankunft</string>
+    <string name="mate_navi_travel_speed_hint">Gilt für heute auf freier Autobahn. Ladeplan und Ankunft rechnen damit.</string>
+    <string name="mate_navi_speed_chosen">Reisetempo: %1$d km/h (gewählt)</string>
     <string name="mate_navi_speed_advice_faster">Mit %1$d km/h: %2$s min%3$s</string>
     <string name="mate_navi_speed_advice_stops">, %1$s Ladestopp</string>
     <string name="mate_navi_speed_step_down_say">Bitte etwas langsamer, etwa %1$d, damit der Akku bis zum nächsten Stopp reicht.</string>

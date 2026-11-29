@@ -43,6 +43,20 @@ class ChargeSpeedTest {
         assertEquals("a stretch per stop and the last", a.plan.links.size + 1, a.kmh.size)
     }
 
+    /** Navi L-058: the driver's own travel speed for today - planned with as it is, every stretch at it. */
+    @Test fun aChosenTravelSpeed() {
+        val a = ChargeSpeed.advise(trackAt = { fn -> trackAt(600, 120.0, fn) }, limitFor = { { _ -> NaviLimits.UNLIMITED } },
+            plan = { t -> ChargeChain.plan(t, car, car.socPercent, w.near(everyFifty), rules) },
+            solve = { t, ch -> ChargeChain.solve(t, ChargeCorridor.candidates(t, { _, _, _ -> emptyList() }, rules, 0, emptyList(), ch), car, car.socPercent, rules) },
+            speeds = listOf(120))
+        assertNotNull(a); a!!
+        assertTrue(a.chosen)
+        assertTrue(a.kmh.all { it == 120 })
+        assertEquals("no faster one to compare", null, a.faster)
+        val quick = advise(600, 120.0, everyFifty)!!
+        assertTrue("slower takes longer", a.plan.tripMinutes >= quick.plan.tripMinutes)
+    }
+
     @Test fun noOpenRoadNoAdvice() {
         // a country road (80 by the route): no speed changes it
         assertNull(advise(200, 80.0, everyFifty))

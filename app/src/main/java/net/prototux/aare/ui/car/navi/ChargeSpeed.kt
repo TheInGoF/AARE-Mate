@@ -58,7 +58,9 @@ internal object ChargeSpeed {
     }
 
     /** What is recommended: a speed per stretch from stop to stop ([kmh], [endsM]), the plan with it, the speeds weighed. */
-    class Advice(val kmh: List<Int>, val endsM: List<Double>, val plan: ChargeChain.Result, val uniform: List<Option>) {
+    class Advice(val kmh: List<Int>, val endsM: List<Double>, val plan: ChargeChain.Result, val uniform: List<Option>,
+                 /** Navi L-058: the driver's own travel speed for today, not the quickest */
+                 val chosen: Boolean = false) {
         /** The speed of the stretch [m] metres along. */
         fun at(m: Double): Int = kmh[endsM.indexOfFirst { m <= it }.let { if (it < 0) kmh.lastIndex else it }.coerceIn(0, kmh.lastIndex)]
         /** The quickest plan at one speed above the first stretch's, to show what driving faster would bring. */
@@ -71,7 +73,7 @@ internal object ChargeSpeed {
         fun along(stopsM: List<Double>, totalM: Double): Advice {
             val ends = stopsM + totalM
             val k = if (ends.size == kmh.size) kmh else ends.map { at(it - 1.0) }
-            return Advice(k, ends, plan, uniform)
+            return Advice(k, ends, plan, uniform, chosen)
         }
         fun describe() = "per stretch " + kmh.joinToString("/") + " km/h, %.0f min with %d stop(s); weighed: ".format(java.util.Locale.ROOT,
             plan.tripMinutes, plan.links.size) + uniform.joinToString { "%d km/h %.0f min (%d stop(s))".format(java.util.Locale.ROOT, it.kmh, it.totalMinutes, it.stops) }
@@ -110,7 +112,9 @@ internal object ChargeSpeed {
      */
     fun advise(trackAt: (((Double, Position, Double) -> Double)?) -> ChargePlanner.Track, limitFor: () -> ((Position) -> Int?),
                plan: (ChargePlanner.Track) -> ChargeChain.Result,
-               solve: (ChargePlanner.Track, List<Charger>) -> ChargeChain.Result): Advice? {
+               solve: (ChargePlanner.Track, List<Charger>) -> ChargeChain.Result,
+               /** Navi L-058: the speeds weighed; one only - the driver's own travel speed, planned with as it is */
+               speeds: List<Int> = SPEEDS): Advice? {
         // a fresh look-up of the limits for each track made (a walker goes along the line once); local, as routes are
         // weighed side by side
         var current: ((Position) -> Int?)? = null
@@ -119,11 +123,15 @@ internal object ChargeSpeed {
         val total = trackAt(null).metres.lastOrNull() ?: return null
         // a faster speed counts only where it changes the trip against the slowest (a limit of 120 everywhere: none does)
         fresh()
-        val slowest = trackAt(legs(listOf(SPEEDS.first()), listOf(total), limitAt))
-        val uniform = SPEEDS.mapNotNull { v ->
-            val t = if (v == SPEEDS.first()) slowest else { fresh(); trackAt(legs(listOf(v), listOf(total), limitAt)) }
-            if (v != SPEEDS.first() && changedKm(slowest, t) < MIN_OPEN_KM) null
+        val slowest = trackAt(legs(listOf(speeds.first()), listOf(total), limitAt))
+        val uniform = speeds.mapNotNull { v ->
+            val t = if (v == speeds.first()) slowest else { fresh(); trackAt(legs(listOf(v), listOf(total), limitAt)) }
+            if (v != speeds.first() && changedKm(slowest, t) < MIN_OPEN_KM) null
             else plan(t).takeIf { it.shortPercent <= ChargeChain.SHORT_OK }?.let { Option(v, it) }
+        }
+        if (speeds.size == 1) return uniform.firstOrNull()?.let { o ->
+            val ends = o.plan.links.map { it.cand.alongM } + total
+            Advice(List(ends.size) { o.kmh }, ends, o.plan, uniform, chosen = true)
         }
         if (uniform.size < 2) return null
         val quickest = uniform.minOf { it.totalMinutes }
@@ -183,4 +191,29 @@ internal object ChargeSpeed {
         }
         return km
     }
+}
+
+/**
+ * Navi L-058 (29.11.2026: "was ist, wenn ich nicht 150 fahren möchte, sondern nur 130 oder 120? … mit lange auf die
+ * Tempoempfehlung drücken seine Reisegeschwindigkeit von Automatik auf ich fahre doch lieber nur 120 heute ändern …
+ * 150 ist die effektiv schnellste Empfehlung, aber es geht auch effektiv ökologischer, wenn man langsamer fährt"): the
+ * driver's own travel speed on the open road for today - the plan, the forecast and the sign go with it; Automatik
+ * (null) is the quickest arrival as before. Kept until the day ends.
+ */
+internal object TravelSpeed {
+    val CHOICES = listOf(110, 120, 130, 140)
+
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("navi_travel_speed", android.content.Context.MODE_PRIVATE)
+    private fun day(nowMs: Long) = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+
+    /** The travel speed chosen for today, null: Automatik. */
+    fun today(c: android.content.Context, nowMs: Long = System.currentTimeMillis()): Int? = prefs(c).let { p ->
+        p.getInt("kmh", 0).takeIf { it > 0 && p.getString("day", null) == day(nowMs) } }
+
+    fun set(c: android.content.Context, kmh: Int?, nowMs: Long = System.currentTimeMillis()) {
+        prefs(c).edit().apply { if (kmh == null) clear() else putInt("kmh", kmh).putString("day", day(nowMs)) }.apply()
+    }
+
+    /** One speed for every stretch of the trip. */
+    fun legs(kmh: Int, stops: List<ChargePlanner.Stop>) = ChargeSpeed.Legs(stops.map { it.charger.at to kmh }, kmh)
 }
