@@ -161,7 +161,8 @@ internal object NaviTripPlan {
 
     private const val PASSED_M = 30.0
     /** A waypoint and a stop this close are the same place. */
-    private const val SAME_M = 150.0
+    /** A waypoint is a planned charger this close (I-078). */
+    private const val SAME_M = NaviStops.STOP_MATCH_M
 }
 
 /**

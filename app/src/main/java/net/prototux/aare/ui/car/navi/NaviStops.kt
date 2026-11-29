@@ -74,6 +74,15 @@ internal object NaviStops {
         return best
     }
 
+    /**
+     * Navi I-078 (29.11.2026: "beim Wiederaufnehmen der Route nach einem Ladestopp zeigt er die ganze Zeit 0 % am Ziel … er
+     * zeigt die nächsten Ladestopps nicht mehr als Ladestopps an, sondern 3 Zwischenziele"): a waypoint of the route is a
+     * planned charger this close. Valhalla puts a charger's waypoint on a road within 300 m (never the motorway beside
+     * it, I-075); at 150 m one further off was taken for a stop of the driver's own - its charge not counted, the level
+     * at the destination 0 %.
+     */
+    const val STOP_MATCH_M = 400.0
+
     /** A stop this close behind or ahead counts as reached. */
     private const val PASSED_M = 30.0
 }

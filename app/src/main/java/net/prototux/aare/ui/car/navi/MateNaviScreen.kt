@@ -2182,7 +2182,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val ahead = if (trip == null || stopMarks.isEmpty()) null else guided?.let { r ->
             NaviStops.next(stopMarks, r.distance - trip.progress.distanceRemaining, r.steps.sumOf { it.duration } - trip.progress.durationRemaining)
         }
-        val aheadCharger = ahead != null && chargeStops.any { ChargerIndex.distanceM(it.charger.at, ahead.mark.at) < 150 }
+        val aheadCharger = ahead != null && chargeStops.any { ChargerIndex.distanceM(it.charger.at, ahead.mark.at) < NaviStops.STOP_MATCH_M }
         // the charging still ahead counts into the arrival, as the preview and Google show it (it said 3 h 28 min where the
         // preview said 3 h 56 min with two stops, 16.11.2026)
         // with the stop the car stands at now (it charges there before going on)
@@ -2230,7 +2230,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             val tileArrival = remember(trip.progress.distanceRemaining.roundToLong() / 50, chargeStops, NaviKeep.atCharger.value, stopMarks, arrival, rollNow) {
                 val g = guided
                 val next = NaviKeep.stillToCharge(trip).firstOrNull { it !== NaviKeep.atCharger.value }
-                val mark = next?.let { st -> stopMarks.firstOrNull { ChargerIndex.distanceM(it.at, st.charger.at) < 150 } }
+                val mark = next?.let { st -> stopMarks.firstOrNull { ChargerIndex.distanceM(it.at, st.charger.at) < NaviStops.STOP_MATCH_M } }
                 val driven = g?.let { it.distance - trip.progress.distanceRemaining }
                 val car = net.prototux.aare.host.CarDataService.car(context)
                 if (next != null && rollNow != null && car != null && driven != null && rollNow.alongM(next.charger) > driven) {

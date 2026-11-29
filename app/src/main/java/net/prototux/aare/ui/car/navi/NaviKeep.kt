@@ -569,7 +569,7 @@ internal object NaviKeep {
      */
     fun stillToCharge(t: TripState.Navigating): List<ChargePlanner.Stop> {
         val ahead = chargeStops.value.filter { s -> t.remainingWaypoints.any { w ->
-            ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), s.charger.at) < 150 } }
+            ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), s.charger.at) < NaviStops.STOP_MATCH_M } }
         return (listOfNotNull(atCharger.value) + ahead).distinct()
     }
     private const val LEAVE_M = 300.0
@@ -732,7 +732,7 @@ internal object NaviKeep {
                     // Ferrostar passes a waypoint 100 m before it: the stop is noted then, said and shown once the car is there
                     if (now.size < lastWaypoints.size) lastWaypoints.firstOrNull()?.let { w ->
                         val at = Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat)
-                        approaching = chargeStops.value.firstOrNull { ChargerIndex.distanceM(it.charger.at, at) < 150 }; closest = Double.MAX_VALUE
+                        approaching = chargeStops.value.firstOrNull { ChargerIndex.distanceM(it.charger.at, at) < NaviStops.STOP_MATCH_M }; closest = Double.MAX_VALUE
                     }
                     val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
                     approaching?.let { stop ->
