@@ -127,7 +127,9 @@ internal object NaviTripPlan {
              drivenM: Double, drivenS: Double, routeM: Double, routeS: Double, nowMillis: Long,
              destination: String, destinationPercent: Double?, destinationAt: Position? = null, ferries: List<Ferry> = emptyList(),
              /** Navi I-081: what each waypoint is, as Mate asked for the route (NaviSession.viasOf) - then no guessing by distance */
-             vias: List<NaviSession.Via>? = null): List<Row> {
+             vias: List<NaviSession.Via>? = null,
+             /** Navi I-084: the level at so many metres along the route ([levelAlong]) - for the driver's own stops, and the destination without [destinationPercent] */
+             levelAt: ((Double) -> Double?)? = null): List<Row> {
         val out = ArrayList<Row>()
         var chargedS = 0.0
         val ahead = ferries.filter { it.metres + it.seaM > drivenM + PASSED_M }.toMutableList()
@@ -165,13 +167,46 @@ internal object NaviTripPlan {
                 val mine = exact?.let { v -> own.firstOrNull { ChargerIndex.distanceM(it.first, v.at) < 1.0 } }
                     ?: own.minByOrNull { ChargerIndex.distanceM(it.first, m.at) }?.takeIf { ChargerIndex.distanceM(it.first, m.at) < OWN_SNAP_M }
                 // the stop as the driver chose it (its place and name), for moving it in the plan
-                out += Row(Kind.OWN, mine?.second.orEmpty(), arrive, m.metres - drivenM, at = mine?.first ?: m.at)
+                out += Row(Kind.OWN, mine?.second.orEmpty(), arrive, m.metres - drivenM, arrivePercent = levelAt?.invoke(m.metres), at = mine?.first ?: m.at)
             }
         }
         ferriesBefore(null)
         out += Row(Kind.DESTINATION, destination, nowMillis + (((routeS - drivenS).coerceAtLeast(0.0) + chargedS) * 1000).toLong(),
-            (routeM - drivenM).coerceAtLeast(0.0), arrivePercent = destinationPercent, at = destinationAt)
+            (routeM - drivenM).coerceAtLeast(0.0), arrivePercent = destinationPercent ?: levelAt?.invoke(routeM), at = destinationAt)
         return out
+    }
+
+    /**
+     * Navi I-084 (29.11.2026: "Er zeigt den aktuellen Akkustand beim Laden hier an, aber nicht am Zwischenziel und
+     * Endziel"): the level at a point [m] metres along the route - from [soc] at [fromM], less what the way takes there
+     * ([usedTo]: percent used from [fromM] to a point), each charging stop on the way ([stops]: its place, the level it is
+     * left with) charging up to that level (arrived above it: nothing to charge); [chargingTo]: the car stands at a charging
+     * stop and charges up to this level first. A stop right at [m] is not charged yet (the level on arriving there).
+     */
+    fun levelAlong(soc: Double, fromM: Double, usedTo: (Double) -> Double, stops: List<Pair<Double, Double>>,
+                   chargingTo: Double? = null): (Double) -> Double {
+        val sorted = stops.sortedBy { it.first }
+        return { m ->
+            var level = maxOf(soc, chargingTo ?: soc); var at = fromM
+            for ((place, leave) in sorted) {
+                if (place >= m) break
+                if (place < at) continue
+                level -= usedTo(place) - usedTo(at)
+                level = maxOf(level, leave); at = place
+            }
+            level - (usedTo(maxOf(m, at)) - usedTo(at))
+        }
+    }
+
+    /** Percent of the battery [t] takes from its start to [m] metres along it (its energy between its points). */
+    fun usedPercent(t: ChargePlanner.Track, capacityWh: Int, m: Double): Double {
+        val ms = t.metres; if (ms.isEmpty()) return 0.0
+        if (m <= ms.first()) return 0.0
+        if (m >= ms.last()) return t.wh.last() / capacityWh * 100.0
+        var i = java.util.Arrays.binarySearch(ms, m); if (i < 0) i = -i - 2
+        val j = minOf(i + 1, ms.size - 1)
+        val f = if (ms[j] > ms[i]) (m - ms[i]) / (ms[j] - ms[i]) else 0.0
+        return (t.wh[i] + (t.wh[j] - t.wh[i]) * f) / capacityWh * 100.0
     }
 
     /** The network's name ("TotalEnergies", not its id "total"), else the operator's. */
@@ -324,7 +359,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                     val detail = when (r.kind) {
                         NaviTripPlan.Kind.CHARGE -> stringResource(R.string.mate_navi_plan_charge, pct(r.arrivePercent), (r.chargeMinutes ?: 0.0).roundToInt(), pct(r.leavePercent))
                         NaviTripPlan.Kind.DESTINATION -> r.arrivePercent?.let { stringResource(R.string.mate_navi_plan_destination, pct(it)) }
-                        NaviTripPlan.Kind.OWN -> null
+                        NaviTripPlan.Kind.OWN -> r.arrivePercent?.let { stringResource(R.string.mate_navi_plan_own, pct(it)) }
                         NaviTripPlan.Kind.FERRY -> ferryDetail(r)
                     }
                     if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = Mate.textDim, maxLines = 1)

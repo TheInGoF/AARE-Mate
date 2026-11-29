@@ -384,6 +384,22 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         }
         return NaviPace.along(lim, NaviPace.cruise(context), works)
     }
+    /**
+     * Navi I-084 (29.11.2026: "Er zeigt den aktuellen Akkustand beim Laden hier an, aber nicht am Zwischenziel und
+     * Endziel"): the level at each point of the guided route [g] - from the level now along the plan's own model on this
+     * route (the rolling check), each charging stop still ahead charging up to its leaving level; standing at a charging
+     * stop, it charges up to the charge target first (L-062), else to the plan's level. Null without the model.
+     */
+    fun levelsNow(t: TripState.Navigating, g: uniffi.ferrostar.Route): ((Double) -> Double)? {
+        val roll = NaviKeep.rolling?.takeIf { NaviKeep.rollingRoute === g && !testDrive } ?: return null
+        val car = net.prototux.aare.host.CarDataService.car(context) ?: return null
+        val driven = g.distance - t.progress.distanceRemaining
+        val soc = car.socPercent
+        val here = NaviKeep.stoppedAt.value ?: NaviKeep.atCharger.value
+        val chargingTo = here?.let { NaviKeep.chargeTarget.value?.percent ?: it.leavePercent }
+        val ahead = NaviKeep.stillToCharge(t).filter { it !== here }.map { roll.alongM(it.charger) to it.leavePercent }
+        return NaviTripPlan.levelAlong(soc, driven, { m -> soc - roll.levelAt(driven, soc, m) }, ahead, chargingTo)
+    }
     fun guidedTrack(r: uniffi.ferrostar.Route, car: net.prototux.aare.host.EnergyModel.Car) =
         ChargePlanner.track(r, car, heights = NaviKeep.heights, weather = NaviKeep.weather, speed = paceOf(r))
     fun startRolling(route: uniffi.ferrostar.Route) {
@@ -406,7 +422,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val pct = plan?.arrivePercent ?: if (car != null && wh != null) car.socPercent - wh / car.capacityWh * 100 else null
         return RouteOption(c.kind, r, Preview(name, r.distance / 1000, r.steps.sumOf { it.duration } / 60.0 + (plan?.stayMinutes ?: 0.0),
             wh?.let { it / 1000 }, pct, pct != null && pct < NaviCharge.reservePercent(context), plan?.stops.orEmpty(),
-            NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct, session.viasOf(r)), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
+            NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct, session.viasOf(r), car), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
             styles = c.styles))
     }
     /**
@@ -663,7 +679,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             val speed = prev.speed?.along(plan.stops.map { it.atM }, r.distance)
             val updated = RouteOption(o.kind, r, Preview(prev.name, r.distance / 1000, r.steps.sumOf { it.duration } / 60.0 + plan.stayMinutes,
                 wh / 1000, plan.arrivePercent, plan.arrivePercent < rules.atDestination, plan.stops,
-                NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent, session.viasOf(r)), speed?.kmh), removed, speed = speed,
+                NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent, session.viasOf(r), car), speed?.kmh), removed, speed = speed,
                 styles = prev.styles))
             if (panel !is NaviStep.Preview) return@launch
             planError = null
@@ -2088,10 +2104,12 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 if (r == null || t == null) { LaunchedEffect(Unit) { panel = NaviStep.None }; return@NaviPanel }
                 val routeS = r.steps.sumOf { it.duration }
                 // once per 50 m is enough for the minutes and the kilometres
-                val rows = remember(t.progress.distanceRemaining.roundToLong() / 50, stopMarks, chargeStops, ownStops, arrivalNow?.percent?.roundToLong()) {
+                val socKey = net.prototux.aare.host.CarDataService.car(context)?.socPercent?.roundToLong()
+                val rows = remember(t.progress.distanceRemaining.roundToLong() / 50, stopMarks, chargeStops, ownStops, arrivalNow?.percent?.roundToLong(),
+                    socKey, NaviKeep.stoppedAt.value, NaviKeep.chargeTarget.value?.percent?.roundToLong()) {
                     NaviTripPlan.rows(stopMarks, chargeStops, ownStops, r.distance - t.progress.distanceRemaining, routeS - t.progress.durationRemaining,
                         r.distance, routeS, System.currentTimeMillis(), target?.name.orEmpty(), arrivalNow?.percent, ferries = NaviTripPlan.ferries(r),
-                        vias = session.viasOf(r))
+                        vias = session.viasOf(r), levelAt = levelsNow(t, r))
                         .let { NaviTripPlan.legSpeeds(it, NaviKeep.speedLegs.value) }
                 }
                 LaunchedEffect(Unit) { Log.i(TAG, "trip plan: " + rows.joinToString { "%s %s %.1f km".format(it.kind, it.name, it.metresLeft / 1000) }) }
@@ -2256,21 +2274,26 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             // the plan's own model where its rolling check runs on this route (weather, heights, what the car took): the
             // tile and the plan say the same (19.11.2026: the tile drifted from 20 to 40 % while a new plan said 6 %)
             val rollNow = NaviKeep.rolling?.takeIf { guided != null && NaviKeep.rollingRoute === guided && !testDrive }
-            val arrival = remember(trip.progress.distanceRemaining.roundToLong() / 50, chargeStops, NaviKeep.atCharger.value, rollNow) {
+            // Navi I-084: with the level now (it rises while charging) and the charge target at a stop the car stands at
+            val socNow = net.prototux.aare.host.CarDataService.car(context)?.socPercent?.roundToLong()
+            val arrival = remember(trip.progress.distanceRemaining.roundToLong() / 50, chargeStops, NaviKeep.atCharger.value, rollNow, socNow,
+                NaviKeep.stoppedAt.value, NaviKeep.chargeTarget.value?.percent?.roundToLong()) {
                 val ahead = NaviKeep.stillToCharge(trip)
                 val charged = ahead.sumOf { it.leavePercent - it.arrivePercent }
                 val car = net.prototux.aare.host.CarDataService.car(context)
                 val g = guided
                 if (rollNow != null && car != null && g != null) {
                     val driven = g.distance - trip.progress.distanceRemaining
-                    val p = rollNow.levelAt(driven, car.socPercent, rollNow.endM) + charged
+                    // each stop charging up to its level (the one the car stands at: what is left to charge, not all of it again)
+                    val p = levelsNow(trip, g)?.invoke(rollNow.endM) ?: (rollNow.levelAt(driven, car.socPercent, rollNow.endM) + charged)
                     NaviCharge.Arrival(p, p < NaviCharge.reservePercent(context), spread = rollNow.spreadAt(driven, car.socPercent, rollNow.endM))
                 } else NaviCharge.arrival(context, trip.remainingSteps, trip.progress.distanceToNextManeuver, NaviCharge.reservePercent(context), charged)
             }
             SideEffect { arrivalNow = arrival }
             // the tile: the level at the next charging stop while one is ahead (not the one the car charges at now), the
             // destination's after the last; the trip plan keeps the destination's (arrivalNow)
-            val tileArrival = remember(trip.progress.distanceRemaining.roundToLong() / 50, chargeStops, NaviKeep.atCharger.value, stopMarks, arrival, rollNow) {
+            val tileArrival = remember(trip.progress.distanceRemaining.roundToLong() / 50, chargeStops, NaviKeep.atCharger.value, stopMarks, arrival, rollNow,
+                socNow, NaviKeep.stoppedAt.value) {
                 val g = guided
                 val next = NaviKeep.stillToCharge(trip).firstOrNull { it !== NaviKeep.atCharger.value }
                 val mark = next?.let { st -> stopMarks.firstOrNull { ChargerIndex.distanceM(it.at, st.charger.at) < NaviStops.STOP_MATCH_M } }
@@ -2278,7 +2301,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 val car = net.prototux.aare.host.CarDataService.car(context)
                 if (next != null && rollNow != null && car != null && driven != null && rollNow.alongM(next.charger) > driven) {
                     val at = rollNow.alongM(next.charger)
-                    val p = rollNow.levelAt(driven, car.socPercent, at)
+                    // Navi I-084: standing at a charging stop, with what it still charges there
+                    val p = levelsNow(trip, g!!)?.invoke(at) ?: rollNow.levelAt(driven, car.socPercent, at)
                     NaviCharge.Arrival(p, p < NaviCharge.chargerWarnPercent(context), atCharger = true, spread = rollNow.spreadAt(driven, car.socPercent, at))
                 } else if (mark != null && driven != null && mark.metres > driven)
                     NaviCharge.arrivalAtCharger(context, trip.remainingSteps, trip.progress.distanceToNextManeuver, mark.metres - driven,
@@ -2388,9 +2412,11 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val stripData = if ((share < 0.3f || share >= 0.6f) && trip != null && stripG != null) {
             val routeS = stripG.steps.sumOf { it.duration }
             val drivenM = stripG.distance - trip.progress.distanceRemaining
-            val rows = remember(trip.progress.distanceRemaining.roundToLong() / 100, stopMarks, chargeStops, ownStops, arrivalNow?.percent?.roundToLong()) {
+            val rows = remember(trip.progress.distanceRemaining.roundToLong() / 100, stopMarks, chargeStops, ownStops, arrivalNow?.percent?.roundToLong(),
+                NaviKeep.stoppedAt.value) {
                 NaviTripPlan.rows(stopMarks, chargeStops, ownStops, drivenM, routeS - trip.progress.durationRemaining,
-                    stripG.distance, routeS, System.currentTimeMillis(), target?.name.orEmpty(), arrivalNow?.percent, ferries = NaviTripPlan.ferries(stripG))
+                    stripG.distance, routeS, System.currentTimeMillis(), target?.name.orEmpty(), arrivalNow?.percent, ferries = NaviTripPlan.ferries(stripG),
+                    vias = session.viasOf(stripG), levelAt = levelsNow(trip, stripG))
             }
             // each jam ahead in metres from here, its level from how much slower it is than free flow
             val stripJams = jams.map { j ->
@@ -2859,12 +2885,18 @@ private fun raw(route: uniffi.ferrostar.Route) = route.geometry.map { Position(l
  * own stops [own] and the charging stops [stops]), each with the clock time from now and the way, the destination last.
  */
 internal fun planRows(r: uniffi.ferrostar.Route, own: List<Pair<Position, String>>, stops: List<ChargePlanner.Stop>, destination: String,
-                      destinationPercent: Double?, vias: List<NaviSession.Via>? = null): List<NaviTripPlan.Row> {
+                      destinationPercent: Double?, vias: List<NaviSession.Via>? = null,
+                      /** Navi I-084: the car - the level at the driver's own stops from the plan's model */
+                      car: net.prototux.aare.host.EnergyModel.Car? = null): List<NaviTripPlan.Row> {
     val marks = NaviStops.marks(raw(r), r.steps.map { it.distance to it.duration },
         r.waypoints.drop(1).dropLast(1).map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) })
     val at = r.waypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }
+    val levels = if (car == null || own.isEmpty()) null else runCatching {
+        val track = ChargePlanner.track(r, car, heights = NaviKeep.heights, weather = NaviKeep.weather)
+        NaviTripPlan.levelAlong(car.socPercent, 0.0, { m -> NaviTripPlan.usedPercent(track, car.capacityWh, m) }, stops.map { it.atM to it.leavePercent })
+    }.getOrNull()
     return NaviTripPlan.rows(marks, stops, own, 0.0, 0.0, r.distance, r.steps.sumOf { it.duration }, System.currentTimeMillis(), destination, destinationPercent, at,
-        ferries = NaviTripPlan.ferries(r), vias = vias)
+        ferries = NaviTripPlan.ferries(r), vias = vias, levelAt = levels)
 }
 
 /** What a place chosen in the lists is for: a new trip, another destination, or a stop on the way. */
