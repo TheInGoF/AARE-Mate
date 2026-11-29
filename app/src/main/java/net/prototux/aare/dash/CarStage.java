@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * IDmate Auto: Buehne des Dashboards, gewoehnliche Ansichten direkt in Mates Auto-Oberflaeche (19.11.2026: "alle
  * Funktionen des Dashboards ... soll ja in Mate liegen. Also muss Mate auch selber das Dashboard zeichnen"):

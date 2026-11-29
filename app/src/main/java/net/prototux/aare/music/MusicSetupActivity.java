@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * Musik in Mate: Seite am Tablet - am Plex-Konto anmelden (Code fuer plex.tv/link) oder den Server von Hand
  * eintragen, und pruefen. Farben aus res/values/mate_colors.xml.

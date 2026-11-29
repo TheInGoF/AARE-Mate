@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * IDmate Auto: Seite am Tablet - Verbindung einrichten, Stick, Fehlersuche. Gestaltet wie das Dashboard von
  * IDmate: dunkler Grund, Karten, Tuerkis des Logos als Akzent.

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """karten-regionen: Offline-Karten für Mate – Regionen wählen, je Region ein Paket bauen und in eigenem Rhythmus frisch halten.
 
 Weboberfläche (Port 8095, nur LAN/Tailscale, Basic-Auth admin/ADMIN_PASS):

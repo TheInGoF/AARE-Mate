@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Ingo Fredersdorf -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Logo von IDmate: unveraenderte Formen und Farben aus IDMate triplog/static/logo.svg (AGPL-3.0, eigenes Projekt
      des Benutzers), umgesetzt als Android-Vektor. Ganzes Logo mit dunklem Grund. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"

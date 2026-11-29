@@ -14,8 +14,18 @@ and the connections to the IDmate server and the IDTelemetry stick.
 
 Copyright © 2026 Ingo Fredersdorf for Mate's own code. Copyright of the parts taken from AARE stays with their authors.
 
-Mate as a whole is licensed under the **GPL-3.0-or-later** (see [LICENSE](LICENSE)), as AARE is. This does not change
-who holds the copyright: other licences for Mate's own code can only be granted by its author.
+**Licences from version 2.5.32 (29 November 2026) on:**
+
+- Mate's own code: **AGPL-3.0-or-later** (see [LICENSE](LICENSE)). Its files carry
+  `SPDX-License-Identifier: AGPL-3.0-or-later` and `SPDX-FileCopyrightText: 2026 Ingo Fredersdorf`.
+- Files that hold parts of AARE: **GPL-3.0-or-later** (see [LICENSE-GPL-3.0](LICENSE-GPL-3.0)), with both copyright
+  lines. Files without an SPDX line (among them `aap/` and `headunit/`) come from AARE or are build files and are
+  under the GPL-3.0-or-later.
+- Both licences allow their code to be combined into one program (section 13 of each); each part keeps its licence.
+- Mate up to version 2.5.31 was licensed as a whole under the GPL-3.0-or-later; those versions stay so.
+
+Other licences for Mate's own code, also commercial ones, can only be granted by its author, Ingo Fredersdorf, on
+request.
 
 Share of own code, by part (non-empty lines, compared file by file with AARE 1.4.0+58, commit `5d932ae`; common lines
 such as closing brackets count for AARE, so the shares of own code are rather too low than too high):
@@ -44,8 +54,17 @@ die Anbindungen an den IDmate-Server und den IDTelemetry-Stick.
 Copyright © 2026 Ingo Fredersdorf für den eigenen Code von Mate. Das Urheberrecht an den Teilen aus AARE bleibt bei
 deren Urhebern.
 
-Mate steht als Ganzes wie AARE unter der **GPL-3.0-or-later** (siehe [LICENSE](LICENSE)). Das ändert nichts daran, wer
-das Urheberrecht hält: Andere Lizenzen für den eigenen Code von Mate kann nur sein Urheber vergeben.
+**Lizenzen ab Version 2.5.32 (29. November 2026):**
+
+- Mates eigener Code: **AGPL-3.0-or-later** (siehe [LICENSE](LICENSE)). Diese Dateien tragen
+  `SPDX-License-Identifier: AGPL-3.0-or-later` und `SPDX-FileCopyrightText: 2026 Ingo Fredersdorf`.
+- Dateien mit Teilen aus AARE: **GPL-3.0-or-later** (siehe [LICENSE-GPL-3.0](LICENSE-GPL-3.0)), mit beiden
+  Copyright-Zeilen. Dateien ohne SPDX-Zeile (darunter `aap/` und `headunit/`) stammen aus AARE oder sind Bau-Dateien
+  und stehen unter der GPL-3.0-or-later.
+- Beide Lizenzen erlauben, ihren Code in einem Programm zusammenzuführen (jeweils § 13); jeder Teil behält seine Lizenz.
+- Mate bis Version 2.5.31 stand als Ganzes unter der GPL-3.0-or-later; diese Versionen bleiben es.
+
+Andere Lizenzen für Mates eigenen Code, auch kommerzielle, vergibt nur sein Urheber, Ingo Fredersdorf, auf Anfrage.
 
 Anteil eigener Code je Teil (nicht leere Zeilen, Datei für Datei verglichen mit AARE 1.4.0+58, Commit `5d932ae`;
 allgemeine Zeilen wie schließende Klammern zählen für AARE, die eigenen Anteile sind also eher zu niedrig als zu hoch):

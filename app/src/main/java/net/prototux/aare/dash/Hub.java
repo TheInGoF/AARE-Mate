@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * IDmate Auto: die eine Stelle, an der die Fahrzeugdaten zusammenlaufen. Mates Autobildschirm (DashView) und
  * die Seite am Tablet (SetupActivity) benutzen dieselbe Telemetry und dieselben Quellen.

@@ -1,11 +1,13 @@
 # Mate
 
-> **Mate is a fork of [AARE](https://github.com/prototux/AARE)** by prototux and its contributors, licensed like
-> AARE under the GPL-3.0-or-later. It is a separate, private project: not made, endorsed or supported by the AARE
-> project. Problems with Mate belong here, not to AARE.
+> **Mate is built on [AARE](https://github.com/prototux/AARE)** by prototux and its contributors (GPL-3.0-or-later),
+> which links it to Android Auto. Mate's own code is licensed under the **AGPL-3.0-or-later** from version 2.5.32 on
+> ([NOTICE.md](NOTICE.md)). It is a separate project: not made, endorsed or supported by the AARE project. Problems
+> with Mate belong here, not to AARE.
 >
-> **Mate ist ein Fork von [AARE](https://github.com/prototux/AARE)** und steht wie AARE unter der GPL-3.0-or-later.
-> Ein eigenes, privates Projekt – nicht vom AARE-Projekt gemacht, unterstützt oder betreut.
+> **Mate baut auf [AARE](https://github.com/prototux/AARE)** auf (GPL-3.0-or-later), das die Verbindung zu Android Auto
+> herstellt. Mates eigener Code steht ab Version 2.5.32 unter der **AGPL-3.0-or-later** ([NOTICE.md](NOTICE.md)). Ein
+> eigenes Projekt – nicht vom AARE-Projekt gemacht, unterstützt oder betreut.
 
 Mate is a car interface for an Android tablet that sits in the car and projects onto the head unit.
 It is built on AARE's open-source Android Auto stack; everything on the car screen - the bar, the
@@ -160,15 +162,18 @@ AARE changes are taken over and which are still candidates (`aareBase` and `aare
 
 ## License
 
-GPL-3.0-or-later (see [LICENSE](LICENSE)), like AARE, of which Mate is a fork. Which parts come from AARE and which
-are Mate's own development, and who holds the copyright: [NOTICE.md](NOTICE.md). The protobuf definitions
+Mate's own code: AGPL-3.0-or-later (see [LICENSE](LICENSE)), from version 2.5.32 on. The parts taken from AARE:
+GPL-3.0-or-later, like AARE (see [LICENSE-GPL-3.0](LICENSE-GPL-3.0)). Each file says which applies (SPDX line at its
+top); a file without one is under the GPL-3.0-or-later. Which parts come from AARE, who holds the copyright, and the
+versions before 2.5.32: [NOTICE.md](NOTICE.md). The protobuf definitions
 come from aasdk (GPL-3.0-or-later, see [aap/src/main/proto/NOTICE.md](aap/src/main/proto/NOTICE.md)).
 Libraries, fonts, voices and data and their licences: [THIRD_PARTY.md](THIRD_PARTY.md); the app shows the same
 under *Licences and sources* at the bottom of the phone app's start page.
 
 Anyone who passes Mate on - also built into a car or a navigation device - has to pass on its complete source,
-with their own changes, under the GPL-3.0, and on a device for consumers the means to install a changed version
-(GPL-3.0 sections 4 to 6).
+with their own changes, under these licences, and on a device for consumers the means to install a changed version
+(sections 4 to 6 of both). Whoever runs Mate's code changed for others to use over a network has to offer them its
+source too (AGPL-3.0 section 13).
 
 Not affiliated with or endorsed by Google, Samsung or the AARE project. Android Auto is a
 trademark of Google LLC.

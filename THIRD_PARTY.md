@@ -1,11 +1,12 @@
 # Third-party software and data / Fremde Software und Daten
 
-Mate is a fork of **AARE** (https://github.com/prototux/AARE) and, like AARE, licensed under the
-**GNU General Public License v3.0 or later** (see [LICENSE](LICENSE)). Everything below keeps its own
-licence; the GPL-3.0 covers Mate as a whole.
+Mate is built on **AARE** (https://github.com/prototux/AARE). Mate's own code is licensed under the
+**GNU Affero General Public License v3.0 or later** (see [LICENSE](LICENSE)), the parts from AARE under the
+**GNU General Public License v3.0 or later** (see [LICENSE-GPL-3.0](LICENSE-GPL-3.0)); see [NOTICE.md](NOTICE.md).
+Everything below keeps its own licence.
 
-Mate ist ein Fork von **AARE** und steht wie AARE unter der **GPL-3.0-or-later**. Die folgenden Teile
-behalten ihre eigene Lizenz.
+Mate baut auf **AARE** auf. Mates eigener Code steht unter der **AGPL-3.0-or-later**, die Teile aus AARE unter der
+**GPL-3.0-or-later** (siehe [NOTICE.md](NOTICE.md)). Die folgenden Teile behalten ihre eigene Lizenz.
 
 ## Code taken over / Übernommener Code
 

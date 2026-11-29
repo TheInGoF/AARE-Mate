@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Ingo Fredersdorf -->
+<!-- SPDX-FileCopyrightText: prototux and the AARE contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The test build beside the store's Mate: that one defines the permission, this one only holds it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <permission android:name="android.car.permission.TEMPLATE_RENDERER" tools:node="remove" />

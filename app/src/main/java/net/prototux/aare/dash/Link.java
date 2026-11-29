@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * IDmate Auto: Zugang zur Lese-API eines Fahrzeugs. Der Inhalt kommt aus dem QR-Code, den IDMate beim
  * Anlegen des Zugangs einmalig zeigt:

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * Musik in Mate: Adresse im eigenen Netz oder VPN? Mate spricht nur HTTPS; isPrivate dient nur noch der
  * Test-Umleitung von plex.tv (MusicSetupActivity).

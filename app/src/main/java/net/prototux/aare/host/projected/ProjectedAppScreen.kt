@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-FileCopyrightText: prototux and the AARE contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.host.projected
 
 import android.graphics.SurfaceTexture

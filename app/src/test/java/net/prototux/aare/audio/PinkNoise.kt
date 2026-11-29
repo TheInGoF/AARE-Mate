@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 package net.prototux.aare.audio
 
 /** Pink noise (Paul Kellet's filter on white noise), about -18 dBFS; repeatable for tests. */

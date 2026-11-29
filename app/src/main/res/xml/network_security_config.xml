@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Ingo Fredersdorf -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Plain HTTP only where it cannot leak: the map server over Tailscale (ts.net, the tunnel is encrypted; server handover
      16.11.2026 - goes once the gate runs HTTPS) and the build PC through adb reverse. Everything else stays HTTPS only. -->
 <network-security-config>

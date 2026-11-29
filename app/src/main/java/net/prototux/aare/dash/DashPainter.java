@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * IDmate Auto: zeichnet das Dashboard (Werte wie im Dashboard von IDmate) und die Zeilen der Fehlersuche.
  * Benutzt von der Ansicht neben der Karte (CarStage) und, wenn es keine Karte gibt, direkt auf Mates

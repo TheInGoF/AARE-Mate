@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Sammelstelle des Kartenservers: Ladebewertungen und Schild-Korrekturen von Mate.
 
 Navi L-003 / E-010: Ladebewertungen anonym auf dem eigenen Server; E-013: Schild-Korrekturen (L-027) über

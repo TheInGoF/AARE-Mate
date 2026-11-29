@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Ingo Fredersdorf -->
+<!-- SPDX-FileCopyrightText: prototux and the AARE contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="app_name">Mate</string>
     <string name="mirror_touch_description">Ermöglicht die Nutzung des Telefonbildschirms vom Auto aus: Mate gibt die auf dem Autobildschirm gemachten Berührungen an das Telefon weiter und prüft, welche App im Vordergrund ist, damit der Telefonbildschirm während der Fahrt pausiert bleibt, außer wenn eine Navigations-App angezeigt wird. Mate liest sonst nichts.</string>
@@ -135,7 +138,7 @@
     <string name="setup_section_app_order">Reihenfolge im Auto</string>
     <string name="setup_section_connection_log">Verbindungsprotokoll</string>
     <string name="setup_about_versions">Mate %1$s · Grundlage AARE %2$s · AARE-Änderungen gesichtet bis %3$s</string>
-    <string name="setup_about_text">Mate %1$s, ein Fork von AARE · GPL-3.0-or-later · Nicht mit Google verbunden. Android Auto ist eine Marke von Google LLC.</string>
+    <string name="setup_about_text">Mate %1$s, baut auf AARE auf · eigener Code AGPL-3.0-or-later, Teile aus AARE GPL-3.0-or-later · Nicht mit Google verbunden. Android Auto ist eine Marke von Google LLC.</string>
 
     <!-- cert: certificate management -->
     <string name="cert_section_title">Telefonzertifikate</string>
@@ -1386,7 +1389,7 @@
     <string name="routing_visit_remove">Löschen – hier nicht geladen</string>
     <string name="licences_open">Lizenzen und Quellen</string>
     <string name="licences_title">Lizenzen und Quellen</string>
-    <string name="licences_intro">Mate ist ein Fork von AARE (github.com/prototux/AARE) und steht wie AARE unter der GPL-3.0-or-later; Quellcode: github.com/TheInGoF/AARE-Mate. Diese Teile behalten ihre eigene Lizenz:</string>
+    <string name="licences_intro">Mate baut auf AARE auf (github.com/prototux/AARE). Mates eigener Code steht unter der AGPL-3.0-or-later, die Teile aus AARE wie AARE unter der GPL-3.0-or-later; Urheber des eigenen Codes: Ingo Fredersdorf. Quellcode: github.com/TheInGoF/AARE-Mate. Diese Teile behalten ihre eigene Lizenz:</string>
     <string name="licences_code">Übernommener Code</string>
     <string name="licences_libraries">Bibliotheken</string>
     <string name="licences_downloaded">Auf Wunsch geladen</string>

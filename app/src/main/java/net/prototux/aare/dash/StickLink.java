@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * IDmate Auto: Live-Daten direkt vom Telemetrie-Stick ueber Bluetooth (Quelle "stick").
  * Gegenstueck zu mod_live der Stick-Firmware (IDTelemetry docs/live-ble.md):

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * IDmate Auto: Abruf der Lese-API von IDMate (GET /api/v1/..., Bearer-Token je Fahrzeug).
  * Fragt den Zustand im Takt ab, den der Server in /config nennt, und reicht die Telegramme an Telemetry.

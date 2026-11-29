@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Ingo Fredersdorf -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
   Die Farben von Mate - die EINE Stelle, an der sie festgelegt sind (wie eine CSS-Datei).
   Oberflaeche im Auto (ui/car/Mate.kt), Anmeldeseite der Musik und die Zeichen lesen alle von hier.

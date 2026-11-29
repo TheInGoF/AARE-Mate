@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 package net.prototux.aare.ui.car.navi
 
 import androidx.compose.ui.unit.dp

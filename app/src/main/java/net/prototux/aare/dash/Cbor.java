@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * IDmate Auto: liest ein CBOR-Telegramm des Sticks (RFC 8949) und gibt es als JSON-Text weiter, damit alle
  * Quellen durch denselben Leser gehen (Telemetry.accept). Nur der Ausschnitt, den die Telegramme benutzen:

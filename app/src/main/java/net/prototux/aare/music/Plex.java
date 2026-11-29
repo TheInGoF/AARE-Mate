@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * Musik in Mate: Zugang zum eigenen Plex-Server (MusicService) und die wenigen Abfragen, die sie
  * braucht: Wiedergabelisten, deren Titel, Suche. Adresse und Token kommen aus der Anmeldung am Plex-Konto
