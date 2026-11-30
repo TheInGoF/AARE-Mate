@@ -1,0 +1,360 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.idmate.mate.navi.map
+
+import android.content.Context
+import android.util.Log
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.DpOffset
+import app.idmate.mate.core.GeoMath
+import app.idmate.mate.kit.Mate
+import app.idmate.mate.link.IdmatePlan
+import app.idmate.mate.navi.charge.ChargePlanner
+import app.idmate.mate.navi.charge.ChargeRolling
+import app.idmate.mate.navi.charge.ChargeSpeed
+import app.idmate.mate.navi.charge.Charger
+import app.idmate.mate.navi.charge.ChargerIndex
+import app.idmate.mate.navi.charge.NaviCharge
+import app.idmate.mate.navi.charge.NaviChargeWatch
+import app.idmate.mate.navi.charge.NaviPace
+import app.idmate.mate.navi.charge.TravelSpeed
+import app.idmate.mate.navi.guide.NaviKeep
+import app.idmate.mate.navi.guide.NaviLimits
+import app.idmate.mate.navi.guide.NaviLiveLocation
+import app.idmate.mate.navi.guide.NaviSpeaker
+import app.idmate.mate.navi.guide.TripDone
+import app.idmate.mate.navi.route.NaviResume
+import app.idmate.mate.navi.route.NaviRoute
+import app.idmate.mate.navi.route.NaviSession
+import app.idmate.mate.navi.route.NaviTripPlan
+import app.idmate.mate.navi.search.Places
+import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.navi.vehicle.CarDataService
+import app.idmate.mate.navi.vehicle.ChargeBuffer
+import app.idmate.mate.navi.vehicle.EnergyModel
+import app.idmate.mate.navi.vehicle.NaviPreheat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import org.maplibre.compose.camera.CameraState
+import org.maplibre.spatialk.geojson.Position
+import uniffi.ferrostar.TripState
+
+/**
+ * Mate Navi's screen state (System E-061): what MateNaviScreen kept as some 80 values in one function - the trip, the
+ * preview, the panels, the camera following the car - with the plain steps on it (show, pick, start, end, save). Planning
+ * (NaviPlanning) and changes on the way (NaviGuiding) are extension functions; the effects run in NaviTripEffects,
+ * NaviGuideEffects and NaviCameraEffects, the screen's parts in NaviMap, NaviTurnArea, NaviPanels, NaviTripTiles and
+ * NaviHints. Made once per screen (remember); what Compose must see is snapshot state as before.
+ */
+internal class NaviScreenState(
+    val context: Context,
+    val scope: CoroutineScope,
+    val camera: CameraState,
+    val session: NaviSession,
+    val live: NaviLiveLocation,
+    // F4: Mate Navi's voice (loud / only warnings / mute, O192)
+    val speaker: NaviSpeaker,
+    private val deskWindow: Boolean,
+) {
+    // F1: the real position (the car's GPS, else the phone's) - simulated only in the desk window (it must never show
+    // where the desk is) and for the test hooks; pictures are only taken of simulated drives (mate-bild.sh)
+    var testDrive: Boolean
+        get() = NaviKeep.testDrive.value ?: deskWindow
+        set(v) { NaviKeep.testDrive.value = v }
+    /** The guided route now (the screen's parts get it as Compose state, these steps read it when they run). */
+    val guided: uniffi.ferrostar.Route? get() = session.route.value
+    // set by the screen at each composition: the traffic layer's switch and the package of the map without the net
+    var trafficShown = false
+    var offlineMap: RegionPacks.LocalMap? = null
+
+    // a trip lost with the connection (the car switched off at a charging stop): offered as "Fortsetzen", not in tests
+    var resume by mutableStateOf<NaviResume.Saved?>(null)
+    /** Navi I-086: the own stop held in the trip plan to put another in its place (its place), till a place is picked */
+    var replacingStop by mutableStateOf<Position?>(null)
+    // Navi L-057 (IDMate L-017): a trip planned in IDmate's route tab and sent to the car - offered like a trip to go on
+    // with, looked for at the start and every minute while nothing is guided
+    var fromIdmate by mutableStateOf<IdmatePlan.Plan?>(null)
+    var routeJson by NaviKeep.routeJson
+    // F5: the routes not chosen in the preview, grey under the chosen one (one feature collection)
+    var altJson by mutableStateOf<String?>(null)
+    var drawnLine by NaviKeep.drawnLine
+    var startedAt by NaviKeep.startedAt
+    var plannedKm by NaviKeep.plannedKm
+    var done by mutableStateOf<TripDone?>(null)
+    // the last destinations, as pins on the map (wish of 16.11.2026)
+    var pins by mutableStateOf(NaviPins.load(context))
+    var recentPins by mutableStateOf(NaviPins.loadPins(context))
+    var planError by mutableStateOf<String?>(null)
+    var limits by NaviKeep.limits
+    var destination by NaviKeep.destination
+    // Choosing the destination (O169): no trip starts by itself; "Ziel" opens the lists, a place gives the preview, from
+    // which the guidance starts. In a test drive the simulated car sets off at TEST_FROM (or a test's own start), otherwise from where the car is.
+    var panel by mutableStateOf<NaviStep>(NaviStep.None)
+    var purpose by mutableStateOf(Purpose.NEW)
+    var target by NaviKeep.target
+    var pending by mutableStateOf<Places.Place?>(null)
+    // where the car is now (the glide's point), for planning a change or a stop from here
+    var carAt by mutableStateOf<Position?>(null)
+    var guiding by NaviKeep.guiding
+    var book by mutableStateOf(Places.load(context))
+    var planned by mutableStateOf<uniffi.ferrostar.Route?>(null)
+    var chargeStops by NaviKeep.chargeStops
+    // O209: the driver's own stops of the guided trip with their names, for the trip plan; set when a preview is planned
+    var ownStops by NaviKeep.ownStops
+    var pendingOwn by mutableStateOf<List<Pair<Position, String>>>(emptyList())
+    // the level on arrival as the tile shows it, for the trip plan
+    var arrivalNow by mutableStateOf<NaviCharge.Arrival?>(null)
+    var preview by mutableStateOf<Preview?>(null)
+    // the kind of route the trip was started on, kept for going on after a stop (Navi L-055)
+    var tripKind by mutableStateOf<NaviSession.Kind?>(null)
+    // Navi L-056: the speeds of a trip going on after a stop (NaviResume), taken by start()
+    var resumedSpeeds by mutableStateOf<ChargeSpeed.Legs?>(null)
+    var routeOptions by mutableStateOf<List<RouteOption>>(emptyList())
+    // F5: the fast chargers along the shown route, the planned stops apart (GeoJSON: stops, others)
+    var chargerJson by mutableStateOf<Pair<String, String>?>(null)
+    // System L-099: the other chargers on the map, each with its network's logo (the shown ones are what a tap picks from)
+    var chargerOthers by mutableStateOf<List<Charger>>(emptyList())
+    // O220: the closed stretches that touched the planned routes - the only closures drawn
+    var closedLines by mutableStateOf(session.closureLines)
+    // F5: rest stops along it (GeoJSON: service areas, rest areas)
+    var restJson by mutableStateOf<Pair<String, String>?>(null)
+    var chosen by mutableIntStateOf(0)
+    var countdown by mutableIntStateOf(0)
+    // F3: where the preview was planned from and to (for planning a stop over another charger), and whether the driver
+    // looks at the stops (the preview then does not start by itself)
+    var planFrom by mutableStateOf<Triple<Position, Position, List<Position>>?>(null)
+    var holdStart by mutableStateOf(false)
+    // the plans in the works belong to the newest preview only; a trip started before its charging plan was done waits for it
+    var planGen by mutableIntStateOf(0)
+    var startedPending by mutableStateOf<NaviSession.Kind?>(null)
+    // the closures of the routes shown are still being looked at (L-095: shown before); a trip started meanwhile is
+    // checked against them once they are known (24.11.2026, fault mark 19:26: led into a road it showed as closed)
+    var closuresPending by mutableStateOf(false)
+    var startedBeforeClosures by mutableStateOf(false)
+    var voiceMode by mutableStateOf(speaker.mode)
+    // F3: the charging plan checked against the real level every half minute while guiding (as ABRP); a hint offers to
+    // plan again from here - shown once per finding until it changes
+    var chargeCheck by mutableStateOf<NaviChargeWatch.Result?>(null)
+    var chargeCheckLeft by mutableStateOf<NaviChargeWatch.Verdict?>(null)
+    // N-019 step 1 (E-029): warm the battery before a fast charger - the battery's readings teach the heating rate, and
+    // once the next stop is a fast charger nearer than the warming takes, a hint says to start it now (once per charger)
+    var preheat by mutableStateOf<Pair<Charger, NaviPreheat.Advice>?>(null)
+    var preheatLeft by mutableStateOf<Charger?>(null)
+    // Navi L-053: the heating seen for the next fast charger - "Batterie wird geheizt" with what to expect there
+    var preheatHeat by mutableStateOf<Pair<Charger, NaviPreheat.HeatingNow>?>(null)
+    // Navi T-073, L-052: the hint (or the heating seen) whose outcome is logged at the charger
+    var preheatFor by mutableStateOf<Triple<Charger, NaviPreheat.Advice, Long>?>(null)
+    // Navi L-058: the travel speed for today, chosen with a long press on the advice sign (or in the preview)
+    var speedChooser by mutableStateOf(false)
+    // Navi L-059: the travel style - efficient, optimal, fast - before the start in the preview, or on the way
+    var styleNow by mutableStateOf(TravelSpeed.style(context))
+    var arrowTurn by mutableStateOf(0f)
+    // the glide's time, for what moves in the map's beat (the limit sign's breathing) - no frames of its own
+    var beat by mutableLongStateOf(0L)
+    // where the car is on the screen: its place on the map through the camera's projection (wish of 16.11.2026: "der
+    // pfeil gehört zum standort auf der map nicht zum display view")
+    var arrowAt by mutableStateOf<DpOffset?>(null)
+    var following by mutableStateOf(true)
+    var returning by mutableStateOf(false)
+    // where the car is: the simulation's start until a trip runs (the puck shows there while waiting too)
+    var lastPoint by mutableStateOf<Position?>(if (testDrive) testFrom() else null)
+    var touchedAt by mutableStateOf(0L)
+    // System L-089: a stop of the trip plan shown on the map - the camera stays there while the plan is open
+    var planLook by mutableStateOf<Position?>(null)
+    // System L-096 (22.11.2026: "wenn man neben den Routenplaner klickt, soll dieser aufbleiben, weil man hat ja auf die
+    // Karte geklickt"): a place or charger picked on the map while the trip plan or the preview is open - its card beside
+    // them, they stay open
+    var sidePick by mutableStateOf<NaviStep.Pick?>(null)
+    // System L-092: the stop whose alternatives are on the map, the stations shown, the one tapped
+    var altFor by mutableStateOf<Charger?>(null)
+    var altMarks by mutableStateOf<List<NaviTripPlan.Option>>(emptyList())
+    var altPicked by mutableStateOf<NaviTripPlan.Option?>(null)
+    var returnStartedAt by mutableStateOf(0L)
+    val driveZoom = doubleArrayOf(NaviZoom.NEAR)
+    // the controls while guiding only 5 s after the start and after a touch of the screen (O183); a touch is watched
+    // without taking it, so the map still moves and pinches
+    var controlsAt by mutableLongStateOf(0L)
+    var controlsShown by mutableStateOf(false)
+
+    /** The guided [route]'s line on the map (Navi I-083: noted with the route, so a new route is never left undrawn). */
+    fun drawRoute(route: uniffi.ferrostar.Route) { drawnLine = NaviRoute.smooth(raw(route)); NaviKeep.drawnFor = route }
+    fun show(route: uniffi.ferrostar.Route) {
+        val raw = route.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
+        val drawn = NaviRoute.smooth(raw)
+        routeJson = NaviRoute(drawn).geoJson()
+        destination = raw.lastOrNull()
+        plannedKm = route.distance / 1000
+        Log.i(TAG, "line smoothed: ${raw.size} -> ${drawn.size} points")
+    }
+    /** One of the routes chosen in the preview: on the map, its figures in the panel, the countdown afresh. */
+    fun pick(i: Int) {
+        val o = routeOptions.getOrNull(i) ?: return
+        chosen = i; planned = o.route; preview = o.preview; show(o.route)
+        altJson = routeOptions.filterIndexed { k, _ -> k != i }.takeIf { it.isNotEmpty() }?.let { others ->
+            org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray(others.map { org.json.JSONObject(NaviRoute(NaviRoute.smooth(raw(it.route))).geoJson()) })).toString()
+        }
+    }
+    /**
+     * Navi L-029 step F: the charging plan of [route] kept up to date while driving - its stops (the driver's own at a
+     * charger among them, never left out) checked every few km against the real level.
+     */
+    /**
+     * Navi I-071: the speeds the plan on [r] counts with - the map's limits on it (once loaded for this route), the driver's
+     * own speed where there is none, 80 through the road works ahead (TomTom, on this route).
+     */
+    fun paceOf(r: uniffi.ferrostar.Route): (Double, Position, Double) -> Double {
+        val lim = NaviKeep.limits.value?.takeIf { it.of(r) }?.walker()
+        val works = if (session.route.value === r) NaviKeep.trafficAhead.value.filter { NaviTraffic.onOurWay(it) && NaviTraffic.shownKind(it) == 9 }
+            .map { it.alongM to maxOf(it.endM, it.alongM + 100) } else emptyList()
+        // Navi L-056: the speeds recommended per stretch, where the trip has them (the driver's own speed otherwise).
+        // Navi I-077 (29.11.2026: "laut Auto 260 km Restreichweite und Mate sagt, ich komme in 140 km mit 10 % an … als
+        // wenn der Ladestopp zu früh kalkuliert wird"): the way ahead counted at the advice only as far as the driver
+        // really drives - no faster than the speed learned on the open motorway (NaviPace); the advice stays the sign
+        NaviKeep.speedLegs.value?.let { legs ->
+            val stops = chargeStops.sortedBy { it.atM }
+            val f = ChargeSpeed.legs(legs.of(stops), stops.map { it.atM } + r.distance, lim ?: { null })
+            val cruise = NaviPace.cruise(context)
+            return { m, p, base -> f(m, p, base).let { v -> ChargeSpeed.asDriven(v, base, cruise) }
+                .let { v -> if (works.any { (a, b) -> m in a..b }) minOf(v, NaviPace.WORKS_KMH) else v } }
+        }
+        return NaviPace.along(lim, NaviPace.cruise(context), works)
+    }
+    /**
+     * Navi I-084 (29.11.2026: "Er zeigt den aktuellen Akkustand beim Laden hier an, aber nicht am Zwischenziel und
+     * Endziel"): the level at each point of the guided route [g] - from the level now along the plan's own model on this
+     * route (the rolling check), each charging stop still ahead charging up to its leaving level; standing at a charging
+     * stop, it charges up to the charge target first (L-062), else to the plan's level. Null without the model.
+     */
+    fun levelsNow(t: TripState.Navigating, g: uniffi.ferrostar.Route): ((Double) -> Double)? {
+        val roll = NaviKeep.rolling?.takeIf { NaviKeep.rollingRoute === g && !testDrive } ?: return null
+        val car = CarDataService.car(context) ?: return null
+        val driven = g.distance - t.progress.distanceRemaining
+        val soc = car.socPercent
+        val here = NaviKeep.stoppedAt.value ?: NaviKeep.atCharger.value
+        val chargingTo = here?.let { NaviKeep.chargeTarget.value?.percent ?: it.leavePercent }
+        val ahead = NaviKeep.stillToCharge(t).filter { it !== here }.map { roll.alongM(it.charger) to it.leavePercent }
+        return NaviTripPlan.levelAlong(soc, driven, { m -> soc - roll.levelAt(driven, soc, m) }, ahead, chargingTo)
+    }
+    /**
+     * Navi I-085 (29.11.2026: "die Zeiten bleiben nicht aktuell. Da steht dauerhaft die Zeit der Berechnung und nicht die
+     * Zeit, wenn ich jetzt losfahren würde"): seconds the car still stands at the charging stop it is at - what is left to
+     * its charge target (L-062), 0 once reached; the stop's whole planned stay only before a target is worked out.
+     */
+    fun waitHereS(): Double {
+        val here = NaviKeep.stoppedAt.value ?: NaviKeep.atCharger.value ?: return 0.0
+        return NaviKeep.chargeTarget.value?.let { if (it.ready) 0.0 else it.minutes * 60 } ?: (here.stayMinutes * 60)
+    }
+    /** The charging still ahead in seconds: the stops ahead with their stay, the one the car stands at with what is left (I-085). */
+    fun chargingAheadOf(t: TripState.Navigating): Double {
+        val here = NaviKeep.stoppedAt.value ?: NaviKeep.atCharger.value
+        return NaviKeep.stillToCharge(t).filter { it !== here }.sumOf { it.stayMinutes } * 60 + waitHereS()
+    }
+    fun guidedTrack(r: uniffi.ferrostar.Route, car: EnergyModel.Car) =
+        ChargePlanner.track(r, car, heights = NaviKeep.heights, weather = NaviKeep.weather, speed = paceOf(r))
+    fun startRolling(route: uniffi.ferrostar.Route) {
+        val car = CarDataService.car(context) ?: run { NaviKeep.rolling = null; return }
+        val index = ChargerIndex.get(context)
+        val own = ownStops.mapNotNull { (p, _) -> index.near(p, OWN_CHARGER_M, 0).minByOrNull { GeoMath.metres(it.at, p) } }
+        NaviKeep.rolling = ChargeRolling(guidedTrack(route, car), car, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)), index::near,
+            car.socPercent, chargeStops.map { it.charger }.filter { it !in own }, own, ChargeBuffer.of(context).missPer100) { missed, km ->
+            ChargeBuffer.note(context, missed, km)
+            chargeLog("charging: stretch of %.0f km driven, the car used %+.1f %% more than the model said (hit list)".format(java.util.Locale.ROOT, km, missed))
+        }
+        NaviKeep.rollingRoute = route; NaviKeep.rollingDriven = 0.0
+    }
+    /** A planned route as an option of the preview: its figures, its charging stops and the route as a list (L-035). */
+    fun optionOf(c: NaviSession.Choice, car: EnergyModel.Car?, name: String, own: List<Pair<Position, String>>, destination: String,
+                 pendingCharge: Boolean = false): RouteOption {
+        val r = c.route
+        val wh = car?.let { NaviCharge.energyWh(r.steps, null, it) }
+        val plan = c.charging
+        val pct = plan?.arrivePercent ?: if (car != null && wh != null) car.socPercent - wh / car.capacityWh * 100 else null
+        return RouteOption(c.kind, r, Preview(name, r.distance / 1000, r.steps.sumOf { it.duration } / 60.0 + (plan?.stayMinutes ?: 0.0),
+            wh?.let { it / 1000 }, pct, pct != null && pct < NaviCharge.reservePercent(context), plan?.stops.orEmpty(),
+            NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct, session.viasOf(r), car), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
+            styles = c.styles))
+    }
+    /**
+     * A preview left without starting: while guiding the guided route comes back on the map (16.11.2026: "Abbrechen"
+     * of a new preview took the line of the running trip away), otherwise the map is empty again.
+     */
+    fun dropPreview() {
+        val g = session.route.value
+        preview = null; routeOptions = emptyList(); altJson = null
+        if (guiding && g != null) show(g) else routeJson = null
+    }
+    fun end() {
+        // ended close to the destination: it counts for "Letzte Ziele" (Navi I-001)
+        (session.state.value.tripState as? TripState.Navigating)?.let { t ->
+            if (guiding && !testDrive) { NaviKeep.notePin(context, t.progress.distanceRemaining < END_NEAR_M); pins = NaviPins.load(context) } }
+        startedPending = null
+        session.stop(); guiding = false; panel = NaviStep.None; routeJson = null; drawnLine = emptyList(); NaviKeep.drawnFor = null; target = null; limits = null
+        NaviKeep.rolling = null
+        NaviKeep.speedLegs.value = null; NaviKeep.speedStep.value = null
+        NaviResume.clear(context)
+        NaviKeep.keptTarget.value = null
+        NaviKeep.chargeOverrides.value = emptyList(); NaviKeep.noCharge.value = emptyList()
+        Log.i(TAG, "guidance ended by the driver")
+    }
+    /**
+     * The trip as it is, kept for going on after a stop or an update of the app (Navi L-055): the destination, the own stops
+     * ahead, the route's kind, the charging stops and the guided route's line. A real trip only.
+     */
+    fun saveTrip() {
+        if (testDrive) return
+        val p = target ?: pending ?: return
+        val g = session.route.value
+        runCatching { NaviResume.save(context, p, ownStops, kind = tripKind?.name, stops = chargeStops, line = g?.let { raw(it) }.orEmpty(),
+            speeds = NaviKeep.speedLegs.value) }
+    }
+    fun start() {
+        val route = planned ?: return
+        // the charging stops planned for it (O182), so the battery on arrival counts their charge while driving
+        chargeStops = preview?.stops.orEmpty()
+        // Navi L-056: the speeds recommended per stretch (a trip going on after a stop brings its own: resumedSpeeds)
+        NaviKeep.speedLegs.value = resumedSpeeds ?: preview?.speed?.let { ChargeSpeed.Legs.of(it, chargeStops) }
+        resumedSpeeds = null
+        NaviKeep.speedStep.value = null
+        NaviKeep.speedLegs.value?.let { chargeLog("charging: speeds per stretch ${it.describe()}") }
+        // started before the charging plan was done: the trip goes on over its stops once it is (switchToPlan)
+        startedPending = if (preview?.pending == true) routeOptions.getOrNull(chosen)?.kind else null
+        startedBeforeClosures = closuresPending
+        if (closuresPending) net.prototux.aare.DiagLog.add("route: started before the closures were looked at - checked once they are", area = "NAVI")
+        if (startedPending != null) chargeLog("charging: started before the charging plan was done - it follows")
+        ownStops = pendingOwn
+        panel = NaviStep.None
+        target = pending
+        session.go(route, simulate = testDrive)
+        startRolling(route)
+        // kept for "Fortsetzen" over a lost connection - a real trip only; with its charging stops and its line (L-055)
+        tripKind = routeOptions.getOrNull(chosen)?.kind ?: tripKind ?: NaviSession.Kind.FAST
+        // Navi I-082: the way on and the charge target kept at a stop belong to the trip that goes on, not to a new one
+        if (!NaviKeep.continuing && !testDrive) { runCatching { NaviResume.clearKept(context) }; NaviKeep.keptTarget.value = null }
+        saveTrip()
+        resume = null
+        guiding = true
+        // the speed limits along it, asked once from Valhalla (the route itself brings none)
+        limits = null
+        scope.launch { limits = NaviLimits.load(context, raw(route), route).also { Log.i(TAG, "speed limits: " + (if (it == null) "none" else "loaded")) } }
+        drawRoute(route)
+        // a new trip plans its stops again (taken out only for the trip it was done on)
+        if (!NaviKeep.continuing) NaviKeep.noNewStops = false
+        // a trip going on after a stop keeps its way driven, its time and its level at the start
+        if (!NaviKeep.continuing || startedAt == 0L) {
+            startedAt = android.os.SystemClock.elapsedRealtime()
+            NaviKeep.startTrip(CarDataService.car(context)?.socPercent)
+        }
+        NaviKeep.continuing = false
+        // the picture tool takes this line as the source: "simulated" only for a test drive (a live trip said "simulated"
+        // at first, 16.11.2026 - pictures of the real position would have been allowed)
+        Log.i(TAG, "position source: %s; route %.1f km, %d steps".format(if (testDrive) "simulated" else live.source ?: "live", route.distance / 1000, route.steps.size))
+    }
+}

@@ -1,0 +1,108 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.idmate.mate.navi.map
+
+import android.util.Log
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import app.idmate.mate.navi.search.Preview
+import kotlinx.coroutines.launch
+import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.spatialk.geojson.Position
+import uniffi.ferrostar.TripState
+
+/** The car on the map: it glides between positions, the camera follows it and comes back after a touch; the controls shown for a while after a touch (from MateNaviScreen, System E-061). */
+@Composable
+internal fun NaviScreenState.CameraEffects(here: uniffi.ferrostar.UserLocation?, glide: Glide?, trip: TripState.Navigating?) {
+    LaunchedEffect(here, glide) {
+        val g = glide ?: return@LaunchedEffect
+        here ?: return@LaunchedEffect
+        g.next(here.coordinates.lat, here.coordinates.lng, android.os.SystemClock.uptimeMillis())
+    }
+    // F1: not guiding and not testing - the map shows where the car is and follows it, as Google Maps does before a trip
+    LaunchedEffect(testDrive, guiding) {
+        if (testDrive || guiding) return@LaunchedEffect
+        live.locationUpdates(1000).collect { l ->
+            val p = Position(longitude = l.longitude, latitude = l.latitude)
+            lastPoint = p; carAt = p
+            if (following && !returning && panel == NaviStep.None) camera.position = camera.position.copy(target = p, bearing = 0.0, tilt = 0.0)
+            camera.projection?.screenLocationFromPosition(p)?.let { arrowAt = it }
+            if (l.hasBearing()) arrowTurn = (((l.bearing - camera.position.bearing + 540) % 360) - 180).toFloat()
+        }
+    }
+    // L-009 (I-007): without a route a touch, pinch or turn of the map stops following and the map stays where the driver
+    // put it - no glide back by time; only the centre button brings it back to the car. The loop above runs once a second
+    // and would overwrite the move, so the gesture is caught here at the camera's own pace.
+    LaunchedEffect(testDrive, guiding) {
+        if (testDrive || guiding) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { camera.isCameraMoving && camera.moveReason == org.maplibre.compose.camera.CameraMoveReason.GESTURE }
+            .collect { if (it) following = false }
+    }
+    // the car placed anew on every move of the camera (a touch, a pinch, the glide back), not only at the loop's rate
+    LaunchedEffect(camera) {
+        androidx.compose.runtime.snapshotFlow { camera.position }.collect {
+            lastPoint?.let { pt -> camera.projection?.screenLocationFromPosition(pt)?.let { at -> arrowAt = at } }
+        }
+    }
+    // a panel that puts its own picture on the map (the preview's routes, the last destinations' pins) holds the camera
+    // while the car drives on (16.11.2026: a new preview while guiding stayed at the car); about 1 s after it closes the
+    // camera glides back
+    val overview by androidx.compose.runtime.rememberUpdatedState(panel is NaviStep.Preview || panel == NaviStep.Recent || panel is NaviStep.Pick)
+    // F5: the driving zoom by speed and the next turn (NaviZoom), gliding; the arrow keeps its size at it
+    val nextTurnM by androidx.compose.runtime.rememberUpdatedState(trip?.progress?.distanceToNextManeuver)
+    LaunchedEffect(glide) {
+        val g = glide ?: return@LaunchedEffect
+        var lastZoomAt = android.os.SystemClock.uptimeMillis()
+        // A plain timer at the map's rate (mapFps). Asking Compose for every display frame (withFrameMillis) kept it
+        // running 60 times a second for nothing - measured as most of the CPU while driving (O168).
+        while (true) {
+            val now = android.os.SystemClock.uptimeMillis()
+            g.at(now)?.let { p ->
+                g.measure(now, p)
+                // the driver moves or pinches the map: it stops following; 8 s after the last touch it glides back
+                // only while the camera is really moving by a touch: the reason stays GESTURE after the touch ended, which kept the
+                // map from ever coming back
+                if (camera.isCameraMoving && camera.moveReason == org.maplibre.compose.camera.CameraMoveReason.GESTURE) { following = false; touchedAt = now }
+                if (overview) { following = false; touchedAt = now - RESUME_FOLLOW_MS + 1000 }
+                if (planLook != null) { following = false; touchedAt = now }
+                val kmh = (NaviDebug.speedKmh ?: g.smoothSpeedMs?.let { it / (if (session.simulating) SIM_WARP else 1) })?.let { it * 3.6 }
+                g.cameraSpeedMs = kmh?.let { it / 3.6 }
+                driveZoom[0] = NaviZoom.glide(driveZoom[0], NaviZoom.target(kmh, nextTurnM), now - lastZoomAt)
+                lastZoomAt = now
+                val follow = CameraPosition(target = p.point, zoom = driveZoom[0], bearing = p.cameraBearing, tilt = DRIVE_TILT,
+                    padding = PaddingValues(top = FOCUS_TOP))
+                // 17.11.2026 (drive): "nach Zoom, Pinch-to-Zoom und Kartenbewegung springt er nicht mehr zurück": a glide back
+                // that never finished (its coroutine cancelled, the animation waiting) kept "returning" set for good -
+                // no further glide back was started. Now it counts as done after 3 s.
+                if (returning && now - returnStartedAt > RETURN_MAX_MS) { returning = false; following = true; Log.i(TAG, "glide back took too long: following again") }
+                if (!following && !returning && now - touchedAt > RESUME_FOLLOW_MS) {
+                    // glide back beside this loop, so the car keeps being placed while the camera moves (it lagged)
+                    returning = true; returnStartedAt = now
+                    scope.launch {
+                        try { runCatching { camera.animateTo(follow, kotlin.time.Duration.parse("900ms")) } }
+                        finally { following = true; returning = false }
+                    }
+                } else if (following) camera.position = follow
+                arrowTurn = (((p.heading - camera.position.bearing + 540) % 360) - 180).toFloat()
+                beat = now
+                lastPoint = p.point
+                carAt = p.point
+                // the camera follows: its move comes back from MapLibre and places the car (the collector above) - placing
+                // it here too made two frames of the screen for every step, ~60 a second at a map of 30 (16.11.2026);
+                // a still camera (the driver looks around) does not come back, so the car is placed here then
+                if (!following && !returning) arrowAt = camera.projection?.screenLocationFromPosition(p.point)
+            }
+            val step = 1000L / mapFps()
+            kotlinx.coroutines.delay(step - (android.os.SystemClock.uptimeMillis() - now).coerceAtMost(step - 1))
+        }
+    }
+    LaunchedEffect(controlsAt) {
+        if (controlsAt == 0L) return@LaunchedEffect
+        controlsShown = true; kotlinx.coroutines.delay(CONTROLS_MS); controlsShown = false
+    }
+    LaunchedEffect(guiding) { if (guiding) controlsAt = android.os.SystemClock.uptimeMillis() }
+}

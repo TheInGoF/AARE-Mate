@@ -20,7 +20,7 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 | `speech/` | speech output and recognition on the device, voices, dictation, the assistant | `LocalTts`, `Voices`, `Dictation`, `VoiceAssistant` |
 | `trips/` | logbook and charging book | `TripDetector`, `LogbookPage`, `ChargesUi` |
 | `carlink/` | Mate's own additions to the link with the car: car Wi-Fi login and internet, pairing, Bluetooth, power, Shizuku start, head-up display text | `PortalLogin`, `InternetWatch`, `CarPairing`, `SelfAdb`, `HudText` |
-| `navi/map/` | Mate Navi's screen and map: style, tiles, region packs, menus | `MateNaviScreen`, `MapStyle`, `RegionPacks`, `NaviMenu` |
+| `navi/map/` | Mate Navi's screen: `MateNaviScreen` puts it together; its state and plain steps (`NaviScreenState`), planning (`NaviPlanning`), changes on the way (`NaviGuiding`), the effects (`NaviTripEffects`, `NaviGuideEffects`, `NaviCameraEffects`) and its parts (`NaviMap`, `NaviTurnArea`, `NaviPanels`, `NaviTripTiles`, `NaviHints`); map style, tiles, region packs, menus | `MateNaviScreen`, `NaviScreenState`, `NaviPlanning`, `MapStyle`, `RegionPacks`, `NaviMenu` |
 | `navi/route/` | routing session, routes, stops, resume, trip plan | `NaviSession`, `NaviTripPlan`, `NaviStops` |
 | `navi/guide/` | guidance in the background, maneuvers, announcements, speed and limits, arrival | `NaviKeep`, `NaviManeuver`, `NaviSpeaker`, `NaviLimits` |
 | `navi/traffic/` | traffic messages, closures, flow tiles | `NaviTraffic`, `NaviFlowTiles` |

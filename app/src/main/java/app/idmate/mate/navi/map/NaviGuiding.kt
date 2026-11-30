@@ -1,0 +1,230 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.idmate.mate.navi.map
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import app.idmate.mate.core.GeoMath
+import app.idmate.mate.navi.charge.ChargeChain
+import app.idmate.mate.navi.charge.ChargeCorridor
+import app.idmate.mate.navi.charge.ChargePlanner
+import app.idmate.mate.navi.charge.ChargeSpeed
+import app.idmate.mate.navi.charge.Charger
+import app.idmate.mate.navi.charge.ChargerIndex
+import app.idmate.mate.navi.charge.TravelSpeed
+import app.idmate.mate.navi.guide.NaviKeep
+import app.idmate.mate.navi.guide.NaviLimits
+import app.idmate.mate.navi.route.NaviSession
+import app.idmate.mate.navi.route.NaviStops
+import app.idmate.mate.navi.route.NaviTripPlan
+import app.idmate.mate.navi.route.RouteOptions
+import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.vehicle.CarDataService
+import kotlinx.coroutines.launch
+import org.maplibre.spatialk.geojson.Position
+import uniffi.ferrostar.TripState
+
+// Changes to the trip on the way (from MateNaviScreen, System E-061): stops taken out or moved, levels and travel
+// speeds set by the driver, a faster route taken.
+
+/**
+ * A charging stop taken out during the trip, [c] null: all (19.11.2026: "Im Reiseplan der Navi-App möchte ich
+ * Ladestationen entfernen, damit ich auch ohne festgelegte Ladestops reisen kann ... nur bei einzelnen Schichten, wo es
+ * mir wirklich um die Restkilometerreichweite geht"). The route from here over the own stops and the chargers left; the
+ * plan on the way adds or moves no stop for the rest of this trip - the tile shows what the battery holds.
+ */
+/** The route from here over [keep] (and the own stops ahead), the stops taken out on the way ([why] for the log). */
+internal fun NaviScreenState.routeOver(keep: List<ChargePlanner.Stop>, why: String) {
+    val r = guided ?: return
+    val t = session.state.value.tripState as? TripState.Navigating ?: return
+    NaviKeep.noNewStops = true
+    chargeLog("charging: $why")
+    val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
+    val end = t.remainingWaypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) } ?: return
+    val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
+        GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
+    // only the stops still among the waypoints ahead (one passed is not driven back to)
+    val keepAhead = keep.filter { s -> s.charger !in NaviKeep.visited && t.remainingWaypoints.any { w ->
+        GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), s.charger.at) < NaviStops.STOP_MATCH_M } }
+    val via = NaviStops.inOrder(raw(r), waypointsOver(ownAhead, keepAhead.map { it.charger.at }))
+    scope.launch {
+        val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)), keepAhead.map { it.charger.at }) }
+            .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
+        if (nr == null) { chargeLog("charging: the route without the stop was refused - it stays as it was"); NaviKeep.noNewStops = false; return@launch }
+        chargeStops = keep
+        session.go(nr, simulate = testDrive)
+        show(nr); drawRoute(nr); limits = null
+        scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
+        startRolling(nr)
+        chargeCheck = null; chargeCheckLeft = null
+        chargeLog("charging: new route %.1f km without the stop(s) taken out".format(java.util.Locale.ROOT, nr.distance / 1000))
+    }
+}
+
+internal fun NaviScreenState.dropCharging(c: Charger?) {
+    val keep = if (c == null) emptyList() else chargeStops.filter { it.charger !== c }
+    // Navi I-089 ("dann lade halt nicht mehr bei IONITY - jetzt behält er IONITY aber als Zwischenziel drin"): a charging
+    // stop that is one of the driver's own stops goes with it; all stops out: the own stops stay, without charging
+    if (c != null) {
+        val at = ownStops.filter { GeoMath.metres(it.first, c.at) < NaviTripPlan.OWN_AT_CHARGER_M }
+        if (at.isNotEmpty()) { ownStops = ownStops - at.toSet(); chargeLog("charging: the own stop at it goes with it (${at.size})") }
+    } else ownStops.filter { (p, _) -> chargeStops.any { GeoMath.metres(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }
+        .forEach { (p, _) -> NaviKeep.noChargeHere(p) }
+    routeOver(keep, (if (c == null) "all stops taken out by the driver" else "stop taken out by the driver: " + NaviTripPlan.chargerName(c)) +
+        " - on with ${keep.size} stop(s), no new ones on the way")
+}
+
+/**
+ * Navi L-064 (29.11.2026: "hier würde ich gerne bis 80 % laden oder weiter … für meine Montagewoche vorratsladen"): the
+ * level to leave a charging stop with, set once for this trip ([percent] null: as planned). The stops ahead get their
+ * levels anew from here with it; one no longer needed after it (nothing left to charge) is taken out of the route.
+ */
+internal fun NaviScreenState.setStopLevel(ch: Charger, percent: Double?) {
+    NaviKeep.setChargeTarget(ch, percent)
+    chargeLog("charging: level at ${NaviTripPlan.chargerName(ch)} set by the driver: " + (percent?.let { "%.0f %%".format(java.util.Locale.ROOT, it) } ?: "as planned"))
+    val g = guided ?: return
+    val t = session.state.value.tripState as? TripState.Navigating ?: return
+    val car = CarDataService.car(context) ?: return
+    val driven = g.distance - t.progress.distanceRemaining
+    val here = NaviKeep.stoppedAt.value
+    val ahead = chargeStops.filter { it.atM > driven + 200 && it !== here }.sortedBy { it.atM }
+    if (ahead.isEmpty()) return    // the stop the car stands at: its charge target follows by itself (chargeTargetNow)
+    scope.launch {
+        val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context))
+        val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching {
+            val tr = guidedTrack(g, car)
+            val from = tr.metres.indexOfFirst { it >= driven }.coerceAtLeast(0)
+            ChargeChain.solve(tr, ChargeCorridor.candidates(tr, { _, _, _ -> emptyList() }, rules, from, ahead.map { it.charger }), car, car.socPercent, rules, from)
+        }.onFailure { chargeLog("charging: the levels ahead could not be worked out anew: ${it.message}") }.getOrNull() } ?: return@launch
+        if (!guiding || session.route.value !== g) return@launch
+        val anew = res.stops()
+        val behind = chargeStops.filter { s -> anew.none { it.charger === s.charger } && ahead.none { it === s } }
+        val atOwn = ownStops.mapNotNull { (p, _) -> ChargerIndex.get(context).near(p, OWN_CHARGER_M, 0).minByOrNull { GeoMath.metres(it.at, p) } }
+        val needless = anew.filter { s -> s.leavePercent - s.arrivePercent < 0.5 && NaviKeep.chargeTargetFor(s.charger) == null &&
+            atOwn.none { GeoMath.metres(it.at, s.charger.at) < 60 } }
+        chargeLog("charging: levels ahead anew - " + anew.joinToString { "%s %.0f->%.0f %%".format(java.util.Locale.ROOT, NaviTripPlan.chargerName(it.charger), it.arrivePercent, it.leavePercent) } +
+            if (needless.isNotEmpty()) "; ${needless.size} stop(s) no longer needed" else "")
+        val all = (behind + anew).sortedBy { it.atM }
+        if (needless.isEmpty()) {
+            chargeStops = all
+            startRolling(g); saveTrip()
+        } else routeOver(all.filter { s -> needless.none { it === s } }, "${needless.size} stop(s) no longer needed after the level set by the driver")
+    }
+}
+
+/**
+ * System L-092: other chargers for one stop of the running trip - the chosen networks near it (25 km before to 10 km
+ * after), still reachable: the level on arrival there, counted from the car's level now and what the way to the stop
+ * takes per km, at least the driver's least level at a charger ([ChargePlanner.Rules.atCharger]); none behind the car.
+ */
+internal fun NaviScreenState.guidedOptions(ch: Charger): List<NaviTripPlan.Option> {
+    val r = guided ?: return emptyList()
+    val t = session.state.value.tripState as? TripState.Navigating ?: return emptyList()
+    val car = CarDataService.car(context) ?: return emptyList()
+    val stop = chargeStops.firstOrNull { it.charger === ch } ?: return emptyList()
+    val driven = r.distance - t.progress.distanceRemaining
+    val atM = NaviKeep.rolling?.takeIf { NaviKeep.rollingRoute === r }?.alongM(ch) ?: stop.atM
+    val here = ChargePlanner.Stop(ch, atM, stop.arrivePercent, stop.leavePercent, stop.chargeMinutes)
+    val perKm = ((car.socPercent - stop.arrivePercent) / ((atM - driven) / 1000).coerceAtLeast(1.0)).coerceIn(0.05, 0.6)
+    val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context))
+    return ChargePlanner.alternatives(guidedTrack(r, car), here, chargeStops.map { it.charger }, ChargerIndex.get(context)::near, rules, max = 60)
+        .filter { atM + it.shiftM > driven + 1_000 }
+        .map { a -> NaviTripPlan.Option(a.charger, a.shiftM, stop.arrivePercent - a.shiftM / 1000 * perKm) }
+        .filter { (it.arrivePercent ?: 100.0) >= rules.atCharger }
+}
+
+/** System L-092: one stop of the running trip at another charger - the other stops stay, the route goes over the new one. */
+internal fun NaviScreenState.swapGuided(old: Charger, charger: Charger) {
+    val r = guided ?: return
+    val t = session.state.value.tripState as? TripState.Navigating ?: return
+    val keep = chargeStops.map { s -> if (s.charger === old) ChargePlanner.Stop(charger, s.atM, s.arrivePercent, s.leavePercent, s.chargeMinutes, s.overLimit) else s }
+    chargeLog("charging: stop moved by the driver: ${NaviTripPlan.chargerName(old)} -> ${NaviTripPlan.chargerName(charger)} - the other stops stay")
+    val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
+    val end = t.remainingWaypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) } ?: return
+    val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
+        GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
+    val via = NaviStops.inOrder(raw(r), waypointsOver(ownAhead, keep.map { it.charger.at }))
+    scope.launch {
+        val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)), keep.map { it.charger.at }) }
+            .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
+        if (nr == null) { chargeLog("charging: the route over the other charger was refused - it stays as it was"); return@launch }
+        chargeStops = keep
+        session.go(nr, simulate = testDrive)
+        show(nr); drawRoute(nr); limits = null
+        scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
+        startRolling(nr)
+        chargeCheck = null; chargeCheckLeft = null
+        chargeLog("charging: new route %.1f km over %s".format(java.util.Locale.ROOT, nr.distance / 1000, NaviTripPlan.chargerName(charger)))
+    }
+}
+
+// Navi L-056 step 2 ("ich bin in Potsdam … den nächsten Abschnitt kannst du ein bisschen schneller fahren, weil du nur
+// 10 Minuten laden musst … nicht immer gleich neu berechnen"): driven away from a charging stop, and only then - the
+// stretches still ahead weighed anew from the level now, the stops kept; said when the next stretch's speed changed
+/**
+ * The speeds of the stretches still ahead weighed anew from the level now, the stops kept ([skip]: the stop just left);
+ * said when the next stretch's speed changed. Navi L-056 step 2, and L-058 when Automatik is chosen again.
+ */
+internal suspend fun NaviScreenState.reweighAhead(skip: Charger?, why: String) {
+    val legs = NaviKeep.speedLegs.value ?: TravelSpeed.legs(130, chargeStops)
+    val g = guided ?: return
+    if (testDrive) return
+    val t = session.state.value.tripState as? TripState.Navigating ?: return
+    val car = CarDataService.car(context) ?: return
+    val lim = NaviKeep.limits.value?.takeIf { it.of(g) }
+        ?: run { chargeLog("charging: $why - speeds ahead kept (the map's limits not there)"); return }
+    val driven = g.distance - t.progress.distanceRemaining
+    val ahead = chargeStops.filter { it.atM > driven + 500 && (skip == null || GeoMath.metres(it.charger.at, skip.at) > 150) }.sortedBy { it.atM }
+    val before = legs.of(ahead)
+    val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context))
+    val t0 = System.nanoTime()
+    val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching {
+        val trackAt = { fn: ((Double, Position, Double) -> Double)? -> ChargePlanner.track(g, car, heights = NaviKeep.heights, weather = NaviKeep.weather, speed = fn) }
+        val from = trackAt(null).metres.indexOfFirst { it >= driven }.coerceAtLeast(0)
+        val (speeds, tie) = TravelSpeed.speeds(context)
+        ChargeSpeed.perStretch(trackAt, { lim.walker() }, { tr -> ChargeChain.solve(tr, ChargeCorridor.candidates(tr, { _, _, _ -> emptyList() }, rules, from,
+            ahead.map { it.charger }), car, car.socPercent, rules, from) }, ahead.map { it.atM } + g.distance,
+            before.map { v -> v.coerceIn(speeds.first(), speeds.last()) }, speeds = speeds, tieMin = tie)
+    }.onFailure { chargeLog("charging: $why - speeds ahead not weighed anew: ${it.message}") }.getOrNull() } ?: return
+    val (kmh, plan) = got
+    if (!guiding || session.route.value !== g) return
+    NaviKeep.speedLegs.value = ChargeSpeed.Legs(legs.toCharger.filter { (p, _) -> ahead.none { GeoMath.metres(it.charger.at, p) < 150 } } +
+        ahead.mapIndexed { i, st -> st.charger.at to kmh[i] }, kmh.last())
+    NaviKeep.speedStep.value = null
+    chargeLog("charging: $why at %.0f %% - speeds ahead %s km/h (were %s), %.0f min to the destination (%.0f ms)".format(java.util.Locale.ROOT,
+        car.socPercent, kmh.joinToString("/"), before.joinToString("/"), plan.tripMinutes, (System.nanoTime() - t0) / 1e6))
+    saveTrip()
+    if (kmh.first() != before.first()) speaker.warn(context.getString(
+        if (ahead.isEmpty()) net.prototux.aare.R.string.mate_navi_speed_end_say else net.prototux.aare.R.string.mate_navi_speed_next_say, kmh.first()))
+}
+
+internal fun NaviScreenState.pickSpeed(v: Int?) {
+    TravelSpeed.set(context, v)
+    speedChooser = false
+    chargeLog("charging: travel speed for today " + (v?.let { "$it km/h" } ?: "automatic (the quickest arrival)") + " - chosen by the driver")
+    if (guiding) {
+        if (v != null) { NaviKeep.speedLegs.value = TravelSpeed.legs(v, chargeStops); NaviKeep.speedStep.value = null; saveTrip() }
+        else scope.launch { reweighAhead(null, "automatic travel speed again") }
+    } else if (panel is NaviStep.Preview) recalcStops()
+}
+
+internal fun NaviScreenState.pickStyle(st: TravelSpeed.Style) {
+    TravelSpeed.setStyle(context, st)
+    styleNow = st
+    speedChooser = false
+    chargeLog("charging: travel style for today ${st.name.lowercase()} (${st.speeds.joinToString("/")} km/h) - chosen by the driver")
+    if (guiding) {
+        if (st.speeds.size == 1) { NaviKeep.speedLegs.value = TravelSpeed.legs(st.speeds.first(), chargeStops); NaviKeep.speedStep.value = null; saveTrip() }
+        else scope.launch { reweighAhead(null, "travel style ${st.name.lowercase()}") }
+    } else if (panel is NaviStep.Preview) recalcStops()
+}
+
+internal fun NaviScreenState.takeFaster(r: uniffi.ferrostar.Route, why: String) {
+    NaviKeep.faster.value = null; NaviKeep.aroundClosure.value = false
+    session.go(r, simulate = testDrive)
+    show(r); drawRoute(r); limits = null
+    scope.launch { limits = NaviLimits.load(context, raw(r), r) }
+    net.prototux.aare.DiagLog.add("route: %s taken: %.1f km".format(java.util.Locale.ROOT, why, r.distance / 1000), area = "NAVI")
+}
