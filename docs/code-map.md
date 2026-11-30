@@ -1,0 +1,47 @@
+# Code map
+
+Where to find what in the app module (`app/src/main/java`). Two roots:
+
+| Root | What | Licence |
+|---|---|---|
+| `net/prototux/aare/` | AARE, the base: Android Auto protocol session, USB/Wi-Fi, video and touch, the host for Android Auto apps, the media bridge - and every file that still holds lines from AARE (e.g. `ui/MainActivity.kt`, `host/CarRuntime.kt`). Paths as in AARE, so AARE's changes can be taken over (`docs/upstream.md`). | GPL-3.0-or-later |
+| `app/idmate/mate/` | Mate's own code, one folder per part. The parts are the apps Mate is to be split into later (base, Mate interface, Navi, Music, Sound, connections). | AGPL-3.0-or-later |
+
+## Mate's parts (`app/idmate/mate/`)
+
+| Folder | What | Main files |
+|---|---|---|
+| `core/` | base: settings storage, storage places, language, memory watch, token vault, geo sums, Shizuku shell, moved class names | `Storage`, `Language`, `Memory`, `GeoMath`, `ShizukuShell`, `MovedComponents` |
+| `kit/` | Mate's colours and sizes (from `res/values/mate_colors.xml`) | `Mate` |
+| `debug/` | diagnosis log parts, fault note, recorders, test hooks of the car screen | `FaultMark`, `CarRecorder`, `ShellDebug` |
+| `shell/` | the car screen: bar, areas, split, switcher, cinema, calls | `IdmateShell`, `ShellControls`, `ShellSwitcher`, `ShellSplit`, `ShellCinema` |
+| `phone/` | parts of the tablet app (its pages are in `net/prototux/aare/ui/Settings*.kt`): home panels, backup and transfer | `MateTransfer`, `PanelArt` |
+| `dash/` | the dashboard: map, range, values, IDmate Auto's drawing | `CarDashboard`, `DashMap`, `DashPainter`, `CarStage` |
+| `speech/` | speech output and recognition on the device, voices, dictation, the assistant | `LocalTts`, `Voices`, `Dictation`, `VoiceAssistant` |
+| `trips/` | logbook and charging book | `TripDetector`, `LogbookPage`, `ChargesUi` |
+| `carlink/` | Mate's own additions to the link with the car: car Wi-Fi login and internet, pairing, Bluetooth, power, Shizuku start, head-up display text | `PortalLogin`, `InternetWatch`, `CarPairing`, `SelfAdb`, `HudText` |
+| `navi/map/` | Mate Navi's screen and map: style, tiles, region packs, menus | `MateNaviScreen`, `MapStyle`, `RegionPacks`, `NaviMenu` |
+| `navi/route/` | routing session, routes, stops, resume, trip plan | `NaviSession`, `NaviTripPlan`, `NaviStops` |
+| `navi/guide/` | guidance in the background, maneuvers, announcements, speed and limits, arrival | `NaviKeep`, `NaviManeuver`, `NaviSpeaker`, `NaviLimits` |
+| `navi/traffic/` | traffic messages, closures, flow tiles | `NaviTraffic`, `NaviFlowTiles` |
+| `navi/search/` | search, places, destinations | `NaviSearch`, `Places`, `NaviDestination` |
+| `navi/charge/` | charge planning: chargers, chain, rolling plan, speeds | `ChargePlanner`, `ChargeChain`, `ChargeRolling`, `ChargerIndex` |
+| `navi/vehicle/` | vehicle model: energy, heights, weather, preheating | `EnergyModel`, `ChargeEnergy`, `NaviPreheat`, `VehicleModels` |
+| `music/` | Mate Music: Plex, offline, shuffle - one media app among others | `MusicService`, `Plex`, `Offline` |
+| `sound/` | Mate Sound: equaliser, measuring, presets, loudness, fades | `CarEq`, `CarSound`, `Loudness` |
+| `link/` | connections: IDmate server (read API, logbook, plans) and IDTelemetry stick, IDmate Auto (the car app behind the dashboard) | `VehicleHub`, `Telemetry`, `ReadApi`, `StickLink`, `ServerLogbook` |
+
+`media/` (AARE) is not `music/`: `media/` is the player on the car screen for every media app (Spotify,
+podcasts, Mate Music); `music/` is Mate Music, one source for it.
+
+## Rules
+
+- A new file of Mate's own goes into `app/idmate/mate/<part>/`; a file with lines from AARE stays under
+  `net/prototux/aare/`. Tests lie in the same folder below `app/src/test/java`.
+- A part uses only the parts below it: base (`core`, `kit`, `debug`) → `sound`, `speech`, `music`, `link` →
+  `navi`, `carlink`, `trips`, `dash` → `shell` and `phone` on top. `BoundaryTest` checks this and the licence
+  per folder; the few known crossings are listed there with their reason.
+- Texts: `res/values/strings.xml` and one file per part (`strings_navi.xml`, `strings_music.xml` ...), German
+  in the same file names below `values-de/` (`docs/language-library.md`).
+- Android keeps some classes by name (car apps in saved views, jobs, the chosen speech recognizer). When such a
+  class moves, add it to `MovedComponents.MOVED`.

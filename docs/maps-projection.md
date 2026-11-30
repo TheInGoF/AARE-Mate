@@ -103,18 +103,18 @@ bottom edge under the floating controls, Maps keeps its buttons, logo and speed 
   (`TouchEventCompleteData`). Swiping and two-finger zoom work too (checked with
   `debug_swipe` / `debug_pinch`: the picture changes, then stands still); keys are unchecked.
 - **Car data.** Maps has two clients of Android Auto's car service (`GearheadCarStartupService`, which a ROM
-  can redirect to the host - see `host/CarDataService.kt`). The first fills `ProjectedCarInfo` (fuel and plug
+  can redirect to the host - see `app/idmate/mate/navi/vehicle/CarDataService.kt`). The first fills `ProjectedCarInfo` (fuel and plug
   types, ICarSensor tx 6/7). The second registers the sensors and starts only when the host binds Maps'
   **navigation provider** (`CarNavigationProviderService`, interface
   `com.google.android.apps.auto.sdk.nav.INavigationProvider`: tx 2 configuration bundle, tx 3 start with
-  `mode` 1, tx 4 stop - `host/projected/NavigationProvider.kt`). It then reads `CarUiInfo` through the display
+  `mode` 1, tx 4 stop - `app/idmate/mate/carlink/NavigationProvider.kt`). It then reads `CarUiInfo` through the display
   manager (ICar tx 77), needs an `ICarMessage` (ICar tx 17), asks the supported sensors (ICarSensor tx 1), the
   latest value (tx 3) and registers a listener (tx 2; events arrive at `ICarSensorEventListener` tx 1 as a
   `CarSensorEvent`: type, time, float[], byte[]).
 - **Charging stops.** Sensor **23** is the vehicle energy model, a protobuf message in the event's bytes.
   Maps learns nothing itself; with a model and a level it plans charging stops (checked: `dumpsys` shows
   `BatteryLevel(batteryLevelWh=…, batteryCapacityWh=…)`, the route shows "Ladestopps"). Layout as far as
-  known (`host/EnergyModel.kt`): 1 battery (2.1 reserve Wh, 3.1 level Wh, 4.1 capacity Wh, 6 air density,
+  known (`app/idmate/mate/navi/vehicle/EnergyModel.kt`): 1 battery (2.1 reserve Wh, 3.1 level Wh, 4.1 capacity Wh, 6 air density,
   7 outside temperature), 2 consumption in short (1.1 Wh/km), 3.7 power in W by speed in m/h, 4 a power curve
   by Wh (a real car's model has the motor's power there, not the charger's), 5.4 energy to get up to speed,
   7 heating/cooling in W by temperature, 8 charging time tables by charger power. **Section 8.1** is a table for each charger power of points (Wh still missing to full, seconds until full from

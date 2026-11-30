@@ -3,6 +3,9 @@
 Mate grew out of AARE. To keep the two from drifting apart for good, this page says where Mate stands against AARE.
 The phone app shows the same under its pages (`aareBase` and `aareSeen` in `gradle.properties`).
 
+Since 2.5.38 AARE's files keep their paths under `net/prototux/aare/`, while Mate's own code lies in
+`app/idmate/mate/` (`docs/code-map.md`): a change from AARE applies to the same path as in AARE.
+
 ## Base
 
 AARE **1.4.0+58**, commit `5d932ae` (merge of #120, 10.11.2026): Mate's first commit `2a7d2ca` matches its tree in all

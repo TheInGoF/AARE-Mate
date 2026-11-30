@@ -138,19 +138,13 @@ publishes `mate-<version>.apk` with release notes.
 | Folder | What |
 |---|---|
 | `aap/` | the Android Auto protocol, pure Kotlin/JVM (from AARE): framing, TLS, session, channels, wireless bootstrap, tests |
-| `app/.../car/`, `transport/`, `host/` | projection session, USB/wireless transport, Car App Library host (from AARE) |
-| `app/.../ui/car/` | Mate's car screen: shell and bar (`IdmateShell.kt`), dashboard area, phone, cinema, settings |
-| `app/.../ui/car/navi/` | Mate Navi: map and panels (`MateNaviScreen.kt`), guidance (`NaviSession.kt`, `NaviKeep.kt`), traffic, speed limits, head-up display, charging planner (`Charge*.kt`), region packs |
-| `app/.../dash/` | the IDmate dashboard and its link to the server |
-| `app/.../speech/` | text to speech and speech recognition on the device, voices, pronunciation, dictation |
-| `app/.../audio/` | car audio, equaliser and measurement, loudness, fades |
-| `app/.../music/` | Plex and offline music |
-| `app/.../ui/MainActivity.kt` | the tablet app: setup and settings |
+| `app/src/main/java/net/prototux/aare/` | the base from AARE: projection session, USB/wireless transport, video, host for Android Auto apps, media bridge, and the tablet app's pages (GPL) |
+| `app/src/main/java/app/idmate/mate/` | Mate's own code, one folder per part: `shell` (car screen), `dash`, `speech`, `navi/*` (Mate Navi), `music`, `sound`, `link` (IDmate server, stick), `carlink`, `trips`, `core` (AGPL) - see [docs/code-map.md](docs/code-map.md) |
 | `kartenserver/` | the map server stack (Docker): gate with device tokens, tiles, Valhalla, Photon, traffic, region packs |
 | `headunit/` | AARE's desktop head unit for tests without a car (`./headunit.sh`) |
-| `docs/` | notes from AARE and Mate, [upstream.md](docs/upstream.md), screenshots |
+| `docs/` | [code map](docs/code-map.md), notes from AARE and Mate, [upstream.md](docs/upstream.md), release notes, screenshots |
 
-Every visible and spoken text lives in resources (`values/` English, `values-de/` German), so a
+Every visible and spoken text lives in resources (`values/` English, `values-de/` German, one file per part), so a
 new language only needs a new `values-xx` folder and, if wanted, a voice.
 
 ## Mate and AARE

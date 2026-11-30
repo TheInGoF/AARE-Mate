@@ -27,6 +27,10 @@ Copyright © 2026 Ingo Fredersdorf for Mate's own code. Copyright of the parts t
 Other licences for Mate's own code, also commercial ones, can only be granted by its author, Ingo Fredersdorf, on
 request.
 
+Since 2.5.38 the folder shows it: Mate's own code lies in `app/src/main/java/app/idmate/mate/`
+(AGPL-3.0-or-later); AARE's files and files that still hold lines from AARE lie in `app/src/main/java/net/prototux/aare/`
+(GPL-3.0-or-later). See `docs/code-map.md`.
+
 Share of own code, by part (non-empty lines, compared file by file with AARE 1.4.0+58, commit `5d932ae`; common lines
 such as closing brackets count for AARE, so the shares of own code are rather too low than too high):
 
@@ -65,6 +69,10 @@ deren Urhebern.
 - Mate bis Version 2.5.31 stand als Ganzes unter der GPL-3.0-or-later; diese Versionen bleiben es.
 
 Andere Lizenzen für Mates eigenen Code, auch kommerzielle, vergibt nur sein Urheber, Ingo Fredersdorf, auf Anfrage.
+
+Seit 2.5.38 zeigt es der Ordner: Mates eigener Code liegt in `app/src/main/java/app/idmate/mate/`
+(AGPL-3.0-or-later); die Dateien von AARE und Dateien, die noch Zeilen aus AARE enthalten, liegen in
+`app/src/main/java/net/prototux/aare/` (GPL-3.0-or-later). Siehe `docs/code-map.md`.
 
 Anteil eigener Code je Teil (nicht leere Zeilen, Datei für Datei verglichen mit AARE 1.4.0+58, Commit `5d932ae`;
 allgemeine Zeilen wie schließende Klammern zählen für AARE, die eigenen Anteile sind also eher zu niedrig als zu hoch):
