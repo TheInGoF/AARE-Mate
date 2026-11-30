@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.map
 
-import android.content.Context
 import android.util.Log
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -22,11 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AddLocationAlt
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
@@ -34,14 +29,11 @@ import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.EditLocationAlt
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LocalCafe
-import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Wc
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,10 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -69,6 +58,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.idmate.mate.debug.ShellDebug
 import app.idmate.mate.kit.Mate
 import app.idmate.mate.link.DashData
 import app.idmate.mate.link.IdmatePlan
@@ -141,7 +131,6 @@ import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.search.Preview
 import app.idmate.mate.navi.search.placeIcon
 import app.idmate.mate.navi.traffic.NaviTraffic
-import app.idmate.mate.navi.traffic.TomTomBudget
 import app.idmate.mate.navi.vehicle.CarDataService
 import app.idmate.mate.navi.vehicle.ChargeBuffer
 import app.idmate.mate.navi.vehicle.ChargeHeights
@@ -149,7 +138,6 @@ import app.idmate.mate.navi.vehicle.ChargeWeather
 import app.idmate.mate.navi.vehicle.EnergyModel
 import app.idmate.mate.navi.vehicle.NaviPreheat
 import app.idmate.mate.navi.vehicle.NaviRain
-import app.idmate.mate.shell.ShellDebug
 import kotlin.math.roundToLong
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -168,7 +156,6 @@ import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Position
 import uniffi.ferrostar.TripState
-
 /**
  * Mate's own navigation (O34, projekt/navi-app_v0.1.md): the map on the whole car screen, drawn by MapLibre from the own
  * vector tiles, and a guided trip by Ferrostar on a route of the own Valhalla. Until the tile server is rebuilt
@@ -2706,15 +2693,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
 
 private const val TAG = "MateNavi"
 
-/**
- * The test trip (wish of 16.11.2026: the old one "zu gerade und dauert zu lange"): Potsdamer Platz to the Siegessäule,
- * 2.8 km with the bends of the Tiergartenstraße, turns and the roundabout Großer Stern, simulated [SIM_WARP] times as
- * fast - about two minutes a test.
- */
-private val TEST_FROM = Position(longitude = 13.3762, latitude = 52.5096)
-/** The test trip's start: [TEST_FROM], or the place a test set (debug_navi_from, test builds only). */
-private fun testFrom(): Position = NaviDebug.from ?: TEST_FROM
-private const val SIM_WARP = 3
+internal const val SIM_WARP = 3
 /** No stop moved this long after a route set on purpose, and a move said only after [ROLL_SAY_AFTER_MS] (System I-094). */
 private const val ROLL_CALM_MS = 120_000L
 /** Navi I-075: a planned charger farther than this from the guided route is not on it (a charger as a waypoint is put on a road within 300 m). */
@@ -2756,51 +2735,6 @@ private const val PIN_PX = 110
 private const val JAM_LABELS = 3
 private const val EMPTY_FC = "{\"type\":\"FeatureCollection\",\"features\":[]}"
 
-/** The route's own speed at [m] metres along it (its step's distance by its time), m/s - the free speed for the jams. */
-private fun freeMs(r: uniffi.ferrostar.Route, m: Double): Double {
-    var at = 0.0
-    for (st in r.steps) { at += st.distance; if (at >= m) return if (st.duration > 0) st.distance / st.duration else 13.9 }
-    return 13.9
-}
-
-/** The point [m] metres along [line]. */
-private fun pointAt(line: List<Position>, m: Double): Position {
-    var at = 0.0
-    for (i in 1 until line.size) {
-        val d = ChargerIndex.distanceM(line[i - 1], line[i])
-        if (at + d >= m && d > 0) { val f = (m - at) / d
-            return Position(longitude = line[i - 1].longitude + (line[i].longitude - line[i - 1].longitude) * f,
-                latitude = line[i - 1].latitude + (line[i].latitude - line[i - 1].latitude) * f) }
-        at += d
-    }
-    return line.last()
-}
-
-/** The guiding veil (L-047): its source and layer in the style, under the first label layer (withVeil, NaviStyleTest). */
-internal const val VEIL_ID = "fuehrung-schleier"
-private const val VEIL_NONE = """{"type":"FeatureCollection","features":[]}"""
-/** The whole world (Web Mercator's latitudes) - while guiding. */
-private const val VEIL_WORLD = """{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-180,-85.05],[180,-85.05],[180,85.05],[-180,85.05],[-180,-85.05]]]}}"""
-
-/** How strongly the other roads step back while guiding (L-047): the land's colour over the base map. */
-private const val GUIDE_VEIL = 0.35f
-
-/** O237: the jam's sign, "+4 min" in white on the map's jam red, as Google's; nothing for an empty [text]. */
-private fun jamSign(text: String, night: Boolean): androidx.compose.ui.graphics.ImageBitmap {
-    if (text.isEmpty()) return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
-    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 30f; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD) }
-    val w = p.measureText(text) + 28f; val h = 46f
-    val bmp = android.graphics.Bitmap.createBitmap(w.toInt() + 4, h.toInt() + 4, android.graphics.Bitmap.Config.ARGB_8888)
-    val c = android.graphics.Canvas(bmp)
-    p.color = android.graphics.Color.WHITE
-    c.drawRoundRect(0f, 0f, w + 4, h + 4, (h + 4) / 2, (h + 4) / 2, p)
-    p.color = if (night) 0xFFB3261E.toInt() else 0xFFD93025.toInt()
-    c.drawRoundRect(2f, 2f, w + 2, h + 2, h / 2, h / 2, p)
-    p.color = android.graphics.Color.WHITE
-    c.drawText(text, 16f, 2f + h / 2 - (p.descent() + p.ascent()) / 2, p)
-    return bmp.asImageBitmap()
-}
 private const val CHARGER_PX = 40
 private const val CLOSED_PX = 30
 private const val WORKS_PX = 40
@@ -2809,13 +2743,6 @@ internal const val OWN_SNAP_M = 1_000.0
 /** A stop of the driver's this close to a charger is at it (O225). */
 private const val OWN_CHARGER_M = 120.0
 
-/**
- * Navi I-089 (29.11.2026: "wenn ich die Ladestation Tesla einfüge, hatte ich zweimal Tesla drin … dieser ganze Workflow muss
- * überdacht werden"): the waypoints over the driver's own stops and the planned chargers - a charger at one of the own
- * stops (the stop is that charging stop) once, as the own stop; before, both went in and the place stood twice.
- */
-internal fun waypointsOver(own: List<Position>, chargers: List<Position>): List<Position> =
-    own + chargers.filter { c -> own.none { ChargerIndex.distanceM(it, c) < NaviTripPlan.OWN_AT_CHARGER_M } }
 /** Navi L-064: a charger with a level set stays in the plan while it lies this close to the route. */
 private const val TARGETED_OFF_M = 1_000.0
 /** How often the charging plan is checked against the battery while guiding (F3). */
@@ -2831,18 +2758,6 @@ private const val TIMES_MS = 30_000L
 private const val LIMITS_WAIT_MS = 6_000L
 private const val STOP_PX = 64
 private const val ARRIVAL_DELAY_MS = 3000L
-private const val BEARING_DAMPING_MS = 700.0
-private const val CAMERA_BEHIND_M = 40.0
-/** How old a position is when it reaches the map (the car's GPS and the way to the tablet), seconds. */
-private const val FIX_AGE_S = 0.3
-/** At most this far ahead of the newest position, metres. */
-private const val MAX_LEAD_M = 60.0
-/** A car behind its glide by less than this waits for it; more and it goes back. */
-private const val BACK_M = 12.0
-/** N6: how far ahead the camera looks when the car is too fast for the coming curve (it goes on straight, likely). */
-private const val CAMERA_NEAR_M = 30.0
-
-
 /**
  * An even 30 frames a second, whatever the car's video runs at (decision of 16.11.2026, O168: "Gleichmäßig 30"): with a
  * 60 frames video the tablet managed only 45-52, unevenly (22-40 ms), at about a full core.
@@ -2851,310 +2766,5 @@ private fun mapFps() = if (naviFpsSetting == "video") net.prototux.aare.car.proj
 /** Read when Mate Navi opens (O174: settable for tests, Tablet-App → Navi). */
 private var naviFpsSetting = "30"
 
-internal const val OSM_CREDIT = "© OpenStreetMap"
-
 /** The width of the template turn card (host/templates/MapUi.kt panelWidth). */
 private fun cardWidth(max: androidx.compose.ui.unit.Dp) = (max * 0.42f).coerceIn(320.dp, 480.dp).coerceAtMost(max)
-
-/**
- * IDmate's map (Roundtrip, Protomaps schema v4 - the map server's tiles): assets/navi/karte-v4.json, generated with its
- * colours from IDmate's mapstyle.js and maprules.js (projekt/werkzeuge/navi-stil.mjs); the colours themselves in
- * res/values/mate_colors.xml, by day and by night as the car says. Lettering in Noto Sans from assets/navi/glyphs.
- */
-internal fun mapStyle(context: Context, night: Boolean, offline: RegionPacks.LocalMap? = null): String {
-    val json = context.assets.open("navi/karte-v4.json").bufferedReader().use { it.readText() }
-    val styled = Regex("""\{k:([a-z_]+)\}""").replace(json.replace("{TILES}", NaviServer.tiles(context))) { m ->
-        Mate.karte(context, m.groupValues[1], night)?.let(::hex) ?: "#FF00FF"
-    }
-    // the land's colour for the guiding veil, from the context (Mate's colours may not be set up yet, e.g. in the phone app)
-    val land = String.format("#%06X", context.getColor(net.prototux.aare.R.color.mate_map_land) and 0xFFFFFF)
-    if (offline == null) return withVeil(if (net.prototux.aare.Settings(context).trafficShown && !TomTomBudget.exhausted(context)) withTraffic(context, styled, night) else styled, land)
-    // without the net: the same style on the region packages on the device - all of them at once, through Mate's own
-    // tile service (OfflineTiles), so the regions meet without gaps
-    val o = org.json.JSONObject(styled)
-    o.getJSONObject("sources").getJSONObject("pm").apply { put("tiles", org.json.JSONArray().put(OfflineTiles.url(context))) }
-    return withVeil(o.toString(), land)
-}
-
-/**
- * The guiding veil (L-047) in [style] itself: an empty GeoJSON source and a fill in the land's colour right under the
- * first label layer (over the traffic, as before). Mate Navi gives it the world's extent while guiding.
- */
-internal fun withVeil(style: String, land: String): String = runCatching {
-    val o = org.json.JSONObject(style)
-    o.getJSONObject("sources").put(VEIL_ID, org.json.JSONObject("""{"type":"geojson","data":$VEIL_NONE}"""))
-    val layers = o.getJSONArray("layers")
-    val veil = org.json.JSONObject("""{"id":"$VEIL_ID","type":"fill","source":"$VEIL_ID","paint":{"fill-color":"$land","fill-opacity":$GUIDE_VEIL}}""")
-    val at = (0 until layers.length()).firstOrNull { layers.getJSONObject(it).optString("type") == "symbol" } ?: layers.length()
-    val out = org.json.JSONArray()
-    for (i in 0 until layers.length()) { if (i == at) out.put(veil); out.put(layers.get(i)) }
-    if (at == layers.length()) out.put(veil)
-    o.put("layers", out)
-    o.toString()
-}.getOrDefault(style)
-
-/**
- * F2: the traffic on the roads from TomTom's flow tiles through the map server's gate (handover: the gate passes
- * TomTom's own paths on, /verkehr/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf, layer "Traffic flow", traffic_level
- * 0 standing ... 1 free): only what is slow, as Google colours it - orange, red, dark red. Closed roads are not a colour
- * (dark red is standing traffic): small red crosses in a red ring along them, drawn by the screen (wish 17.11.2026). Under
- * the labels, beside the road for each direction; tiles of zoom 10-12 only, drawn larger beyond (each tile is a TomTom
- * call - the day's budget, TomTomBudget); none once the budget is used up.
- */
-private fun withTraffic(context: Context, style: String, night: Boolean): String = runCatching {
-    val base = net.prototux.aare.Settings(context).mapServer.trimEnd('/').ifBlank { return style }
-    fun c(k: String) = Mate.karte(context, k, night)?.let(::hex) ?: "#FF00FF"
-    val o = org.json.JSONObject(style)
-    o.getJSONObject("sources").put("verkehr", org.json.JSONObject().put("type", "vector").put("minzoom", 10).put("maxzoom", 12)
-        .put("tiles", org.json.JSONArray().put("$base/verkehr/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf")))
-    val layer = org.json.JSONObject("""{"id":"verkehr","type":"line","source":"verkehr","source-layer":"Traffic flow","minzoom":10,
-        "filter":["all",["!",["has","road_closure"]],["<",["to-number",["get","traffic_level"],1],0.75]],
-        "layout":{"line-cap":"round","line-join":"round"},
-        "paint":{"line-color":["step",["to-number",["get","traffic_level"],1],"${c("verkehr_steht")}",0.25,"${c("verkehr_stau")}",0.5,"${c("verkehr_zaeh")}"],
-          "line-width":["interpolate",["linear"],["zoom"],9,1.5,13,3,16,6], "line-opacity":0.45,
-          "line-offset":["interpolate",["linear"],["zoom"],9,0.5,13,2,16,4]}}""")
-    // under it a light edge a little wider (the map's main roads are reddish themselves)
-    val edge = org.json.JSONObject(layer.toString()).put("id", "verkehr-kontur").apply {
-        getJSONObject("paint").put("line-color", c("verkehr_kontur"))
-            .put("line-width", org.json.JSONArray("""["interpolate",["linear"],["zoom"],9,3,13,5.5,16,9]"""))
-    }
-    val layers = o.getJSONArray("layers")
-    val at = (0 until layers.length()).firstOrNull { layers.getJSONObject(it).optString("type") == "symbol" } ?: layers.length()
-    val out = org.json.JSONArray()
-    for (i in 0 until layers.length()) { if (i == at) { out.put(edge); out.put(layer) }; out.put(layers.get(i)) }
-    if (at == layers.length()) { out.put(edge); out.put(layer) }
-    o.put("layers", out); o.toString()
-}.getOrElse { android.util.Log.w("MateNavi", "traffic layer: $it"); style }
-
-/** Whether the device has the net now: a real network under it - Tailscale's VPN stays "connected and validated" with Wi-Fi and mobile data gone (16.11.2026). */
-internal fun deviceOnline(context: Context): Boolean {
-    // test builds: "offline" (debug_navi_offline) also picks the packages on the device as the map's source
-    if (net.prototux.aare.BuildConfig.TEST_HOOKS && NaviDebug.offline) return false
-    val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
-    @Suppress("DEPRECATION")
-    return cm.allNetworks.any { n -> cm.getNetworkCapabilities(n)?.let {
-        it.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) && !it.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)
-    } == true }
-}
-
-/** Whether the device has the net now (a validated connection), followed while the screen shows. */
-@Composable
-internal fun rememberOnline(context: Context): Boolean {
-    val cm = remember { context.getSystemService(android.net.ConnectivityManager::class.java) }
-    fun now() = deviceOnline(context)
-    var online by remember { mutableStateOf(now()) }
-    DisposableEffect(cm) {
-        val cb = object : android.net.ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(n: android.net.Network, c: android.net.NetworkCapabilities) { online = now() }
-            override fun onLost(n: android.net.Network) { online = now() }
-        }
-        cm.registerNetworkCallback(android.net.NetworkRequest.Builder().build(), cb)
-        onDispose { cm.unregisterNetworkCallback(cb) }
-    }
-    return online
-}
-
-private fun hex(c: Color) = String.format("#%06X", c.toArgb() and 0xFFFFFF)
-
-/** The car between two positions: it glides along the [track] from where it is shown to the newest position. */
-private class Glide(private val track: NaviTrack) {
-    /** For the log line: "simulated" in a test drive (the picture tool looks for it), else "live". */
-    var label = "simulated"
-    class Pose(val point: Position, val heading: Double, val cameraBearing: Double)
-    private var fromS = -1.0
-    private var toS = -1.0
-    private var start = 0L
-    private var span = 1000L
-    private var last = 0L
-    private var shownS = -1.0
-    private var cam: Double? = null
-    private var lastAt = 0L
-    var speedMs: Double? = null
-        private set
-    /** The car's real speed for the camera (N6), set by the screen each frame (the simulation runs faster). */
-    var cameraSpeedMs: Double? = null
-    private var lastInto: Boolean? = null
-    private var intoNow = true
-    /** The estimate over several positions (a single one jumps with the simulation's uneven steps). */
-    var smoothSpeedMs: Double? = null
-        private set
-    private var fixes = 0
-    private var frames = 0
-    private var meters = 0.0
-    private var maxStep = 0.0
-    private var maxTurn = 0.0
-    private var since = 0L
-    private var prev: Pose? = null
-
-    /** The newest position as it came, along the track (the speed is measured between these, not between targets). */
-    private var rawS = -1.0
-
-    fun next(lat: Double, lon: Double, now: Long) {
-        fixes++
-        val s = track.project(lat, lon)
-        // the speed along the line between two positions, for a position source that does not tell it (the simulation)
-        if (last > 0 && rawS >= 0 && now > last) {
-            speedMs = ((s - rawS) / ((now - last) / 1000.0)).coerceAtLeast(0.0)
-            smoothSpeedMs = smoothSpeedMs?.let { it + (speedMs!! - it) * 0.25 } ?: speedMs
-        }
-        if (last > 0) span = (now - last).coerceIn(100L, 2000L)
-        last = now
-        rawS = s
-        // 24.11.2026 ("unser Live-Standort hängt halt 20 Meter hinterher auf der Map"): gliding to the newest position over the
-        // time until the next one, the car was always one position behind (about a second: 15 m at 50 km/h, 30 m at 100) -
-        // and the position itself is a moment old. Now it glides to where the car will be when the next position comes.
-        val lead = ((smoothSpeedMs ?: 0.0) * (span / 1000.0 + FIX_AGE_S)).coerceIn(0.0, MAX_LEAD_M)
-        val target = minOf(s + lead, track.length)
-        fromS = if (shownS >= 0) shownS else s
-        // a car slower than foreseen: the car waits on its line instead of running back a few metres (only a clear gap goes back)
-        toS = if (target < fromS && fromS - target < BACK_M) fromS else target
-        start = now
-    }
-
-    fun at(now: Long): Pose? {
-        if (toS < 0) return null
-        val t = ((now - start).toDouble() / span).coerceIn(0.0, 1.0)
-        val s = fromS + (toS - fromS) * t
-        shownS = s
-        val heading = track.heading(s)
-        // the camera turns calmly towards the way ahead (wish "die karte wackelt")
-        // the map's direction over a long stretch, 40 m behind to 80 m ahead: a short jog (Verschwenkung) barely turns it;
-        // N6: into a coming curve from the next 100 m when the speed fits it, else the road close ahead only
-        val curve = ((track.bearing(s + 10.0, s + NaviCamera.AHEAD_M) - heading + 540) % 360) - 180
-        val into = NaviCamera.intoCurve(curve, cameraSpeedMs, intoNow)
-        intoNow = into
-        if (into != lastInto && Math.abs(curve) >= 20) {
-            lastInto = into
-            android.util.Log.i("MateNavi", "camera: %s, curve %.0f° in 100 m at %.0f km/h".format(if (into) "into the curve" else "close ahead (too fast)",
-                curve, (cameraSpeedMs ?: 0.0) * 3.6))
-        }
-        val target = if (into) track.bearing(s - CAMERA_BEHIND_M, s + NaviCamera.AHEAD_M)
-            else track.bearing(s - CAMERA_BEHIND_M, s + CAMERA_NEAR_M)
-        val dt = if (lastAt == 0L) 0L else now - lastAt
-        lastAt = now
-        val c = cam ?: target
-        val d = ((target - c + 540) % 360) - 180
-        cam = (c + d * (1 - Math.exp(-dt / BEARING_DAMPING_MS)) + 360) % 360
-        return Pose(track.at(s), heading, cam!!)
-    }
-
-    /** Every 5 s in the log: moves and positions per second, metres per move, largest turn of the map per move. */
-    fun measure(now: Long, p: Pose) {
-        prev?.let { q ->
-            val m = Math.hypot((p.point.latitude - q.point.latitude) * 111_320.0,
-                (p.point.longitude - q.point.longitude) * 111_320.0 * Math.cos(Math.toRadians(p.point.latitude)))
-            meters += m; if (m > maxStep) maxStep = m
-            val turn = Math.abs(((p.cameraBearing - q.cameraBearing + 540) % 360) - 180); if (turn > maxTurn) maxTurn = turn
-        }
-        prev = p; frames++
-        if (since == 0L) since = now
-        if (now - since >= 5000) {
-            android.util.Log.i("MateNavi", "glide ($label): %.1f moves/s, %.1f positions/s, %.2f m per move, largest %.2f m, largest map turn %.2f°".format(
-                frames * 1000.0 / (now - since), fixes * 1000.0 / (now - since), meters / frames, maxStep, maxTurn))
-            frames = 0; fixes = 0; meters = 0.0; maxStep = 0.0; maxTurn = 0.0; since = now
-        }
-    }
-}
-
-/** Where the destination choice stands. */
-internal sealed interface NaviStep {
-    data object None : NaviStep
-    data object Lists : NaviStep
-    data object Menu : NaviStep
-    /** O217: a place held on the map - navigate there, or (while guiding) stop there on the way. */
-    data class Pick(val at: Position, val charger: Charger? = null, val fromPreview: Places.Place? = null) : NaviStep
-    /** O209: the stops ahead and the destination, from the menu while guiding. */
-    data object Plan : NaviStep
-    data object Recent : NaviStep
-    data object Search : NaviStep
-    /** The route settings (O188); [back] is where the panel came from - a preview is planned again on return. */
-    data class Options(val back: NaviStep) : NaviStep
-    data class List(val category: Places.Category) : NaviStep
-    data class Preview(val place: Places.Place) : NaviStep
-}
-
-private fun raw(route: uniffi.ferrostar.Route) = route.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
-
-/**
- * The route [r] as a list for the preview (L-035): its waypoints before the destination placed along it (the driver's
- * own stops [own] and the charging stops [stops]), each with the clock time from now and the way, the destination last.
- */
-internal fun planRows(r: uniffi.ferrostar.Route, own: List<Pair<Position, String>>, stops: List<ChargePlanner.Stop>, destination: String,
-                      destinationPercent: Double?, vias: List<NaviSession.Via>? = null,
-                      /** Navi I-084: the car - the level at the driver's own stops from the plan's model */
-                      car: EnergyModel.Car? = null): List<NaviTripPlan.Row> {
-    val marks = NaviStops.marks(raw(r), r.steps.map { it.distance to it.duration },
-        r.waypoints.drop(1).dropLast(1).map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) })
-    val at = r.waypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }
-    val levels = if (car == null || own.isEmpty()) null else runCatching {
-        val track = ChargePlanner.track(r, car, heights = NaviKeep.heights, weather = NaviKeep.weather)
-        NaviTripPlan.levelAlong(car.socPercent, 0.0, { m -> NaviTripPlan.usedPercent(track, car.capacityWh, m) }, stops.map { it.atM to it.leavePercent })
-    }.getOrNull()
-    return NaviTripPlan.rows(marks, stops, own, 0.0, 0.0, r.distance, r.steps.sumOf { it.duration }, System.currentTimeMillis(), destination, destinationPercent, at,
-        ferries = NaviTripPlan.ferries(r), vias = vias, levelAt = levels)
-}
-
-/** What a place chosen in the lists is for: a new trip, another destination, or a stop on the way. */
-internal enum class Purpose { NEW, CHANGE, STOP }
-
-/** A route of the preview to choose (O180). */
-internal class RouteOption(val kind: NaviSession.Kind, val route: uniffi.ferrostar.Route, val preview: Preview)
-
-/** Hooks for tests in the desk window (debug builds only, through mate-tool). */
-internal object NaviDebug {
-    /** Test drives silent (17.11.2026: "die Stimme hat gesprochen, obwohl keine Navigation lief") - only {"voice":true} speaks. */
-    @Volatile var quiet = false
-    /** Tests: the map server unreachable (every request through Mate's client fails), as without the net. */
-    @Volatile var offline = false
-    /** Tests: offline from the moment the missed turn's detour is planned (debug_navi_miss_turn {"offline":true}). */
-    @Volatile var offlineAfterMiss = false
-    @Volatile var missTurn: (() -> Unit)? = null
-    /** A test destination straight into the preview (its countdown then starts the guidance). */
-    @Volatile var goTo: ((Double, Double) -> Unit)? = null
-    @Volatile var openSearch: ((String) -> Unit)? = null
-    /** A stop on the way at a place (tests of several stops and their order, O222). */
-    @Volatile var addStop: ((Double, Double, String) -> Unit)? = null
-    /** A delay in seconds counted as ahead on the guided route (tests of the faster route; null = none). */
-    @Volatile var fakeDelayS: Int? = null
-    /** The position from the car/phone instead of the simulation (F1 tests; in the desk window the window's test place). */
-    @Volatile var live: (() -> Unit)? = null
-    /** Tests: the simulated car sets off here instead of the test start (routes far from Berlin, e.g. over a ferry). */
-    @Volatile var from: Position? = null
-    /** A speed in km/h the screen takes instead of the car's (tests of the limit sign and warning, O194/O195); null = real. */
-    var speedKmh by androidx.compose.runtime.mutableStateOf<Double?>(null)
-    /** Opens the search with this text, as if typed (F6 tests); taken once by the search panel. */
-    var searchQuery by androidx.compose.runtime.mutableStateOf<String?>(null)
-}
-
-/** L-009: puts the map back on the car after the driver moved it (no glide back by time without a route). */
-@Composable
-private fun RecenterButton(onClick: () -> Unit) {
-    Row(Modifier.heightIn(min = 64.dp).floatEdge(RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
-        .background(Mate.cardSolid).clickable(onClick = onClick).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.MyLocation, null, tint = Mate.text, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_recenter), style = MaterialTheme.typography.titleMedium,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Mate.text)
-    }
-}
-
-/** Mate Navi's voice: loud, only warnings, mute (O192) - one tap goes to the next, its word beside the sign. */
-@Composable
-private fun VoiceButton(mode: NaviSpeaker.Mode, onClick: () -> Unit) {
-    val (icon, label) = when (mode) {
-        NaviSpeaker.Mode.LOUD -> Icons.AutoMirrored.Rounded.VolumeUp to net.prototux.aare.R.string.mate_navi_voice_loud
-        NaviSpeaker.Mode.BRIEF -> Icons.AutoMirrored.Rounded.VolumeDown to net.prototux.aare.R.string.mate_navi_voice_brief
-        NaviSpeaker.Mode.ALERTS -> Icons.Rounded.Warning to net.prototux.aare.R.string.mate_navi_voice_alerts
-        NaviSpeaker.Mode.MUTE -> Icons.AutoMirrored.Rounded.VolumeOff to net.prototux.aare.R.string.mate_navi_voice_mute
-    }
-    Row(Modifier.heightIn(min = 64.dp).floatEdge(RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
-        .background(Mate.cardSolid).clickable(onClick = onClick).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = if (mode == NaviSpeaker.Mode.MUTE) Mate.warn else Mate.text, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(androidx.compose.ui.res.stringResource(label), style = MaterialTheme.typography.titleMedium,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Mate.text)
-    }
-}
-
-/** The traffic switch as the map sees it: set when the driver turns it in the route options, else the setting. */
-internal object NaviTrafficSwitch { val on = androidx.compose.runtime.mutableStateOf<Boolean?>(null) }

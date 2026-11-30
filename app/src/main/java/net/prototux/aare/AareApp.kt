@@ -13,8 +13,10 @@ import app.idmate.mate.core.MovedComponents
 import app.idmate.mate.kit.Mate
 import app.idmate.mate.link.DashData
 import app.idmate.mate.music.MusicSyncJob
+import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.sound.AudioTrials
 import app.idmate.mate.speech.Dictation
+import app.idmate.mate.speech.LocalTts
 
 class AareApp : Application() {
     override fun onCreate() {
@@ -40,6 +42,9 @@ class AareApp : Application() {
         // what Mate gives back when the tablet's memory is tight (Memory)
         Memory.givers += { if (DashData.dropParkedStage()) "the dashboard's page kept behind another area" else null }
         Memory.givers += { if (Dictation.Model.release()) "the speech recognition" else null }
+        Memory.holders += { if (Dictation.Model.inMemory) "the speech recognition" else null }
+        Memory.holders += { LocalTts.inMemory?.let { "the voice $it" } }
+        Memory.holders += { if (NaviKeep.guiding.value) "a route being guided" else null }
         // the car's position as the phone's, left behind by an earlier run of Mate: the phone's own GPS again
         net.prototux.aare.car.PhoneLocationFeed.clearLeftovers(this)
         // a Wi-Fi network coming later starts Shizuku too (E-045)

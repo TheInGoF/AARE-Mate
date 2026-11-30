@@ -36,7 +36,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
-import app.idmate.mate.phone.Open;
+import app.idmate.mate.core.Open;
 import com.journeyapps.barcodescanner.ScanContract;
 import com.journeyapps.barcodescanner.ScanOptions;
 import java.util.Locale;

@@ -5,9 +5,6 @@ package app.idmate.mate.core
 import android.app.ActivityManager
 import android.content.Context
 import android.util.Log
-import app.idmate.mate.navi.guide.NaviKeep
-import app.idmate.mate.speech.Dictation
-import app.idmate.mate.speech.LocalTts
 import net.prototux.aare.DiagLog
 
 /**
@@ -48,13 +45,12 @@ object Memory {
      * recognition given back - which part holds them was not to be told from the log).
      */
     private fun held(): String {
-        val parts = buildList {
-            if (runCatching { Dictation.Model.inMemory }.getOrDefault(false)) add("the speech recognition")
-            runCatching { LocalTts.inMemory }.getOrNull()?.let { add("the voice $it") }
-            if (runCatching { NaviKeep.guiding.value }.getOrDefault(false)) add("a route being guided")
-        }
+        val parts = holders.mapNotNull { h -> runCatching { h() }.getOrNull() }
         return if (parts.isEmpty()) "" else " (loaded: ${parts.joinToString()})"
     }
+
+    /** What large a part holds right now ("the voice …"), or null. Set by the app with the parts (core knows none of them, System L-126). */
+    val holders = java.util.concurrent.CopyOnWriteArrayList<() -> String?>()
 
     /** Looked at every 10 s while Mate runs in the car. */
     fun check(context: Context, now: Long = android.os.SystemClock.elapsedRealtime()) {

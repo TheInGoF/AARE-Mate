@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 @file:JvmName("Open")
 
-package app.idmate.mate.phone
+package app.idmate.mate.core
 
 import android.content.Context
 import android.content.Intent

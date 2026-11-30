@@ -5,7 +5,7 @@ package net.prototux.aare.host
 
 import app.idmate.mate.carlink.NavigationProvider
 import app.idmate.mate.core.Language
-import app.idmate.mate.core.MateTransfer
+import app.idmate.mate.debug.ShellDebug
 import app.idmate.mate.link.DashData
 import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.charge.ChargerVisits
@@ -18,7 +18,7 @@ import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.vehicle.CarDataService
 import app.idmate.mate.navi.vehicle.EnergyModel
-import app.idmate.mate.shell.ShellDebug
+import app.idmate.mate.phone.MateTransfer
 import app.idmate.mate.sound.CarEq
 import app.idmate.mate.speech.Dictation
 import app.idmate.mate.speech.SpeechBench

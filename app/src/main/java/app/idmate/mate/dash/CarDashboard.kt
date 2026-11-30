@@ -55,7 +55,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.core.Clock
-import app.idmate.mate.shell.IdmateShell
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.notify.PhoneGuidance

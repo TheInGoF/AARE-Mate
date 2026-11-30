@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.idmate.mate.core
+package app.idmate.mate.phone
 
 import android.content.Context
 import android.net.Uri
+import app.idmate.mate.core.MovedComponents
+import app.idmate.mate.core.Storage
+import app.idmate.mate.core.TokenVault
 import app.idmate.mate.speech.Voices
 import java.io.File
 import java.util.zip.ZipEntry

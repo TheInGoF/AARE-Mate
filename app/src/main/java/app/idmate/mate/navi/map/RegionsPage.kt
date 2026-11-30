@@ -30,8 +30,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.core.Storage
+import app.idmate.mate.core.StorageMove
 import app.idmate.mate.navi.route.NaviServer
-import app.idmate.mate.phone.StorageMove
 import net.prototux.aare.R
 
 /**
