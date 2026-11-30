@@ -33,6 +33,7 @@ import android.widget.TextView
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
+import app.idmate.mate.core.HiddenApi
 import java.io.FileNotFoundException
 import java.lang.reflect.Modifier
 import java.util.IdentityHashMap
@@ -239,7 +240,7 @@ private object LegacyLayoutLinks {
     // HiddenApiBypass keeps one set of prefixes and re-applies all of them, so the car audio's own
     // exemptions don't undo this one (and the probe below would catch it if they did).
     private val unrestricted by lazy {
-        net.prototux.aare.HiddenApi.exempt("Landroid/widget/RemoteViews")
+        HiddenApi.exempt("Landroid/widget/RemoteViews")
     }
     @Volatile private var failureLogged = false
 

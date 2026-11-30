@@ -12,15 +12,7 @@ import android.net.InetAddresses
 import android.net.Network
 import android.os.Build
 import android.os.ParcelUuid
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
-import net.prototux.aare.aap.AapLog
-import net.prototux.aare.aap.SocketTransport
-import net.prototux.aare.aap.Transport
-import net.prototux.aare.aap.wireless.AA_WIRELESS_UUID
-import net.prototux.aare.aap.wireless.JoinResult
-import net.prototux.aare.aap.wireless.WifiCredentials
-import net.prototux.aare.aap.wireless.WirelessBootstrap
+import app.idmate.mate.carlink.CarInternet
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -34,6 +26,15 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import net.prototux.aare.aap.AapLog
+import net.prototux.aare.aap.SocketTransport
+import net.prototux.aare.aap.Transport
+import net.prototux.aare.aap.wireless.AA_WIRELESS_UUID
+import net.prototux.aare.aap.wireless.JoinResult
+import net.prototux.aare.aap.wireless.WifiCredentials
+import net.prototux.aare.aap.wireless.WirelessBootstrap
 
 /** Wireless connection setup failed; [message] says at which step. */
 class WirelessException(message: String, cause: Throwable? = null) : IOException(message, cause)

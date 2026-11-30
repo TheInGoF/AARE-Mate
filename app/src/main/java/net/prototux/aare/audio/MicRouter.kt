@@ -6,6 +6,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Process
 import android.util.Log
+import app.idmate.mate.sound.MediaFade
 import net.prototux.aare.aap.channels.MicrophoneChannel
 import net.prototux.aare.host.MicHandle
 

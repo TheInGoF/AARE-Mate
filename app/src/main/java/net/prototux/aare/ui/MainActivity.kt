@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.ui
 
-import net.prototux.aare.audio.CarSound.Kind as SoundKind
 import android.Manifest
 import android.content.ComponentName
 import android.content.Context
@@ -23,15 +22,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.material.icons.rounded.Route
-import androidx.compose.material.icons.rounded.ElectricCar
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.EvStation
-import androidx.compose.material.icons.rounded.Navigation
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -51,6 +41,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
@@ -59,23 +50,33 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Bookmarks
-import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material.icons.rounded.KeyboardVoice
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.ElectricCar
+import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardVoice
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -115,17 +116,68 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.compose.material.icons.rounded.OfflinePin
+import androidx.core.graphics.drawable.toBitmap
+import app.idmate.mate.carlink.CarInternet
+import app.idmate.mate.carlink.CarRingtone
+import app.idmate.mate.carlink.PowerState
+import app.idmate.mate.carlink.QuietWithoutCar
+import app.idmate.mate.carlink.SelfAdb
+import app.idmate.mate.core.Language
+import app.idmate.mate.core.MateTransfer
+import app.idmate.mate.core.Storage
+import app.idmate.mate.dash.DashStatus
+import app.idmate.mate.debug.LogScrub
+import app.idmate.mate.debug.Recorder
+import app.idmate.mate.debug.SessionAapLog
+import app.idmate.mate.link.ScanActivity
+import app.idmate.mate.link.SetupActivity
+import app.idmate.mate.music.MusicDownload
+import app.idmate.mate.music.MusicSetupActivity
+import app.idmate.mate.music.MusicSyncJob
+import app.idmate.mate.music.Offline
+import app.idmate.mate.navi.charge.ChargeNetworks
+import app.idmate.mate.navi.charge.ChargerVisits
+import app.idmate.mate.navi.charge.NetworkLogos
+import app.idmate.mate.navi.guide.NaviSpeedAlert
+import app.idmate.mate.navi.map.NaviTrafficSwitch
+import app.idmate.mate.navi.map.RegionsPage
+import app.idmate.mate.navi.route.NaviServer
+import app.idmate.mate.navi.search.Places
+import app.idmate.mate.navi.search.PlacesPage
+import app.idmate.mate.navi.traffic.TomTomBudget
+import app.idmate.mate.navi.vehicle.CarDataService
+import app.idmate.mate.navi.vehicle.EnergyModel
+import app.idmate.mate.navi.vehicle.VehicleModelsPage
+import app.idmate.mate.phone.PanelArt
+import app.idmate.mate.phone.PanelArtwork
+import app.idmate.mate.phone.StorageMove
+import app.idmate.mate.phone.appDetails
+import app.idmate.mate.phone.startSafely
+import app.idmate.mate.shell.IDMATE_PACKAGE
+import app.idmate.mate.shell.MateViews
+import app.idmate.mate.sound.CarEq
+import app.idmate.mate.sound.CarEqAnalysis
+import app.idmate.mate.sound.CarEqMeasure
+import app.idmate.mate.sound.CarSound
+import app.idmate.mate.sound.CarSound.Kind as SoundKind
+import app.idmate.mate.sound.MediaFade
+import app.idmate.mate.speech.GoogleAsr
+import app.idmate.mate.speech.LocalAsr
+import app.idmate.mate.speech.LocalTts
+import app.idmate.mate.speech.ModelDownload
+import app.idmate.mate.speech.SpeechBench
+import app.idmate.mate.speech.Voices
+import app.idmate.mate.trips.LogbookPage
+import java.text.DateFormat
 import kotlinx.coroutines.Dispatchers
-import androidx.compose.material.icons.rounded.Map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
-import net.prototux.aare.SessionAapLog
 import net.prototux.aare.Settings
 import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureMethods
+import net.prototux.aare.car.CarData
 import net.prototux.aare.car.DrivingMode
 import net.prototux.aare.car.PhoneLocationFeed
 import net.prototux.aare.cert.CertificateDownload
@@ -138,14 +190,11 @@ import net.prototux.aare.host.CarAppInfo
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.host.PhoneApp
 import net.prototux.aare.host.UnsupportedCarApp
-import net.prototux.aare.mirror.MirrorTouchService
-import androidx.core.graphics.drawable.toBitmap
 import net.prototux.aare.launch.AppLauncher
-import net.prototux.aare.car.CarData
+import net.prototux.aare.mirror.MirrorTouchService
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.ui.theme.PhoneTheme
 import rikka.shizuku.Shizuku
-import java.text.DateFormat
 
 /** The phone side: what's connected, what's set up, and the settings. */
 class MainActivity : ComponentActivity() {
@@ -242,7 +291,7 @@ private fun Home() {
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     // the settings of Mate and the system behind one panel (O169); a page opened from there goes back to that list
     var inSettings by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { net.prototux.aare.adb.SelfAdb.ensureShizuku(ctx, "phone app opened"); ProjectionService.startIdleIfEnabled(ctx); ProjectionService.probeUsb(ctx); ProjectionService.probeWireless(ctx) }
+    LaunchedEffect(Unit) { SelfAdb.ensureShizuku(ctx, "phone app opened"); ProjectionService.startIdleIfEnabled(ctx); ProjectionService.probeUsb(ctx); ProjectionService.probeWireless(ctx) }
     // Re-check permissions and capture methods whenever the user comes back to the app.
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycle) {
@@ -315,10 +364,10 @@ private fun Home() {
                             // route options, with the day's TomTom calls under it
                             item { Section(stringResource(R.string.routing_traffic_title)) {
                                 var traffic by remember { mutableStateOf(settings.trafficShown) }
-                                val budget = net.prototux.aare.ui.car.navi.TomTomBudget
+                                val budget = TomTomBudget
                                 Toggle(stringResource(R.string.navi_traffic_shown), stringResource(if (budget.exhausted(ctx)) R.string.navi_traffic_budget_out
-                                    else R.string.navi_traffic_budget, budget.usedToday(ctx), net.prototux.aare.ui.car.navi.TomTomBudget.LIMIT), traffic) {
-                                    traffic = it; settings.trafficShown = it; net.prototux.aare.ui.car.navi.NaviTrafficSwitch.on.value = it }
+                                    else R.string.navi_traffic_budget, budget.usedToday(ctx), TomTomBudget.LIMIT), traffic) {
+                                    traffic = it; settings.trafficShown = it; NaviTrafficSwitch.on.value = it }
                             } }
                             // O205: the charge levels of the charging plan
                             item { Section(stringResource(R.string.routing_charge_title)) {
@@ -353,10 +402,10 @@ private fun Home() {
                                 Spacer(Modifier.height(10.dp))
                                 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
                                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    net.prototux.aare.ui.car.navi.ChargeNetworks.ALL.forEach { n ->
+                                    ChargeNetworks.ALL.forEach { n ->
                                         val on = n.id in chosen
                                         // O210: the network's logo in the chip, on its light plate
-                                        val logo = net.prototux.aare.ui.car.navi.NetworkLogos.of(n.id)
+                                        val logo = NetworkLogos.of(n.id)
                                         androidx.compose.material3.FilterChip(selected = on, label = { Text(n.name) },
                                             leadingIcon = if (logo == null) null else { { androidx.compose.foundation.Image(
                                                 androidx.compose.ui.res.painterResource(logo), null,
@@ -402,7 +451,7 @@ private fun Home() {
                                     var times by remember { mutableStateOf(settings.speedWarnTimes.toString()) }
                                     var tone by remember { mutableStateOf(settings.speedWarnTone) }
                                     var vol by remember { mutableStateOf(settings.speedWarnVolume.toString()) }
-                                    fun sample() = net.prototux.aare.ui.car.navi.NaviSpeedAlert.play(net.prototux.aare.ui.car.navi.NaviSpeedAlert.tone(tone), vol.toInt() / 100f, times.toInt())
+                                    fun sample() = NaviSpeedAlert.play(NaviSpeedAlert.tone(tone), vol.toInt() / 100f, times.toInt())
                                     Spacer(Modifier.height(12.dp))
                                     Choices(stringResource(R.string.speed_warn_over), listOf(3, 5, 10, 15, 20).map { "$it" to "+$it" }, over) { over = it; settings.speedWarnOver = it.toInt() }
                                     Spacer(Modifier.height(12.dp))
@@ -480,7 +529,7 @@ private class HomePanel(val art: PanelArt, val title: Int, val subtitle: Int, va
 @Composable
 private fun HomePanels(connected: Boolean, open: (Page) -> Unit, openSettings: () -> Unit) {
     val ctx = LocalContext.current
-    val visits = net.prototux.aare.ui.car.navi.ChargerVisits
+    val visits = ChargerVisits
     val fresh = remember(visits.changes.intValue) { runCatching { visits.freshCount(ctx) }.getOrDefault(0) }
     // a panel that opens one of the pages, with the page's own title and line
     fun page(art: PanelArt, pg: Page, badge: Int = 0) = HomePanel(art, pg.titleRes, pg.subtitleRes, badge = badge) { open(pg) }
@@ -560,7 +609,7 @@ private fun FirstStartCard() {
         if (uri == null) return@rememberLauncherForActivityResult
         busy = ""
         scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { net.prototux.aare.MateTransfer.import(ctx, uri, {}) { w -> scope.launch { busy = w } } } }
+            val r = withContext(Dispatchers.IO) { runCatching { MateTransfer.import(ctx, uri, {}) { w -> scope.launch { busy = w } } } }
             busy = null
             restored = r.isSuccess
             note = r.fold({ ctx.getString(R.string.transfer_loaded, it) }, { ctx.getString(R.string.first_restore_failed, it.message ?: it.javaClass.simpleName) })
@@ -622,23 +671,23 @@ private fun FirstStartCard() {
     // the base packages: Whisper base and the voice Thorsten. 18.11.2026 (asked: "nur im WLAN oder nach Rückfrage?" -
     // "Nach Rückfrage"): Mate asks before it loads them - it loaded them by itself at every start, over mobile data too,
     // and a voice deleted on purpose came back. "Nicht laden" is kept: no more asking, they can be loaded under Sprache.
-    val progress = net.prototux.aare.speech.ModelDownload.progress
-    val asrKey = net.prototux.aare.speech.LocalAsr.STANDARD
+    val progress = ModelDownload.progress
+    val asrKey = LocalAsr.STANDARD
     // the device language's first voice (Thorsten in German, Lessac in English)
-    val firstVoice = net.prototux.aare.speech.Voices.standard()
-    val voiceKey = if (firstVoice.id == "piper") net.prototux.aare.speech.ModelDownload.VOICE else firstVoice.id
-    val asrThere = asrKey in net.prototux.aare.speech.LocalAsr.installed(ctx) || progress[asrKey] == 1f
+    val firstVoice = Voices.standard()
+    val voiceKey = if (firstVoice.id == "piper") ModelDownload.VOICE else firstVoice.id
+    val asrThere = asrKey in LocalAsr.installed(ctx) || progress[asrKey] == 1f
     val voice = firstVoice
     // any voice of the device will do, not only Thorsten (18.11.2026: "ich habe eine Sprache installiert, das reicht mir
     // vollkommen aus")
-    val voiceThere = net.prototux.aare.speech.Voices.ALL.filter { it.lang == net.prototux.aare.Language.code }.any { runCatching { net.prototux.aare.speech.Voices.available(ctx, it) }.getOrDefault(false) } ||
-        net.prototux.aare.speech.Voices.available(ctx, voice) || progress[voiceKey] == 1f
+    val voiceThere = Voices.ALL.filter { it.lang == Language.code }.any { runCatching { Voices.available(ctx, it) }.getOrDefault(false) } ||
+        Voices.available(ctx, voice) || progress[voiceKey] == 1f
     var declined by remember { mutableStateOf(prefs.getStringSet("packages_declined", emptySet())?.toSet() ?: emptySet()) }
     fun load(key: String) {
         when {
-            key != voiceKey -> net.prototux.aare.speech.ModelDownload.start(ctx, key)
-            firstVoice.id == "piper" -> net.prototux.aare.speech.ModelDownload.startVoice(ctx)
-            else -> net.prototux.aare.speech.ModelDownload.startKokoro(ctx, firstVoice)
+            key != voiceKey -> ModelDownload.start(ctx, key)
+            firstVoice.id == "piper" -> ModelDownload.startVoice(ctx)
+            else -> ModelDownload.startKokoro(ctx, firstVoice)
         }
     }
     val packages = listOf(Triple(stringResource(R.string.first_packages_asr), asrKey, asrThere), Triple(stringResource(R.string.first_packages_voice), voiceKey, voiceThere))
@@ -717,9 +766,9 @@ private fun MapServerPage(settings: Settings) {
         Text(stringResource(R.string.mapserver_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.material3.OutlinedTextField(address, { address = it; settings.mapServer = it; result = null }, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.mapserver_address)) }, placeholder = { Text("http://nas.tailnet.ts.net:8090") }, singleLine = true)
-        val rejected by net.prototux.aare.ui.car.navi.NaviServer.rejected
+        val rejected by NaviServer.rejected
         androidx.compose.material3.OutlinedTextField(token, { token = it; settings.mapToken = it; result = null
-                net.prototux.aare.ui.car.navi.NaviServer.rejected.value = false }, Modifier.fillMaxWidth(),
+                NaviServer.rejected.value = false }, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.mapserver_token)) }, singleLine = true, isError = rejected,
             supportingText = if (rejected) {{ Text(stringResource(R.string.mapserver_rejected)) }} else null,
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
@@ -729,12 +778,12 @@ private fun MapServerPage(settings: Settings) {
         fun pairWith(base: String, c: String) {
             result = ctx.getString(R.string.mapserver_pairing)
             scope.launch {
-                when (val r = net.prototux.aare.ui.car.navi.NaviServer.pair(ctx, base, c)) {
-                    is net.prototux.aare.ui.car.navi.NaviServer.PairResult.Paired -> {
+                when (val r = NaviServer.pair(ctx, base, c)) {
+                    is NaviServer.PairResult.Paired -> {
                         address = settings.mapServer; token = settings.mapToken; device = r.device; code = ""
                         result = ctx.getString(R.string.mapserver_paired, r.device)
                     }
-                    is net.prototux.aare.ui.car.navi.NaviServer.PairResult.Failed -> result = ctx.getString(r.message)
+                    is NaviServer.PairResult.Failed -> result = ctx.getString(r.message)
                 }
             }
         }
@@ -742,24 +791,24 @@ private fun MapServerPage(settings: Settings) {
         // the QR code: pairing ({"v":1,"u","c"}), or address and token as before (O173)
         val scan = androidx.activity.compose.rememberLauncherForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { r ->
             val text = r.contents ?: return@rememberLauncherForActivityResult
-            net.prototux.aare.ui.car.navi.NaviServer.pairingFromQr(text)?.let { (base, c) ->
+            NaviServer.pairingFromQr(text)?.let { (base, c) ->
                 address = base; settings.mapServer = base; pairWith(base, c); return@rememberLauncherForActivityResult }
-            val got = net.prototux.aare.ui.car.navi.NaviServer.fromQr(text)
+            val got = NaviServer.fromQr(text)
             if (got == null) { result = ctx.getString(R.string.mapserver_qr_unknown); return@rememberLauncherForActivityResult }
             got.first?.let { address = it; settings.mapServer = it }
-            got.second?.let { token = it; settings.mapToken = it; net.prototux.aare.ui.car.navi.NaviServer.rejected.value = false }
+            got.second?.let { token = it; settings.mapToken = it; NaviServer.rejected.value = false }
             result = ctx.getString(R.string.mapserver_qr_taken)
         }
         androidx.compose.material3.Button(onClick = {
             scan.launch(com.journeyapps.barcodescanner.ScanOptions().setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
                 .setPrompt(ctx.getString(R.string.mapserver_qr_prompt)).setBeepEnabled(false).setOrientationLocked(false)
-                .setCaptureActivity(net.prototux.aare.dash.ScanActivity::class.java))
+                .setCaptureActivity(ScanActivity::class.java))
         }) { Text(stringResource(R.string.mapserver_qr)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.OutlinedTextField(code, { code = it.uppercase() }, Modifier.weight(1f),
                 label = { Text(stringResource(R.string.mapserver_code)) }, placeholder = { Text("XXXX-XXXX-XXXX") }, singleLine = true)
             Spacer(Modifier.width(12.dp))
-            val c = net.prototux.aare.ui.car.navi.NaviServer.normaliseCode(code)
+            val c = NaviServer.normaliseCode(code)
             androidx.compose.material3.FilledTonalButton(enabled = c != null && address.isNotBlank(), onClick = { pairWith(address.trim().trimEnd('/'), c!!) }) {
                 Text(stringResource(R.string.mapserver_pair)) }
         }
@@ -767,9 +816,9 @@ private fun MapServerPage(settings: Settings) {
             result = ctx.getString(R.string.mapserver_checking)
             scope.launch {
                 result = withContext(Dispatchers.IO) {
-                    val url = net.prototux.aare.ui.car.navi.NaviServer.tiles(ctx).replace("{z}", "0").replace("{x}", "0").replace("{y}", "0")
+                    val url = NaviServer.tiles(ctx).replace("{z}", "0").replace("{x}", "0").replace("{y}", "0")
                     runCatching {
-                        net.prototux.aare.ui.car.navi.NaviServer.client(ctx).newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r ->
+                        NaviServer.client(ctx).newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r ->
                             if (r.isSuccessful) ctx.getString(R.string.mapserver_ok, (r.body?.contentLength() ?: -1L).coerceAtLeast(0))
                             else if (r.code == 401) ctx.getString(R.string.mapserver_rejected) else ctx.getString(R.string.mapserver_http, r.code)
                         }
@@ -813,9 +862,9 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun RecorderCard() {
     val ctx = LocalContext.current
-    var task by remember { mutableStateOf(net.prototux.aare.debug.Recorder.task(ctx)) }
-    LaunchedEffect(Unit) { while (true) { task = net.prototux.aare.debug.Recorder.task(ctx); kotlinx.coroutines.delay(2000) } }
-    val on = net.prototux.aare.debug.Recorder.on
+    var task by remember { mutableStateOf(Recorder.task(ctx)) }
+    LaunchedEffect(Unit) { while (true) { task = Recorder.task(ctx); kotlinx.coroutines.delay(2000) } }
+    val on = Recorder.on
     val t = task ?: if (on) "" else return
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -831,12 +880,12 @@ private fun RecorderCard() {
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!on) androidx.compose.material3.Button(onClick = { net.prototux.aare.debug.Recorder.start(ctx) }) { Text(stringResource(R.string.rec_start)) }
+            if (!on) androidx.compose.material3.Button(onClick = { Recorder.start(ctx) }) { Text(stringResource(R.string.rec_start)) }
             else {
-                androidx.compose.material3.Button(onClick = { net.prototux.aare.debug.Recorder.photo() }) {
-                    Text(stringResource(R.string.rec_photo, net.prototux.aare.debug.Recorder.photos + 1))
+                androidx.compose.material3.Button(onClick = { Recorder.photo() }) {
+                    Text(stringResource(R.string.rec_photo, Recorder.photos + 1))
                 }
-                androidx.compose.material3.OutlinedButton(onClick = { net.prototux.aare.debug.Recorder.stop() }) { Text(stringResource(R.string.rec_stop)) }
+                androidx.compose.material3.OutlinedButton(onClick = { Recorder.stop() }) { Text(stringResource(R.string.rec_stop)) }
             }
         }
         Text(stringResource(R.string.rec_hint), style = MaterialTheme.typography.bodySmall,
@@ -1046,7 +1095,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                 var carNet by remember { mutableStateOf(settings.carInternet) }
                 Toggle(stringResource(R.string.car_internet_title), stringResource(R.string.car_internet_sub), carNet) {
                     carNet = it; settings.carInternet = it
-                    if (!it) net.prototux.aare.transport.wireless.CarInternet.withdraw(ctx)
+                    if (!it) CarInternet.withdraw(ctx)
                 }
             }
             // System I-158: the car's Wi-Fi without internet forgotten (it kept the other apps offline) - the driver's choice
@@ -1238,7 +1287,7 @@ private fun PickRow(app: PickApp, selected: Boolean, pinned: Boolean?, onPin: (B
 /** The apps that can fill the navigation area, Mate Navi first (the navigation page and the saved views). */
 private fun naviPicks(ctx: android.content.Context): List<PickApp> =
             net.prototux.aare.host.CarAppCatalog.query(ctx)
-                .filter { it.isNavigation && it.packageName != ctx.packageName && it.packageName !in NO_MUSIC && it.packageName != net.prototux.aare.ui.car.IDMATE_PACKAGE }
+                .filter { it.isNavigation && it.packageName != ctx.packageName && it.packageName !in NO_MUSIC && it.packageName != IDMATE_PACKAGE }
                 .distinctBy { it.packageName }
                 .map { PickApp(it.packageName, runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(it.packageName, 0)).toString() }.getOrDefault(it.label), it.icon) }
                 // and the apps with a private car screen of their own (Google Maps), which the car's navigation area takes too
@@ -1295,8 +1344,8 @@ private fun NaviChoiceCard() {
 private fun EvRouteChoice(settings: Settings) {
     val ctx = LocalContext.current
     var variant by remember { mutableStateOf(settings.evVariant) }
-    var car by remember { mutableStateOf(net.prototux.aare.host.CarDataService.car(ctx)) }
-    LaunchedEffect(variant) { while (true) { car = net.prototux.aare.host.CarDataService.car(ctx); kotlinx.coroutines.delay(5000) } }
+    var car by remember { mutableStateOf(CarDataService.car(ctx)) }
+    LaunchedEffect(variant) { while (true) { car = CarDataService.car(ctx); kotlinx.coroutines.delay(5000) } }
     var source by remember { mutableStateOf(settings.evModelSource) }
     // "Kein Elektroauto" is the Fahrzeugart on the page Dashboard (N-039): shown only for an electric car
     Choices(stringResource(R.string.setup_choice_ev_source), listOf("google" to stringResource(R.string.setup_ev_source_google),
@@ -1309,25 +1358,25 @@ private fun EvRouteChoice(settings: Settings) {
         "google" -> Text(stringResource(R.string.setup_ev_google_hint), style = MaterialTheme.typography.bodyMedium)
         "mate" -> {
             Choices(stringResource(R.string.setup_choice_ev_battery), Settings.EV_VARIANTS, variant) {
-                variant = it; settings.evVariant = it; car = net.prototux.aare.host.CarDataService.car(ctx)
+                variant = it; settings.evVariant = it; car = CarDataService.car(ctx)
             }
             // System I-003: with or without IDmate's consumption curve (Maps planned stops in the test without it)
             var curve by remember { mutableStateOf(settings.evUseIdmateCurve) }
             Toggle(stringResource(R.string.setup_ev_curve_title), stringResource(R.string.setup_ev_curve_sub), curve) {
-                curve = it; settings.evUseIdmateCurve = it; car = net.prototux.aare.host.CarDataService.car(ctx)
+                curve = it; settings.evUseIdmateCurve = it; car = CarDataService.car(ctx)
             }
             val c = car
             Text(when {
                 c == null -> stringResource(R.string.setup_ev_no_soc)
                 c.curve != null -> stringResource(R.string.setup_ev_state_idmate, "%.1f".format(c.capacityWh / 1000.0), c.socPercent.toInt(),
-                    "%.1f".format(net.prototux.aare.host.EnergyModel.powerW(100.0, c) / 1000), "%.1f".format(net.prototux.aare.host.EnergyModel.powerW(130.0, c) / 1300),
+                    "%.1f".format(EnergyModel.powerW(100.0, c) / 1000), "%.1f".format(EnergyModel.powerW(130.0, c) / 1300),
                     c.outsideCelsius.toInt())
                 c.consumptionKwh100 == null -> stringResource(R.string.setup_ev_state_no_trips, c.capacityWh / 1000, c.socPercent.toInt())
                 else -> stringResource(R.string.setup_ev_state, c.capacityWh / 1000, c.socPercent.toInt(), "%.1f".format(c.consumptionKwh100))
             }, style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.setup_ev_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // System I-003: what Google Maps last did with Mate's car - whether it asks at all and what it got
-            val steps = remember(car) { net.prototux.aare.host.CarDataService.steps(ctx) }
+            val steps = remember(car) { CarDataService.steps(ctx) }
             val fmt = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT) }
             val names = mapOf("bind" to R.string.setup_ev_step_bind, "car" to R.string.setup_ev_step_car, "refused" to R.string.setup_ev_step_refused,
                 "sensor" to R.string.setup_ev_step_sensor, "sent" to R.string.setup_ev_step_sent)
@@ -1398,7 +1447,7 @@ private fun AppTrimChoice(settings: Settings) {
 private fun SoundCard(settings: Settings) {
     val ctx = LocalContext.current
     val car = remember { settings.knownCars.maxByOrNull { it.value }?.key.orEmpty() }
-    val S = net.prototux.aare.audio.CarSound
+    val S = CarSound
     var on by remember { mutableStateOf(settings.eqOn(car)) }
     var version by remember { mutableStateOf(0) }           // counts every change, for what is read anew
     fun changed() { version++; S.apply(ctx, car) }
@@ -1414,7 +1463,7 @@ private fun SoundCard(settings: Settings) {
     val presetNames = mapOf("flat" to R.string.sound_preset_flat, "bass" to R.string.sound_preset_bass, "treble" to R.string.sound_preset_treble,
         "voice" to R.string.sound_preset_voice, "jazz" to R.string.sound_preset_jazz, "rock" to R.string.sound_preset_rock,
         "pop" to R.string.sound_preset_pop, "classic" to R.string.sound_preset_classic, "book" to R.string.sound_preset_book)
-    @Composable fun presetName(p: net.prototux.aare.audio.CarSound.Preset) = p.name?.takeIf { p.own } ?: stringResource(presetNames[p.key] ?: R.string.sound_preset_flat)
+    @Composable fun presetName(p: CarSound.Preset) = p.name?.takeIf { p.own } ?: stringResource(presetNames[p.key] ?: R.string.sound_preset_flat)
     val dateFmt = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Section(stringResource(R.string.sound_section_filter)) {
@@ -1471,13 +1520,13 @@ private fun SoundCard(settings: Settings) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            net.prototux.aare.audio.CarEq.BANDS.forEachIndexed { i, f ->
+            CarEq.BANDS.forEachIndexed { i, f ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (f >= 1000) "${f / 1000} kHz" else "$f Hz", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(64.dp))
                     androidx.compose.material3.Slider(
                         value = shown[i], enabled = on,
                         onValueChange = { v -> draft = shown.copyOf().also { it[i] = Math.round(v).toFloat() } },
-                        valueRange = net.prototux.aare.audio.CarEq.MIN_DB.toFloat()..net.prototux.aare.audio.CarEq.MAX_DB.toFloat(),
+                        valueRange = CarEq.MIN_DB.toFloat()..CarEq.MAX_DB.toFloat(),
                         modifier = Modifier.weight(1f),
                     )
                     val g = shown[i].toInt()
@@ -1541,21 +1590,21 @@ private fun SoundCard(settings: Settings) {
 private fun MeasureSection(apply: (FloatArray, String) -> Unit) {
     val ctx = LocalContext.current
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
-    var phase by remember { mutableStateOf<net.prototux.aare.audio.CarEqMeasure.Phase?>(null) }
-    var result by remember { mutableStateOf<net.prototux.aare.audio.CarEqAnalysis.Result?>(null) }
-    var run by remember { mutableStateOf<net.prototux.aare.audio.CarEqMeasure?>(null) }
-    var linked by remember { mutableStateOf(net.prototux.aare.audio.CarEq.mediaLinked) }
-    var driving by remember { mutableStateOf(net.prototux.aare.audio.CarEq.carDriving) }
+    var phase by remember { mutableStateOf<CarEqMeasure.Phase?>(null) }
+    var result by remember { mutableStateOf<CarEqAnalysis.Result?>(null) }
+    var run by remember { mutableStateOf<CarEqMeasure?>(null) }
+    var linked by remember { mutableStateOf(CarEq.mediaLinked) }
+    var driving by remember { mutableStateOf(CarEq.carDriving) }
     val targetPrefs = remember { ctx.getSharedPreferences("mate_sound", android.content.Context.MODE_PRIVATE) }
     var target by remember { mutableStateOf(targetPrefs.getString("target", "neutral") ?: "neutral") }
     LaunchedEffect(Unit) {
-        while (true) { linked = net.prototux.aare.audio.CarEq.mediaLinked; driving = net.prototux.aare.audio.CarEq.carDriving; kotlinx.coroutines.delay(1000) }
+        while (true) { linked = CarEq.mediaLinked; driving = CarEq.carDriving; kotlinx.coroutines.delay(1000) }
     }
     DisposableEffect(Unit) { onDispose { run?.cancel() } }
     fun start() {
         result = null
-        run = net.prototux.aare.audio.CarEqMeasure(ctx.applicationContext).also { m ->
-            m.run(net.prototux.aare.audio.CarEqAnalysis.TARGETS.firstOrNull { it.first == target }?.second ?: FloatArray(10), { p -> main.post { phase = p } }) { r -> main.post { result = r; phase = null; run = null } }
+        run = CarEqMeasure(ctx.applicationContext).also { m ->
+            m.run(CarEqAnalysis.TARGETS.firstOrNull { it.first == target }?.second ?: FloatArray(10), { p -> main.post { phase = p } }) { r -> main.post { result = r; phase = null; run = null } }
         }
     }
     val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) start() }
@@ -1567,7 +1616,7 @@ private fun MeasureSection(apply: (FloatArray, String) -> Unit) {
         val g = r?.gains
         when {
             run != null -> {
-                Text(stringResource(when (phase) { net.prototux.aare.audio.CarEqMeasure.Phase.SWEEP -> R.string.sound_measure_sweep; else -> R.string.sound_measure_quiet }),
+                Text(stringResource(when (phase) { CarEqMeasure.Phase.SWEEP -> R.string.sound_measure_sweep; else -> R.string.sound_measure_quiet }),
                     style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
                 androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
                 androidx.compose.material3.OutlinedButton(onClick = { run?.cancel() }) { Text(stringResource(R.string.sound_measure_cancel)) }
@@ -1589,7 +1638,7 @@ private fun MeasureSection(apply: (FloatArray, String) -> Unit) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 val why = when { driving -> R.string.sound_measure_parked_only; !linked -> R.string.sound_measure_no_car; else -> null }
                 val targetNames = mapOf("neutral" to R.string.sound_target_neutral, "warm" to R.string.sound_target_warm, "bass" to R.string.sound_target_bass)
-                Choices(stringResource(R.string.sound_target), net.prototux.aare.audio.CarEqAnalysis.TARGETS.map { it.first to stringResource(targetNames.getValue(it.first)) }, target) {
+                Choices(stringResource(R.string.sound_target), CarEqAnalysis.TARGETS.map { it.first to stringResource(targetNames.getValue(it.first)) }, target) {
                     target = it; targetPrefs.edit().putString("target", it).apply()
                 }
                 Text(stringResource(R.string.sound_target_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1611,10 +1660,10 @@ private fun EqCurve(gains: FloatArray, on: Boolean) {
     val line = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
     val grid = MaterialTheme.colorScheme.outlineVariant
     androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(120.dp)) {
-        val lo = net.prototux.aare.audio.CarEq.MIN_DB - 6f; val hi = net.prototux.aare.audio.CarEq.MAX_DB + 6f
+        val lo = CarEq.MIN_DB - 6f; val hi = CarEq.MAX_DB + 6f
         fun y(dB: Double) = (size.height * (hi - dB) / (hi - lo)).toFloat().coerceIn(0f, size.height)
         drawLine(grid, androidx.compose.ui.geometry.Offset(0f, y(0.0)), androidx.compose.ui.geometry.Offset(size.width, y(0.0)), strokeWidth = 2f)
-        for (f in net.prototux.aare.audio.CarEq.BANDS) {
+        for (f in CarEq.BANDS) {
             val x = (size.width * Math.log10(f / 20.0) / 3).toFloat()
             drawLine(grid, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), strokeWidth = 1f)
         }
@@ -1623,7 +1672,7 @@ private fun EqCurve(gains: FloatArray, on: Boolean) {
         for (k in 0..n) {
             val f = 20.0 * Math.pow(1000.0, k / n.toDouble())
             val px = size.width * k / n
-            val py = y(net.prototux.aare.audio.CarEq.responseDb(gains, f))
+            val py = y(CarEq.responseDb(gains, f))
             if (k == 0) path.moveTo(px, py) else path.lineTo(px, py)
         }
         drawPath(path, line, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
@@ -1637,21 +1686,21 @@ private fun EqCurve(gains: FloatArray, on: Boolean) {
 @Composable
 private fun ViewsCard() {
     val ctx = LocalContext.current
-    val views = remember { net.prototux.aare.ui.car.MateViews(ctx) }
+    val views = remember { MateViews(ctx) }
     val choicePrefs = remember { ctx.getSharedPreferences(CHOICE_PREFS, android.content.Context.MODE_PRIVATE) }
     var list by remember { mutableStateOf(views.all) }
     var active by remember { mutableStateOf(views.active?.name) }
-    var editing by remember { mutableStateOf<net.prototux.aare.ui.car.MateViews.View?>(null) }
+    var editing by remember { mutableStateOf<MateViews.View?>(null) }
     fun label(pkg: String?, navi: Boolean = false): String = pkg?.let { p ->
         if (p == ctx.packageName) return@let ctx.getString(if (navi) R.string.mate_navi_label else R.string.music_name)
         runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(p, 0)).toString() }.getOrDefault(p)
     } ?: ctx.getString(R.string.views_app_auto)
     val startNames = mapOf(
-        net.prototux.aare.ui.car.MateViews.START_DASHBOARD to stringResource(R.string.idmate_tab_dashboard),
-        net.prototux.aare.ui.car.MateViews.START_NAVI to stringResource(R.string.idmate_tab_navigation),
-        net.prototux.aare.ui.car.MateViews.START_MUSIC to stringResource(R.string.idmate_tab_music),
-        net.prototux.aare.ui.car.MateViews.START_MESSAGES to stringResource(R.string.idmate_tab_messages),
-        net.prototux.aare.ui.car.MateViews.START_SPLIT to stringResource(R.string.views_start_split),
+        MateViews.START_DASHBOARD to stringResource(R.string.idmate_tab_dashboard),
+        MateViews.START_NAVI to stringResource(R.string.idmate_tab_navigation),
+        MateViews.START_MUSIC to stringResource(R.string.idmate_tab_music),
+        MateViews.START_MESSAGES to stringResource(R.string.idmate_tab_messages),
+        MateViews.START_SPLIT to stringResource(R.string.views_start_split),
     )
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Section(stringResource(R.string.views_section_active)) {
@@ -1663,7 +1712,7 @@ private fun ViewsCard() {
             list.forEach { v ->
                 val shareName = listOf(0.25f to "¼", 1f / 3 to "⅓", 0.5f to "½", 2f / 3 to "⅔", 0.75f to "¾").minByOrNull { kotlin.math.abs(it.first - v.share) }!!.second
                 val sub = stringResource(R.string.views_summary, startNames[v.start] ?: v.start, label(v.navi, navi = true), label(v.music)) +
-                    if (v.start == net.prototux.aare.ui.car.MateViews.START_SPLIT)
+                    if (v.start == MateViews.START_SPLIT)
                         " · " + stringResource(if (v.naviRight) R.string.views_side_right else R.string.views_side_left) + " " + shareName else ""
                 ViewRow(v.name, sub, active == v.name, onEdit = { editing = v }, onDelete = { views.delete(v.name); list = views.all; active = views.active?.name }) {
                     active = v.name; views.activate(v.name)
@@ -1672,7 +1721,7 @@ private fun ViewsCard() {
         }
         Section(stringResource(R.string.views_section_new)) {
             var name by remember { mutableStateOf("") }
-            var start by remember { mutableStateOf(net.prototux.aare.ui.car.MateViews.START_NAVI) }
+            var start by remember { mutableStateOf(MateViews.START_NAVI) }
             // 18.11.2026: the view's own apps, and for a split the navigation's side and share
             var naviPick by remember { mutableStateOf("") }
             var musicPick by remember { mutableStateOf("") }
@@ -1685,8 +1734,8 @@ private fun ViewsCard() {
             OutlinedTextField(value = name, onValueChange = { name = it.take(30) }, label = { Text(stringResource(R.string.views_name)) },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(12.dp))
-            Choices(stringResource(R.string.views_start), net.prototux.aare.ui.car.MateViews.STARTS.map { it to (startNames[it] ?: it) }, start) { start = it }
-            if (start == net.prototux.aare.ui.car.MateViews.START_SPLIT) {
+            Choices(stringResource(R.string.views_start), MateViews.STARTS.map { it to (startNames[it] ?: it) }, start) { start = it }
+            if (start == MateViews.START_SPLIT) {
                 Spacer(Modifier.height(12.dp))
                 Choices(stringResource(R.string.views_split_side), listOf("l" to stringResource(R.string.views_side_left), "r" to stringResource(R.string.views_side_right)),
                     if (right) "r" else "l") { right = it == "r" }
@@ -1696,12 +1745,12 @@ private fun ViewsCard() {
                     shares.minByOrNull { kotlin.math.abs(it.first - share) }!!.second) { c -> share = shares.first { it.second == c }.first }
             }
             val current = PickApp("", stringResource(R.string.views_app_current), null)
-            if (start != net.prototux.aare.ui.car.MateViews.START_MUSIC && start != net.prototux.aare.ui.car.MateViews.START_MESSAGES) {
+            if (start != MateViews.START_MUSIC && start != MateViews.START_MESSAGES) {
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.views_navi_app), style = MaterialTheme.typography.bodyLarge)
                 (listOf(current) + naviApps).forEach { app -> PickRow(app, app.pkg == naviPick, null, {}) { naviPick = app.pkg } }
             }
-            if (start != net.prototux.aare.ui.car.MateViews.START_NAVI && start != net.prototux.aare.ui.car.MateViews.START_MESSAGES) {
+            if (start != MateViews.START_NAVI && start != MateViews.START_MESSAGES) {
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.views_music_app), style = MaterialTheme.typography.bodyLarge)
                 (listOf(current) + musicApps).forEach { app -> PickRow(app, app.pkg == musicPick, null, {}) { musicPick = app.pkg } }
@@ -1710,7 +1759,7 @@ private fun ViewsCard() {
             val navi = naviPick.ifBlank { null } ?: choicePrefs.getString("navi", null)
             val music = musicPick.ifBlank { null } ?: choicePrefs.getString("music", null)
             androidx.compose.material3.Button(enabled = name.isNotBlank(), onClick = {
-                views.save(net.prototux.aare.ui.car.MateViews.View(name.trim(), start, navi, music, right, share))
+                views.save(MateViews.View(name.trim(), start, navi, music, right, share))
                 list = views.all; active = views.active?.name; name = ""; naviPick = ""; musicPick = ""
             }) { Text(stringResource(R.string.views_save)) }
         }
@@ -1743,9 +1792,9 @@ private fun SpeechCard() {
     val ctx = LocalContext.current
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     // read again whenever a download moves on or ends
-    val sizes = remember(net.prototux.aare.speech.ModelDownload.progress.values.toList()) { net.prototux.aare.speech.LocalAsr.installed(ctx) }
+    val sizes = remember(ModelDownload.progress.values.toList()) { LocalAsr.installed(ctx) }
     var busy by remember { mutableStateOf<String?>(null) }
-    var rows by remember { mutableStateOf<List<net.prototux.aare.speech.SpeechBench.Row>>(emptyList()) }
+    var rows by remember { mutableStateOf<List<SpeechBench.Row>>(emptyList()) }
     var failed by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SpeechEngine()
@@ -1756,13 +1805,13 @@ private fun SpeechCard() {
             // the storage place is shared with the offline maps and chosen there (N-039)
             Text(stringResource(R.string.speech_models_storage), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // load a model here instead of copying it over (O56); the language's alternatives side by side, one chosen
-            val offered = net.prototux.aare.speech.ModelDownload.OFFERED
-            var chosen by remember(sizes) { mutableStateOf(net.prototux.aare.speech.LocalAsr.chosen(ctx)) }
+            val offered = ModelDownload.OFFERED
+            var chosen by remember(sizes) { mutableStateOf(LocalAsr.chosen(ctx)) }
             if (offered.size > 1) Text(stringResource(R.string.speech_model_choose), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
             offered.forEach { (size, mb) ->
-                val p = net.prototux.aare.speech.ModelDownload.progress[size]
-                val there = (p == 1f) || size in net.prototux.aare.speech.LocalAsr.installed(ctx)
+                val p = ModelDownload.progress[size]
+                val there = (p == 1f) || size in LocalAsr.installed(ctx)
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (offered.size > 1) androidx.compose.material3.RadioButton(chosen == size,
                         { if (there) { net.prototux.aare.Settings(ctx).asrModel = size; chosen = size } }, enabled = there)
@@ -1775,7 +1824,7 @@ private fun SpeechCard() {
                             style = MaterialTheme.typography.bodySmall, color = if (p == -1f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                         if (p != null && p in 0f..0.999f) androidx.compose.material3.LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                     }
-                    if (!there && (p == null || p == -1f)) androidx.compose.material3.OutlinedButton(onClick = { net.prototux.aare.speech.ModelDownload.start(ctx, size) }) {
+                    if (!there && (p == null || p == -1f)) androidx.compose.material3.OutlinedButton(onClick = { ModelDownload.start(ctx, size) }) {
                         Text(stringResource(R.string.speech_model_load))
                     }
                 }
@@ -1799,7 +1848,7 @@ private fun SpeechCard() {
             } else androidx.compose.material3.Button(enabled = sizes.isNotEmpty(), onClick = {
                 busy = ""; failed = false
                 Thread {
-                    val r = runCatching { net.prototux.aare.speech.SpeechBench.run(ctx.applicationContext) { p -> main.post { busy = p } } }
+                    val r = runCatching { SpeechBench.run(ctx.applicationContext) { p -> main.post { busy = p } } }
                     main.post { busy = null; r.onSuccess { rows = it }.onFailure { failed = true; android.util.Log.w("MateAsr", "bench failed", it) } }
                 }.start()
             }) { Text(stringResource(R.string.speech_bench_start)) }
@@ -1824,8 +1873,8 @@ private fun SpeechEngine() {
     val ctx = LocalContext.current
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     val settings = remember { Settings(ctx) }
-    val usable = remember { net.prototux.aare.speech.GoogleAsr.usable(ctx) }
-    val label = remember { net.prototux.aare.speech.GoogleAsr.label(ctx) }
+    val usable = remember { GoogleAsr.usable(ctx) }
+    val label = remember { GoogleAsr.label(ctx) }
     var engine by remember { mutableStateOf(settings.asrEngine) }
     var state by remember { mutableStateOf<String?>(null) }
     var heard by remember { mutableStateOf<String?>(null) }
@@ -1835,7 +1884,7 @@ private fun SpeechEngine() {
             val r = runCatching {
                 // Android's recognizer listens itself and ends at the pause; the time is from the end of speaking
                 var end = 0L
-                val said = net.prototux.aare.speech.GoogleAsr.Live(ctx.applicationContext).run({
+                val said = GoogleAsr.Live(ctx.applicationContext).run({
                     end = android.os.SystemClock.elapsedRealtime(); main.post { state = ctx.getString(R.string.speech_try_thinking) }
                 }) ?: error("system recognition failed")
                 val s = if (end > 0) (android.os.SystemClock.elapsedRealtime() - end) / 1000.0 else 0.0
@@ -1846,8 +1895,8 @@ private fun SpeechEngine() {
     }
     val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) go() }
     Section(stringResource(R.string.speech_engine_title)) {
-        listOf(net.prototux.aare.speech.GoogleAsr.WHISPER to R.string.speech_engine_whisper, net.prototux.aare.speech.GoogleAsr.SYSTEM to R.string.speech_engine_system).forEach { (key, text) ->
-            val enabled = key == net.prototux.aare.speech.GoogleAsr.WHISPER || usable
+        listOf(GoogleAsr.WHISPER to R.string.speech_engine_whisper, GoogleAsr.SYSTEM to R.string.speech_engine_system).forEach { (key, text) ->
+            val enabled = key == GoogleAsr.WHISPER || usable
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.RadioButton(engine == key, { settings.asrEngine = key; engine = key }, enabled = enabled)
                 Text(stringResource(text), style = MaterialTheme.typography.bodyLarge,
@@ -1903,10 +1952,10 @@ private fun SpeechTry(sizes: List<String>) {
                 val rate = 16000
                 val pcm = recordFive()
                 main.post { state = ctx.getString(R.string.speech_try_thinking) }
-                val asr = net.prototux.aare.speech.LocalAsr.load(ctx, size, 4)
+                val asr = LocalAsr.load(ctx, size, 4)
                 try {
                     val t = android.os.SystemClock.elapsedRealtime()
-                    val text = net.prototux.aare.speech.LocalAsr.recognize(asr, FloatArray(pcm.size) { pcm[it] / 32768f }, rate)
+                    val text = LocalAsr.recognize(asr, FloatArray(pcm.size) { pcm[it] / 32768f }, rate)
                     "„$text“  (${"%.1f".format((android.os.SystemClock.elapsedRealtime() - t) / 1000.0)} s)"
                 } finally { asr.release() }
             }
@@ -1939,7 +1988,7 @@ private fun PiperChoice(settings: Settings) {
     var engine by remember { mutableStateOf(settings.ttsEngine) }
     // bumped after a delete, so the voices are looked up on the device again
     var deleted by remember { mutableStateOf(0) }
-    val voices = net.prototux.aare.speech.Voices.offered(ctx)
+    val voices = Voices.offered(ctx)
     Section(stringResource(R.string.voice_engine_section)) {
         Text(stringResource(R.string.voice_engine_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // the chosen voice for every app (ABRP, Google Maps ...): Mate as the tablet's preferred speech engine
@@ -1950,9 +1999,9 @@ private fun PiperChoice(settings: Settings) {
         }) { Text(stringResource(R.string.voice_all_apps_open)) }
         // the chosen voice is not on the device (I-068: gone with a new install, the setting still naming it): said
         // plainly, since Mate and every app using Mate's engine fall silent or back to the phone's voice until it is loaded
-        val missing = net.prototux.aare.speech.Voices.byId(engine)?.takeIf { v ->
-            net.prototux.aare.speech.ModelDownload.progress[v.id].let { it == null || it !in 0f..0.999f } &&
-                !net.prototux.aare.speech.Voices.available(ctx, v)
+        val missing = Voices.byId(engine)?.takeIf { v ->
+            ModelDownload.progress[v.id].let { it == null || it !in 0f..0.999f } &&
+                !Voices.available(ctx, v)
         }
         if (missing != null) Text(stringResource(R.string.voice_chosen_missing, missing.name), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
@@ -1962,31 +2011,31 @@ private fun PiperChoice(settings: Settings) {
             Text(stringResource(R.string.voice_engine_system), style = MaterialTheme.typography.bodyLarge)
         }
         voices.forEach { v ->
-            val loading = net.prototux.aare.speech.ModelDownload.progress[v.id]
-            val there = remember(loading, deleted) { net.prototux.aare.speech.Voices.available(ctx, v) }
+            val loading = ModelDownload.progress[v.id]
+            val there = remember(loading, deleted) { Voices.available(ctx, v) }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.RadioButton(engine == v.id, { if (there) { engine = v.id; settings.ttsEngine = v.id } }, enabled = there)
                 androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                     Text(v.name, style = MaterialTheme.typography.bodyLarge)
                     Text(stringResource(if (v.female) R.string.voice_female else R.string.voice_male) + " · " +
-                        (if (v.kind == net.prototux.aare.speech.Voices.Kind.KOKORO) "Kokoro" else "Piper") + " · ${v.sizeMb} MB",
+                        (if (v.kind == Voices.Kind.KOKORO) "Kokoro" else "Piper") + " · ${v.sizeMb} MB",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 when {
                     loading != null && loading in 0f..0.999f -> androidx.compose.material3.CircularProgressIndicator(progress = { loading }, modifier = Modifier.size(28.dp))
                     !there -> androidx.compose.material3.OutlinedButton(onClick = {
-                        if (v.id == "piper") net.prototux.aare.speech.ModelDownload.startVoice(ctx)
-                        else net.prototux.aare.speech.ModelDownload.startKokoro(ctx, v)
+                        if (v.id == "piper") ModelDownload.startVoice(ctx)
+                        else ModelDownload.startKokoro(ctx, v)
                     }) { Text(stringResource(if (loading == -1f) R.string.voice_engine_retry else R.string.voice_engine_load)) }
                     else -> Row {
                         androidx.compose.material3.TextButton(onClick = {
                             // heard in this voice; the chosen one stays as it is
-                            net.prototux.aare.speech.LocalTts.sample(ctx, ctx.getString(R.string.voice_engine_sample, v.name), v)
+                            LocalTts.sample(ctx, ctx.getString(R.string.voice_engine_sample, v.name), v)
                         }) { Text(stringResource(R.string.voice_engine_try)) }
                         // frees its space; one that cannot be downloaded again only from a saved settings file
                         androidx.compose.material3.TextButton(onClick = {
-                            net.prototux.aare.speech.Voices.delete(ctx, v); engine = settings.ttsEngine
-                            net.prototux.aare.speech.ModelDownload.progress.remove(v.id); deleted++
+                            Voices.delete(ctx, v); engine = settings.ttsEngine
+                            ModelDownload.progress.remove(v.id); deleted++
                         }) { Text(stringResource(R.string.voice_engine_delete)) }
                     }
                 }
@@ -2025,14 +2074,14 @@ private fun MusicChoiceCard() {
 private fun DashboardCard(settings: Settings, refresh: Int = 0) {
     val ctx = LocalContext.current
     // read again whenever the app comes back (after the setup page) - it was always "not connected" (17.11.2026)
-    val server = remember(refresh) { net.prototux.aare.dash.DashStatus.server(ctx) }
-    val stick = remember(refresh) { net.prototux.aare.dash.DashStatus.stick(ctx) }
+    val server = remember(refresh) { DashStatus.server(ctx) }
+    val stick = remember(refresh) { DashStatus.stick(ctx) }
     Section(stringResource(R.string.dashboard_card_title)) {
         Check(stringResource(R.string.dashboard_card_open),
             if (server == null) stringResource(R.string.dashboard_card_hint)
             else stringResource(if (stick) R.string.dashboard_card_connected_stick else R.string.dashboard_card_connected, server),
             server != null, changeLabel = stringResource(R.string.music_change)) {
-            ctx.startActivity(Intent(ctx, net.prototux.aare.dash.SetupActivity::class.java))
+            ctx.startActivity(Intent(ctx, SetupActivity::class.java))
         }
         // from the old page Autobildschirm (N-039): the dashboard's settings in one place
         var calendar by remember { mutableStateOf(settings.showCalendar) }
@@ -2066,12 +2115,12 @@ private fun MusicOfflineCard(refresh: Int) {
     val scope = rememberCoroutineScope()
     var lists by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var failed by remember { mutableStateOf(false) }
-    var subs by remember { mutableStateOf(net.prototux.aare.music.Offline.lists(ctx)) }
-    var wifi by remember { mutableStateOf(net.prototux.aare.music.Offline.wifiOnly(ctx)) }
+    var subs by remember { mutableStateOf(Offline.lists(ctx)) }
+    var wifi by remember { mutableStateOf(Offline.wifiOnly(ctx)) }
     var progress by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(refresh) {
-        val r = withContext(Dispatchers.IO) { net.prototux.aare.music.Offline.serverLists(ctx)?.map { it[0] to it[1] } }
+        val r = withContext(Dispatchers.IO) { Offline.serverLists(ctx)?.map { it[0] to it[1] } }
         failed = r == null
         lists = r ?: emptyList()
     }
@@ -2080,21 +2129,21 @@ private fun MusicOfflineCard(refresh: Int) {
         var was = false
         while (true) {
             kotlinx.coroutines.delay(3000)
-            val now = net.prototux.aare.music.Offline.running()
+            val now = Offline.running()
             if (now || was) tick++
             // the loading runs in its service (System I-142): its progress, and what it left to say
-            if (now) net.prototux.aare.music.MusicDownload.progress?.let { progress = it }
-            else if (was) progress = net.prototux.aare.music.MusicDownload.lastResult
+            if (now) MusicDownload.progress?.let { progress = it }
+            else if (was) progress = MusicDownload.lastResult
             was = now
         }
     }
     val states = produceState(emptyMap<String, IntArray>(), subs, tick, lists) {
-        value = withContext(Dispatchers.IO) { subs.associateWith { net.prototux.aare.music.Offline.state(ctx, it) } }
+        value = withContext(Dispatchers.IO) { subs.associateWith { Offline.state(ctx, it) } }
     }.value
-    val bytes = produceState(0L, tick) { value = withContext(Dispatchers.IO) { net.prototux.aare.music.Offline.bytes(ctx) } }.value
+    val bytes = produceState(0L, tick) { value = withContext(Dispatchers.IO) { Offline.bytes(ctx) } }.value
     fun sync() {
         progress = ctx.getString(R.string.music_download_starting)
-        net.prototux.aare.music.MusicDownload.start(ctx, "by hand")
+        MusicDownload.start(ctx, "by hand")
     }
     Section(stringResource(R.string.music_offline_title)) {
         Text(stringResource(R.string.music_offline_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2113,18 +2162,18 @@ private fun MusicOfflineCard(refresh: Int) {
                 else -> stringResource(R.string.music_offline_state, st[1], st[0])
             }
             Toggle(title, sub, key in subs) { on ->
-                net.prototux.aare.music.Offline.subscribe(ctx, key, on)
-                subs = net.prototux.aare.music.Offline.lists(ctx)
-                net.prototux.aare.music.MusicSyncJob.schedule(ctx)
+                Offline.subscribe(ctx, key, on)
+                subs = Offline.lists(ctx)
+                MusicSyncJob.schedule(ctx)
                 // switched on: its titles are loaded; switched off: what no list holds any more is deleted now -
                 // the last list switched off ended the regular sync too, and its files stayed on the device
                 sync()
             }
         }
         Toggle(stringResource(R.string.music_offline_wifi), stringResource(R.string.music_offline_wifi_hint), wifi) {
-            wifi = it; net.prototux.aare.music.Offline.setWifiOnly(ctx, it); net.prototux.aare.music.MusicSyncJob.schedule(ctx)
+            wifi = it; Offline.setWifiOnly(ctx, it); MusicSyncJob.schedule(ctx)
         }
-        val last = net.prototux.aare.music.Offline.lastSync(ctx)
+        val last = Offline.lastSync(ctx)
         Text(
             progress ?: if (last == 0L) stringResource(R.string.music_offline_never)
             else stringResource(R.string.music_offline_last, android.text.format.DateUtils.getRelativeTimeSpanString(last).toString(),
@@ -2132,11 +2181,11 @@ private fun MusicOfflineCard(refresh: Int) {
             style = MaterialTheme.typography.bodyMedium,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.FilledTonalButton(onClick = { sync() }, enabled = subs.isNotEmpty() && (tick >= 0 && !net.prototux.aare.music.Offline.running())) {
+            androidx.compose.material3.FilledTonalButton(onClick = { sync() }, enabled = subs.isNotEmpty() && (tick >= 0 && !Offline.running())) {
                 Text(stringResource(R.string.music_offline_sync))
             }
             androidx.compose.material3.TextButton(onClick = {
-                scope.launch(Dispatchers.IO) { net.prototux.aare.music.Offline.clear(ctx); subs = emptySet(); net.prototux.aare.music.MusicSyncJob.schedule(ctx); tick++ }
+                scope.launch(Dispatchers.IO) { Offline.clear(ctx); subs = emptySet(); MusicSyncJob.schedule(ctx); tick++ }
             }, enabled = bytes > 0 || subs.isNotEmpty()) { Text(stringResource(R.string.music_offline_clear)) }
         }
     }
@@ -2152,24 +2201,24 @@ internal fun MusicFolderCard() {
     val ctx = LocalContext.current
     // the move is held outside the card (StorageMove): scrolled away and back it is still shown
     val tick = StorageMove.finished.intValue
-    val folder = remember(tick) { net.prototux.aare.Storage.musicFolder(ctx) }
+    val folder = remember(tick) { Storage.musicFolder(ctx) }
     val moving = StorageMove.progress.value
-    val bytes = produceState(0L, tick, moving == null) { value = withContext(Dispatchers.IO) { net.prototux.aare.music.Offline.bytes(ctx) } }.value
+    val bytes = produceState(0L, tick, moving == null) { value = withContext(Dispatchers.IO) { Offline.bytes(ctx) } }.value
     var error by StorageMove.error
     var access by remember(tick) { mutableStateOf(allFiles()) }
     fun moveTo(to: java.io.File?) {
         StorageMove.start(bytes, { e -> StorageMove.describe(ctx, e) }) { p ->
-            net.prototux.aare.Storage.moveMusic(ctx, to, p)
+            Storage.moveMusic(ctx, to, p)
         }
     }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
-        val f = uri?.let { runCatching { net.prototux.aare.Storage.folderOf(android.provider.DocumentsContract.getTreeDocumentId(it)) }.getOrNull() }
+        val f = uri?.let { runCatching { Storage.folderOf(android.provider.DocumentsContract.getTreeDocumentId(it)) }.getOrNull() }
         if (uri != null && f == null) error = ctx.getString(R.string.music_folder_unknown)
         if (f != null) moveTo(f)
     }
     Section(stringResource(R.string.music_folder_title)) {
         Text(stringResource(R.string.music_folder_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val onCard = remember(tick) { net.prototux.aare.Storage.chosen(ctx, net.prototux.aare.Storage.MUSIC).isNotEmpty() }
+        val onCard = remember(tick) { Storage.chosen(ctx, Storage.MUSIC).isNotEmpty() }
         Text(if (folder != null) stringResource(R.string.music_folder_now, folder.path)
             else stringResource(if (onCard) R.string.music_folder_app_card else R.string.music_folder_app),
             style = MaterialTheme.typography.bodyLarge)
@@ -2205,11 +2254,11 @@ private fun allFiles() = runCatching { android.os.Environment.isExternalStorageM
 private fun MusicCard(refresh: Int) {
     val ctx = LocalContext.current
     // read again whenever the app comes back (after the setup page)
-    val connected = remember(refresh) { net.prototux.aare.music.MusicSetupActivity.isSetUp(ctx) }
+    val connected = remember(refresh) { MusicSetupActivity.isSetUp(ctx) }
     Section(stringResource(R.string.music_name)) {
         Check(stringResource(R.string.music_title), stringResource(if (connected) R.string.music_hint_connected else R.string.music_hint), connected,
             changeLabel = stringResource(R.string.music_change)) {
-            ctx.startActivity(Intent(ctx, net.prototux.aare.music.MusicSetupActivity::class.java))
+            ctx.startActivity(Intent(ctx, MusicSetupActivity::class.java))
         }
         // System I-110b: without the notification access Mate sees no other music app's playback - the way to it
         @Suppress("UNUSED_EXPRESSION") refresh
@@ -2307,7 +2356,7 @@ private fun WithoutCarSection(settings: net.prototux.aare.Settings) = Section(st
     Text(stringResource(R.string.without_car_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Toggle(stringResource(R.string.without_car_mute_title), stringResource(R.string.without_car_mute_sub), mute) { mute = it; settings.muteCallsWithoutCar = it }
     if (mute) Check(stringResource(R.string.msg_check_dnd_access_title), stringResource(R.string.msg_check_dnd_access_subtitle),
-        net.prototux.aare.car.QuietWithoutCar.accessGranted(ctx)) {
+        QuietWithoutCar.accessGranted(ctx)) {
         ctx.startSafely(Intent(AndroidSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS), appDetails(ctx))
     }
     Toggle(stringResource(R.string.without_car_end_title), stringResource(R.string.without_car_end_sub), end) { end = it; settings.endCallWhenCarGone = it }
@@ -2407,7 +2456,7 @@ private fun AudioSettings(settings: Settings, state: ProjectionService.State, re
                     shizuku -> stringResource(R.string.audio_shizuku_ready)
                     Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> stringResource(R.string.audio_shizuku_needs_android12)
                     shizukuAsk -> stringResource(R.string.audio_shizuku_tap_allow)
-                    CaptureMethods.shizukuInstalled(ctx) && net.prototux.aare.adb.SelfAdb.paired(ctx) -> stringResource(R.string.self_adb_check_start)
+                    CaptureMethods.shizukuInstalled(ctx) && SelfAdb.paired(ctx) -> stringResource(R.string.self_adb_check_start)
                     CaptureMethods.shizukuInstalled(ctx) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> stringResource(R.string.self_adb_check_pair)
                     CaptureMethods.shizukuInstalled(ctx) -> stringResource(R.string.audio_shizuku_not_running)
                     else -> stringResource(R.string.audio_shizuku_install_hint)
@@ -2419,10 +2468,10 @@ private fun AudioSettings(settings: Settings, state: ProjectionService.State, re
                     // installed but not started (after every restart): open Shizuku to start it - the download
                     // page only when it is missing (17.11.2026: "öffnet immer den Browser, obwohl installiert")
                     // System L-063: Mate starts Shizuku itself - paired once over wireless debugging
-                    CaptureMethods.shizukuInstalled(ctx) && net.prototux.aare.adb.SelfAdb.paired(ctx) ->
-                        net.prototux.aare.adb.SelfAdb.startByHand(ctx)
+                    CaptureMethods.shizukuInstalled(ctx) && SelfAdb.paired(ctx) ->
+                        SelfAdb.startByHand(ctx)
                     CaptureMethods.shizukuInstalled(ctx) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-                        net.prototux.aare.adb.SelfAdb.startPairing(ctx)
+                        SelfAdb.startPairing(ctx)
                         ctx.startSafely(Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
                     }
                     CaptureMethods.shizukuInstalled(ctx) ->
@@ -3006,7 +3055,7 @@ private fun LogCard() {
                 else "new since the last save (" + java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.ROOT).format(java.util.Date(since)) + ")"
             val text = if (issue) {
                 val known = privateValues(ctx)
-                DiagLog.digest(lines, net.prototux.aare.BuildConfig.VERSION_NAME, { net.prototux.aare.debug.LogScrub.scrub(it, known) }, part)
+                DiagLog.digest(lines, net.prototux.aare.BuildConfig.VERSION_NAME, { LogScrub.scrub(it, known) }, part)
             } else DiagLog.digest(lines, net.prototux.aare.BuildConfig.VERSION_NAME, part = part)
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
             // the issue log (a public report) leaves the mark where it is
@@ -3070,7 +3119,7 @@ private fun LogCard() {
 private fun privateValues(ctx: android.content.Context): List<String> {
     val s = Settings(ctx)
     val own = listOf(s.mapServer, s.mapToken, s.mapDevice, s.phoneBluetoothAddress, s.browserUrl, s.autoReplyText, s.instanceId)
-    val places = runCatching { net.prototux.aare.places.Places.load(ctx).places.flatMap { listOf(it.name, it.address) } }.getOrDefault(emptyList())
+    val places = runCatching { Places.load(ctx).places.flatMap { listOf(it.name, it.address) } }.getOrDefault(emptyList())
     return (own + places + places.flatMap { it.split(',') }.map { it.trim() }).filter { it.isNotBlank() }.distinct()
 }
 
@@ -3179,9 +3228,9 @@ private fun TransferPage() {
     var busy by remember { mutableStateOf<String?>(null) }
     // what is restored right now (17.11.2026: "Wäre gut zu sehen, was er gerade entpackt")
     var current by remember { mutableStateOf<String?>(null) }
-    val mapsBytes = remember { net.prototux.aare.MateTransfer.mapsBytes(ctx) }
+    val mapsBytes = remember { MateTransfer.mapsBytes(ctx) }
     var withMaps by remember { mutableStateOf(mapsBytes > 0) }
-    val voicesBytes = remember { net.prototux.aare.MateTransfer.voicesBytes(ctx) }
+    val voicesBytes = remember { MateTransfer.voicesBytes(ctx) }
     var withVoices by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun mb(b: Long) = "%.0f MB".format(b / 1_048_576.0)
@@ -3197,10 +3246,10 @@ private fun TransferPage() {
         }
     }
     val save = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) run({ p -> net.prototux.aare.MateTransfer.export(ctx, uri, withMaps, p, withVoices) }) { ctx.getString(R.string.transfer_saved, it) }
+        if (uri != null) run({ p -> MateTransfer.export(ctx, uri, withMaps, p, withVoices) }) { ctx.getString(R.string.transfer_saved, it) }
     }
     val load = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) run({ p -> net.prototux.aare.MateTransfer.import(ctx, uri, p) { w -> scope.launch { current = w } } }) { ctx.getString(R.string.transfer_loaded, it) }
+        if (uri != null) run({ p -> MateTransfer.import(ctx, uri, p) { w -> scope.launch { current = w } } }) { ctx.getString(R.string.transfer_loaded, it) }
     }
     androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.transfer_intro), style = MaterialTheme.typography.bodyMedium)
@@ -3259,15 +3308,15 @@ private fun RingtoneSection(settings: net.prototux.aare.Settings) = Section(stri
     val ctx = LocalContext.current
     var tone by remember { mutableStateOf(settings.carRingtone) }
     var vol by remember { mutableStateOf(settings.carRingtoneVolume.toString()) }
-    fun sample() = net.prototux.aare.car.CarRingtone.start(ctx, net.prototux.aare.car.CarRingtone.tone(tone), vol.toInt() / 100f, sample = true)
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { net.prototux.aare.car.CarRingtone.stop(null) } }
+    fun sample() = CarRingtone.start(ctx, CarRingtone.tone(tone), vol.toInt() / 100f, sample = true)
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { CarRingtone.stop(null) } }
     Text(stringResource(R.string.ringtone_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(10.dp))
     Choices(stringResource(R.string.ringtone_tone), listOf("marimba" to stringResource(R.string.ringtone_marimba), "classic" to stringResource(R.string.ringtone_classic),
         "bell" to stringResource(R.string.ringtone_bell), "soft" to stringResource(R.string.ringtone_soft)), tone) { tone = it; settings.carRingtone = it; sample() }
     Spacer(Modifier.height(8.dp))
     Choices("", listOf("tablet" to stringResource(R.string.ringtone_tablet), "off" to stringResource(R.string.ringtone_off)), tone) {
-        tone = it; settings.carRingtone = it; if (it == "off") net.prototux.aare.car.CarRingtone.stop(null) else sample() }
+        tone = it; settings.carRingtone = it; if (it == "off") CarRingtone.stop(null) else sample() }
     if (tone != "off") {
         Spacer(Modifier.height(12.dp))
         Choices(stringResource(R.string.ringtone_volume), listOf("40", "70", "100").map { it to "$it %" }, vol) { vol = it; settings.carRingtoneVolume = it.toInt(); sample() }
@@ -3283,7 +3332,7 @@ private fun RingtoneSection(settings: net.prototux.aare.Settings) = Section(stri
 @Composable
 private fun PromptDuckSection(settings: Settings) = Section(stringResource(R.string.prompt_duck_section)) {
     var level by remember { mutableIntStateOf(settings.promptDuckPercent) }
-    fun keep(v: Int) { level = v; settings.promptDuckPercent = v; net.prototux.aare.audio.MediaFade.low = v / 100.0 }
+    fun keep(v: Int) { level = v; settings.promptDuckPercent = v; MediaFade.low = v / 100.0 }
     Text(stringResource(R.string.prompt_duck_level, level), style = MaterialTheme.typography.bodyLarge)
     Choices("", listOf(0, 10, 20, 30).map { "$it" to "$it %" }, "$level") { keep(it.toInt()) }
     androidx.compose.material3.Slider(
@@ -3323,10 +3372,10 @@ private fun DuckSection(settings: Settings) = Section(stringResource(R.string.du
 @Composable
 private fun BatteryOptimisationCard() {
     val ctx = LocalContext.current
-    var ignoring by remember { mutableStateOf(net.prototux.aare.service.PowerState.ignoringOptimisation(ctx)) }
+    var ignoring by remember { mutableStateOf(PowerState.ignoringOptimisation(ctx)) }
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
-        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) ignoring = net.prototux.aare.service.PowerState.ignoringOptimisation(ctx) }
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) ignoring = PowerState.ignoringOptimisation(ctx) }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
     }
     if (ignoring) return

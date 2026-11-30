@@ -6,7 +6,7 @@ in every language at once.
 | What | Where | Base (English) | German |
 |---|---|---|---|
 | Screens, messages, head-up display words (`hud_*`) | Android resources | `app/src/main/res/values/strings.xml` | `app/src/main/res/values-de/strings.xml` |
-| Voice control: command words and spoken answers (`say_*`) | `app/src/main/resources/net/prototux/aare/speech/` | `befehle-en.json` | `befehle-de.json` |
+| Voice control: command words and spoken answers (`say_*`) | `app/src/main/resources/app/idmate/mate/speech/` | `commands-en.json` | `commands-de.json` |
 
 The language Mate uses follows the device (`Language.code`): German on a German device, English, the base, on any
 other. Speech recognition (Whisper) and the place search ask in that language too.
@@ -53,7 +53,7 @@ The unit tests keep the languages level and fail with a list of what is missing:
 
 1. Copy `values/strings.xml` to `values-<language>/strings.xml` (without the `translatable="false"` entries) and
    translate it.
-2. Copy `befehle-en.json` to `befehle-<language>.json` and translate the words people say and the answers.
+2. Copy `commands-en.json` to `commands-<language>.json` and translate the words people say and the answers.
 3. Add the language to `Language.SUPPORTED` and `Language.SPEECH` (Whisper models, first voice), its voices to
    `Voices.ALL` with `lang`, and the language to the list in `VoiceCommandsEnTest`.
 4. Run the tests.

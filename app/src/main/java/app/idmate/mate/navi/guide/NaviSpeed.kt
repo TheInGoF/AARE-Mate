@@ -1,0 +1,246 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.idmate.mate.navi.guide
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.SatelliteAlt
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Traffic
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.idmate.mate.core.Clock
+import app.idmate.mate.kit.Mate
+import app.idmate.mate.navi.charge.TravelSpeed
+import app.idmate.mate.navi.map.floatEdge
+import app.idmate.mate.navi.route.NaviStops
+import app.idmate.mate.navi.search.NaviSearch
+import kotlin.math.roundToInt
+
+/**
+ * The driver's speed and the speed limit, above Mate's controls at the bottom left (wish of 16.11.2026; N2: both, with
+ * the country's signs; specification F-07: "unbekannt" rather than a guess, F-09: the own speed from GPS). The limit
+ * comes from the route ([NaviLimits]); without one known here no sign is shown.
+ */
+@Composable
+internal fun NaviSpeed(kmh: Double?, limitKmh: Int?, modifier: Modifier, from: NaviSpeedSource.From? = null, adviseKmh: Int? = null,
+                       /** Navi L-058: a long press on the advice sign - the travel speed for today */
+                       onAdviceHold: (() -> Unit)? = null,
+                       clock: () -> Long = { 0L }) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val over = kmh != null && limitKmh != null && limitKmh > 0 && kmh > limitKmh + 3
+        Box(Modifier.widthIn(min = 96.dp).floatEdge(RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Mate.cardSolid)) {
+            Column(Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(kmh?.roundToInt()?.toString() ?: "–", style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold, color = if (over) Mate.warn else Mate.text)
+                Text("km/h", style = MaterialTheme.typography.labelSmall, color = Mate.textDim)
+            }
+            // where the speed comes from (System L-088): a small satellite for the GPS, a small speedometer for the car's
+            if (from != null) androidx.compose.material3.Icon(
+                if (from == NaviSpeedSource.From.GPS) androidx.compose.material.icons.Icons.Rounded.SatelliteAlt else androidx.compose.material.icons.Icons.Rounded.Speed,
+                androidx.compose.ui.res.stringResource(if (from == NaviSpeedSource.From.GPS) net.prototux.aare.R.string.mate_navi_speed_gps else net.prototux.aare.R.string.mate_navi_speed_car),
+                tint = Mate.textDim, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 5.dp).size(17.dp))
+        }
+        // no limit known here: no sign at all rather than a grey placeholder (16.11.2026: "wenn er wirklich mal keine
+        // tempo daten hat dann kann das schild auch ausgeblendet werden"); "unlimited" keeps its own sign
+        if (limitKmh != null && (limitKmh > 0 || limitKmh == NaviLimits.UNLIMITED)) LimitSign(limitKmh, over, clock)
+        // Navi L-056: the speed recommended for this stretch, as the blue sign of an advisory speed - only where the road
+        // is known to allow more (no limit, or a higher one); a friendly hint, no tone
+        if (adviseKmh != null && limitKmh != null && (limitKmh == NaviLimits.UNLIMITED || limitKmh > adviseKmh))
+            AdviceSign(adviseKmh, 64.dp, onAdviceHold)
+    }
+}
+
+/** The blue square of an advisory speed (Germany's sign 380): white number on blue; [onHold]: a long press on it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun AdviceSign(kmh: Int, size: androidx.compose.ui.unit.Dp, onHold: (() -> Unit)? = null) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size / 8)).background(Color(0xFF0B57A4))
+        .then(if (onHold == null) Modifier else Modifier.combinedClickable(onClick = {}, onLongClick = onHold)).padding(size / 16)
+        .border(size / 32, Color.White, RoundedCornerShape(size / 10)), contentAlignment = Alignment.Center) {
+        Text(kmh.toString(), color = Color.White, fontWeight = FontWeight.Bold,
+            fontSize = (size.value * (if (kmh >= 100) 0.36f else 0.46f)).sp)
+    }
+}
+
+/** Germany's sign: a white face in a red ring, the number black; no limit ([NaviLimits.UNLIMITED]): sign 282. */
+@Composable
+private fun LimitSign(limit: Int, over: Boolean, clock: () -> Long) {
+    // over the limit the sign breathes (wish of 16.11.2026 "soll das limit zeichen wabern"): grows a little and back.
+    // In the map's own beat ([clock], the glide's time, read only in the layer): an endless animation of its own asked
+    // for every display frame - 60 a second over the whole car screen while the map ran at 30 (16.11.2026)
+    // ... but only for the first 20 s of an overspeed (O195, 16.11.2026: "nach 20s limit überschreitung sollte auch das
+    // zeichen aufhören zu atmen"); a new limit or coming back under starts it afresh
+    val since = androidx.compose.runtime.remember(over, limit) { if (over) android.os.SystemClock.elapsedRealtime() else 0L }
+    fun scale(): Float {
+        if (!over || android.os.SystemClock.elapsedRealtime() - since > BREATHE_MS) return 1f
+        val t = (clock() % 1400L) / 1400.0
+        return (1.0 + 0.06 * (1 - Math.cos(t * 2 * Math.PI))).toFloat()
+    }
+    val face = Mate.signFace
+    val ring = Mate.signRing
+    if (limit == NaviLimits.UNLIMITED) { EndOfLimits(); return }
+    Box(Modifier.size(76.dp).graphicsLayer { scaleX = scale(); scaleY = scale() }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(76.dp)) {
+            val r = size.minDimension / 2
+            drawCircle(face, radius = r)
+            if (over) drawCircle(ring.copy(alpha = (scale() - 1f) * 3f), radius = r * 1.08f, style = Stroke(r * 0.12f))
+            drawCircle(ring, radius = r - r * 0.1f, style = Stroke(r * 0.2f))
+        }
+        Text(limit.toString(), fontSize = if (limit >= 100) 24.sp else 28.sp, fontWeight = FontWeight.Bold,
+            color = Mate.signText)
+    }
+}
+
+/** No limit (German motorway): sign 282 "end of all limits" - white, a thin black ring, five slanting black stripes. */
+@Composable
+private fun EndOfLimits() {
+    Canvas(Modifier.size(76.dp)) {
+        val r = size.minDimension / 2
+        drawCircle(Mate.signFace, radius = r)
+        drawCircle(Mate.signText, radius = r - 1.5f, style = Stroke(3f))
+        // the stripes run from bottom left to top right and end on a circle inside the ring, as on the sign: the middle
+        // one the longest, the outer ones shorter (they were all as long, the outer ones reaching almost to the edge)
+        val c = center
+        val inner = r * 0.84f
+        val diag = (1 / Math.sqrt(2.0)).toFloat()
+        for (k in -2..2) {
+            val d = k * r * 0.2f                                  // the stripe's distance from the middle, across it
+            val half = Math.sqrt((inner * inner - d * d).toDouble()).toFloat()
+            val mx = c.x + d * diag; val my = c.y + d * diag      // across: towards bottom right
+            drawLine(Mate.signText, androidx.compose.ui.geometry.Offset(mx - half * diag, my + half * diag),
+                androidx.compose.ui.geometry.Offset(mx + half * diag, my - half * diag), strokeWidth = r * 0.07f)
+        }
+    }
+}
+
+/** What is left of the trip: distance, time and the clock time of arrival, on a Mate tile. */
+@Composable
+internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier, next: NaviStops.Ahead? = null, nextCharger: Boolean = false,
+                     /** O237: inside a jam, the seconds to its end and the metres it still goes */
+                     jamLeft: Pair<Double, Double>? = null, onClick: () -> Unit = {}) {
+    // a tap opens the guidance menu (end, change, a stop): the small arrow says so
+    // as wide as its widest row (the line between them must not stretch the tile over the screen)
+    Column(modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).floatEdge(RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Mate.cardSolid)
+        .clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp)) {
+        // O206: the next stop on the way in one slim line above the destination's figures - a bolt for a charging stop,
+        // a flag for a stop of the driver's; the same three values, small
+        // O237 ("im Stau die Zeit im Stau anzeigen"): in a jam, how long it still lasts, in one slim line on top
+        if (jamLeft != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(Icons.Rounded.Traffic, null, tint = Mate.warn, modifier = Modifier.size(20.dp))
+                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_jam_left, duration(jamLeft.first)),
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Mate.warn)
+                Text(" · " + NaviSearch.distanceText(jamLeft.second, 10, rounded = true), style = MaterialTheme.typography.titleSmall, color = Mate.text)
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Mate.textFaint.copy(alpha = 0.4f)))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+        }
+        if (next != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(if (nextCharger) Icons.Rounded.Bolt else Icons.Rounded.Flag,
+                    null, tint = Mate.accent, modifier = Modifier.size(20.dp))
+                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                Text(clock(next.secondsLeft), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Mate.accent)
+                Text(" · " + duration(next.secondsLeft) + " · " + NaviSearch.distanceText(next.metresLeft, 10, rounded = true), style = MaterialTheme.typography.titleSmall, color = Mate.text)
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Mate.textFaint.copy(alpha = 0.4f)))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            EtaValue(clock(secondsLeft), androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_eta_arrival), Mate.accent)
+            EtaValue(duration(secondsLeft), androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_eta_time), Mate.text)
+            EtaValue(NaviSearch.distanceText(metersLeft, 10, rounded = true), androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_eta_distance), Mate.text)
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.KeyboardArrowUp, null, tint = Mate.textDim)
+        }
+    }
+}
+
+private fun duration(s: Double): String {
+    val min = (s / 60).roundToInt().coerceAtLeast(1)
+    return if (min < 60) "$min min" else String.format(java.util.Locale.getDefault(), "%d h %02d min", min / 60, min % 60)
+}
+
+private fun clock(s: Double): String = Clock.format(System.currentTimeMillis() + (s * 1000).toLong())
+
+@Composable
+private fun EtaValue(value: String, label: String, color: androidx.compose.ui.graphics.Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = color)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Mate.textDim)
+    }
+}
+
+/** How long the limit sign breathes in one overspeed (O195). */
+private const val BREATHE_MS = 20_000L
+
+/**
+ * Navi L-058: the travel speed for today - Automatik (the quickest arrival, as advised) or one speed on the open road;
+ * large keys, one tap.
+ */
+@Composable
+internal fun NaviTravelSpeedCard(current: Int?, modifier: Modifier, onPick: (Int?) -> Unit, onClose: () -> Unit,
+                                 /** Navi L-059: the travel style for today (null: a speed is chosen) */
+                                 style: TravelSpeed.Style? = null, onStyle: (TravelSpeed.Style) -> Unit = {}) {
+    Column(modifier.floatEdge(RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Mate.cardSolid).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_travel_speed), style = MaterialTheme.typography.titleLarge,
+                color = Mate.text, modifier = Modifier.weight(1f))
+            Text("✕", color = Mate.textDim, fontSize = 26.sp, modifier = Modifier.clickable(onClick = onClose).padding(8.dp))
+        }
+        @Composable
+        fun key(label: String, on: Boolean, pick: () -> Unit) = Box(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(16.dp))
+            .background(if (on) Mate.accent else Mate.surface).clickable(onClick = pick), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.titleMedium, color = if (on) Mate.onAccent else Mate.text, fontWeight = FontWeight.SemiBold)
+        }
+        // Navi L-059: the three styles; then one fixed speed
+        for (st in TravelSpeed.Style.entries) key(styleLabel(st), current == null && style == st) { onStyle(st) }
+        Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_travel_speed_fixed), style = MaterialTheme.typography.labelLarge,
+            color = Mate.textDim)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (v in TravelSpeed.CHOICES) Box(Modifier.weight(1f)) { key("$v", current == v) { onPick(v) } }
+        }
+        Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_travel_speed_hint), style = MaterialTheme.typography.bodySmall,
+            color = Mate.textDim)
+    }
+}
+
+/** Navi L-059: a travel style's name with what it means. */
+@Composable
+internal fun styleLabel(st: TravelSpeed.Style): String = androidx.compose.ui.res.stringResource(when (st) {
+    TravelSpeed.Style.EFFICIENT -> net.prototux.aare.R.string.mate_navi_style_efficient
+    TravelSpeed.Style.OPTIMAL -> net.prototux.aare.R.string.mate_navi_style_optimal
+    TravelSpeed.Style.FAST -> net.prototux.aare.R.string.mate_navi_style_fast
+})

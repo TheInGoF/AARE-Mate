@@ -30,6 +30,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
+import app.idmate.mate.carlink.CarRingtone
+import app.idmate.mate.carlink.SelfAdb
+import app.idmate.mate.core.Memory
+import app.idmate.mate.dash.DashArea
+import app.idmate.mate.dash.DashView
+import app.idmate.mate.debug.FaultMark
+import app.idmate.mate.debug.FaultNote
+import app.idmate.mate.link.DashData
+import app.idmate.mate.navi.charge.ChargeAsk
+import app.idmate.mate.navi.guide.NaviKeep
+import app.idmate.mate.navi.map.MateNaviScreen
+import app.idmate.mate.navi.route.NaviRequests
+import app.idmate.mate.navi.route.NaviResume
+import app.idmate.mate.shell.DebugScreen
+import app.idmate.mate.shell.DrivingApps
+import app.idmate.mate.shell.IdmateShell
+import app.idmate.mate.shell.ParkedGate
+import app.idmate.mate.shell.isDash
+import app.idmate.mate.sound.CarEq
+import app.idmate.mate.sound.CarSound
+import app.idmate.mate.sound.MateEqScreen
+import app.idmate.mate.trips.TripWatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -38,25 +60,24 @@ import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.Calls
 import net.prototux.aare.car.DashboardInfo
+import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.media.MediaHub
 import net.prototux.aare.mirror.MirrorScreen
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.MessagingScreen
-import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.ui.car.BrowserScreen
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarCall
+import net.prototux.aare.ui.car.CarDataScreen
 import net.prototux.aare.ui.car.CarNotice
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.CarSettingsScreen
-import net.prototux.aare.ui.car.IdmateShell
 import net.prototux.aare.ui.car.CarUiState
 import net.prototux.aare.ui.car.NotificationsScreen
 import net.prototux.aare.ui.car.NowPlaying
-import net.prototux.aare.ui.car.CarDataScreen
 import net.prototux.aare.ui.car.PhoneScreen
 import net.prototux.aare.ui.car.StandaloneAppScreen
 import net.prototux.aare.ui.theme.CarTheme
@@ -175,7 +196,7 @@ class CarRuntime(
         val own = intent.component?.takeIf { it.packageName == from.info.packageName }
         // a destination for the driver's navigation app: Mate Navi takes it itself when it is chosen or on the screen
         if (isNavigate && own == null && mateNaviFirst()) {
-            val r = net.prototux.aare.ui.car.navi.NaviRequests.fromUri(intent.data?.toString())
+            val r = NaviRequests.fromUri(intent.data?.toString())
             if (r != null) { toMateNavi(r); return }
         }
         val target = when {
@@ -297,7 +318,7 @@ class CarRuntime(
     /** The car says it's moving (true) or parked. */
     fun carDriving(driving: Boolean) {
         carDriving = driving
-        net.prototux.aare.audio.CarEq.carDriving = driving
+        CarEq.carDriving = driving
         applyScreenSettings()
     }
 
@@ -322,7 +343,7 @@ class CarRuntime(
         size = settings.size(ui.headUnitName)
         appTrim = settings.appTrim(ui.headUnitName)
         // two layers (System L-007): the car's measurement and the preset of what plays
-        net.prototux.aare.audio.CarSound.apply(context, ui.headUnitName)
+        CarSound.apply(context, ui.headUnitName)
         // Passenger mode lifts the driving restrictions (keyboard, list lengths, phone screen).
         ui.drivingRestricted = carDriving && !settings.ignoreDriving
         ui.driverOnRight = rightHandDrive
@@ -354,11 +375,11 @@ class CarRuntime(
             net.prototux.aare.DiagLog.add("car connected: Mate ${net.prototux.aare.AareApp.versionLine()}")
             // IDmate's values (the level for the navigation's arrival) fetched the whole connection long, not only while the
             // dashboard is on the screen (19.11.2026)
-            net.prototux.aare.dash.DashView.carStart(context)
+            DashView.carStart(context)
             // the trip log and the charge log from the car's gear, GPS and the stick (System L-076/L-077)
-            net.prototux.aare.trips.TripWatch.start(context)
+            TripWatch.start(context)
             // Shizuku started by Mate itself when it is not running (System L-063)
-            net.prototux.aare.adb.SelfAdb.ensureShizuku(context, "car connected")
+            SelfAdb.ensureShizuku(context, "car connected")
         }
         // Messages, directions and now playing all need the listener bound: make sure it is.
         CarNotificationListener.rebind(context)
@@ -366,7 +387,7 @@ class CarRuntime(
         settings.registerListener(settingsListener)
         refreshApps()
         // a trip lost with the connection (switched off at a charging stop): Mate Navi comes to the front and goes on with it
-        net.prototux.aare.ui.car.navi.NaviResume.load(context)?.takeIf { System.currentTimeMillis() - it.atMillis < 3 * 60 * 60_000L &&
+        NaviResume.load(context)?.takeIf { System.currentTimeMillis() - it.atMillis < 3 * 60 * 60_000L &&
             ui.apps.any { a -> a.kind == CarAppKind.MATE_NAVI } }?.let {
             ui.activeNavAppId = MATE_NAVI_ID
             ui.screen = CarScreen.App(MATE_NAVI_ID)
@@ -411,8 +432,8 @@ class CarRuntime(
         if (primary) {
             // the projected app kept behind another area (I-081) ends with the car's connection
             net.prototux.aare.host.projected.ProjectedKeep.releaseAll("the car's connection ended")
-            net.prototux.aare.trips.TripWatch.stop(context)
-            net.prototux.aare.dash.DashView.carStop(context)
+            TripWatch.stop(context)
+            DashView.carStop(context)
         }
         runCatching { context.unregisterReceiver(packageReceiver) }
         settings.unregisterListener(settingsListener)
@@ -591,17 +612,17 @@ class CarRuntime(
 
     /**
      * Navi L-001: the level, the place and the speed every 10 s while Mate runs in the car, so that a charge is noticed
-     * afterwards and asked about when the car drives off ([net.prototux.aare.ui.car.navi.ChargeAsk]). Not for a
+     * afterwards and asked about when the car drives off ([ChargeAsk]). Not for a
      * combustion car, not on the desk. The level may be old: after a charge IDmate's new one comes late.
      */
     private suspend fun watchCharge() {
         while (true) {
             kotlinx.coroutines.delay(10_000)
             // the tablet's memory, looked at in the same beat (Memory): tight - Mate gives back what it does not show
-            runCatching { net.prototux.aare.Memory.check(context) }
+            runCatching { Memory.check(context) }
             runCatching {
-                if (settings.combustion || net.prototux.aare.ui.car.navi.NaviKeep.testDrive.value == true) return@runCatching
-                val soc = net.prototux.aare.dash.DashData.socWithin(context, 24 * 3600_000L) ?: return@runCatching
+                if (settings.combustion || NaviKeep.testDrive.value == true) return@runCatching
+                val soc = DashData.socWithin(context, 24 * 3600_000L) ?: return@runCatching
                 val fromCar = carLocation?.takeIf { System.currentTimeMillis() - it.time < 30_000L }
                 val fix = fromCar ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.phoneLocation(context) }
                     ?.takeIf { System.currentTimeMillis() - it.time < 60_000L } ?: return@runCatching
@@ -609,7 +630,7 @@ class CarRuntime(
                 val speed = sensor ?: fix.takeIf { it.hasSpeed() }?.speed?.toDouble()
                 val at = org.maplibre.spatialk.geojson.Position(longitude = fix.longitude, latitude = fix.latitude)
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    net.prototux.aare.ui.car.navi.ChargeAsk.reading(context, soc, at, speed)
+                    ChargeAsk.reading(context, soc, at, speed)
                 }
             }.onFailure { android.util.Log.w("MateNavi", "charge watch", it) }
         }
@@ -617,13 +638,13 @@ class CarRuntime(
 
     /**
      * Films and videos only while the car stands parked for sure (18.11.2026, "Parken und Ladezeit, Amüsement"): looked
-     * at every second ([net.prototux.aare.car.ParkedGate]). Closed, a phone app on the car screen goes at once - the
+     * at every second ([ParkedGate]). Closed, a phone app on the car screen goes at once - the
      * dashboard comes in front, the app's display is taken away and what plays is paused.
      */
     private var lastCinemaWhy: String? = "-"
 
     private suspend fun watchParked() {
-        val gate = net.prototux.aare.car.ParkedGate()
+        val gate = ParkedGate()
         var was = false
         var lastWhy: String? = "start"
         var whySince = System.currentTimeMillis()
@@ -634,9 +655,9 @@ class CarRuntime(
             val loc = carLocation ?: runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.phoneLocation(context) } }.getOrNull()
             val reading = runCatching {
                 val s = net.prototux.aare.car.CarData.state.value
-                net.prototux.aare.car.ParkedGate.Reading(System.currentTimeMillis(), s.gear?.value, s.gear?.atMillis ?: 0L,
+                ParkedGate.Reading(System.currentTimeMillis(), s.gear?.value, s.gear?.atMillis ?: 0L,
                     s.speed?.value?.metersPerSecond?.toDouble()?.times(3.6), s.speed?.atMillis ?: 0L, s.parkingBrake?.value,
-                    loc?.let { l -> net.prototux.aare.car.ParkedGate.Fix(l.latitude, l.longitude, if (l.hasSpeed()) l.speed * 3.6 else null, l.time) })
+                    loc?.let { l -> ParkedGate.Fix(l.latitude, l.longitude, if (l.hasSpeed()) l.speed * 3.6 else null, l.time) })
             }.getOrNull()
             val (open, why) = reading?.let { runCatching { gate.check(it) }.getOrNull() } ?: (false to "error")
             ui.parkedForFilms = open
@@ -698,7 +719,7 @@ class CarRuntime(
             last = now
             // the car's GPS (Android Auto) for the map, when it is fresh (System L-087)
             val loc = carLocation?.takeIf { now - it.time < 10_000L }
-            net.prototux.aare.dash.DashView.carValues(context, s.speed?.value?.metersPerSecond?.times(3.6f), s.odometer?.value?.km,
+            DashView.carValues(context, s.speed?.value?.metersPerSecond?.times(3.6f), s.odometer?.value?.km,
                 loc?.latitude, loc?.longitude, loc?.takeIf { it.hasBearing() }?.bearing)
         }
     }
@@ -723,13 +744,13 @@ class CarRuntime(
         val front = (ui.screen as? CarScreen.App)?.appId
         val frontApp = front?.let { id -> ui.apps.firstOrNull { it.id == id } }
         if (frontApp?.kind == CarAppKind.MATE_NAVI) return true
-        if (frontApp != null && (frontApp.kind == CarAppKind.NAVIGATION || frontApp.kind == CarAppKind.PROJECTED) && !net.prototux.aare.ui.car.isDash(frontApp)) return false
+        if (frontApp != null && (frontApp.kind == CarAppKind.NAVIGATION || frontApp.kind == CarAppKind.PROJECTED) && !isDash(frontApp)) return false
         val chosen = context.getSharedPreferences("idmate_choice", Context.MODE_PRIVATE).getString("navi", null)
         return chosen == context.packageName && ui.apps.any { it.kind == CarAppKind.MATE_NAVI }
     }
 
-    private fun toMateNavi(r: net.prototux.aare.ui.car.navi.NaviRequests.Request) {
-        net.prototux.aare.ui.car.navi.NaviRequests.ask(r)
+    private fun toMateNavi(r: NaviRequests.Request) {
+        NaviRequests.ask(r)
         ui.activeNavAppId = MATE_NAVI_ID
         ui.screen = CarScreen.App(MATE_NAVI_ID)
         android.util.Log.i("MateNavi", "destination handed over: " + if (r.at != null) "a place" else "a search")
@@ -737,12 +758,12 @@ class CarRuntime(
 
     /** Navigates to [place] in the car's navigation app (geo: query), or false without one. */
     fun navigateTo(place: String): Boolean {
-        if (mateNaviFirst()) { toMateNavi(net.prototux.aare.ui.car.navi.NaviRequests.fromUri("geo:0,0?q=" + android.net.Uri.encode(place))
-            ?: net.prototux.aare.ui.car.navi.NaviRequests.Request(place, null)); return true }
+        if (mateNaviFirst()) { toMateNavi(NaviRequests.fromUri("geo:0,0?q=" + android.net.Uri.encode(place))
+            ?: NaviRequests.Request(place, null)); return true }
         // The app chosen for the navigation area comes first (the dashboard is a navigation app to the car too, and
         // was taken for the place whenever it had been on the screen last).
         val chosen = context.getSharedPreferences("idmate_choice", Context.MODE_PRIVATE).getString("navi", null)
-        val navis = ui.apps.filter { (it.kind == CarAppKind.NAVIGATION || it.kind == CarAppKind.PROJECTED) && !net.prototux.aare.ui.car.isDash(it) }
+        val navis = ui.apps.filter { (it.kind == CarAppKind.NAVIGATION || it.kind == CarAppKind.PROJECTED) && !isDash(it) }
         // the navigation app on screen first (O103: a destination said while ABRP is in front belongs to ABRP)
         val front = (ui.screen as? CarScreen.App)?.let { s -> navis.firstOrNull { it.id == s.appId } }
         val nav = front ?: navis.firstOrNull { it.packageName == chosen } ?: navis.firstOrNull { it.id == ui.activeNavAppId }
@@ -781,7 +802,7 @@ class CarRuntime(
                 if (ui.call == null && call != null) media.cutIn()
                 if (ui.call != null && call == null) media.cutOut(30_000)
                 // System I-159: a call that was talked over (not only rung) is over - a short sound says so
-                if (ui.call?.ringing == false && call == null) net.prototux.aare.car.CarRingtone.ended(context, settings.carRingtoneVolume / 100f)
+                if (ui.call?.ringing == false && call == null) CarRingtone.ended(context, settings.carRingtoneVolume / 100f)
                 ui.call = call
             }
             kotlinx.coroutines.delay(if (state == TelephonyManager.CALL_STATE_IDLE) 1_500 else 500)
@@ -909,7 +930,7 @@ class CarRuntime(
             if (app.kind == CarAppKind.EXIT) { exitToCar?.invoke(); return }
             when {
                 // Mate's own dashboard is drawn by Mate itself: no car app to start (19.11.2026)
-                net.prototux.aare.ui.car.isDash(app) -> Unit
+                isDash(app) -> Unit
                 else -> when (app.kind) {
                 CarAppKind.MEDIA -> {
                     ui.activeMediaAppId = app.id
@@ -936,14 +957,14 @@ class CarRuntime(
         override fun openLauncher() { ui.screen = CarScreen.Launcher }
         override fun assistant() { this@CarRuntime.assistant() }
         override fun faultNote(text: String) {
-            net.prototux.aare.debug.FaultNote.save(text)
+            FaultNote.save(text)
             notice(context.getString(R.string.fault_mark_title), context.getString(R.string.fault_note_saved), durationMs = 4_000)
         }
         override fun markFault() {
             val state = runCatching { CarTools.run(this@CarRuntime, "car_status", org.json.JSONObject()).toString(2) }.getOrDefault("{}")
-            net.prototux.aare.debug.FaultNote.begin()
-            net.prototux.aare.debug.FaultMark.capture(context, state) { dir ->
-                net.prototux.aare.debug.FaultNote.marked(dir)
+            FaultNote.begin()
+            FaultMark.capture(context, state) { dir ->
+                FaultNote.marked(dir)
                 main.post {
                     notice(context.getString(R.string.fault_mark_title),
                         context.getString(if (dir != null) R.string.fault_mark_done else R.string.fault_mark_failed), durationMs = 5_000)
@@ -1067,7 +1088,7 @@ class CarRuntime(
                         // content is taken back by that factor, and both come out alike. A foreign app's cards and
                         // lists follow the fine tuning besides, with its map (O146). The dashboard keeps Mate's measure.
                         val shell = androidx.compose.ui.platform.LocalDensity.current
-                        val conn = if (net.prototux.aare.ui.car.isDash(app)) null else when (app.kind) {
+                        val conn = if (isDash(app)) null else when (app.kind) {
                             CarAppKind.NAVIGATION, CarAppKind.TEMPLATED, CarAppKind.ASSISTANT -> shownConnection(app.id)
                             else -> null
                         }
@@ -1085,7 +1106,7 @@ class CarRuntime(
                                 net.prototux.aare.host.templates.LocalCarBottomInset provides inset / factor,
                             ) {
                                 // Mate's own dashboard: its views straight in the car screen, no car app in between (19.11.2026)
-                                if (net.prototux.aare.ui.car.isDash(app)) net.prototux.aare.ui.car.DashArea(this@CarRuntime, mod)
+                                if (isDash(app)) DashArea(this@CarRuntime, mod)
                                 else when (app.kind) {
                                     CarAppKind.MEDIA -> {
                                         val m = mediaApps.firstOrNull { it.packageName == app.packageName }
@@ -1107,12 +1128,12 @@ class CarRuntime(
                                     }
                                     CarAppKind.BROWSER -> BrowserScreen(this@CarRuntime, ui.drivingRestricted, settings.browserUrl, mod)
                                     CarAppKind.CAR_DATA -> CarDataScreen(mod)
-                                    CarAppKind.MATE_NAVI -> net.prototux.aare.ui.car.navi.MateNaviScreen(mod, ui.drivingRestricted, ui.headUnitName, ui.driverOnRight)
-                                    CarAppKind.MATE_EQ -> net.prototux.aare.ui.car.MateEqScreen(mod)
+                                    CarAppKind.MATE_NAVI -> MateNaviScreen(mod, ui.drivingRestricted, ui.headUnitName, ui.driverOnRight)
+                                    CarAppKind.MATE_EQ -> MateEqScreen(mod)
                                     CarAppKind.PHONE -> PhoneScreen(this@CarRuntime, mod)
                                     CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod)
                                     CarAppKind.NOTIFICATIONS -> NotificationsScreen(ui, mod)
-                                    CarAppKind.DEBUG -> net.prototux.aare.ui.car.DebugScreen(mod)
+                                    CarAppKind.DEBUG -> DebugScreen(mod)
                                     else -> shownConnection(app.id)?.let { CarAppScreen(it, this@CarRuntime, mod) }
                                 }
                             }

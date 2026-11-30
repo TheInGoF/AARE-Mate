@@ -23,11 +23,12 @@ import android.provider.ContactsContract
 import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.core.content.ContextCompat
+import app.idmate.mate.carlink.CarRingtone
 import com.google.protobuf.ByteString
+import java.io.ByteArrayOutputStream
 import net.prototux.aare.aap.AapSession
 import net.prototux.aare.aap.channels.PhoneStatusChannel
 import net.prototux.aare.aap.channels.sendBatteryStatus
-import java.io.ByteArrayOutputStream
 
 /**
  * The phone's own state for the car: the current call and the signal on the phone status channel

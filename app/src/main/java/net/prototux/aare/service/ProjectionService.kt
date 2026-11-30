@@ -27,6 +27,12 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import app.idmate.mate.carlink.BatteryWatch
+import app.idmate.mate.carlink.CarInternet
+import app.idmate.mate.carlink.PowerState
+import app.idmate.mate.carlink.QuietWithoutCar
+import app.idmate.mate.carlink.UsbReattach
+import app.idmate.mate.debug.DiagAapLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +44,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import net.prototux.aare.DiagAapLog
 import net.prototux.aare.DiagLog
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.R
@@ -54,7 +59,6 @@ import net.prototux.aare.media.MediaHub
 import net.prototux.aare.transport.LocalSocketTransport
 import net.prototux.aare.transport.TcpServer
 import net.prototux.aare.transport.UsbAccessoryTransport
-import net.prototux.aare.transport.UsbReattach
 import net.prototux.aare.transport.wireless.WirelessConnector
 import net.prototux.aare.ui.MainActivity
 
@@ -238,7 +242,7 @@ class ProjectionService : Service() {
                     // what the tablet's internet goes over now (CarInternet)
                     main.postDelayed({
                         // the car's Wi-Fi with a login page: said on the car screen too, once per drive
-                        if (net.prototux.aare.transport.wireless.CarInternet.report(this@ProjectionService))
+                        if (CarInternet.report(this@ProjectionService))
                             session?.runtime?.notice(getString(R.string.car_internet_login_title), getString(R.string.car_internet_login_text), durationMs = 12_000)
                     }, 15_000)
                     return@launch
@@ -389,7 +393,7 @@ class ProjectionService : Service() {
         // what the battery lost while the car was away (System I-135)
         BatteryWatch.carBack(this)
         // System I-157: the tablet's sound goes to the car again
-        net.prototux.aare.car.QuietWithoutCar.carBack(this)
+        QuietWithoutCar.carBack(this)
         sessionStart = SystemClock.elapsedRealtime()
         val s = CarSession(this, transport, cert.identity, settings, media, { projection }, wireless, peerKey, trustOnFirstUse, sessionListener, mirror)
         session = s
@@ -413,7 +417,7 @@ class ProjectionService : Service() {
             releaseWakeLock()
             BatteryWatch.carGone(this@ProjectionService)
             // System I-157: without the car the tablet stays silent (a player held for a call would start again on its speaker)
-            net.prototux.aare.car.QuietWithoutCar.carGone(this@ProjectionService)
+            QuietWithoutCar.carGone(this@ProjectionService)
             if (lanSession && pinRefusal != null && tcpServerLan) {
                 // Refused at the handshake, before any car screen: keep listening so it can reconnect after Trust.
                 lanSession = false

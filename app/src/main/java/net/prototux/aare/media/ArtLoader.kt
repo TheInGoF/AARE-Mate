@@ -17,14 +17,15 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import app.idmate.mate.core.Storage
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Loads artwork and icons off the main thread, downscaled, with a small memory cache.
@@ -170,7 +171,7 @@ internal class ArtLoader(private val context: Context) {
             val f = runCatching { java.io.File(path).canonicalPath }.getOrNull() ?: return false
             // with Mate Musik's folder on the device and Mate's folders on memory cards (downloads there, System L-086)
             return (listOfNotNull(context.filesDir, context.cacheDir, context.noBackupFilesDir, context.getExternalFilesDir(null)) +
-                    context.getExternalFilesDirs(null).filterNotNull() + listOfNotNull(net.prototux.aare.Storage.musicFolder(context)))
+                    context.getExternalFilesDirs(null).filterNotNull() + listOfNotNull(Storage.musicFolder(context)))
                 .mapNotNull { runCatching { it.canonicalPath }.getOrNull() }.any { f.startsWith(it + java.io.File.separator) }
         }
 

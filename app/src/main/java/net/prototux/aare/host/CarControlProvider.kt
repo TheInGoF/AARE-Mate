@@ -10,11 +10,13 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import app.idmate.mate.core.Storage
+import app.idmate.mate.navi.map.OfflineTiles
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import net.prototux.aare.Settings
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /**
  * Lets the voice assistant act on the car (Lapin and any assistant that adopts it), through
@@ -56,7 +58,7 @@ class CarControlProvider : ContentProvider() {
             // test builds through adb, no car needed: the storage places (L-080) and, with arg = a place's id ("-" = the
             // device), a move there
             "storage" -> if (!adb) null else Bundle().apply {
-                val s = net.prototux.aare.Storage
+                val s = Storage
                 val out = JSONObject()
                 if (arg != null) out.put("moved", runCatching { s.volumes(context).first { it.id == arg.removePrefix("-") }.let { v -> s.move(context, v) { _, _, _ -> } } }
                     .exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" } ?: "ok")
@@ -66,13 +68,13 @@ class CarControlProvider : ContentProvider() {
                     put(JSONObject().put("id", v.id).put("label", v.label).put("root", v.root.path).put("free", v.free).put("fat32", v.fat32)
                         .put("fs", if (v.internal) "" else s.fsType(v.id) ?: "?")
                         .put("problem", s.problem(context, v)?.let { p -> when (p) {
-                            is net.prototux.aare.Storage.Problem.TooLarge -> "too large ${p.bytes}"
-                            is net.prototux.aare.Storage.Problem.NoRoom -> "no room ${p.need}/${p.free}" } }))
+                            is Storage.Problem.TooLarge -> "too large ${p.bytes}"
+                            is Storage.Problem.NoRoom -> "no room ${p.need}/${p.free}" } }))
                 } })
                 putString("result", out.toString())
             }
             // test builds through adb: the address of the offline tile service (OfflineTiles), started if need be
-            "tiles" -> if (!adb) null else Bundle().apply { putString("result", net.prototux.aare.ui.car.navi.OfflineTiles.url(context)) }
+            "tiles" -> if (!adb) null else Bundle().apply { putString("result", OfflineTiles.url(context)) }
             else -> null
         }
     }

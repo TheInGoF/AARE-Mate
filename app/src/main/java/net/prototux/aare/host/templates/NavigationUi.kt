@@ -69,11 +69,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import net.prototux.aare.R
-import net.prototux.aare.ui.theme.LocalCarDimens
+import app.idmate.mate.core.Clock
+import app.idmate.mate.navi.guide.NaviManeuver
+import app.idmate.mate.navi.guide.NaviRoundabout
 import java.time.ZoneOffset
 import java.util.Date
 import java.util.TimeZone
+import net.prototux.aare.R
+import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
  * NavigationTemplate: the app's map, the turn card (maneuver, distance, cue, lanes, next step)
@@ -206,7 +209,7 @@ private fun ManeuverIcon(maneuver: Maneuver?, size: Dp, fg: Color) {
     Box(Modifier.size(size)) {
         if (!RoundaboutSign(maneuver, size, fg))
             Icon(maneuverVector(maneuver?.type ?: Maneuver.TYPE_UNKNOWN), null, tint = fg, modifier = Modifier.size(size))
-        val exit = net.prototux.aare.ui.car.navi.NaviManeuver.shownExit(maneuver?.roundaboutExitNumber ?: 0)
+        val exit = NaviManeuver.shownExit(maneuver?.roundaboutExitNumber ?: 0)
         if (exit > 0 && size >= 48.dp) {
             Box(
                 Modifier.align(Alignment.BottomEnd).size(size * 0.38f).clip(CircleShape).background(fg),
@@ -282,7 +285,7 @@ internal fun RoundaboutGlyph(clockwise: Boolean, angle: Int?, size: Dp, fg: Colo
             head(androidx.compose.ui.geometry.Offset(tip.x + dx * w * 0.06f, tip.y + dy * w * 0.06f), dx, dy, w * 0.12f)
             return@Canvas
         }
-        val a = net.prototux.aare.ui.car.navi.NaviRoundabout.drawn(angle).toFloat()
+        val a = NaviRoundabout.drawn(angle).toFloat()
         // canvas angles run clockwise from the right: below is 90; driven against the clock they fall, with it they rise
         val sweep = if (clockwise) a else -a
         drawArc(fg, 90f, sweep, false, topLeft, box, style = stroke)
@@ -421,7 +424,7 @@ private fun TravelEstimateCard(estimate: TravelEstimate, modifier: Modifier) {
 private fun arrivalText(dt: DateTimeWithZone, context: Context): String {
     val millis = dt.timeSinceEpochMillis
     val zone = TimeZone.getTimeZone(ZoneOffset.ofTotalSeconds(dt.zoneOffsetSeconds))
-    val text = net.prototux.aare.ui.Clock.format(millis, zone)
+    val text = Clock.format(millis, zone)
     val local = TimeZone.getDefault().getOffset(millis) == dt.zoneOffsetSeconds * 1000
     return if (local) text else "$text ${dt.zoneShortName}"
 }

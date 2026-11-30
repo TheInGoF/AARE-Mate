@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.provider.Telephony
 import androidx.core.graphics.drawable.toBitmap
+import app.idmate.mate.core.Language
 import net.prototux.aare.media.MediaDiscovery
 import org.xmlpull.v1.XmlPullParser
 
@@ -138,7 +139,7 @@ object AndroidAutoApps {
         val pm = context.packageManager
         // the log is English whatever the device's language (a change of language wrote the whole report anew);
         // the phone app's page stays in the device's language
-        val r = if (!log) context.resources else net.prototux.aare.Language.resources(context, java.util.Locale.ENGLISH)
+        val r = if (!log) context.resources else Language.resources(context, java.util.Locale.ENGLISH)
         if ("template" in uses) {
             @Suppress("DEPRECATION")
             val any = pm.queryIntentServices(Intent(CarAppInfo.SERVICE_ACTION).setPackage(pkg),

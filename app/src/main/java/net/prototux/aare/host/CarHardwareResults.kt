@@ -16,6 +16,7 @@ import androidx.car.app.hardware.info.Mileage
 import androidx.car.app.hardware.info.Model
 import androidx.car.app.hardware.info.Speed
 import androidx.car.app.hardware.info.TollCard
+import app.idmate.mate.link.DashData
 import net.prototux.aare.car.CarData
 
 /**
@@ -129,7 +130,7 @@ object CarHardwareResults {
     /** An electric car with CCS2, when IDmate knows its battery level; null otherwise. */
     private fun idmateProfile(): EnergyProfile? {
         val ctx = runCatching { net.prototux.aare.AareApp.instance }.getOrNull() ?: return null
-        net.prototux.aare.dash.DashData.soc(ctx) ?: return null
+        DashData.soc(ctx) ?: return null
         return EnergyProfile.Builder()
             .setFuelTypes(CarValue(listOf(EnergyProfile.FUEL_TYPE_ELECTRIC), now(), CarValue.STATUS_SUCCESS))
             .setEvConnectorTypes(CarValue(listOf(EnergyProfile.EVCONNECTOR_TYPE_COMBO_2), now(), CarValue.STATUS_SUCCESS))
@@ -139,15 +140,15 @@ object CarHardwareResults {
     /** When IDmate's battery level was taken (0 = none), to push it to subscribed apps when it changes. */
     fun idmateSocAt(): Long {
         val ctx = runCatching { net.prototux.aare.AareApp.instance }.getOrNull() ?: return 0
-        return if (net.prototux.aare.dash.DashData.soc(ctx) == null) 0 else net.prototux.aare.dash.DashData.socAtMs(ctx)
+        return if (DashData.soc(ctx) == null) 0 else DashData.socAtMs(ctx)
     }
 
     /** The battery level and range from IDmate, when it has fresh ones; null otherwise. */
     private fun idmateEnergy(): EnergyLevel? {
         val ctx = runCatching { net.prototux.aare.AareApp.instance }.getOrNull() ?: return null
-        val soc = net.prototux.aare.dash.DashData.soc(ctx) ?: return null
-        val at = net.prototux.aare.dash.DashData.socAtMs(ctx).takeIf { it > 0 } ?: now()
-        val range = net.prototux.aare.dash.DashData.rangeKm(ctx)
+        val soc = DashData.soc(ctx) ?: return null
+        val at = DashData.socAtMs(ctx).takeIf { it > 0 } ?: now()
+        val range = DashData.rangeKm(ctx)
         return EnergyLevel.Builder()
             .setFuelPercent(unimplemented())
             .setBatteryPercent(CarValue(soc.toFloat(), at, CarValue.STATUS_SUCCESS))

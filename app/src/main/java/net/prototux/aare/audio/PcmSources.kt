@@ -16,12 +16,13 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
-import net.prototux.aare.BuildConfig
-import rikka.shizuku.Shizuku
+import app.idmate.mate.core.HiddenApi
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import net.prototux.aare.BuildConfig
+import rikka.shizuku.Shizuku
 
 /** A stream of 16-bit PCM captured from the phone, for one car audio channel. */
 interface PcmSource {
@@ -143,7 +144,7 @@ internal object AudioPolicyCapture {
      */
     fun open(context: Context, audioManager: AudioManager, usages: IntArray, rate: Int, channels: Int, looper: Looper, recordContext: Context? = null): Handle {
         // Hidden-API restrictions arrived in Android 9.
-        net.prototux.aare.HiddenApi.exempt("Landroid/media/audiopolicy/", "Landroid/media/AudioManager;")
+        HiddenApi.exempt("Landroid/media/audiopolicy/", "Landroid/media/AudioManager;")
         val ruleBuilder = Class.forName("android.media.audiopolicy.AudioMixingRule\$Builder").getConstructor().newInstance()
         val addRule = ruleBuilder.javaClass.getMethod("addRule", AudioAttributes::class.java, Int::class.javaPrimitiveType)
         for (u in usages) addRule.invoke(ruleBuilder, AudioAttributes.Builder().setUsage(u).build(), RULE_MATCH_ATTRIBUTE_USAGE)

@@ -23,12 +23,14 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import androidx.core.graphics.drawable.toBitmap
+import app.idmate.mate.sound.SpokenPause
+import app.idmate.mate.speech.LocalTts
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import net.prototux.aare.R
 import net.prototux.aare.media.ArtLoader
-import java.util.Locale
 
 /** One conversation, from a messaging app's MessagingStyle notification. */
 class Conversation(
@@ -329,7 +331,7 @@ class CarNotificationListener : NotificationListenerService() {
     private fun speechStarts() {
         if (speaking.getAndIncrement() > 0) return
         // a podcast or audio book pauses while a message is read out (System I-083)
-        net.prototux.aare.audio.SpokenPause.init(this); net.prototux.aare.audio.SpokenPause.hold()
+        SpokenPause.init(this); SpokenPause.hold()
         main.post {
             onSpeech?.invoke(true)
             runCatching { getSystemService(android.media.AudioManager::class.java).requestAudioFocus(speechFocus) }
@@ -339,7 +341,7 @@ class CarNotificationListener : NotificationListenerService() {
     private fun speechEnds() {
         if (speaking.decrementAndGet() > 0) return
         speaking.set(0)
-        net.prototux.aare.audio.SpokenPause.letGo()
+        SpokenPause.letGo()
         main.post {
             runCatching { getSystemService(android.media.AudioManager::class.java).abandonAudioFocusRequest(speechFocus) }
             onSpeech?.invoke(false)
@@ -366,9 +368,9 @@ class CarNotificationListener : NotificationListenerService() {
         // the natural voice on the device when chosen and there (O110); the system's otherwise
         // every voice of the device counts, not only Thorsten: with another Piper voice or a Kokoro one chosen, messages
         // and the voice control's answers were said by the phone's voice (18.11.2026: "ein Hin und Her an Sprechern")
-        if (net.prototux.aare.speech.LocalTts.available(this)) {
+        if (LocalTts.available(this)) {
             speechStarts()
-            net.prototux.aare.speech.LocalTts.speak(this, text) { speechEnds() }
+            LocalTts.speak(this, text) { speechEnds() }
             return
         }
         fun say(t: TextToSpeech, text: String) {

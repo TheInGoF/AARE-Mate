@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.car
 
+import aap_protobuf.service.ServiceOuterClass.Service
 import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
 import aap_protobuf.service.control.message.AudioFocusRequestTypeOuterClass.AudioFocusRequestType
 import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
+import aap_protobuf.service.control.message.DriverPositionOuterClass.DriverPosition
 import aap_protobuf.service.control.message.NavFocusTypeOuterClass.NavFocusType
 import aap_protobuf.service.control.message.ServiceDiscoveryResponseOuterClass.ServiceDiscoveryResponse
-import aap_protobuf.service.control.message.DriverPositionOuterClass.DriverPosition
 import aap_protobuf.service.inputsource.message.InputReportOuterClass.InputReport
 import aap_protobuf.service.media.shared.message.MediaCodecTypeOuterClass.MediaCodecType
 import aap_protobuf.service.media.shared.message.UiConfigOuterClass.UiConfig
@@ -19,10 +20,8 @@ import aap_protobuf.service.media.sink.message.VideoFrameRateTypeOuterClass.Vide
 import aap_protobuf.service.mediaplayback.message.MediaPlaybackMetadataOuterClass.MediaPlaybackMetadata
 import aap_protobuf.service.mediaplayback.message.MediaPlaybackStatusOuterClass.MediaPlaybackStatus
 import aap_protobuf.service.sensorsource.message.SensorBatchOuterClass.SensorBatch
-import aap_protobuf.service.ServiceOuterClass.Service
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import android.location.Location
 import android.media.projection.MediaProjection
 import android.os.Build
@@ -37,8 +36,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import app.idmate.mate.carlink.CarInternet
+import app.idmate.mate.carlink.CarPairing
+import app.idmate.mate.carlink.InternetWatch
+import app.idmate.mate.carlink.OwnBluetooth
+import app.idmate.mate.dash.DashTrail
+import app.idmate.mate.debug.CarRecorder
+import app.idmate.mate.debug.Recorder
+import app.idmate.mate.debug.SessionAapLog
+import app.idmate.mate.music.MusicService
+import app.idmate.mate.navi.guide.CarFixes
+import app.idmate.mate.navi.guide.NaviHeadUp
+import app.idmate.mate.navi.guide.NaviKeep
+import app.idmate.mate.navi.guide.NaviSpeaker
+import app.idmate.mate.sound.AudioTrials
+import app.idmate.mate.sound.MediaFade
+import app.idmate.mate.sound.SpokenPause
+import app.idmate.mate.speech.Dictation
 import com.google.protobuf.ByteString
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,6 +65,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import net.prototux.aare.DiagLog
+import net.prototux.aare.PinnedHeadUnits
+import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.aap.AapLog
 import net.prototux.aare.aap.AapSession
@@ -65,25 +86,21 @@ import net.prototux.aare.aap.channels.MicrophoneChannel
 import net.prototux.aare.aap.channels.NavigationStatusChannel
 import net.prototux.aare.aap.channels.SensorChannel
 import net.prototux.aare.aap.channels.VideoChannel
-import net.prototux.aare.DiagLog
-import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.audio.AudioPolicySource
 import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.audio.CarAudioOut
+import net.prototux.aare.audio.MicRouter
 import net.prototux.aare.audio.PcmSource
 import net.prototux.aare.audio.PlaybackCaptureSource
 import net.prototux.aare.audio.ShizukuPolicySource
 import net.prototux.aare.audio.ShizukuSource
-import net.prototux.aare.audio.MicRouter
-import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.media.MediaHub
 import net.prototux.aare.video.BitrateController
 import net.prototux.aare.video.ProjectionDisplay
 import net.prototux.aare.video.VideoCodecKind
 import net.prototux.aare.video.VideoEncoder
-import java.io.ByteArrayOutputStream
 
 /**
  * One connection to a head unit, on the phone: AAP on one side, the car runtime (UI, hosted
@@ -122,7 +139,7 @@ class CarSession(
     private val aap = AapSession(transport, identity, PhoneDescription(
         deviceName = deviceName(), label = "Android", instanceId = settings.instanceId,
         smallIcon = icon(32), mediumIcon = icon(64), largeIcon = icon(128),
-    ), this, net.prototux.aare.SessionAapLog.also { it.verbose = settings.verboseProtocolLog }, SessionOptions(sendPings = wireless, pins = PinnedHeadUnits(context), peerKey = peerKey, trustOnFirstUse = trustOnFirstUse))
+    ), this, SessionAapLog.also { it.verbose = settings.verboseProtocolLog }, SessionOptions(sendPings = wireless, pins = PinnedHeadUnits(context), peerKey = peerKey, trustOnFirstUse = trustOnFirstUse))
 
     private var video: VideoChannel? = null
     private var mic: MicrophoneChannel? = null
@@ -177,7 +194,7 @@ class CarSession(
         aap.start()
         runtime.microphone = { sink, stopped -> micRouter.open(sink, stopped) }
         // dictation and voice wishes listen through the same router: the car's microphone when it has one (O96)
-        net.prototux.aare.speech.Dictation.carMic = { sink, stopped -> micRouter.open(sink, stopped) }
+        Dictation.carMic = { sink, stopped -> micRouter.open(sink, stopped) }
         runtime.projection = projection
         runtime.exitToCar = ::exitToCar
         if (net.prototux.aare.BuildConfig.DEBUG) runtime.debugTap = { x, y, holdMs ->
@@ -226,16 +243,16 @@ class CarSession(
             navBridge?.update(trip)
         }
         // Mate Navi's own guidance (bauplan step 8): to the cluster and the head-up display like a hosted app's
-        net.prototux.aare.ui.car.navi.NaviHeadUp.sink = { trip ->
+        NaviHeadUp.sink = { trip ->
             guidanceChanged(hosted = true, guiding = trip != null)
             navBridge?.update(trip)
         }
         // podcasts and audio books pause for Mate's prompts instead of lying under them (System I-083)
-        net.prototux.aare.audio.SpokenPause.init(context)
+        SpokenPause.init(context)
         // the music's level under a prompt, as chosen (System L-106)
-        net.prototux.aare.audio.MediaFade.low = settings.promptDuckPercent / 100.0
+        MediaFade.low = settings.promptDuckPercent / 100.0
         // a trip that waited during a short break goes on (System I-082)
-        net.prototux.aare.ui.car.navi.NaviKeep.scope.launch { net.prototux.aare.ui.car.navi.NaviKeep.carBack() }
+        NaviKeep.scope.launch { NaviKeep.carBack() }
         runtime.onPhoneGuidance = { g ->
             guidanceChanged(hosted = false, guiding = g != null)
             navBridge?.updatePhone(g)
@@ -328,10 +345,10 @@ class CarSession(
                         "WPA_PERSONAL", "WPA2_PERSONAL", "WPA_WPA2_PERSONAL" -> net.prototux.aare.aap.wireless.WifiSecurity.WPA2_PERSONAL
                         else -> net.prototux.aare.aap.wireless.WifiSecurity.UNSUPPORTED
                     }
-                    runCatching { net.prototux.aare.transport.wireless.CarInternet.suggest(context,
+                    runCatching { CarInternet.suggest(context,
                         net.prototux.aare.aap.wireless.WifiCredentials(ssid, pass, null, security, 0, null)) }
                     // suggested before: whether Android allows it now
-                    runCatching { net.prototux.aare.transport.wireless.CarInternet.checkApproval(context) }
+                    runCatching { CarInternet.checkApproval(context) }
                 }
                 s.hasBluetoothService() -> {
                     val carBt = s.bluetoothService.carAddress
@@ -429,7 +446,7 @@ class CarSession(
             // A message read aloud: music ducks by the audio focus the voice asks for; an audio book or podcast
             // pauses and goes on three seconds earlier.
             net.prototux.aare.notify.CarNotificationListener.onSpeech = { on ->
-                net.prototux.aare.music.MusicService.voice(on, settings.voiceDuckPercent)
+                MusicService.voice(on, settings.voiceDuckPercent)
                 if (on) runtime.media.cutIn() else runtime.media.cutOut(3_000)
             }
             if (settings.resumeMedia) runtime.resumeMedia()
@@ -452,7 +469,7 @@ class CarSession(
         val given = state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN || state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_MEDIA_ONLY
         // (not for the answer to the second asking below: the music is up already)
         if (!guidancePlaying && given && SystemClock.elapsedRealtime() - guidanceEndedAt < FADE_AFTER_PROMPT_MS &&
-            SystemClock.elapsedRealtime() > noFadeUntil) net.prototux.aare.audio.MediaFade.start()
+            SystemClock.elapsedRealtime() > noFadeUntil) MediaFade.start()
         // The car said the music has its focus back - and now and then keeps it low all the same, until something else
         // interrupts (18.11.2026: "eine weitere Unterbrechung hat ihn dann quasi wieder resettet"). A trial: the
         // music's focus is asked for once more a little later, as a second word to the car.
@@ -676,13 +693,13 @@ class CarSession(
         override fun onInput(report: InputReport) {
             if (report.hasTouchEvent()) {
                 val ev = touch?.map(report.touchEvent) ?: return
-                net.prototux.aare.debug.Recorder.touch(ev)
+                Recorder.touch(ev)
                 display?.dispatchTouch(ev)
             }
             if (report.hasKeyEvent()) {
                 for (k in report.keyEvent.keysList) {
                     Log.d(TAG, "input key: code=${k.keycode} down=${k.down} long=${k.longpress}")
-                    net.prototux.aare.debug.Recorder.event("TASTE ${k.keycode} ${if (k.down) "ab" else "auf"}")
+                    Recorder.event("TASTE ${k.keycode} ${if (k.down) "ab" else "auf"}")
                     main.post { onKey(k.keycode, k.down, k.longpress) }
                 }
             }
@@ -764,9 +781,9 @@ class CarSession(
                     elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
                 }.also {
                     // Mate Navi's real position (F1): the car's GPS
-                    net.prototux.aare.ui.car.navi.CarFixes.push(it)
+                    CarFixes.push(it)
                     // System L-117: the way driven, for the dashboard's map
-                    net.prototux.aare.dash.DashTrail.note(it.latitude, it.longitude, SystemClock.elapsedRealtime())
+                    DashTrail.note(it.latitude, it.longitude, SystemClock.elapsedRealtime())
                     // Turned off mid-drive: give the phone its own GPS back now, not at the disconnect.
                     if (settings.carGpsForPhone) locationFeed.push(it) else locationFeed.stop()
                 }
@@ -849,7 +866,7 @@ class CarSession(
         val rate = cfg.samplingRate
         val ch = cfg.numberOfChannels
         // Mate Navi's announcements are made at this rate, not resampled by Android's mixer (17.11.2026: "knackt und knarzt")
-        if (guidance) net.prototux.aare.ui.car.navi.NaviSpeaker.carRate = rate
+        if (guidance) NaviSpeaker.carRate = rate
         val source: PcmSource = when (method) {
             CaptureMethod.AUDIO_POLICY, CaptureMethod.SHIZUKU_POLICY -> {
                 // Without a guidance channel in the car, navigation voice goes with the music.
@@ -971,11 +988,11 @@ class CarSession(
             // the way the music is asked back, chosen in the debug app (19.11.2026: "nach einer Navi-Ansage die Musik nicht
             // wieder laut wurde ... bei Apple CarPlay passiert das nicht"): as before, the prompt's focus given up first,
             // the music's stream opened anew, or asked twice
-            val way = net.prototux.aare.audio.AudioTrials.musicBack
+            val way = AudioTrials.musicBack
             if (back) DiagLog.add("music back after a prompt: ${way.name}", area = "AUDIO")
             synchronized(focusLock) {
                 if (back) { mediaFocusRetry.onRequested(SystemClock.uptimeMillis()); scheduleFocusCheck() }
-                if (back && way == net.prototux.aare.audio.AudioTrials.MusicBack.RELEASE_FIRST) {
+                if (back && way == AudioTrials.MusicBack.RELEASE_FIRST) {
                     aap.requestAudioFocus(AudioFocusRequestType.AUDIO_FOCUS_RELEASE, Priority.AUDIO)
                     main.postDelayed({ if (!closed && !guidancePlaying && mediaPlaying)
                         runCatching { aap.requestAudioFocus(AudioFocusRequestType.AUDIO_FOCUS_GAIN, Priority.AUDIO) } }, RELEASE_FIRST_MS)
@@ -985,8 +1002,8 @@ class CarSession(
                     else -> AudioFocusRequestType.AUDIO_FOCUS_RELEASE
                 }, if (playing) Priority.CONTROL else Priority.AUDIO)
             }
-            if (back && way == net.prototux.aare.audio.AudioTrials.MusicBack.RESTART_MEDIA) net.prototux.aare.audio.AudioTrials.restartMedia = true
-            if (back && way == net.prototux.aare.audio.AudioTrials.MusicBack.GAIN_TWICE)
+            if (back && way == AudioTrials.MusicBack.RESTART_MEDIA) AudioTrials.restartMedia = true
+            if (back && way == AudioTrials.MusicBack.GAIN_TWICE)
                 main.postDelayed({ if (!closed && !guidancePlaying && mediaPlaying)
                     runCatching { aap.requestAudioFocus(AudioFocusRequestType.AUDIO_FOCUS_GAIN, Priority.AUDIO) } }, GAIN_TWICE_MS)
         }
@@ -1125,11 +1142,11 @@ class CarSession(
         internetWatch?.stop(); internetWatch = null
         locationFeed.stop()
         // the car is gone: Mate Navi's trip waits up to 10 min for it, then ends (kept for "Fortsetzen") - System I-082
-        net.prototux.aare.ui.car.navi.NaviHeadUp.sink = null
-        net.prototux.aare.ui.car.navi.NaviKeep.carGone()
+        NaviHeadUp.sink = null
+        NaviKeep.carGone()
         drivingMode.stop()
         cluster?.stop()
-        net.prototux.aare.speech.Dictation.carMic = null
+        Dictation.carMic = null
         micRouter.shutdown()
         teardownVideo()
         runtime.stop()
@@ -1172,7 +1189,7 @@ class CarSession(
     }.getOrNull()
 
     companion object {
-        /** [net.prototux.aare.audio.AudioTrials.MusicBack]: the music's focus this long after the prompt's was given up, or asked again. */
+        /** [AudioTrials.MusicBack]: the music's focus this long after the prompt's was given up, or asked again. */
         private const val RELEASE_FIRST_MS = 300L
         private const val GAIN_TWICE_MS = 1_500L
         private const val DUCK_WATCH_MS = 2_000L

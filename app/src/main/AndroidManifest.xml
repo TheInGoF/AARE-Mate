@@ -97,21 +97,21 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Aare">
         <!-- Mate's voices (Kokoro, Piper) as the device's speech engine for every app (17.11.2026) -->
-        <service android:name=".speech.MateTtsService" android:label="@string/tts_engine_name" android:exported="true">
+        <service android:name="app.idmate.mate.speech.MateTtsService" android:label="@string/tts_engine_name" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.TTS_SERVICE" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <meta-data android:name="android.speech.tts" android:resource="@xml/mate_tts_engine" />
         </service>
-        <activity android:name=".car.PortalPage" android:exported="false" android:label="@string/portal_title" />
-        <activity android:name=".speech.MateTtsSample" android:exported="true" android:theme="@android:style/Theme.NoDisplay">
+        <activity android:name="app.idmate.mate.carlink.PortalPage" android:exported="false" android:label="@string/portal_title" />
+        <activity android:name="app.idmate.mate.speech.MateTtsSample" android:exported="true" android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.speech.tts.engine.GET_SAMPLE_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <activity android:name=".speech.MateTtsCheck" android:exported="true" android:theme="@android:style/Theme.NoDisplay">
+        <activity android:name="app.idmate.mate.speech.MateTtsCheck" android:exported="true" android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.speech.tts.engine.CHECK_TTS_DATA" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -125,11 +125,11 @@
         <!-- The built-in dashboard: car data and map from the IDmate server, drawn as a car app that this app hosts
              itself. Not exported: it is no app for other hosts (the separate IDmate app is that). -->
         <activity
-            android:name=".dash.SetupActivity"
+            android:name="app.idmate.mate.link.SetupActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity
-            android:name=".dash.ScanActivity"
+            android:name="app.idmate.mate.link.ScanActivity"
             android:exported="false"
             android:screenOrientation="fullSensor"
             android:stateNotNeeded="true"
@@ -139,14 +139,14 @@
              data. Exported because the ROM (switch "Elektroauto") redirects the binding of the target app here;
              the binder says who asks. -->
         <service
-            android:name=".host.CarDataService"
+            android:name="app.idmate.mate.navi.vehicle.CarDataService"
             android:exported="true">
             <intent-filter>
                 <action android:name="panel.auto.action.CAR_DATA_SERVICE" />
             </intent-filter>
         </service>
         <service
-            android:name=".dash.IdmateCarService"
+            android:name="app.idmate.mate.link.IdmateCarService"
             android:exported="false"
             android:icon="@drawable/dash_ic_app"
             android:label="@string/dash_name">
@@ -160,16 +160,16 @@
         <!-- The built-in music area: the own Plex server. Not exported: it plays in this app's car screen only.
              It talks to the server over HTTPS only (Plex gives every server an address with a certificate). -->
         <activity
-            android:name=".music.MusicSetupActivity"
+            android:name="app.idmate.mate.music.MusicSetupActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar" />
         <!-- System I-142: loading the offline playlists with the screen off -->
         <service
-            android:name=".music.MusicDownload"
+            android:name="app.idmate.mate.music.MusicDownload"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <service
-            android:name=".music.MusicService"
+            android:name="app.idmate.mate.music.MusicService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback"
             android:icon="@drawable/music_ic_app"
@@ -181,7 +181,7 @@
         </service>
         <!-- Mate's speech recognition (Whisper on the device) for the whole system, chosen as the voice input -->
         <service
-            android:name=".speech.MateRecognitionService"
+            android:name="app.idmate.mate.speech.MateRecognitionService"
             android:exported="true"
             android:label="@string/voice_service_label"
             android:foregroundServiceType="microphone">
@@ -193,7 +193,7 @@
         </service>
         <!-- a voice command on the phone: headset button, assistant gesture -->
         <activity
-            android:name=".speech.MateVoiceActivity"
+            android:name="app.idmate.mate.speech.MateVoiceActivity"
             android:exported="true"
             android:label="@string/voice_service_label"
             android:excludeFromRecents="true"
@@ -209,12 +209,12 @@
         </activity>
         <!-- keeps the subscribed playlists on the device up to date -->
         <service
-            android:name=".music.MusicSyncJob"
+            android:name="app.idmate.mate.music.MusicSyncJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- starts Shizuku through Mate's own wireless debugging a while after the tablet started -->
         <service
-            android:name=".service.ShizukuStartJob"
+            android:name="app.idmate.mate.carlink.ShizukuStartJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
@@ -316,7 +316,7 @@
 
         <!-- The pairing code for Mate's own wireless-debugging connection (System L-063), from its notification. -->
         <receiver
-            android:name=".adb.SelfAdbCodeReceiver"
+            android:name="app.idmate.mate.carlink.SelfAdbCodeReceiver"
             android:exported="false" />
 
         <!-- "Trust" on the "New head unit" notification. -->

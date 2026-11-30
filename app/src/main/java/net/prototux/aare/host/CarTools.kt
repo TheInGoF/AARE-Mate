@@ -3,6 +3,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.host
 
+import app.idmate.mate.carlink.NavigationProvider
+import app.idmate.mate.core.Language
+import app.idmate.mate.core.MateTransfer
+import app.idmate.mate.link.DashData
+import app.idmate.mate.navi.charge.Charger
+import app.idmate.mate.navi.charge.ChargerVisits
+import app.idmate.mate.navi.guide.NaviKeep
+import app.idmate.mate.navi.map.NaviDebug
+import app.idmate.mate.navi.map.NaviPins
+import app.idmate.mate.navi.map.RegionPacks
+import app.idmate.mate.navi.route.NaviServer
+import app.idmate.mate.navi.search.Places
+import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.navi.vehicle.CarDataService
+import app.idmate.mate.navi.vehicle.EnergyModel
+import app.idmate.mate.shell.ShellDebug
+import app.idmate.mate.sound.CarEq
+import app.idmate.mate.speech.Dictation
+import app.idmate.mate.speech.SpeechBench
 import net.prototux.aare.Settings
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.Conversation
@@ -78,42 +97,42 @@ object CarTools {
                 JSONObject().put("ok", true).put("app", app.label)
             }
         }
-        "debug_ui" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else JSONObject().put("ok", true).put("on_dashboard", net.prototux.aare.ui.car.ShellDebug.onDashboard)
-            .put("title_strip", net.prototux.aare.ui.car.ShellDebug.title ?: JSONObject.NULL)
+        "debug_ui" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else JSONObject().put("ok", true).put("on_dashboard", ShellDebug.onDashboard)
+            .put("title_strip", ShellDebug.title ?: JSONObject.NULL)
         // debug builds: what a QR code's text gives for the map server page (O173), without the camera
         "debug_map_qr" -> if (!net.prototux.aare.BuildConfig.DEBUG) JSONObject().put("ok", false) else
-            net.prototux.aare.ui.car.navi.NaviServer.fromQr(args.optString("text")).let { r ->
-                val pair = net.prototux.aare.ui.car.navi.NaviServer.pairingFromQr(args.optString("text"))
+            NaviServer.fromQr(args.optString("text")).let { r ->
+                val pair = NaviServer.pairingFromQr(args.optString("text"))
                 JSONObject().put("ok", r != null).put("server", r?.first ?: JSONObject.NULL).put("token", r?.second?.let { it.take(6) + "…" } ?: JSONObject.NULL)
                     .put("pair_base", pair?.first ?: JSONObject.NULL).put("pair_code", pair?.second ?: JSONObject.NULL) }
         // debug builds: the map server's region catalogue as the phone app reads it - ids, parents, paths, sizes only
         "debug_catalog" -> if (!net.prototux.aare.BuildConfig.DEBUG) JSONObject().put("ok", false) else kotlinx.coroutines.runBlocking {
-            val c = net.prototux.aare.ui.car.navi.RegionPacks.catalogue(runtime.context)
+            val c = RegionPacks.catalogue(runtime.context)
             JSONObject().put("ok", c != null).put("regions", org.json.JSONArray(c?.regions.orEmpty().map { r ->
                 "${r.id} < ${r.parent} [${r.path.joinToString("/")}] ${r.files.size} files ${r.bytes / 1_000_000} MB" }))
         }
         // debug builds: Mate Navi's simulated car keeps straight on at the next turn (F1, recalculation)
         // debug builds: a test destination (lat, lon) into Mate Navi's preview
         "debug_navi_goto" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else
-            net.prototux.aare.ui.car.navi.NaviDebug.goTo.let { f -> net.prototux.aare.ui.car.navi.NaviDebug.quiet = !args.optBoolean("voice")
+            NaviDebug.goTo.let { f -> NaviDebug.quiet = !args.optBoolean("voice")
                 f?.invoke(args.optDouble("lat"), args.optDouble("lon")); JSONObject().put("ok", f != null) }
         // test builds: Mate Navi follows the car's/phone's position instead of the simulation (F1); the desk window sends
         // its test place as the car's GPS
         // test builds: test jams on the guided route, ahead of the car - {"from":300,"to":900,"magnitude":2}; several
         // calls add up, {"clear":true} takes them away (the route's colours checked without a real jam, 17.11.2026)
         "debug_navi_jam" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else {
-            val keep = net.prototux.aare.ui.car.navi.NaviKeep
+            val keep = NaviKeep
             if (args.optBoolean("clear")) keep.trafficAhead.value = emptyList()
             else {
                 val driven = keep.drivenM()
-                val i = net.prototux.aare.ui.car.navi.NaviTraffic.Incident(6, org.maplibre.spatialk.geojson.Position(0.0, 0.0), 300, "mate-test Stau", args.optInt("magnitude", 2))
-                keep.trafficAhead.value = (keep.trafficAhead.value + net.prototux.aare.ui.car.navi.NaviTraffic.Ahead(i,
+                val i = NaviTraffic.Incident(6, org.maplibre.spatialk.geojson.Position(0.0, 0.0), 300, "mate-test Stau", args.optInt("magnitude", 2))
+                keep.trafficAhead.value = (keep.trafficAhead.value + NaviTraffic.Ahead(i,
                     driven + args.optDouble("from", 300.0), driven + args.optDouble("to", 900.0), along = true)).sortedBy { it.alongM }
             }
             JSONObject().put("ok", true).put("jams", keep.trafficAhead.value.size)
         }
         "debug_navi_live" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else
-            net.prototux.aare.ui.car.navi.NaviDebug.live.let { f -> f?.invoke(); JSONObject().put("ok", f != null) }
+            NaviDebug.live.let { f -> f?.invoke(); JSONObject().put("ok", f != null) }
         // test builds: Mate Navi takes this speed instead of the car's ({"kmh":null} = the real one again)
         // test builds: asks the map server's traffic paths (F2) and says what came back - status, size, the start of the
         // body; never the token ({"path":"/verkehr/ereignisse?bbox=13.3,52.4,13.5,52.6"})
@@ -125,7 +144,7 @@ object CarTools {
                 // off the main thread (the tools are answered there)
                 java.util.concurrent.Executors.newSingleThreadExecutor().let { ex ->
                     ex.submit<JSONObject> {
-                        net.prototux.aare.ui.car.navi.NaviServer.client(ctx).newCall(req).execute().use { r ->
+                        NaviServer.client(ctx).newCall(req).execute().use { r ->
                             val bytes = r.body.bytes()
                             val text = if ((r.header("Content-Type") ?: "").contains("json")) String(bytes).take(args.optInt("chars", 600)) else ""
                             // {"save":"name"}: the body into the app's files for a look at the PC (mate-test data, deleted after)
@@ -138,49 +157,49 @@ object CarTools {
         }.getOrElse { JSONObject().put("ok", false).put("error", it.toString()) }
         // test builds: Mate Navi's search opened with this text, as if typed ({"q":"hambrug"})
         "debug_navi_search" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else
-            net.prototux.aare.ui.car.navi.NaviDebug.openSearch.let { f -> f?.invoke(args.optString("q")); JSONObject().put("ok", f != null) }
+            NaviDebug.openSearch.let { f -> f?.invoke(args.optString("q")); JSONObject().put("ok", f != null) }
         // test builds: settings saved to / taken from mate-test-transfer.zip in the app's external files ({"export":true} /
         // {"import":true} / {"delete":true}); without the offline maps
         "debug_transfer" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else {
             val f = java.io.File(runtime.context.getExternalFilesDir(null), "mate-test-transfer.zip")
             val u = android.net.Uri.fromFile(f)
             when {
-                args.optBoolean("export") -> JSONObject().put("ok", true).put("entries", net.prototux.aare.MateTransfer.export(runtime.context, u)).put("bytes", f.length())
-                args.optBoolean("import") -> JSONObject().put("ok", true).put("entries", net.prototux.aare.MateTransfer.import(runtime.context, u))
+                args.optBoolean("export") -> JSONObject().put("ok", true).put("entries", MateTransfer.export(runtime.context, u)).put("bytes", f.length())
+                args.optBoolean("import") -> JSONObject().put("ok", true).put("entries", MateTransfer.import(runtime.context, u))
                 else -> JSONObject().put("ok", f.delete())
             }
         }
         // test builds: a mate-test charger visit ({"lat":..,"lon":..}) or all mate-test visits removed ({"remove":true})
         // test builds: car values as if IDmate had sent them - battery and outside temperature, level, charging
         "debug_telemetry" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else
-            JSONObject().put("ok", net.prototux.aare.dash.DashData.debugTelemetry(runtime.context, args))
+            JSONObject().put("ok", DashData.debugTelemetry(runtime.context, args))
         "debug_charger_visit" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else {
-            val ctx = runtime.context; val V = net.prototux.aare.ui.car.navi.ChargerVisits
+            val ctx = runtime.context; val V = ChargerVisits
             if (args.optBoolean("remove")) V.all(ctx).filter { it.name.startsWith("mate-test") }.forEach { V.remove(ctx, it.at) }
-            else { V.seen(ctx, net.prototux.aare.ui.car.navi.Charger(org.maplibre.spatialk.geojson.Position(longitude = args.optDouble("lon"), latitude = args.optDouble("lat")),
+            else { V.seen(ctx, Charger(org.maplibre.spatialk.geojson.Position(longitude = args.optDouble("lon"), latitude = args.optDouble("lat")),
                 args.optInt("kw", 300), 4, "mate-test ${args.optString("name", "Lader")}")); V.noticed(ctx) }
             JSONObject().put("ok", true).put("visits", V.all(ctx).size)
         }
         // test builds: a stop on the way into the preview ({"lat":..,"lon":..,"name":"mate-test …"})
         "debug_navi_stop" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else
-            net.prototux.aare.ui.car.navi.NaviDebug.addStop.let { f -> f?.invoke(args.optDouble("lat"), args.optDouble("lon"), args.optString("name", "mate-test Halt")); JSONObject().put("ok", f != null) }
+            NaviDebug.addStop.let { f -> f?.invoke(args.optDouble("lat"), args.optDouble("lon"), args.optString("name", "mate-test Halt")); JSONObject().put("ok", f != null) }
         // test builds: a delay in seconds counted as ahead on the guided route, for the faster route ({"s":600} / {"s":null})
         "debug_navi_delay" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else {
-            net.prototux.aare.ui.car.navi.NaviDebug.fakeDelayS = if (args.isNull("s")) null else args.optInt("s"); JSONObject().put("ok", true) }
+            NaviDebug.fakeDelayS = if (args.isNull("s")) null else args.optInt("s"); JSONObject().put("ok", true) }
         // test builds: the simulation's start ({"lat":..,"lon":..}; {} = the test start again) - routes far from Berlin
         "debug_navi_from" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else {
-            net.prototux.aare.ui.car.navi.NaviDebug.from = if (args.has("lat") && args.has("lon"))
+            NaviDebug.from = if (args.has("lat") && args.has("lon"))
                 org.maplibre.spatialk.geojson.Position(longitude = args.optDouble("lon"), latitude = args.optDouble("lat")) else null
             JSONObject().put("ok", true)
         }
         "debug_navi_speed" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else {
-            net.prototux.aare.ui.car.navi.NaviDebug.speedKmh = if (args.isNull("kmh")) null else args.optDouble("kmh") / 3.6
+            NaviDebug.speedKmh = if (args.isNull("kmh")) null else args.optDouble("kmh") / 3.6
             JSONObject().put("ok", true)
         }
         // test builds: a mate-test place in the first list ({"add":"Name","pinned":true}), a mate-test list ({"category":"Name"}) or all mate-test places and lists away ({"remove":true})
         "debug_places" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else {
             val ctx = runtime.context
-            val P = net.prototux.aare.places.Places
+            val P = Places
             // {"home":"<id>","wallbox":true}: a place made the home, as the phone app's switch does (the driver's answer)
             if (args.has("home")) {
                 P.setHome(ctx, args.getString("home"), true)
@@ -191,18 +210,18 @@ object CarTools {
                 P.load(ctx).places.filter { it.id.startsWith("mate-test-") }.forEach { P.removePlace(ctx, it.id) }
                 P.load(ctx).categories.filter { it.id.startsWith("mate-test-") }.forEach { P.removeCategory(ctx, it.id) }
                 // the last destinations of test drives too
-                net.prototux.aare.ui.car.navi.NaviPins.removeTests(ctx)
+                NaviPins.removeTests(ctx)
             }
             // a test list at the end, to try the order arrows (O203) without moving the driver's own lists
             args.optString("category").takeIf { it.isNotBlank() }?.let { name ->
-                P.load(ctx).let { b -> P.save(ctx, b.copy(categories = b.categories + net.prototux.aare.places.Places.Category("mate-test-" + P.newId(), "mate-test $name", "star"))) }
+                P.load(ctx).let { b -> P.save(ctx, b.copy(categories = b.categories + Places.Category("mate-test-" + P.newId(), "mate-test $name", "star"))) }
             }
             args.optString("add").takeIf { it.isNotBlank() }?.let { name ->
                 val cats = P.load(ctx).categories
                 val cat = cats.firstOrNull { it.id == args.optString("list") }?.id ?: cats.first().id
                 // {"list":"home","lat":..,"lon":..,"home":true,"wallbox":true}: a test home (O205), added beside the driver's own
                 // places without touching them; "remove" takes it away again
-                P.addPlace(ctx, net.prototux.aare.places.Places.Place("mate-test-" + P.newId(), cat, "mate-test $name", "",
+                P.addPlace(ctx, Places.Place("mate-test-" + P.newId(), cat, "mate-test $name", "",
                     args.optDouble("lat", 52.52), args.optDouble("lon", 13.405), pinned = args.optBoolean("pinned"),
                     home = args.optBoolean("home"), wallbox = args.optBoolean("wallbox")))
             }
@@ -210,15 +229,15 @@ object CarTools {
                 .put("lists", org.json.JSONArray(b.categories.map { if (it.id.startsWith("mate-test-")) it.name else "own" })) }
         }
         "debug_navi_offline" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else {
-            net.prototux.aare.ui.car.navi.NaviDebug.offline = args.optBoolean("on"); JSONObject().put("ok", true).put("offline", net.prototux.aare.ui.car.navi.NaviDebug.offline) }
+            NaviDebug.offline = args.optBoolean("on"); JSONObject().put("ok", true).put("offline", NaviDebug.offline) }
         "debug_navi_miss_turn" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else
-            net.prototux.aare.ui.car.navi.NaviDebug.missTurn.let { f -> net.prototux.aare.ui.car.navi.NaviDebug.offlineAfterMiss = args.optBoolean("offline"); f?.invoke(); JSONObject().put("ok", f != null) }
+            NaviDebug.missTurn.let { f -> NaviDebug.offlineAfterMiss = args.optBoolean("offline"); f?.invoke(); JSONObject().put("ok", f != null) }
         // test builds only: in a release the chosen assistant app could lift the driving restrictions with it
-        "debug_driving" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else { runtime.ui.drivingRestricted = args.optBoolean("on"); net.prototux.aare.audio.CarEq.carDriving = args.optBoolean("on"); JSONObject().put("ok", true).put("driving", runtime.ui.drivingRestricted) }
+        "debug_driving" -> if (!net.prototux.aare.BuildConfig.TEST_HOOKS) JSONObject().put("ok", false) else { runtime.ui.drivingRestricted = args.optBoolean("on"); CarEq.carDriving = args.optBoolean("on"); JSONObject().put("ok", true).put("driving", runtime.ui.drivingRestricted) }
         // debug builds: as if the car switched its lights (counts only while the theme follows the car)
         "debug_dictate_file" -> if (!net.prototux.aare.BuildConfig.DEBUG) JSONObject().put("ok", false) else runCatching {
             val f = java.io.File(runtime.context.cacheDir, args.optString("file", "asr-test-2.wav"))
-            net.prototux.aare.speech.Dictation.debugWave = net.prototux.aare.speech.SpeechBench.readWav(f.readBytes())
+            Dictation.debugWave = SpeechBench.readWav(f.readBytes())
             JSONObject().put("ok", true).put("file", f.name)
         }.getOrElse { JSONObject().put("ok", false).put("error", it.message) }
         "debug_projected_key" -> if (!net.prototux.aare.BuildConfig.DEBUG) JSONObject().put("ok", false) else {
@@ -235,7 +254,7 @@ object CarTools {
             // the device's voice speaks the text; the next dictation hears it instead of the microphone (runs off the main thread)
             val text = args.optString("text")
             val ctx = runtime.context
-            Thread { runCatching { net.prototux.aare.speech.Dictation.debugWave = net.prototux.aare.speech.SpeechBench.speak(ctx, listOf(text)).first() } }.start()
+            Thread { runCatching { Dictation.debugWave = SpeechBench.speak(ctx, listOf(text)).first() } }.start()
             JSONObject().put("ok", true).put("note", "ready in a few seconds")
         }.getOrElse { JSONObject().put("ok", false).put("error", it.message) }
         "debug_ui_info" -> if (!net.prototux.aare.BuildConfig.DEBUG) JSONObject().put("ok", false) else {
@@ -252,7 +271,7 @@ object CarTools {
         }
         // debug builds: an answer of IDmate's /energy-model as if the server had sent it
         "debug_energy_model" -> if (!net.prototux.aare.BuildConfig.DEBUG) JSONObject().put("ok", false) else {
-            net.prototux.aare.dash.DashData.debugEnergyModel(runtime.context, args.toString())
+            DashData.debugEnergyModel(runtime.context, args.toString())
             JSONObject().put("ok", true).put("model", CarDataService.describe(runtime.context))
         }
         // debug builds: write what goes to the car's audio channels to files (raw PCM, named by channel and rate) under the app's external files
@@ -281,11 +300,11 @@ object CarTools {
         }
         // debug builds: whether Mate starts Google Maps' navigation provider when Maps comes on the car screen (B4)
         "debug_nav_provider" -> if (!net.prototux.aare.BuildConfig.DEBUG) JSONObject().put("ok", false) else {
-            net.prototux.aare.host.projected.NavigationProvider.enabled = args.optBoolean("on", true)
-            net.prototux.aare.host.projected.NavigationProvider.stopAfterSetup = args.optBoolean("stop_after_setup", false)
-            if (args.optBoolean("stop")) net.prototux.aare.host.projected.NavigationProvider.current?.stop()
-            JSONObject().put("ok", true).put("on", net.prototux.aare.host.projected.NavigationProvider.enabled)
-                .put("stop_after_setup", net.prototux.aare.host.projected.NavigationProvider.stopAfterSetup)
+            NavigationProvider.enabled = args.optBoolean("on", true)
+            NavigationProvider.stopAfterSetup = args.optBoolean("stop_after_setup", false)
+            if (args.optBoolean("stop")) NavigationProvider.current?.stop()
+            JSONObject().put("ok", true).put("on", NavigationProvider.enabled)
+                .put("stop_after_setup", NavigationProvider.stopAfterSetup)
         }
         // debug builds: a sentence spoken by the phone's text-to-speech as a navigation prompt, the way ABRP speaks ("media": true: as music)
         "debug_say" -> if (!net.prototux.aare.BuildConfig.DEBUG) JSONObject().put("ok", false) else {
@@ -298,7 +317,7 @@ object CarTools {
                 t.setAudioAttributes(android.media.AudioAttributes.Builder()
                     .setUsage(if (args.optBoolean("media")) android.media.AudioAttributes.USAGE_MEDIA else android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                t.language = java.util.Locale.forLanguageTag(net.prototux.aare.Language.code)
+                t.language = java.util.Locale.forLanguageTag(Language.code)
                 android.util.Log.i("AareTools", "debug_say with engine ${t.defaultEngine}")
                 t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "debug_say")
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ t.shutdown() }, 15_000)
@@ -313,7 +332,7 @@ object CarTools {
                 val t = tts ?: return@TextToSpeech
                 runCatching {
                     android.util.Log.i("AareVoices", "engine ${t.defaultEngine}, default ${t.defaultVoice?.name}, status $status")
-                    t.voices?.filter { it.locale.language == net.prototux.aare.Language.code }?.sortedByDescending { it.quality }?.forEach { v ->
+                    t.voices?.filter { it.locale.language == Language.code }?.sortedByDescending { it.quality }?.forEach { v ->
                         android.util.Log.i("AareVoices", "${v.name} quality ${v.quality} latency ${v.latency} network ${v.isNetworkConnectionRequired}" +
                             if (v.features?.contains(android.speech.tts.TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true) " NOT INSTALLED" else "")
                     }

@@ -4,6 +4,17 @@
 package net.prototux.aare
 
 import android.app.Application
+import app.idmate.mate.carlink.CarInternet
+import app.idmate.mate.carlink.CarWifiForget
+import app.idmate.mate.carlink.SelfAdb
+import app.idmate.mate.carlink.ShizukuStartJob
+import app.idmate.mate.core.Memory
+import app.idmate.mate.core.MovedComponents
+import app.idmate.mate.kit.Mate
+import app.idmate.mate.link.DashData
+import app.idmate.mate.music.MusicSyncJob
+import app.idmate.mate.sound.AudioTrials
+import app.idmate.mate.speech.Dictation
 
 class AareApp : Application() {
     override fun onCreate() {
@@ -11,35 +22,42 @@ class AareApp : Application() {
         instance = this
         DiagLog.init(this)
         // Mate's colours are read by screens outside IdmateShell too
-        net.prototux.aare.ui.car.Mate.init(this)
-        net.prototux.aare.audio.AudioTrials.load(this)
+        Mate.init(this)
+        AudioTrials.load(this)
         // which Mate runs, once per start (System L-075: bugs reported against an older version stay recognisable)
         val mainProcess = android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName
         // with the tablet's time since its start: a start of the tablet itself shows (System N-040, I-136)
         if (mainProcess) DiagLog.add("Mate started: ${versionLine()}, tablet up ${android.os.SystemClock.elapsedRealtime() / 60_000} min")
         if (mainProcess) readyAfterRestart()
+        // System L-126: settings and jobs saved under the class names before 2.5.38
+        if (mainProcess) Thread {
+            MovedComponents.migrate(this, reschedule = mapOf(
+                MusicSyncJob::class.java.name to { c: android.content.Context -> MusicSyncJob.schedule(c) },
+                ShizukuStartJob::class.java.name to { c: android.content.Context -> ShizukuStartJob.schedule(c); Unit },
+            ))
+        }.start()
         lastExit()
         // what Mate gives back when the tablet's memory is tight (Memory)
-        Memory.givers += { if (net.prototux.aare.dash.DashData.dropParkedStage()) "the dashboard's page kept behind another area" else null }
-        Memory.givers += { if (net.prototux.aare.speech.Dictation.Model.release()) "the speech recognition" else null }
+        Memory.givers += { if (DashData.dropParkedStage()) "the dashboard's page kept behind another area" else null }
+        Memory.givers += { if (Dictation.Model.release()) "the speech recognition" else null }
         // the car's position as the phone's, left behind by an earlier run of Mate: the phone's own GPS again
         net.prototux.aare.car.PhoneLocationFeed.clearLeftovers(this)
         // a Wi-Fi network coming later starts Shizuku too (E-045)
-        if (mainProcess) net.prototux.aare.adb.SelfAdb.watchWifi(this)
+        if (mainProcess) SelfAdb.watchWifi(this)
         val once = getSharedPreferences("mate_once", MODE_PRIVATE)
         // the car's Wi-Fi left out (System I-131, 26.11.2026): wireless Android Auto never got through on the tablet, and a
         // car Wi-Fi without internet kept the other apps offline - mobile data only, switched off once per installation
         if (mainProcess && !once.getBoolean("car_wifi_off", false)) {
             Settings(this).wireless = false
             Settings(this).carInternet = false
-            runCatching { net.prototux.aare.transport.wireless.CarInternet.withdraw(this) }
+            runCatching { CarInternet.withdraw(this) }
             once.edit().putBoolean("car_wifi_off", true).apply()
             DiagLog.add("car Wi-Fi: left out - wireless Android Auto and the car's internet off, mobile data only (can be switched on again)", area = "NET")
         }
         // System I-158: every Wi-Fi suggestion of Mate taken back for good (the one above was taken back by rebuilding it, which
         // removes nothing when a detail differs) - while the car's Wi-Fi is not wanted
         if (mainProcess && !once.getBoolean("car_wifi_off_2", false)) {
-            if (net.prototux.aare.transport.wireless.CarWifiForget.wanted(this)) runCatching { net.prototux.aare.transport.wireless.CarWifiForget.withdrawAll(this) }
+            if (CarWifiForget.wanted(this)) runCatching { CarWifiForget.withdrawAll(this) }
             once.edit().putBoolean("car_wifi_off_2", true).apply()
         }
         // the wallpaper of the Android Auto style, left behind since the style went (E-044): looked for once per installation

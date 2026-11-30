@@ -3,20 +3,22 @@
 package net.prototux.aare.ui
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import app.idmate.mate.core.Storage
+import app.idmate.mate.phone.StorageMove
+import java.io.File
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /** System L-100: the music page offers a folder of one's own; without all-files access it asks for it first. */
 @RunWith(RobolectricTestRunner::class)
@@ -40,7 +42,7 @@ class MusicFolderUiTest {
     @Test fun moveShownAfterScrollingBack() {
         var shown by androidx.compose.runtime.mutableStateOf(true)
         rule.setContent { androidx.compose.material3.MaterialTheme { if (shown) MusicFolderCard() } }
-        StorageMove.progress.value = Triple(net.prototux.aare.Storage.Phase.COPY, 1L shl 30, 13L shl 30)
+        StorageMove.progress.value = Triple(Storage.Phase.COPY, 1L shl 30, 13L shl 30)
         rule.runOnIdle { shown = false }
         rule.runOnIdle { shown = true }
         rule.onNodeWithText("Kopiere", substring = true).assertExists()

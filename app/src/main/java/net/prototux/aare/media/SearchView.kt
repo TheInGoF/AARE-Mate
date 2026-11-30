@@ -3,11 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.media
 
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,14 +27,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.idmate.mate.speech.Dictation
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.carFocusHighlight
 
@@ -53,7 +54,7 @@ internal fun SearchView(ui: MediaUi, driving: Boolean) {
     // driving, the typing pauses do not apply to it)
     val context = androidx.compose.ui.platform.LocalContext.current
     var hearing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }   // 0 idle, 1 listening, 2 recognizing
-    val dictation = androidx.compose.runtime.remember { net.prototux.aare.speech.Dictation(context.applicationContext) }
+    val dictation = androidx.compose.runtime.remember { Dictation(context.applicationContext) }
     androidx.compose.runtime.DisposableEffect(dictation) { onDispose { dictation.cancel() } }
     androidx.compose.runtime.LaunchedEffect(ui.listenOnOpen) {
         if (!ui.listenOnOpen) return@LaunchedEffect

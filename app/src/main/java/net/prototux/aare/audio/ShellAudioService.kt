@@ -17,6 +17,7 @@ import android.os.Process
 import android.system.Os
 import android.util.Log
 import androidx.annotation.RequiresApi
+import app.idmate.mate.core.HiddenApi
 import java.io.FileOutputStream
 import kotlin.system.exitProcess
 
@@ -152,7 +153,7 @@ class ShellAudioService : IShellAudio.Stub {
     /** An AudioManager that speaks for the shell, as the uid holding MODIFY_AUDIO_ROUTING. */
     @SuppressLint("PrivateApi")
     private fun shellAudioManager(ctx: Context): AudioManager = runCatching {
-        net.prototux.aare.HiddenApi.exempt("Landroid/media/AudioManager;")
+        HiddenApi.exempt("Landroid/media/AudioManager;")
         AudioManager::class.java.getConstructor(Context::class.java).newInstance(ctx)
     }.getOrElse { ctx.getSystemService(AudioManager::class.java) }
 
@@ -174,7 +175,7 @@ class ShellAudioService : IShellAudio.Stub {
     /** The system context of this (app_process) process. */
     @SuppressLint("PrivateApi")
     private fun systemContext(): Context {
-        net.prototux.aare.HiddenApi.exempt("Landroid/app/ActivityThread;")
+        HiddenApi.exempt("Landroid/app/ActivityThread;")
         val at = Class.forName("android.app.ActivityThread")
         val thread = at.getMethod("currentActivityThread").invoke(null) ?: at.getMethod("systemMain").invoke(null)
         return at.getMethod("getSystemContext").invoke(thread) as Context

@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.idmate.mate.dash.AppIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.prototux.aare.R
@@ -58,7 +59,6 @@ import net.prototux.aare.host.templates.KeyboardSink
 import net.prototux.aare.media.CircleButton
 import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder
-import net.prototux.aare.ui.car.AppIcon
 import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.theme.LocalCarDimens
 

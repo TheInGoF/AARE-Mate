@@ -21,8 +21,8 @@
 # sherpa-onnx calls the speech callback by name and signature over JNI (LocalTts.Feed)
 # The same for every callback of the voice (LocalTts$Stop: Mate's voice for other apps and the test sentences - without
 # this rule its invoke(float[]) was removed and the native side took the app down, 18.11.2026)
--keep class net.prototux.aare.speech.LocalTts$Stop { public java.lang.Integer invoke(float[]); }
--keepclassmembers class net.prototux.aare.speech.** { public java.lang.Integer invoke(float[]); }
+-keep class app.idmate.mate.speech.LocalTts$Stop { public java.lang.Integer invoke(float[]); }
+-keepclassmembers class app.idmate.mate.speech.** { public java.lang.Integer invoke(float[]); }
 # OwnBluetooth asks the system for this device's Bluetooth address through Shizuku's own way to run a command; it is
 # reached by name, so it must stay
 -keepclassmembers class rikka.shizuku.Shizuku { *** newProcess(...); }

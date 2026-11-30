@@ -3,15 +3,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.audio
 
+import aap_protobuf.service.media.sink.message.AudioStreamTypeOuterClass.AudioStreamType
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
-import aap_protobuf.service.media.sink.message.AudioStreamTypeOuterClass.AudioStreamType
-import net.prototux.aare.DiagLog
-import net.prototux.aare.aap.channels.AudioChannel
+import app.idmate.mate.carlink.PowerState
+import app.idmate.mate.sound.AudioTrials
+import app.idmate.mate.sound.CarEq
+import app.idmate.mate.sound.CarEqProcessor
+import app.idmate.mate.sound.CarSound
+import app.idmate.mate.sound.LoudnessLeveller
+import app.idmate.mate.sound.MediaFade
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
+import net.prototux.aare.DiagLog
+import net.prototux.aare.aap.channels.AudioChannel
 
 /**
  * Streams phone audio from a [PcmSource] to one of the car's audio channels (media or
@@ -149,7 +156,7 @@ class CarAudioOut(
                 if (got < chunk) continue
                 val now = SystemClock.elapsedRealtime()
                 if (playing && eq == null) {
-                    if (!net.prototux.aare.service.PowerState.screenOn) screenOff = true
+                    if (!PowerState.screenOn) screenOff = true
                     // the samples: 16 bit little-endian, every channel
                     var k = 10
                     while (k + 1 < 10 + chunk) {

@@ -1,0 +1,93 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.idmate.mate.navi.charge
+
+import android.content.Context
+import android.util.Log
+import app.idmate.mate.navi.route.NaviServer
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+
+/**
+ * The driver's charger ratings to the map server's collecting point (Navi L-003, E-010: "dass das auf dem Kartenserver
+ * gesammelt wird"), anonymous: the charger's place, power and network, the stars and the details - no device, no time
+ * beyond the day the server notes, no route. Each charge gets an id of its own (random, nothing of the device), so that
+ * a rating changed later replaces the one sent before. Sent only with a map server set up and sharing on
+ * (Settings.shareRatings); without the net it waits and goes with the next change or the next look at the list.
+ */
+internal object RatingShare {
+    private const val TAG = "MateRatings"
+    private const val PATH = "/sammeln/bewertung"
+
+    private fun prefs(c: Context) = c.getSharedPreferences("rating_share", Context.MODE_PRIVATE)
+    private fun chargerKey(v: ChargerVisits.Visit) = "%.4f,%.4f".format(java.util.Locale.ROOT, v.at.latitude, v.at.longitude)
+
+    /** What a rating says, as one word: the stars and the three details; null when nothing is told. */
+    fun signature(stars: Int, power: Int, price: Int, worked: Int): String? =
+        if (stars <= 0 && power <= 0 && price <= 0 && worked <= 0) null else "$stars,$power,$price,$worked"
+
+    /**
+     * The rating of [v] changed (stars in the car, details in the phone app): queued, then sent - unless it is what was
+     * sent last for this charger, which the sender finds when its turn comes.
+     */
+    fun changed(c: Context, v: ChargerVisits.Visit) {
+        val sig = signature(v.rating, v.power, v.price, v.worked) ?: return
+        val p = prefs(c)
+        val key = chargerKey(v)
+        // one id per charge: the visit's time names the charge
+        val idKey = "id:$key@${v.lastMillis}"
+        val id = p.getString(idKey, null) ?: java.util.UUID.randomUUID().toString().also { p.edit().putString(idKey, it).apply() }
+        val body = JSONObject().put("lat", v.at.latitude).put("lon", v.at.longitude).put("kw", v.kw).put("kennung", id)
+            .apply { v.network?.let { put("netz", it) } }
+            .apply { if (v.rating > 0) put("sterne", v.rating); if (v.power > 0) put("leistung", v.power) }
+            .apply { if (v.price > 0) put("preis", v.price); if (v.worked > 0) put("funktion", v.worked) }
+        synchronized(this) { p.edit().putString("wait:$key", "$sig|$body").apply() }
+        flush(c)
+    }
+
+    // one sender for all: sends one after the other, each reading what waits when its turn comes (Navi I-052e)
+    private val sender = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "rating-share") }
+
+    /** Sends what waits, off the main thread. */
+    fun flush(c: Context) {
+        val app = c.applicationContext
+        val settings = net.prototux.aare.Settings(app)
+        if (!settings.shareRatings || settings.mapServer.isBlank()) return
+        sender.execute {
+            val p = prefs(app)
+            val waiting = p.all.keys.filter { it.startsWith("wait:") }
+            if (waiting.isEmpty()) return@execute
+            val url = settings.mapServer.trimEnd('/') + PATH
+            var sent = 0
+            for (k in waiting) {
+                val key = k.removePrefix("wait:")
+                // read anew when its turn comes: a rating changed meanwhile goes out as it is now
+                val v = p.getString(k, null) ?: continue
+                val sig = v.substringBefore('|')
+                // back at what was sent: dropped, else it would go out again (Navi I-060b)
+                if (p.getString("sent:$key", null) == sig) {
+                    synchronized(this) { if (p.getString(k, null) == v) p.edit().remove(k).apply() }
+                    continue
+                }
+                val body = v.substringAfter('|', "")
+                val ok = runCatching {
+                    NaviServer.client(app).newCall(Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType())).build())
+                        .execute().use { it.code == 201 }
+                }.getOrDefault(false)
+                // what the server has now is what was sent; a rating changed meanwhile stays waiting for the next turn
+                if (ok) synchronized(this) {
+                    val e = p.edit().putString("sent:$key", sig)
+                    if (p.getString(k, null) == v) e.remove(k)
+                    e.apply()
+                }
+                if (ok) sent++
+                Log.i(TAG, "rating " + (if (ok) "shared" else "kept for later"))
+                if (!ok) break
+            }
+            net.prototux.aare.DiagLog.add("charge ratings: $sent of ${waiting.size} to the map server, " +
+                "${waiting.count { p.contains(it) }} still waiting", area = "CHARGE")
+        }
+    }
+}

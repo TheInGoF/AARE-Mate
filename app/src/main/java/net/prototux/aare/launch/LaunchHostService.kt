@@ -15,6 +15,7 @@ import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import app.idmate.mate.core.HiddenApi
 import kotlin.system.exitProcess
 
 /**
@@ -206,7 +207,7 @@ class LaunchHostService : ILaunchHost.Stub {
     private fun exemptHiddenApis() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         runCatching {
-            net.prototux.aare.HiddenApi.exempt(
+            HiddenApi.exempt(
                 "Landroid/app/ActivityThread;", "Landroid/hardware/input/InputManager;",
                 "Landroid/hardware/display/DisplayManager;", "Landroid/view/MotionEvent;", "Landroid/view/KeyEvent;",
             )

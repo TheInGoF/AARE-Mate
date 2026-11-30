@@ -6,6 +6,11 @@ package net.prototux.aare
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import app.idmate.mate.core.Language
+import app.idmate.mate.core.TokenVault
+import app.idmate.mate.sound.CarEq
+import app.idmate.mate.sound.CarSound
+import app.idmate.mate.speech.GoogleAsr
 import java.util.UUID
 
 /** User settings, in one SharedPreferences file. */
@@ -388,7 +393,7 @@ class Settings(context: Context) {
 
     /** Which recognition the dictation uses: GoogleAsr.WHISPER (on the device) or GoogleAsr.SYSTEM (Android's, Whisper as fallback). */
     var asrEngine: String
-        get() = prefs.getString("asr_engine", net.prototux.aare.speech.GoogleAsr.WHISPER) ?: net.prototux.aare.speech.GoogleAsr.WHISPER
+        get() = prefs.getString("asr_engine", GoogleAsr.WHISPER) ?: GoogleAsr.WHISPER
         set(v) = prefs.edit { putString("asr_engine", v) }
 
     /** The voice messages are read with: a voice name of the system's speech engine; null = the engine's own default. */
@@ -418,9 +423,9 @@ class Settings(context: Context) {
      * What a kind of app does under a prompt (System L-106: "Verhalten je Art (Musik, Podcast, Hörbuch)"): true = paused and
      * a little back afterwards, false = on, lowered. Music lowered, podcasts and audio books paused unless chosen otherwise.
      */
-    fun promptPauses(kind: net.prototux.aare.audio.CarSound.Kind): Boolean =
-        prefs.getBoolean("prompt_pause:${kind.key}", kind == net.prototux.aare.audio.CarSound.Kind.BOOK || kind == net.prototux.aare.audio.CarSound.Kind.PODCAST)
-    fun setPromptPauses(kind: net.prototux.aare.audio.CarSound.Kind, pause: Boolean) = prefs.edit { putBoolean("prompt_pause:${kind.key}", pause) }
+    fun promptPauses(kind: CarSound.Kind): Boolean =
+        prefs.getBoolean("prompt_pause:${kind.key}", kind == CarSound.Kind.BOOK || kind == CarSound.Kind.PODCAST)
+    fun setPromptPauses(kind: CarSound.Kind, pause: Boolean) = prefs.edit { putBoolean("prompt_pause:${kind.key}", pause) }
 
     /** How loud the built-in music stays while a message is read aloud, in percent (0 to 20; 0 = silent). */
     var voiceDuckPercent: Int
@@ -544,7 +549,7 @@ class Settings(context: Context) {
     fun eqGains(car: String): FloatArray {
         val v = prefs.getString("eq_gains:$car", null) ?: prefs.getString("eq_gains", null).orEmpty()
         val parts = v.split(',').mapNotNull { it.trim().toFloatOrNull() }
-        return FloatArray(net.prototux.aare.audio.CarEq.BANDS.size) { parts.getOrElse(it) { 0f } }
+        return FloatArray(CarEq.BANDS.size) { parts.getOrElse(it) { 0f } }
     }
 
     fun setEq(car: String, on: Boolean, gains: FloatArray) = prefs.edit {

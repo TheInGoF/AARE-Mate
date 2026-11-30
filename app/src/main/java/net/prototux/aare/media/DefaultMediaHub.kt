@@ -6,6 +6,7 @@ package net.prototux.aare.media
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import app.idmate.mate.sound.CarSound
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -75,7 +76,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             _current.value = pick?.first
             _playback.value = pick?.second?.info
             // the sound preset of the kind of app that plays (System L-009)
-            net.prototux.aare.audio.CarSound.follow(context, pick?.first?.packageName)
+            CarSound.follow(context, pick?.first?.packageName)
         }
     }
 

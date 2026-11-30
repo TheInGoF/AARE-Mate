@@ -16,6 +16,9 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import app.idmate.mate.carlink.NavigationProvider
+import app.idmate.mate.carlink.ProjectedInput
+import app.idmate.mate.debug.Recorder
 
 /**
  * Hosts one app that renders through the private `ICarProjection` protocol (Google Maps' car UI).
@@ -93,7 +96,7 @@ class ProjectedHost(
                 data.setDataPosition(pos)
                 if (code == 17) android.os.Handler(android.os.Looper.getMainLooper()).post { ProjectedInput.close() }
             }
-            if (code <= 0x00ffffff) net.prototux.aare.debug.Recorder.event("RUECKRUF $code ${data.dataSize()} B")
+            if (code <= 0x00ffffff) Recorder.event("RUECKRUF $code ${data.dataSize()} B")
             reply?.writeNoException()
             return true
         }

@@ -3,14 +3,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.car
 
-import net.prototux.aare.R
 import aap_protobuf.service.navigationstatus.message.NavigationCueOuterClass.NavigationCue
 import aap_protobuf.service.navigationstatus.message.NavigationCurrentPositionOuterClass.NavigationCurrentPosition
 import aap_protobuf.service.navigationstatus.message.NavigationDestinationDistanceOuterClass.NavigationDestinationDistance
 import aap_protobuf.service.navigationstatus.message.NavigationDestinationOuterClass.NavigationDestination
 import aap_protobuf.service.navigationstatus.message.NavigationDistanceOuterClass.NavigationDistance
-import aap_protobuf.service.navigationstatus.message.NavigationManeuverOuterClass.NavigationManeuver
 import aap_protobuf.service.navigationstatus.message.NavigationLaneOuterClass.NavigationLane
+import aap_protobuf.service.navigationstatus.message.NavigationManeuverOuterClass.NavigationManeuver
 import aap_protobuf.service.navigationstatus.message.NavigationNextTurnDistanceEventOuterClass.NavigationNextTurnDistanceEvent
 import aap_protobuf.service.navigationstatus.message.NavigationNextTurnEventOuterClass.NavigationNextTurnEvent
 import aap_protobuf.service.navigationstatus.message.NavigationRoadOuterClass.NavigationRoad
@@ -23,12 +22,15 @@ import android.util.Log
 import androidx.car.app.model.Distance
 import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.navigation.model.Trip
+import app.idmate.mate.carlink.HudText
+import app.idmate.mate.core.Clock
 import com.google.protobuf.ByteString
-import net.prototux.aare.DiagLog
-import net.prototux.aare.aap.channels.NavigationStatusChannel
-import net.prototux.aare.notify.PhoneGuidance
 import java.text.DateFormat
 import java.util.Date
+import net.prototux.aare.DiagLog
+import net.prototux.aare.R
+import net.prototux.aare.aap.channels.NavigationStatusChannel
+import net.prototux.aare.notify.PhoneGuidance
 
 /**
  * Sends the navigation app's trip to the head unit (instrument cluster, head-up display, the
@@ -168,7 +170,7 @@ class NavStatusBridge(
                 .apply { e.remainingDistance?.let { setDistance(distanceOf(it)) } }
                 .setTimeToArrivalSeconds(e.remainingTimeSeconds)
                 .setEstimatedTimeAtArrival(e.arrivalTimeAtDestination?.let {
-                    net.prototux.aare.ui.Clock.format(it.timeSinceEpochMillis)
+                    Clock.format(it.timeSinceEpochMillis)
                 } ?: ""))
         }
         trip.currentRoad?.let { position.setCurrentRoad(NavigationRoad.newBuilder().setName(it.toString())) }
