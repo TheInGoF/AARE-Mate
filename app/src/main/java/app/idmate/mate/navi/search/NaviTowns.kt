@@ -5,7 +5,7 @@ package app.idmate.mate.navi.search
 import android.content.Context
 
 /**
- * The towns of Germany and Denmark (assets/navi/orte.tsv, projekt/werkzeuge/orte.py from OpenStreetMap) to set a mistyped
+ * The towns of Germany and Denmark (assets/navi/towns.tsv, projekt/werkzeuge/orte.py from OpenStreetMap) to set a mistyped
  * town right before the map server is asked (F6 step 2, O190: "hambrug" found Delft, 16.11.2026). A word is set right
  * only when no town begins with it and one is within the typo rules of [NaviFuzzy] and starts with the same letter
  * (typos are rarely in the first one - "Tesla" became "Eslarn" without that rule); of equals the biggest town.
@@ -16,7 +16,7 @@ internal object NaviTowns {
     @Volatile private var towns: List<Town>? = null
 
     private fun towns(context: Context): List<Town> = towns ?: synchronized(this) {
-        towns ?: context.assets.open("navi/orte.tsv").bufferedReader().useLines { lines ->
+        towns ?: context.assets.open("navi/towns.tsv").bufferedReader().useLines { lines ->
             lines.filter { it.isNotBlank() && !it.startsWith("#") }.mapNotNull { l ->
                 val f = l.split('\t'); if (f.isEmpty()) null else Town(f[0], f.getOrNull(1)?.toIntOrNull() ?: 0)
             }.toList()

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Ingo Fredersdorf -->
+<!-- SPDX-FileCopyrightText: prototux and the AARE contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="voice_title">Stimme des Telefons</string>
+    <string name="voice_hint">Nachrichten liest die Sprachausgabe dieses Geräts vor. Stimmen, die Internet brauchen, rechnet der Server der Sprachausgabe; sie klingen meist besser. Mate entscheidet bei jeder Nachricht: mit WLAN oder gutem Mobilfunk die erste Stimme unten, sonst die zweite – eine vom Gerät, damit nichts auf einen Server wartet.</string>
+    <string name="voice_default">Vorgabe der Sprachausgabe</string>
+    <string name="voice_number">Stimme %1$d</string>
+    <string name="voice_needs_internet">braucht Internet</string>
+    <string name="voice_on_device">auf dem Gerät</string>
+    <string name="voice_try">Probe</string>
+    <string name="voice_sample">So liest diese Stimme eine Nachricht vor.</string>
+    <string name="voice_online">Bei guter Verbindung</string>
+    <string name="voice_offline">Ohne Internet oder bei schlechtem Empfang</string>
+    <string name="speech_section_models">Spracherkennung</string>
+    <string name="speech_models">Auf dem Gerät: %1$s. Alles wird hier gerechnet, nichts geht ins Netz.</string>
+    <string name="speech_no_models">Noch kein Sprachmodell auf dem Gerät.</string>
+    <string name="speech_models_where">Modelle liegen an Mates Speicherort im Ordner sprache/whisper-&lt;Modell&gt; (z. B. whisper-base, whisper-base.en).</string>
+    <string name="speech_section_bench">Geschwindigkeit</string>
+    <string name="speech_bench_hint">Die Stimme des Geräts spricht drei Testsätze, jedes Modell erkennt sie mit 2 und 4 Threads. Echtzeitfaktor unter 1 = schneller als gesprochen. Dauert je nach Modell einige Minuten.</string>
+    <string name="speech_bench_start">Geschwindigkeit messen</string>
+    <string name="speech_bench_failed">Ging nicht – Einzelheiten im Protokoll.</string>
+    <string name="speech_bench_row">Whisper %1$s · %2$d Threads: Echtzeitfaktor %3$s, laden %4$s s</string>
+    <string name="speech_section_try">Selbst ausprobieren</string>
+    <string name="speech_try_size">Modell</string>
+    <string name="speech_try_start">Whisper: 5 Sekunden sprechen</string>
+    <string name="speech_try_listening">Hört zu … jetzt sprechen</string>
+    <string name="speech_try_thinking">Erkennt …</string>
+    <string name="speech_engine_title">Erkennung</string>
+    <string name="speech_engine_whisper">Whisper (Mate, auf dem Tablet)</string>
+    <string name="speech_engine_system">Android-Spracherkennung (z. B. Google)</string>
+    <string name="speech_engine_found">Gefunden: %1$s</string>
+    <string name="speech_engine_missing">Keine Android-Spracherkennung gefunden (z. B. „Speech Services by Google“ mit deutschem Offline-Paket). Whisper bleibt in Gebrauch.</string>
+    <string name="speech_engine_hint">Androids Erkennung hört übers Mikrofon des Tablets zu und ist nach einer Pause fertig. Musik und Kontakte werden danach wie bei Whisper abgeglichen. Klappt Androids Erkennung nicht, erkennt Whisper.</string>
+    <string name="speech_engine_try">Android-Erkennung ausprobieren</string>
+    <string name="speech_engine_nothing">Nichts erkannt – gleich nach dem Tippen sprechen.</string>
+    <string name="music_voice_playing">Spiele %1$s.</string>
+    <string name="speech_model_row">Whisper %1$s · %2$d MB</string>
+    <string name="speech_model_there">auf dem Gerät</string>
+    <string name="speech_model_absent">nicht geladen</string>
+    <string name="speech_model_loading">wird geladen …</string>
+    <string name="speech_model_load">Laden</string>
+    <string name="voice_chosen_missing">Die gewählte Stimme %1$s ist nicht auf dem Gerät. Lade sie unten neu oder wähle eine andere; bis dahin spricht Mate mit der Stimme des Telefons, und Apps, die Mates Stimmen nutzen, bleiben stumm.</string>
+    <string name="voice_engine_section">Stimme von Mate</string>
+    <string name="voice_female">weiblich</string>
+    <string name="voice_male">männlich</string>
+    <string name="voice_engine_system">Sprachausgabe des Telefons</string>
+    <string name="voice_engine_hint">Liest Nachrichten vor und spricht die Navi-Ansagen. Die Stimmen auf dem Gerät klingen natürlicher als die des Telefons und brauchen kein Netz; Kokoro-Stimmen klingen am besten. Navi-Ansagen rechnet Mate dafür schon vorab, sobald die Route steht. Einmal laden, dann „Probe hören“.</string>
+    <string name="voice_engine_try">Probe hören</string>
+    <string name="voice_engine_sample" formatted="true">Hallo, hier spricht %1$s. In dreihundert Metern rechts abbiegen auf die B 86 Richtung Hamburg, danach an der zweiten Ausfahrt den Kreisverkehr verlassen. Stau auf der A 4, etwa zehn Minuten Verzögerung. Ladestopp erreicht, lade bis achtzig Prozent.</string>
+    <string name="voice_engine_load">Laden</string>
+    <string name="voice_engine_retry">Erneut laden</string>
+    <string name="voice_all_apps_hint">Für alle Apps (Better Route Planner, Google Maps …): In den Tablet-Einstellungen unter Sprachausgabe als bevorzugtes Modul „Mate-Stimmen (Kokoro, Piper)“ wählen. Dann sprechen alle Apps mit der hier gewählten Stimme. Kokoro braucht 2–3 s bis zum ersten Ton; für Abbiegehinweise anderer Apps ist Thorsten (Piper) schneller.</string>
+    <string name="voice_all_apps_open">Sprachausgabe des Tablets öffnen</string>
+    <string name="voice_engine_delete">Löschen</string>
+    <string name="speech_system_title">Für das ganze Gerät</string>
+    <string name="speech_system_hint">Mates Spracherkennung (Whisper, auf dem Gerät) kann die Spracheingabe aller Apps sein: in den Systemeinstellungen „Mate Spracherkennung“ wählen.</string>
+    <string name="speech_system_open">Spracheingabe-Einstellungen öffnen</string>
+    <string name="speech_bench_loading">Whisper %1$s, %2$d Threads: lädt …</string>
+    <string name="speech_bench_sentence">Whisper %1$s, %2$d Threads: Satz %3$d</string>
+    <string name="speech_bench_speaking">Testsätze werden gesprochen …</string>
+    <string name="speech_model_english_only">Nur Englisch, für Englisch am genauesten</string>
+    <string name="speech_model_multilingual">Mehrsprachig</string>
+    <string name="speech_model_choose">Liegen mehrere Modelle auf dem Gerät, hört Mate mit dem markierten.</string>
+    <string name="tts_sample">Hallo, hier spricht %1$s. In dreihundert Metern rechts abbiegen.</string>
+    <string-array name="speech_bench_sentences">
+        <item>Spiele Wizo.</item>
+        <item>Spiele das Album Jenseits von Eden von den Toten Hosen.</item>
+        <item>Anna schreibt: Ich bin in zehn Minuten da, soll ich noch etwas vom Bäcker mitbringen?</item>
+    </string-array>
+    <string name="stick_permission_denied_location">Ohne Standort-Berechtigung kann Mate den Stick nicht suchen (Android vor Version 12 braucht sie für die Bluetooth-Suche). Erlaube sie in den App-Einstellungen.</string>
+    <string name="speech_models_storage">Ob sie auf der Speicherkarte liegen, wählst du unter Einstellungen → Navigation → Offline-Karten → Speicherort.</string>
+</resources>

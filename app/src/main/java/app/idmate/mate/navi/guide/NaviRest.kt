@@ -19,7 +19,7 @@ import org.maplibre.spatialk.geojson.Position
 /**
  * Rest stops along the route (F5, O189: "Rastplätze an der Route", as Google Maps shows them): the service areas
  * (Raststätte) always, the rest areas (Rastplatz) only with toilets, within [NEAR_M] of the route - they lie beside the
- * road. Shipped with the app (assets/navi/rast.tsv, projekt/werkzeuge/rast.py from OpenStreetMap), read once.
+ * road. Shipped with the app (assets/navi/rest-areas.tsv, projekt/werkzeuge/rast.py from OpenStreetMap), read once.
  */
 internal object NaviRest {
     class Stop(val at: Position, val services: Boolean, val toilets: Boolean?, val name: String)
@@ -31,7 +31,7 @@ internal object NaviRest {
 
     private fun index(context: Context): Map<Long, List<Stop>> = cells ?: synchronized(this) {
         cells ?: HashMap<Long, MutableList<Stop>>().also { m ->
-            context.assets.open("navi/rast.tsv").bufferedReader().useLines { lines ->
+            context.assets.open("navi/rest-areas.tsv").bufferedReader().useLines { lines ->
                 lines.filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
                     val f = line.split('\t')
                     if (f.size < 4) return@forEach

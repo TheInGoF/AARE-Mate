@@ -27,7 +27,7 @@ class NaviTownsTest {
 
 /** The same against the shipped list of all towns: typos set right, streets and places left alone. */
 class NaviTownsRealListTest {
-    private val towns = java.io.File("src/main/assets/navi/orte.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+    private val towns = java.io.File("src/main/assets/navi/towns.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
         .map { val f = it.split('\t'); NaviTowns.Town(f[0], f.getOrNull(1)?.toIntOrNull() ?: 0) }
 
     @Test fun typos() {

@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class NaviStyleTest {
     @Test fun veilInTheStyleUnderTheFirstLabelLayer() {
-        val raw = java.io.File("src/main/assets/navi/karte-v4.json").readText()
+        val raw = java.io.File("src/main/assets/navi/map-style-v4.json").readText()
         val o = JSONObject(withVeil(raw, "#112233"))
         assertTrue("the veil's source", o.getJSONObject("sources").has(VEIL_ID))
         val layers = (0 until o.getJSONArray("layers").length()).map { o.getJSONArray("layers").getJSONObject(it) }

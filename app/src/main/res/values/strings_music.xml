@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Ingo Fredersdorf -->
+<!-- SPDX-FileCopyrightText: prototux and the AARE contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Music area: the own Plex server -->
+    <string name="music_title">Music (Plex)</string>
+    <string name="music_url">Server address, e.g. https://plex.example:32400</string>
+    <string name="music_token">Plex token (X-Plex-Token)</string>
+    <string name="music_save">Save and test</string>
+    <string name="music_bad">Address or token not usable. The address has to start with https://.</string>
+    <string name="music_none">Not set up.</string>
+    <string name="music_checking">Checking %1$s …</string>
+    <string name="music_ok">Connected: %1$s · %2$d playlists\n%3$s</string>
+    <string name="music_clear">Remove</string>
+    <plurals name="music_tracks">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
+    <string name="music_hint_connected">Connected. Your own Plex server is the music in the car; tap to change the server or sign-in. Address and token stay on this device.</string>
+    <string name="music_hint">Your own Plex server as the music in the car: playlists, artists, albums, search. Sign-in, address and token stay on this device.</string>
+    <string name="music_login">Sign in with Plex account</string>
+    <string name="music_contacting">Contacting plex.tv …</string>
+    <string name="music_code_hint">Open plex.tv/link on any device, sign in and enter this code:</string>
+    <string name="music_expired">The code has expired. Please start again.</string>
+    <string name="music_finding">Signed in. Looking for your servers …</string>
+    <string name="music_no_server">No Plex server found in this account.</string>
+    <string name="music_choose">Which server?</string>
+    <string name="music_unreachable">%1$s is not reachable from here.</string>
+    <string name="music_login_failed">Sign-in failed: %1$s</string>
+    <string name="music_manual">Or by hand, without an account:</string>
+    <string name="music_shuffle">Shuffle play</string>
+    <string name="music_shuffle_hint">the whole list, new order every time</string>
+    <string name="music_tab_playlists">Playlists</string>
+    <string name="music_tab_artists">Artists</string>
+    <string name="music_tab_albums">Albums</string>
+    <string name="music_error_server">The music server at home doesn\u2019t answer. There is internet \u2013 try again later.</string>
+    <string name="music_error_setup">Music isn\u2019t connected yet: in the phone app, under Music, open “Music (Plex)”.</string>
+    <string name="music_error_offline">No internet connection: music from the server needs a network.</string>
+    <string name="music_error_portal">The Wi\u2011Fi is waiting for a confirmation: on the tablet, tap \u201cSign in to network\u201d, then music works.</string>
+    <string name="music_error_wifi_no_internet">The Wi\u2011Fi has no internet. Choose another network or confirm the Wi\u2011Fi\u2019s sign-in on the tablet.</string>
+    <string name="music_error_login">The Plex sign-in has expired: in the phone app, under Music, connect “Music (Plex)” again.</string>
+    <string name="music_tab_genres">Genres</string>
+    <string name="music_tab_for_you">For you</string>
+    <string name="music_stat_top">Most played</string>
+    <string name="music_stat_recent">Recently played</string>
+    <string name="music_stat_forgotten">Not heard for a while</string>
+    <string name="music_stat_favorites">Favourites</string>
+    <string name="music_moods">Moods</string>
+    <string name="music_shuffle_mood">Titles of this mood, shuffled</string>
+    <string name="music_radio">Radio</string>
+    <string name="music_radio_now_hint">More like the title playing, endless</string>
+    <string name="music_radio_artist_hint">More like this artist, endless</string>
+    <string name="music_voice_similar">More like %1$s</string>
+    <string name="music_voice_mood">Music to match</string>
+    <string name="music_all_tracks">All tracks A–Z</string>
+    <string name="music_shuffle_artist">everything by this artist, shuffled anew each time</string>
+    <string name="music_shuffle_genre">this genre, shuffled anew each time</string>
+    <string name="music_shuffle_on">Shuffle is on</string>
+    <string name="music_shuffle_off">Shuffle is off</string>
+    <string name="music_repeat_off">Repeat is off</string>
+    <string name="music_repeat_all">Repeating all</string>
+    <string name="music_repeat_one">Repeating this track</string>
+    <string name="music_folder_title">Music folder</string>
+    <string name="music_folder_hint">Where downloaded music is kept. Pick or make a folder of your own, e.g. “Mate Music” on the memory card – it stays when Mate is removed. Titles already loaded move along and are checked before the old copies go.</string>
+    <string name="music_folder_app">In Mate’s storage (device)</string>
+    <string name="music_folder_app_card">In Mate’s storage (memory card)</string>
+    <string name="music_folder_now">Folder: %1$s</string>
+    <string name="music_folder_pick">Choose folder …</string>
+    <string name="music_folder_allow">Allow access</string>
+    <string name="music_folder_access">A folder of your own needs access to all files. “Allow access” opens the setting.</string>
+    <string name="music_folder_back">Back into Mate’s storage</string>
+    <string name="music_folder_unknown">This folder cannot be used. Please choose one on the device or the memory card.</string>
+    <string name="music_download_starting">Loading offline music …</string>
+    <string name="music_download_channel">Loading offline music</string>
+    <string name="music_download_title">Loading offline music</string>
+    <plurals name="music_download_left">
+        <item quantity="one">%1$d song still missing – it loads at the next sync.</item>
+        <item quantity="other">%1$d songs still missing – they load at the next sync.</item>
+    </plurals>
+    <string name="music_offline_title">Offline playlists</string>
+    <string name="music_offline_hint">Subscribed playlists are kept on the device and play without a network. Mate keeps them up to date by itself every six hours: new titles are loaded, removed ones deleted.</string>
+    <string name="music_offline_loading">Asking the server for its playlists…</string>
+    <string name="music_offline_no_server">The Plex server cannot be reached right now.</string>
+    <string name="music_offline_unknown">(not on the server right now)</string>
+    <string name="music_offline_off">Not kept offline</string>
+    <string name="music_offline_waiting">Subscribed, waiting for the next sync</string>
+    <string name="music_offline_state">%1$d of %2$d titles on the device</string>
+    <string name="music_offline_wifi">Load on Wi-Fi only</string>
+    <string name="music_offline_wifi_hint">Mobile data is not used for loading; playing a subscribed list works anywhere.</string>
+    <string name="music_offline_never">Not synced yet</string>
+    <string name="music_offline_last">Last complete sync %1$s · %2$s on the device</string>
+    <string name="music_offline_no_net">Sync not possible: no server or no suitable network (Wi-Fi only?)</string>
+    <string name="music_offline_sync">Sync now</string>
+    <string name="music_offline_clear">Delete all</string>
+    <plurals name="music_offline_sub">
+        <item quantity="one">%1$d track · offline</item>
+        <item quantity="other">%1$d tracks · offline</item>
+    </plurals>
+    <string name="music_check_failed">Not reached: %1$s\n%2$s</string>
+    <string name="music_voice_by">%1$s by %2$s</string>
+    <string name="music_plex_unexpected">Unexpected answer from Plex</string>
+    <string name="music_plex_no_library">No music library on the server</string>
+    <string name="music_plex_not_server">The answer is not from a Plex server</string>
+    <string name="music_plex_denied">Access denied, please sign in again</string>
+    <string name="music_plex_http">Plex: error %1$d</string>
+    <string name="music_plex_too_large">Plex: answer too large</string>
+    <string name="music_check_notification_access_subtitle">Needed to see and control other music apps in the car (title, pause, next)</string>
+</resources>

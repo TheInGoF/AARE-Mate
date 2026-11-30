@@ -36,7 +36,7 @@ object Mate {
     private fun c(id: Int): Color = cache.getOrPut(id) { Color(res!!.getColor(id, null)) }
 
     /**
-     * A colour of Mate Navi's map by its key in assets/navi/karte-v4.json ("autobahn", "water" ...): mate_karte_<key>
+     * A colour of Mate Navi's map by its key in assets/navi/map-style-v4.json ("autobahn", "water" ...): mate_karte_<key>
      * by day, mate_karte_nacht_<key> by night - the block generated from IDmate's map (projekt/werkzeuge/navi-stil.mjs).
      */
     fun karte(context: Context, key: String, night: Boolean): Color? {

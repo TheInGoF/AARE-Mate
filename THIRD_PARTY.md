@@ -61,7 +61,7 @@ Not part of the repository or the app package; fetched on the device when the us
 
 | What | Licence |
 |---|---|
-| Noto Sans (map glyphs, `app/src/main/assets/navi/glyphs`), via protomaps/basemaps-assets | SIL Open Font License 1.1, see [LIZENZ.txt](app/src/main/assets/navi/glyphs/LIZENZ.txt) |
+| Noto Sans (map glyphs, `app/src/main/assets/navi/glyphs`), via protomaps/basemaps-assets | SIL Open Font License 1.1, see [LICENSE.txt](app/src/main/assets/navi/glyphs/LICENSE.txt) |
 
 ## Data / Daten
 
@@ -69,7 +69,7 @@ Not part of the repository or the app package; fetched on the device when the us
 |---|---|
 | Towns, service areas and fast chargers (`app/src/main/assets/navi/*.tsv`), derived from OpenStreetMap | © OpenStreetMap contributors, Open Database License 1.0 (ODbL); the tables are derived databases under the ODbL as well |
 | Map tiles, routing data and place search of the own map server (`kartenserver/`), from Geofabrik extracts of OpenStreetMap | © OpenStreetMap contributors, ODbL 1.0 |
-| Map style (`app/src/main/assets/navi/karte-v4.json`), made from Protomaps basemaps | map design CC0-1.0, Protomaps code BSD-3-Clause; data ODbL |
+| Map style (`app/src/main/assets/navi/map-style-v4.json`), made from Protomaps basemaps | map design CC0-1.0, Protomaps code BSD-3-Clause; data ODbL |
 | Weather along the route, Open-Meteo (open-meteo.com) | data CC BY 4.0; the free API is for non-commercial use only |
 | Elevation (map server, terrain tiles "skadi" on AWS Open Data) | public sources, each with its credit: 3DEP, SRTM and GMTED2010 data courtesy of the U.S. Geological Survey; ETOPO1 U.S. National Oceanic and Atmospheric Administration; produced using Copernicus data and information funded by the European Union - EU-DEM layers; full list https://github.com/tilezen/joerd/blob/master/docs/attribution.md |
 | Traffic, TomTom (only with the user's own API key) | TomTom terms of use; no TomTom data is stored in the repository |

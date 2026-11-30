@@ -5,7 +5,7 @@ in every language at once.
 
 | What | Where | Base (English) | German |
 |---|---|---|---|
-| Screens, messages, head-up display words (`hud_*`) | Android resources | `app/src/main/res/values/strings.xml` | `app/src/main/res/values-de/strings.xml` |
+| Screens, messages, head-up display words (`hud_*`) | Android resources, one file per part: `strings.xml` (car screen, tablet app, AARE base), `strings_navi.xml`, `strings_music.xml`, `strings_sound.xml`, `strings_speech.xml`, `strings_dash.xml`, `strings_link.xml`, `strings_trips.xml` | `app/src/main/res/values/` | `app/src/main/res/values-de/` (same file names) |
 | Voice control: command words and spoken answers (`say_*`) | `app/src/main/resources/app/idmate/mate/speech/` | `commands-en.json` | `commands-de.json` |
 
 The language Mate uses follows the device (`Language.code`): German on a German device, English, the base, on any
@@ -40,7 +40,7 @@ its second sentence is ready.
 The unit tests keep the languages level and fail with a list of what is missing:
 
 - `StringsParityTest`: same entries (same count), same placeholders, same number of list items in every
-  `values-<language>/strings.xml`; prints the count per language.
+  `values-<language>/`, each entry in the file of the same name as in English; prints the count per language.
 - `VoiceCommandsEnTest.everyLanguageHasEveryCommandAndAnswer`: the voice files against the German one.
 - `HudTextTest.everyLanguageFits`: the head-up display words fit the line.
 - `LanguageSpeechTest`: every language has Whisper models and voices of its own to choose from.
@@ -51,8 +51,8 @@ The unit tests keep the languages level and fail with a list of what is missing:
 
 ## Another language
 
-1. Copy `values/strings.xml` to `values-<language>/strings.xml` (without the `translatable="false"` entries) and
-   translate it.
+1. Copy the `values/strings*.xml` files to `values-<language>/` (without the `translatable="false"` entries) and
+   translate them.
 2. Copy `commands-en.json` to `commands-<language>.json` and translate the words people say and the answers.
 3. Add the language to `Language.SUPPORTED` and `Language.SPEECH` (Whisper models, first voice), its voices to
    `Voices.ALL` with `lang`, and the language to the list in `VoiceCommandsEnTest`.

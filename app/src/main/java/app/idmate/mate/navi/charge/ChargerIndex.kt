@@ -15,7 +15,7 @@ internal class Charger(val at: Position, val kw: Int, val points: Int, val opera
 }
 
 /**
- * The fast chargers (50 kW and up) of Germany and Denmark shipped with the app (assets/navi/schnelllader.tsv, made by
+ * The fast chargers (50 kW and up) of Germany and Denmark shipped with the app (assets/navi/fast-chargers.tsv, made by
  * projekt/werkzeuge/schnelllader.py from OpenStreetMap), in a grid of 0.1° cells
  * for looking up what lies near a route. Read once, on first use.
  */
@@ -46,7 +46,7 @@ internal class ChargerIndex private constructor(private val cells: Map<Long, Lis
 
         private fun read(context: Context): ChargerIndex {
             val cells = HashMap<Long, MutableList<Charger>>()
-            context.assets.open("navi/schnelllader.tsv").bufferedReader().useLines { lines ->
+            context.assets.open("navi/fast-chargers.tsv").bufferedReader().useLines { lines ->
                 lines.filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
                     val f = line.split('\t')
                     if (f.size < 4) return@forEach

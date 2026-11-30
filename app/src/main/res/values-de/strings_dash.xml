@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Ingo Fredersdorf -->
+<!-- SPDX-FileCopyrightText: prototux and the AARE contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="common_dismiss">Verwerfen</string>
+    <!-- nav: navigation feature (dashboard card and templates) -->
+    <string name="nav_dashboard_no_app_title">Keine Navigations-App</string>
+    <string name="nav_dashboard_where_to">Wohin?</string>
+    <string name="nav_dashboard_install_hint">Installiere eine Navigations-App, die Android Auto auf dem Telefon unterstützt</string>
+    <string name="nav_dashboard_choose_app">Wähle deine Karten-App</string>
+    <string name="nav_guidance_on_phone">%1$s, auf dem Telefon</string>
+    <!-- media: media cards and controls -->
+    <string name="media_fallback_label">Musik</string>
+    <string name="media_action_play_pause">Wiedergabe/Pause</string>
+    <string name="standalone_not_native">Keine Android Auto-App · Nutzung beim Parken</string>
+    <string name="no_data">Noch keine Daten – die Verbindung zu IDmate ist nicht eingerichtet.</string>
+    <string name="waiting">Warte auf Daten von IDmate …</string>
+    <string name="charging">Lädt</string>
+    <string name="charging_dc">Schnellladen</string>
+    <string name="dbg_only">Nur Quelle:</string>
+    <string name="dash_soc">LADEZUSTAND</string>
+    <string name="dash_range">REICHWEITE</string>
+    <string name="dash_consumption">Verbrauch (Schnitt aus %1$d Fahrten)</string>
+    <string name="dash_power">Leistung</string>
+    <string name="dash_speed">Tempo</string>
+    <string name="dash_temp">Außen / Akku</string>
+    <string name="dash_odometer">Kilometerstand</string>
+    <string name="dash_last_trip">Letzte Fahrt</string>
+    <string name="dash_last_charge">Letzte Ladung</string>
+    <string name="dash_age">Vor %1$s</string>
+    <string name="dash_range_idmate">IDmate rechnet %1$s km</string>
+    <string name="dash_consumption_now">Verbrauch jetzt</string>
+    <string name="dash_src_stick">vom Stick</string>
+    <string name="dash_src_car">vom Auto</string>
+    <string name="dash_src_backend">vom Server</string>
+    <string name="dash_map">Karte nur über HTTPS</string>
+    <string name="dash_no_pos">Keine Position</string>
+    <string name="dash_pick_navigate">Navigieren</string>
+    <string name="dash_reload">Neu laden</string>
+    <string name="dash_map_follow">Dem Auto folgen</string>
+    <string name="dash_map_range">Die ganze Reichweite</string>
+    <string name="dash_map_wind">Wind</string>
+    <string name="dash_map_rain">Regen (Radar)</string>
+    <string name="dash_map_ferries">Lange Fähren (einmalig suchen)</string>
+    <string name="dash_ferry_none">Keine langen Fähren in Reichweite gefunden</string>
+    <string name="dash_ferry_error">Fährensuche fehlgeschlagen</string>
+    <string name="dash_ferry_nomodel">Für die Fährensuche fehlt das Verbrauchsmodell (zu wenige schnelle Fahrten)</string>
+    <string name="dash_ferry_forbidden">Fährensuche bitte in IDmate starten – Mate zeigt sie dann hier</string>
+    <string name="dash_rain_light">leicht · unter 1 mm/h</string>
+    <string name="dash_rain_moderate">mittel · 1–5 mm/h</string>
+    <string name="dash_rain_heavy">stark · über 5 mm/h</string>
+    <string name="dash_rain_now">jetzt %1$s</string>
+    <string name="dash_rain_waiting">wird geladen …</string>
+    <string name="dash_map_no_link">Keine Verbindung zu IDmate – in den Einstellungen einrichten</string>
+    <string name="stage_no_link">Keine Karte: keine Verbindung zu IDmate eingerichtet</string>
+    <string name="stage_no_https">Keine Karte: Verbindung ohne HTTPS</string>
+</resources>

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Ingo Fredersdorf -->
+<!-- SPDX-FileCopyrightText: prototux and the AARE contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Music area: the own Plex server -->
+    <string name="music_title">Musik (Plex)</string>
+    <string name="music_url">Adresse des Servers, z. B. https://plex.example:32400</string>
+    <string name="music_token">Plex-Token (X-Plex-Token)</string>
+    <string name="music_save">Speichern und testen</string>
+    <string name="music_bad">Adresse oder Token nicht brauchbar. Die Adresse muss mit https:// beginnen.</string>
+    <string name="music_none">Nicht eingerichtet.</string>
+    <string name="music_checking">Prüfe %1$s …</string>
+    <string name="music_ok">Verbunden: %1$s · %2$d Wiedergabelisten\n%3$s</string>
+    <string name="music_clear">Entfernen</string>
+    <plurals name="music_tracks">
+        <item quantity="one">%d Titel</item>
+        <item quantity="other">%d Titel</item>
+    </plurals>
+    <string name="music_hint_connected">Verbunden. Der eigene Plex-Server ist die Musik im Auto; Antippen ändert Server oder Anmeldung. Adresse und Token bleiben auf diesem Gerät.</string>
+    <string name="music_hint">Der eigene Plex-Server als Musik im Auto: Wiedergabelisten, Künstler, Alben, Suche. Anmeldung, Adresse und Token bleiben auf diesem Gerät.</string>
+    <string name="music_login">Mit Plex-Konto anmelden</string>
+    <string name="music_contacting">Verbinde mit plex.tv …</string>
+    <string name="music_code_hint">Auf einem beliebigen Gerät plex.tv/link öffnen, anmelden und diesen Code eingeben:</string>
+    <string name="music_expired">Der Code ist abgelaufen. Bitte neu beginnen.</string>
+    <string name="music_finding">Angemeldet. Suche deine Server …</string>
+    <string name="music_no_server">In diesem Konto wurde kein Plex-Server gefunden.</string>
+    <string name="music_choose">Welcher Server?</string>
+    <string name="music_unreachable">%1$s ist von hier aus nicht erreichbar.</string>
+    <string name="music_login_failed">Anmeldung fehlgeschlagen: %1$s</string>
+    <string name="music_manual">Oder von Hand, ohne Konto:</string>
+    <string name="music_shuffle">Zufällige Wiedergabe</string>
+    <string name="music_shuffle_hint">die ganze Liste, jedes Mal neu gemischt</string>
+    <string name="music_tab_playlists">Wiedergabelisten</string>
+    <string name="music_tab_artists">Künstler</string>
+    <string name="music_tab_albums">Alben</string>
+    <string name="music_error_server">Der Musik-Server zu Hause antwortet nicht. Internet ist da – später noch einmal versuchen.</string>
+    <string name="music_error_setup">Musik ist noch nicht verbunden: in der Telefon-App unter Musik „Musik (Plex)“ öffnen.</string>
+    <string name="music_error_offline">Keine Internetverbindung: Musik vom Server geht erst wieder mit Netz.</string>
+    <string name="music_error_portal">Das WLAN wartet auf eine Bestätigung: am Tablet „Im Netzwerk anmelden“ antippen, dann geht die Musik.</string>
+    <string name="music_error_wifi_no_internet">Das WLAN hat kein Internet. Anderes Netz wählen oder am Tablet die Anmeldung des WLANs bestätigen.</string>
+    <string name="music_error_login">Die Anmeldung bei Plex ist abgelaufen: in der Telefon-App unter Musik „Musik (Plex)“ neu verbinden.</string>
+    <string name="music_tab_genres">Genres</string>
+    <string name="music_tab_for_you">Für dich</string>
+    <string name="music_stat_top">Meistgespielt</string>
+    <string name="music_stat_recent">Zuletzt gespielt</string>
+    <string name="music_stat_forgotten">Lange nicht gehört</string>
+    <string name="music_stat_favorites">Lieblingslieder</string>
+    <string name="music_moods">Stimmungen</string>
+    <string name="music_shuffle_mood">Titel dieser Stimmung gemischt</string>
+    <string name="music_radio">Radio</string>
+    <string name="music_radio_now_hint">Ähnliches wie der laufende Titel, ohne Ende</string>
+    <string name="music_radio_artist_hint">Ähnliches wie dieser Künstler, ohne Ende</string>
+    <string name="music_voice_similar">Ähnliches wie %1$s</string>
+    <string name="music_voice_mood">Passende Musik</string>
+    <string name="music_all_tracks">Alle Titel A–Z</string>
+    <string name="music_shuffle_artist">alles von diesem Künstler, jedes Mal neu gemischt</string>
+    <string name="music_shuffle_genre">dieses Genre, jedes Mal neu gemischt</string>
+    <string name="music_shuffle_on">Mischen ist an</string>
+    <string name="music_shuffle_off">Mischen ist aus</string>
+    <string name="music_repeat_off">Wiederholen ist aus</string>
+    <string name="music_repeat_all">Alles wird wiederholt</string>
+    <string name="music_repeat_one">Dieser Titel wird wiederholt</string>
+    <string name="music_folder_title">Musik-Ordner</string>
+    <string name="music_folder_hint">Wohin geladene Musik gespeichert wird. Du kannst einen eigenen Ordner wählen oder anlegen, z. B. „Mate Musik“ auf der Speicherkarte – er bleibt auch, wenn Mate gelöscht wird. Vorhandene Titel ziehen mit um und werden geprüft, bevor die alten Kopien gehen.</string>
+    <string name="music_folder_app">Im Speicher von Mate (Gerät)</string>
+    <string name="music_folder_app_card">Im Speicher von Mate (Speicherkarte)</string>
+    <string name="music_folder_now">Ordner: %1$s</string>
+    <string name="music_folder_pick">Ordner wählen …</string>
+    <string name="music_folder_allow">Zugriff erlauben</string>
+    <string name="music_folder_access">Für einen eigenen Ordner braucht Mate den Zugriff auf alle Dateien. „Zugriff erlauben“ öffnet die Einstellung.</string>
+    <string name="music_folder_back">Zurück in den Speicher von Mate</string>
+    <string name="music_folder_unknown">Dieser Ordner lässt sich nicht nutzen. Bitte einen Ordner im Gerät oder auf der Speicherkarte wählen.</string>
+    <string name="music_download_starting">Offline-Musik wird geladen …</string>
+    <string name="music_download_channel">Offline-Musik laden</string>
+    <string name="music_download_title">Offline-Musik wird geladen</string>
+    <plurals name="music_download_left">
+        <item quantity="one">%1$d Titel fehlt noch – wird beim nächsten Abgleich geladen.</item>
+        <item quantity="other">%1$d Titel fehlen noch – werden beim nächsten Abgleich geladen.</item>
+    </plurals>
+    <string name="music_offline_title">Offline-Playlisten</string>
+    <string name="music_offline_hint">Abonnierte Playlisten liegen auf dem Gerät und spielen ohne Netz. Mate hält sie alle sechs Stunden selbst aktuell: neue Titel werden geladen, entfernte gelöscht.</string>
+    <string name="music_offline_loading">Frage den Server nach seinen Playlisten …</string>
+    <string name="music_offline_no_server">Der Plex-Server ist gerade nicht erreichbar.</string>
+    <string name="music_offline_unknown">(gerade nicht am Server)</string>
+    <string name="music_offline_off">Nicht offline</string>
+    <string name="music_offline_waiting">Abonniert, wartet auf den nächsten Abgleich</string>
+    <string name="music_offline_state">%1$d von %2$d Titeln auf dem Gerät</string>
+    <string name="music_offline_wifi">Nur über WLAN laden</string>
+    <string name="music_offline_wifi_hint">Mobile Daten werden zum Laden nicht benutzt; abspielen geht überall.</string>
+    <string name="music_offline_never">Noch nicht abgeglichen</string>
+    <string name="music_offline_last">Zuletzt vollständig abgeglichen %1$s · %2$s auf dem Gerät</string>
+    <string name="music_offline_no_net">Abgleich nicht möglich: kein Server oder kein passendes Netz (nur WLAN?)</string>
+    <string name="music_offline_sync">Jetzt abgleichen</string>
+    <string name="music_offline_clear">Alles löschen</string>
+    <plurals name="music_offline_sub">
+        <item quantity="one">%1$d Titel · offline</item>
+        <item quantity="other">%1$d Titel · offline</item>
+    </plurals>
+    <string name="music_check_failed">Nicht erreicht: %1$s\n%2$s</string>
+    <string name="music_voice_by">%1$s von %2$s</string>
+    <string name="music_plex_unexpected">Unerwartete Antwort von Plex</string>
+    <string name="music_plex_no_library">Keine Musik-Bibliothek am Server</string>
+    <string name="music_plex_not_server">Die Antwort kommt nicht von einem Plex-Server</string>
+    <string name="music_plex_denied">Zugang ungültig, bitte melde dich neu an</string>
+    <string name="music_plex_http">Plex: Fehler %1$d</string>
+    <string name="music_plex_too_large">Plex: Antwort zu groß</string>
+    <string name="music_check_notification_access_subtitle">Erforderlich, um andere Musik-Apps im Auto zu sehen und zu steuern (Titel, Pause, Weiter)</string>
+</resources>

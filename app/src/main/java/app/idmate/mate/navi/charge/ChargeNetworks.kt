@@ -6,7 +6,7 @@ package app.idmate.mate.navi.charge
  * The charging networks the driver can prefer (O205: "betreiber auswahl"; decision 16.11.2026: preferred, others only
  * where none of them is in reach). The operators in the shipped charger list are written in many ways ("EnBW mobility+
  * AG und Co.KG", "EnBW"), so each network is a pattern over the operator's name. Ordered by how many fast chargers of
- * Germany and Denmark they run (assets/navi/schnelllader.tsv, 16.11.2026).
+ * Germany and Denmark they run (assets/navi/fast-chargers.tsv, 16.11.2026).
  */
 internal object ChargeNetworks {
     class Network(val id: String, val name: String, private val pattern: Regex) {
