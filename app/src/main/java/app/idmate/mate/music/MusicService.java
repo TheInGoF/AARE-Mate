@@ -39,22 +39,22 @@ import java.util.concurrent.Executors;
 import net.prototux.aare.R;
 
 public final class MusicService extends MediaLibraryService {
-    private static final String TAG = "MateMusic";
+    static final String TAG = "MateMusic";
     /** Kantenlaenge der Bilder, die vom Server geholt werden: reicht fuer die Wiedergabeansicht, klein genug fuer viele Kacheln. */
-    private static final int ART_PX = 640;
-    private static final String ROOT = "root";
-    private static final String EXTRA_KEY = "plex_key";
+    static final int ART_PX = 640;
+    static final String ROOT = "root";
+    static final String EXTRA_KEY = "plex_key";
     /** Eigene Knoepfe der Wiedergabe: Mischen und Wiederholen (aus - alles - dieser Titel). */
-    private static final androidx.media3.session.SessionCommand SHUFFLE = new androidx.media3.session.SessionCommand("mate.shuffle", Bundle.EMPTY);
-    private static final androidx.media3.session.SessionCommand REPEAT = new androidx.media3.session.SessionCommand("mate.repeat", Bundle.EMPTY);
+    static final androidx.media3.session.SessionCommand SHUFFLE = new androidx.media3.session.SessionCommand("mate.shuffle", Bundle.EMPTY);
+    static final androidx.media3.session.SessionCommand REPEAT = new androidx.media3.session.SessionCommand("mate.repeat", Bundle.EMPTY);
 
-    private final ListeningExecutorService mIo = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor());
-    private List<Plex.Item> mFound = new ArrayList<>();
-    private ExoPlayer mPlayer;
+    final ListeningExecutorService mIo = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor());
+    List<Plex.Item> mFound = new ArrayList<>();
+    ExoPlayer mPlayer;
     /** The queue the round's order was set for (System I-145): its size and first and last title; set once per queue. */
     @Nullable private String mBagFor;
     private MediaLibrarySession mSession;
-    private Callback mCallback;
+    private MusicCallback mCallback;
     /** Wortschatz fuer Sprachwuensche: Kuenstler und Alben der Sammlung, einige Stunden gemerkt. */
     private List<VoiceMatch.Name> mVocab;
     private long mVocabAt;
@@ -188,7 +188,7 @@ public final class MusicService extends MediaLibraryService {
         /* the shuffle switch survives a restart; ExoPlayer draws a new random order each time it is switched on */
         mPlayer.setShuffleModeEnabled(Plex.prefs(this).getBoolean("shuffle_on", false));
         MusicSyncJob.schedule(this);
-        mCallback = new Callback();
+        mCallback = new MusicCallback(this);
         mSession = new MediaLibrarySession.Builder(this, mPlayer, mCallback).setMediaButtonPreferences(buttons()).build();
         sRunning = this;
         /* System L-105: Bass je Lied gemerkt; Stille am Ende uebersprungen */
@@ -254,7 +254,7 @@ public final class MusicService extends MediaLibraryService {
     }
 
     /** Die beiden Knoepfe in ihrem jetzigen Zustand: das Zeichen sagt, was eingestellt ist. */
-    private ImmutableList<androidx.media3.session.CommandButton> buttons() {
+    ImmutableList<androidx.media3.session.CommandButton> buttons() {
         boolean shuffle = mPlayer != null && mPlayer.getShuffleModeEnabled();
         int repeat = mPlayer == null ? androidx.media3.common.Player.REPEAT_MODE_OFF : mPlayer.getRepeatMode();
         return ImmutableList.of(
@@ -299,7 +299,7 @@ public final class MusicService extends MediaLibraryService {
     }
 
     @Nullable
-    private static String keyOf(@Nullable MediaItem item) {
+    static String keyOf(@Nullable MediaItem item) {
         Bundle x = item == null ? null : item.mediaMetadata.extras;
         return x == null ? null : x.getString(EXTRA_KEY);
     }
@@ -345,7 +345,7 @@ public final class MusicService extends MediaLibraryService {
     }
 
     private static final long KEEP_MS = 15_000;
-    private final android.os.Handler mMain = new android.os.Handler(android.os.Looper.getMainLooper());
+    final android.os.Handler mMain = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable mKeep = new Runnable() {
         @Override
         public void run() {
@@ -441,7 +441,7 @@ public final class MusicService extends MediaLibraryService {
     }
 
     /** Radio (aehnliche Titel): laeuft die Warteschlange aus, kommen Nachbarn des laufenden Titels dazu. */
-    private boolean mRadio;
+    boolean mRadio;
 
     private void radioMore() {
         if (!mRadio || mPlayer == null) return;
@@ -463,7 +463,7 @@ public final class MusicService extends MediaLibraryService {
     }
 
     /** Ein Radio: der Titel [key] und klanglich aehnliche (Plex Pass), danach immer weiter. */
-    private List<MediaItem> radio(Plex plex, List<Plex.Item> seeds) throws IOException {
+    List<MediaItem> radio(Plex plex, List<Plex.Item> seeds) throws IOException {
         java.util.LinkedHashMap<String, Plex.Item> all = new java.util.LinkedHashMap<>();
         for (Plex.Item s : seeds) {
             all.putIfAbsent(s.key, s);
@@ -481,7 +481,7 @@ public final class MusicService extends MediaLibraryService {
      * Im Zufall seltener, was oft uebersprungen wird (L-105): ein Titel, der bei der Haelfte seiner Starts weitergedrueckt
      * wurde, rutscht mit dieser Wahrscheinlichkeit ans Ende der Mischung.
      */
-    private List<MediaItem> lessSkipped(List<MediaItem> mixed) {
+    List<MediaItem> lessSkipped(List<MediaItem> mixed) {
         java.security.SecureRandom rnd = new java.security.SecureRandom();
         List<MediaItem> front = new ArrayList<>(), back = new ArrayList<>();
         for (MediaItem m : mixed) {
@@ -494,14 +494,14 @@ public final class MusicService extends MediaLibraryService {
     }
 
     /** [items] of list [list] in the order of its round (ShuffleBag, System I-145). */
-    private List<MediaItem> inRound(String list, List<MediaItem> items) {
+    List<MediaItem> inRound(String list, List<MediaItem> items) {
         List<String> keys = new ArrayList<>();
         for (MediaItem m : items) { String k = keyOf(m); if (k != null) keys.add(k); }
         return inRound(list, items, keys);
     }
 
     /** [items] in the order of the round over [all] the list's songs (keys); items without a key at the end. */
-    private List<MediaItem> inRound(String list, List<MediaItem> items, List<String> all) {
+    List<MediaItem> inRound(String list, List<MediaItem> items, List<String> all) {
         java.util.Map<String, MediaItem> byKey = new java.util.LinkedHashMap<>();
         List<MediaItem> rest = new ArrayList<>();
         for (MediaItem m : items) { String k = keyOf(m); if (k == null || byKey.containsKey(k)) rest.add(m); else byKey.put(k, m); }
@@ -546,13 +546,13 @@ public final class MusicService extends MediaLibraryService {
     /** Die zuletzt geholte Statistik-Liste je Art: die Eintraege einer Seite und die Warteschlange zeigen dieselbe Folge. */
     private final java.util.Map<String, List<Plex.Item>> mStats = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private List<Plex.Item> stat(Plex plex, String kind, boolean fresh) throws IOException {
+    List<Plex.Item> stat(Plex plex, String kind, boolean fresh) throws IOException {
         List<Plex.Item> l = fresh ? null : mStats.get(kind);
         if (l == null) { l = plex.statTracks(kind, QUEUE_MAX); mStats.put(kind, l); }
         return l;
     }
 
-    private int statTitle(String kind) {
+    int statTitle(String kind) {
         switch (kind) {
             case Plex.TOP: return R.string.music_stat_top;
             case Plex.RECENT: return R.string.music_stat_recent;
@@ -662,7 +662,7 @@ public final class MusicService extends MediaLibraryService {
     /** Hinweis an die Oberflaeche im Auto: diesen Eintrag als Kachel zeigen (2 = Raster). */
     private static final String STYLE_SINGLE_ITEM = "android.media.browse.CONTENT_STYLE_SINGLE_ITEM_HINT";
 
-    private static MediaItem folder(String id, String title, String subtitle, android.net.Uri art) {
+    static MediaItem folder(String id, String title, String subtitle, android.net.Uri art) {
         android.os.Bundle extras = new android.os.Bundle();
         extras.putInt(STYLE_SINGLE_ITEM, 2);
         return new MediaItem.Builder().setMediaId(id).setMediaMetadata(new MediaMetadata.Builder()
@@ -671,28 +671,28 @@ public final class MusicService extends MediaLibraryService {
     }
 
     /** Erster Eintrag jeder Liste: die ganze Liste in zufaelliger Reihenfolge. */
-    private static final int PAGE_MAX = 100;        /* Titel je Seite beim Blaettern */
-    private static final int QUEUE_MAX = 500;       /* Titel in der Warteschlange */
-    private static final int SHUFFLE_ALL = 2000;    /* bis hierher wird die ganze Liste gemischt */
-    private static final int CHUNK = 500, PIECE = 20;
+    static final int PAGE_MAX = 100;        /* Titel je Seite beim Blaettern */
+    static final int QUEUE_MAX = 500;       /* Titel in der Warteschlange */
+    static final int SHUFFLE_ALL = 2000;    /* bis hierher wird die ganze Liste gemischt */
+    static final int CHUNK = 500, PIECE = 20;
 
-    private MediaItem shuffle(String key) {
+    MediaItem shuffle(String key) {
         return shuffleOf("sh:" + key, R.string.music_shuffle_hint);
     }
 
     /** Ein Reiter der Sammlung: Wiedergabelisten, Kuenstler, Alben. */
-    private static final String LISTS = "pls", ARTISTS = "ars", ALBUMS = "als", GENRES = "ges", FOR_YOU = "fys", MOODS_ID = "mos";
+    static final String LISTS = "pls", ARTISTS = "ars", ALBUMS = "als", GENRES = "ges", FOR_YOU = "fys", MOODS_ID = "mos";
 
-    private static MediaItem section(String id, String title) {
+    static MediaItem section(String id, String title) {
         return new MediaItem.Builder().setMediaId(id).setMediaMetadata(new MediaMetadata.Builder().setTitle(title)
                 .setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build()).build();
     }
 
-    private MediaItem shuffleOf(String id, int hint) {
+    MediaItem shuffleOf(String id, int hint) {
         return shuffleOf(id, hint, null);
     }
 
-    private MediaItem shuffleOf(String id, int hint, @Nullable String title) {
+    MediaItem shuffleOf(String id, int hint, @Nullable String title) {
         if (id.startsWith("rd:") || id.startsWith("ra:")) title = getString(R.string.music_radio);
         return new MediaItem.Builder().setMediaId(id).setMediaMetadata(new MediaMetadata.Builder()
                 .setTitle(title != null ? title : getString(R.string.music_shuffle))
@@ -701,7 +701,7 @@ public final class MusicService extends MediaLibraryService {
     }
 
     /** Titel fuer die Liste (ohne Adresse) bzw. fuer den Player (mit Adresse der Datei). */
-    private MediaItem track(String id, Plex.Item t, Plex plex, boolean playable) {
+    MediaItem track(String id, Plex.Item t, Plex plex, boolean playable) {
         MediaMetadata.Builder m = new MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist)
                 .setAlbumTitle(t.album).setIsBrowsable(false).setIsPlayable(true)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC);
@@ -723,7 +723,7 @@ public final class MusicService extends MediaLibraryService {
     }
 
     /** Der Ausschnitt, den der Aufrufer verlangt: media3 bricht ab, wenn eine Antwort laenger als die Seite ist. */
-    private static ImmutableList<MediaItem> page(ImmutableList<MediaItem> all, int page, int pageSize) {
+    static ImmutableList<MediaItem> page(ImmutableList<MediaItem> all, int page, int pageSize) {
         if (pageSize <= 0 || pageSize == Integer.MAX_VALUE) return all;
         long from = (long) Math.max(0, page) * pageSize;
         if (from >= all.size()) return ImmutableList.of();
@@ -736,7 +736,7 @@ public final class MusicService extends MediaLibraryService {
     }
 
     /** Was die Oberflaeche im Auto bei einem Fehler zeigt: in Worten, die sagen, was zu tun ist. Nie Adressen. */
-    private <T> LibraryResult<T> failed(String what, IOException e) {
+    <T> LibraryResult<T> failed(String what, IOException e) {
         Log.w(TAG, what + ": " + e.getClass().getSimpleName());
         return LibraryResult.ofError(new androidx.media3.session.SessionError(androidx.media3.session.SessionError.ERROR_IO,
                 getString(errorText(e))));
@@ -765,7 +765,7 @@ public final class MusicService extends MediaLibraryService {
         return R.string.music_error_server;
     }
 
-    private Plex plex() throws IOException {
+    Plex plex() throws IOException {
         Plex p = PlexAccount.current(this);
         if (p == null) throw new NotSetUp();
         return p;
@@ -783,7 +783,7 @@ public final class MusicService extends MediaLibraryService {
     }
 
     /** Die Titel einer abonnierten Liste, ohne Netz nur die geladenen: { Index in der Liste, Titel }. Null = nicht offline. */
-    private List<Object[]> offlineTracks(String key) {
+    List<Object[]> offlineTracks(String key) {
         List<Plex.Item> l = Offline.list(this, key);
         if (l == null) return null;
         boolean net = online();
@@ -793,7 +793,7 @@ public final class MusicService extends MediaLibraryService {
         return out;
     }
 
-    private LibraryResult<ImmutableList<MediaItem>> offlineChildren(String parentId, int page, int size, @Nullable LibraryParams params) {
+    LibraryResult<ImmutableList<MediaItem>> offlineChildren(String parentId, int page, int size, @Nullable LibraryParams params) {
         if (!parentId.startsWith("pl:")) return null;
         String key = parentId.substring(3);
         List<Object[]> l = offlineTracks(key);
@@ -810,7 +810,7 @@ public final class MusicService extends MediaLibraryService {
     }
 
     /** Warteschlange aus einer abonnierten Liste ("tr:", "pl:", "sh:"); null, wenn die Liste nicht offline vorliegt. */
-    private MediaSession.MediaItemsWithStartPosition offlineQueue(String id, long positionMs) {
+    MediaSession.MediaItemsWithStartPosition offlineQueue(String id, long positionMs) {
         if (!(id.startsWith("tr:") || id.startsWith("pl:") || id.startsWith("sh:"))) return null;
         String[] p = id.split(":");
         if (p.length < 2) return null;
@@ -839,430 +839,5 @@ public final class MusicService extends MediaLibraryService {
                 out.add(track("tr:" + p[1] + ":" + l.get(i)[0], (Plex.Item) l.get(i)[1], plex, true));
         }
         return new MediaSession.MediaItemsWithStartPosition(out, start, positionMs);
-    }
-
-    private final class Callback implements MediaLibrarySession.Callback {
-        @NonNull
-        @Override
-        public ListenableFuture<LibraryResult<MediaItem>> onGetLibraryRoot(@NonNull MediaLibrarySession session,
-                @NonNull MediaSession.ControllerInfo browser, @Nullable LibraryParams params) {
-            return Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, getString(R.string.music_name), null, null), params));
-        }
-
-        @NonNull
-        @Override
-        public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> onGetChildren(@NonNull MediaLibrarySession session,
-                @NonNull MediaSession.ControllerInfo browser, @NonNull String parentId, int page, int pageSize,
-                @Nullable LibraryParams params) {
-            return mIo.submit(() -> {
-                int size0 = pageSize <= 0 || pageSize > PAGE_MAX ? PAGE_MAX : pageSize;
-                /* eine abonnierte Liste immer vom Geraet: gleiche Reihenfolge wie beim Abspielen, auch ohne Netz */
-                LibraryResult<ImmutableList<MediaItem>> off = offlineChildren(parentId, page, size0, params);
-                if (off != null) return off;
-                try {
-                    Plex plex = plex();
-                    ImmutableList.Builder<MediaItem> out = ImmutableList.builder();
-                    int size = size0;
-                    int from0 = (int) Math.min(Integer.MAX_VALUE, (long) Math.max(0, page) * size);
-                    if (ROOT.equals(parentId)) {
-                        /* Vier Wege in die Sammlung; die Oberflaeche zeigt sie als Reiter */
-                        out.add(section(LISTS, getString(R.string.music_tab_playlists)));
-                        out.add(section(ARTISTS, getString(R.string.music_tab_artists)));
-                        out.add(section(ALBUMS, getString(R.string.music_tab_albums)));
-                        /* hoechstens vier Reiter (Android Auto): die Genres stehen unter "Fuer dich" (L-105) */
-                        out.add(section(FOR_YOU, getString(R.string.music_tab_for_you)));
-                    } else if (FOR_YOU.equals(parentId)) {
-                        /* L-105: was Plex ueber das Hoeren weiss, aehnliche Titel und Stimmungen */
-                        out.add(shuffleOf("rd:now", R.string.music_radio_now_hint));
-                        for (String k : new String[] { Plex.TOP, Plex.RECENT, Plex.FORGOTTEN, Plex.FAVORITES })
-                            out.add(section("st:" + k, getString(statTitle(k))));
-                        out.add(section(MOODS_ID, getString(R.string.music_moods)));
-                        out.add(section(GENRES, getString(R.string.music_tab_genres)));
-                    } else if (parentId.startsWith("st:")) {
-                        String kind = parentId.substring(3);
-                        List<Plex.Item> l = stat(plex, kind, from0 == 0);
-                        if (from0 == 0 && l.size() > 1) out.add(shuffleOf("ss:" + kind, R.string.music_shuffle_hint));
-                        int first = Math.max(0, from0 == 0 ? 0 : from0 - 1), want = from0 == 0 ? size - 1 : size;
-                        for (int i = first; i < Math.min(l.size(), first + want); i++) out.add(track("sk:" + kind + ":" + i, l.get(i), plex, false));
-                        return LibraryResult.ofItemList(out.build(), params);
-                    } else if (MOODS_ID.equals(parentId)) {
-                        for (Plex.Item m : plex.moods()) out.add(shuffleOf("sm:" + m.key, R.string.music_shuffle_mood, m.title));
-                    } else if (GENRES.equals(parentId)) {
-                        for (Plex.Item g : plex.genres()) out.add(section("ge:" + g.key, g.title));
-                    } else if (parentId.startsWith("ge:")) {
-                        /* Ein Genre: gemischt durch alle seine Titel, darunter die Alben */
-                        String key = parentId.substring(3);
-                        List<Plex.Item> albums = plex.genreAlbums(key, from0, size);
-                        if (from0 == 0 && !albums.isEmpty()) out.add(shuffleOf("sg:" + key, R.string.music_shuffle_genre));
-                        for (Plex.Item a : albums)
-                            out.add(folder("al:" + a.key, a.title, a.album, a.thumb == null ? null : plex.art(a.thumb, ART_PX)));
-                        return LibraryResult.ofItemList(out.build(), params);
-                    } else if (parentId.startsWith("aa:")) {
-                        /* Alle Titel eines Kuenstlers nach dem Alphabet */
-                        String key = parentId.substring(3);
-                        List<Plex.Item> tracks = plex.artistTracksByTitle(key, from0, size);
-                        for (int i = 0; i < tracks.size(); i++) out.add(track("an:" + key + ":" + (from0 + i), tracks.get(i), plex, false));
-                        return LibraryResult.ofItemList(out.build(), params);
-                    } else if (ARTISTS.equals(parentId)) {
-                        for (Plex.Item a : plex.artists(from0, size))
-                            out.add(folder("ar:" + a.key, a.title, null, a.thumb == null ? null : plex.art(a.thumb, ART_PX)));
-                        return LibraryResult.ofItemList(out.build(), params);
-                    } else if (ALBUMS.equals(parentId)) {
-                        for (Plex.Item a : plex.albums(from0, size))
-                            out.add(folder("al:" + a.key, a.title, a.album, a.thumb == null ? null : plex.art(a.thumb, ART_PX)));
-                        return LibraryResult.ofItemList(out.build(), params);
-                    } else if (parentId.startsWith("ar:")) {
-                        /* Ein Kuenstler: alles von ihm gemischt, darunter seine Alben */
-                        String key = parentId.substring(3);
-                        List<Plex.Item> albums = plex.albumsOf(key);
-                        if (!albums.isEmpty()) {
-                            out.add(shuffleOf("sa:" + key, R.string.music_shuffle_artist));
-                            out.add(shuffleOf("ra:" + key, R.string.music_radio_artist_hint));
-                            out.add(section("aa:" + key, getString(R.string.music_all_tracks)));
-                        }
-                        for (Plex.Item a : albums)
-                            out.add(folder("al:" + a.key, a.title, a.year > 0 ? String.valueOf(a.year) : null, a.thumb == null ? null : plex.art(a.thumb, ART_PX)));
-                    } else if (parentId.startsWith("al:")) {
-                        String key = parentId.substring(3);
-                        List<Plex.Item> tracks = plex.albumTracks(key);
-                        for (int i = 0; i < tracks.size(); i++) out.add(track("at:" + key + ":" + i, tracks.get(i), plex, false));
-                    } else if (LISTS.equals(parentId)) {
-                        for (Plex.Item p : plex.playlists())
-                            out.add(folder("pl:" + p.key, p.title, getResources().getQuantityString(R.plurals.music_tracks, p.count, p.count),
-                                    p.thumb == null ? null : plex.art(p.thumb, ART_PX)));
-                    } else if (parentId.startsWith("pl:")) {
-                        /* Nur die verlangte Seite vom Server holen. Eintrag 0 ist die zufaellige Wiedergabe,
-                           Eintrag g >= 1 der Titel g - 1 der Liste. */
-                        String key = parentId.substring(3);
-                        long from = (long) Math.max(0, page) * size;
-                        int first = (int) Math.max(0, from - 1), want = from == 0 ? size - 1 : size;
-                        List<Plex.Item> tracks = plex.tracks(key, first, want);
-                        if (from == 0 && tracks.size() > 1) out.add(shuffle(key));
-                        for (int i = 0; i < tracks.size(); i++) out.add(track("tr:" + key + ":" + (first + i), tracks.get(i), plex, false));
-                        return LibraryResult.ofItemList(out.build(), params);
-                    }
-                    return LibraryResult.ofItemList(page(out.build(), page, pageSize), params);
-                } catch (IOException e) {
-                    /* ohne Server: wenigstens die abonnierten Listen */
-                    if (LISTS.equals(parentId) && !Offline.lists(MusicService.this).isEmpty()) {
-                        ImmutableList.Builder<MediaItem> out = ImmutableList.builder();
-                        for (String key : Offline.lists(MusicService.this)) {
-                            List<Plex.Item> l = Offline.list(MusicService.this, key);
-                            if (l == null) continue;
-                            out.add(folder("pl:" + key, Offline.title(MusicService.this, key),
-                                    getResources().getQuantityString(R.plurals.music_offline_sub, l.size(), l.size()), null));
-                        }
-                        return LibraryResult.ofItemList(page(out.build(), page, pageSize), params);
-                    }
-                    return failed("Liste", e);
-                }
-            });
-        }
-
-        @NonNull
-        @Override
-        public ListenableFuture<LibraryResult<Void>> onSearch(@NonNull MediaLibrarySession session,
-                @NonNull MediaSession.ControllerInfo browser, @NonNull String query, @Nullable LibraryParams params) {
-            mIo.execute(() -> {
-                try {
-                    List<Plex.Item> found = plex().search(query);
-                    mFound = found;
-                    session.notifySearchResultChanged(browser, query, found.size(), params);
-                } catch (IOException e) {
-                    Log.w(TAG, "Suche: " + e.getClass().getSimpleName());
-                    session.notifySearchResultChanged(browser, query, 0, params);
-                }
-            });
-            return Futures.immediateFuture(LibraryResult.ofVoid(params));
-        }
-
-        @NonNull
-        @Override
-        public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> onGetSearchResult(@NonNull MediaLibrarySession session,
-                @NonNull MediaSession.ControllerInfo browser, @NonNull String query, int page, int pageSize,
-                @Nullable LibraryParams params) {
-            Plex plex = Plex.load(MusicService.this);
-            ImmutableList.Builder<MediaItem> out = ImmutableList.builder();
-            List<Plex.Item> found = mFound;
-            for (int i = 0; i < found.size(); i++) out.add(track("sr:" + i, found.get(i), plex, false));
-            return Futures.immediateFuture(LibraryResult.ofItemList(page(out.build(), page, pageSize), params));
-        }
-
-        /** Wer sich verbindet, darf auch die eigenen Knoepfe benutzen. */
-        @NonNull
-        @Override
-        public MediaSession.ConnectionResult onConnect(@NonNull MediaSession session, @NonNull MediaSession.ControllerInfo controller) {
-            return new MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                    .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-                            .add(SHUFFLE).add(REPEAT).build())
-                    .setMediaButtonPreferences(buttons()).build();
-        }
-
-        @NonNull
-        @Override
-        public ListenableFuture<androidx.media3.session.SessionResult> onCustomCommand(@NonNull MediaSession session,
-                @NonNull MediaSession.ControllerInfo controller, @NonNull androidx.media3.session.SessionCommand command, @NonNull Bundle args) {
-            if (SHUFFLE.customAction.equals(command.customAction)) {
-                mPlayer.setShuffleModeEnabled(!mPlayer.getShuffleModeEnabled());
-                /* kept: after a restart the queue plays mixed again (18.11.2026, "gefuehlt die gleichen 10 Lieder") */
-                Plex.prefs(MusicService.this).edit().putBoolean("shuffle_on", mPlayer.getShuffleModeEnabled()).apply();
-            } else if (REPEAT.customAction.equals(command.customAction)) {
-                /* aus -> alles (Album, Liste) -> dieser Titel -> aus */
-                int m = mPlayer.getRepeatMode();
-                mPlayer.setRepeatMode(m == androidx.media3.common.Player.REPEAT_MODE_OFF ? androidx.media3.common.Player.REPEAT_MODE_ALL
-                        : m == androidx.media3.common.Player.REPEAT_MODE_ALL ? androidx.media3.common.Player.REPEAT_MODE_ONE
-                        : androidx.media3.common.Player.REPEAT_MODE_OFF);
-            } else {
-                return Futures.immediateFuture(new androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_NOT_SUPPORTED));
-            }
-            return Futures.immediateFuture(new androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS));
-        }
-
-        /** Sterne fuer den laufenden Titel: am Server gesetzt (wie in Plex/Plexamp), dann am Titel in der Warteschlange vermerkt. */
-        @NonNull
-        @Override
-        public ListenableFuture<androidx.media3.session.SessionResult> onSetRating(@NonNull MediaSession session,
-                @NonNull MediaSession.ControllerInfo controller, @NonNull androidx.media3.common.Rating rating) {
-            MediaItem item = mPlayer.getCurrentMediaItem();
-            int index = mPlayer.getCurrentMediaItemIndex();
-            Bundle extras = item == null ? null : item.mediaMetadata.extras;
-            String key = extras == null ? null : extras.getString(EXTRA_KEY);
-            if (key == null || !(rating instanceof androidx.media3.common.StarRating))
-                return Futures.immediateFuture(new androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_BAD_VALUE));
-            androidx.media3.common.StarRating stars = (androidx.media3.common.StarRating) rating;
-            int half = stars.isRated() ? Math.round(stars.getStarRating() * 2) : 0;
-            return mIo.submit(() -> {
-                try {
-                    plex().rate(key, half);
-                } catch (IOException e) {
-                    Log.w(TAG, "Bewertung: " + e.getClass().getSimpleName());
-                    return new androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_IO);
-                }
-                mMain.post(() -> {
-                    /* nur, wenn der Titel noch an seinem Platz steht */
-                    if (index < mPlayer.getMediaItemCount() && mPlayer.getMediaItemAt(index).mediaId.equals(item.mediaId))
-                        mPlayer.replaceMediaItem(index, item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon()
-                                .setUserRating(half > 0 ? new androidx.media3.common.StarRating(5, half / 2f)
-                                        : new androidx.media3.common.StarRating(5)).build()).build());
-                });
-                return new androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS);
-            });
-        }
-
-        /** Einreihen: ein Titel aus einer Liste oder der Suche kommt hinter das, was laeuft. */
-        @NonNull
-        @Override
-        public ListenableFuture<List<MediaItem>> onAddMediaItems(@NonNull MediaSession session,
-                @NonNull MediaSession.ControllerInfo controller, @NonNull List<MediaItem> items) {
-            return mIo.submit(() -> {
-                Plex plex = plex();
-                List<MediaItem> out = new ArrayList<>();
-                for (MediaItem item : items) {
-                    String id = item.mediaId;
-                    String[] p = id.split(":");
-                    Plex.Item t = null;
-                    if (id.startsWith("sr:")) {
-                        int i = Integer.parseInt(p[1]);
-                        List<Plex.Item> found = mFound;
-                        if (i >= 0 && i < found.size()) t = found.get(i);
-                    } else if (id.startsWith("tr:")) {
-                        /* abonnierte Liste: vom Geraet, auch ohne Netz */
-                        int at = Integer.parseInt(p[2]);
-                        List<Object[]> off = offlineTracks(p[1]);
-                        if (off != null) for (Object[] o : off) if ((int) o[0] == at) { t = (Plex.Item) o[1]; break; }
-                        if (t == null) {
-                            List<Plex.Item> one = plex.tracks(p[1], at, 1);
-                            if (!one.isEmpty()) t = one.get(0);
-                        }
-                    } else if (id.startsWith("at:")) {
-                        List<Plex.Item> all = plex.albumTracks(p[1]);
-                        int i = Integer.parseInt(p[2]);
-                        if (i >= 0 && i < all.size()) t = all.get(i);
-                    } else if (id.startsWith("ak:")) {
-                        List<Plex.Item> one = plex.artistTracks(p[1], Integer.parseInt(p[2]), 1);
-                        if (!one.isEmpty()) t = one.get(0);
-                    } else if (id.startsWith("an:")) {
-                        List<Plex.Item> one = plex.artistTracksByTitle(p[1], Integer.parseInt(p[2]), 1);
-                        if (!one.isEmpty()) t = one.get(0);
-                    } else if (id.startsWith("sk:")) {
-                        List<Plex.Item> l = stat(plex, p[1], false);
-                        int i = Integer.parseInt(p[2]);
-                        if (i >= 0 && i < l.size()) t = l.get(i);
-                    } else if (id.startsWith("rk:") || id.startsWith("gk:")) {
-                        t = plex.track(p[1]);
-                    }
-                    if (t != null) out.add(track(id, t, plex, true));
-                }
-                return out;
-            });
-        }
-
-        /** Ein angetippter Titel wird zur ganzen Liste ab dieser Stelle. */
-        @NonNull
-        @Override
-        public ListenableFuture<MediaSession.MediaItemsWithStartPosition> onSetMediaItems(@NonNull MediaSession session,
-                @NonNull MediaSession.ControllerInfo controller, @NonNull List<MediaItem> items, int startIndex, long startPositionMs) {
-            String first = items.isEmpty() ? "" : items.get(0).mediaId;
-            /* a mix ("Mischen" of a list, an artist, a genre) is remembered as such, so a restart mixes anew */
-            boolean mix = first.startsWith("sh:") || first.startsWith("sa:") || first.startsWith("sg:") || first.startsWith("ss:") || first.startsWith("sm:");
-            mRadio = first.startsWith("rd:") || first.startsWith("ra:");
-            android.content.SharedPreferences.Editor e = Plex.prefs(MusicService.this).edit();
-            if (mix) e.putString("last_mix", first); else e.remove("last_mix");
-            e.apply();
-            return mIo.submit(() -> resolve(first, C.TIME_UNSET));
-        }
-
-        /** "Weiter" ohne Warteschlange (nach einem Neustart): dort fortsetzen, wo zuletzt gespielt wurde. */
-        @NonNull
-        @Override
-        public ListenableFuture<MediaSession.MediaItemsWithStartPosition> onPlaybackResumption(@NonNull MediaSession session,
-                @NonNull MediaSession.ControllerInfo controller) {
-            android.content.SharedPreferences p = Plex.prefs(MusicService.this);
-            String id = p.getString("last_id", null);
-            long pos = p.getLong("last_pos", 0);
-            String mix = p.getString("last_mix", null);
-            if (id == null) return Futures.immediateFailedFuture(new UnsupportedOperationException("noch nichts gespielt"));
-            /* 18.11.2026 ("Trotz Versuch, dass er einen richtigen Zufallsmodus verwendet, startet er gefuehlt mit den
-               gleichen 10 Liedern"): a mix was rebuilt from its last title - the list from there in its own order, so
-               always the same ones followed. Now the last title goes on where it stopped and a fresh mix follows it. */
-            if (mix == null) return mIo.submit(() -> resolve(id, pos));
-            return mIo.submit(() -> {
-                MediaSession.MediaItemsWithStartPosition last = resolve(id, pos);
-                MediaSession.MediaItemsWithStartPosition fresh = resolve(mix, C.TIME_UNSET);
-                List<MediaItem> out = new ArrayList<>();
-                if (!last.mediaItems.isEmpty()) out.add(last.mediaItems.get(Math.max(0, Math.min(last.mediaItems.size() - 1, last.startIndex))));
-                String lastId = out.isEmpty() ? "" : out.get(0).mediaId;
-                for (MediaItem m : fresh.mediaItems) if (!m.mediaId.equals(lastId)) out.add(m);
-                return new MediaSession.MediaItemsWithStartPosition(out, 0, pos);
-            });
-        }
-
-        /** Aus der Kennung eines Eintrags die Warteschlange bauen: die Liste, das Album, die Mischung dahinter. */
-        private MediaSession.MediaItemsWithStartPosition resolve(String id, long positionMs) throws IOException {
-            MediaSession.MediaItemsWithStartPosition off = offlineQueue(id, positionMs);
-            if (off != null) return off;
-            {
-                Plex plex = plex();
-                List<MediaItem> out = new ArrayList<>();
-                int start = 0;
-                if (id.startsWith("tr:")) {
-                    /* Passt die Liste ganz in die Warteschlange, kommt sie ganz hinein und beginnt beim angetippten Titel -
-                       so mischt und wiederholt "Mischen"/"Wiederholen" die ganze Liste. Sonst ab dem Titel, hoechstens QUEUE_MAX. */
-                    String[] p = id.split(":");
-                    int at = Math.max(0, Integer.parseInt(p[2]));
-                    int from = plex.count(p[1]) <= QUEUE_MAX ? 0 : at;
-                    List<Plex.Item> tracks = plex.tracks(p[1], from, QUEUE_MAX);
-                    for (int i = 0; i < tracks.size(); i++) out.add(track("tr:" + p[1] + ":" + (from + i), tracks.get(i), plex, true));
-                    start = Math.max(0, Math.min(tracks.size() - 1, at - from));
-                } else if (id.startsWith("at:")) {
-                    /* ein Album ab dem angetippten Titel */
-                    String[] p = id.split(":");
-                    List<Plex.Item> tracks = plex.albumTracks(p[1]);
-                    for (int i = 0; i < tracks.size(); i++) out.add(track("at:" + p[1] + ":" + i, tracks.get(i), plex, true));
-                    start = Math.max(0, Math.min(tracks.size() - 1, Integer.parseInt(p[2])));
-                } else if (id.startsWith("sa:")) {
-                    /* alles von einem Kuenstler, gemischt (bis SHUFFLE_ALL Titel geladen, QUEUE_MAX gespielt) */
-                    String key = id.substring(3);
-                    List<MediaItem> picked = new ArrayList<>();
-                    for (int at = 0; at < SHUFFLE_ALL; at += CHUNK) {
-                        List<Plex.Item> tracks = plex.artistTracks(key, at, CHUNK);
-                        for (int i = 0; i < tracks.size(); i++) picked.add(track("ak:" + key + ":" + (at + i), tracks.get(i), plex, true));
-                        if (tracks.size() < CHUNK) break;
-                    }
-                    java.util.Collections.shuffle(picked, new java.security.SecureRandom());
-                    out.addAll(lessSkipped(picked.subList(0, Math.min(picked.size(), QUEUE_MAX))));
-                } else if (id.startsWith("an:")) {
-                    /* aus "Alle Titel" eines Kuenstlers: ab dem angetippten weiter nach dem Alphabet */
-                    String[] p = id.split(":");
-                    int at = Math.max(0, Integer.parseInt(p[2]));
-                    List<Plex.Item> tracks = plex.artistTracksByTitle(p[1], at, QUEUE_MAX);
-                    for (int i = 0; i < tracks.size(); i++) out.add(track("an:" + p[1] + ":" + (at + i), tracks.get(i), plex, true));
-                } else if (id.startsWith("sg:")) {
-                    /* ein Genre, vom Server gemischt; die Titel behalten die Kennung ihres Albums nicht - sie spielen als Mischung */
-                    String key = id.substring(3);
-                    List<Plex.Item> tracks = plex.genreShuffle(key, QUEUE_MAX);
-                    List<MediaItem> picked = new ArrayList<>();
-                    for (int i = 0; i < tracks.size(); i++) picked.add(track("gk:" + tracks.get(i).key, tracks.get(i), plex, true));
-                    out.addAll(lessSkipped(picked));
-                } else if (id.startsWith("ak:")) {
-                    /* ein Titel aus der Mischung eines Kuenstlers (nach einem Neustart): ab dort durch seine Titel */
-                    String[] p = id.split(":");
-                    int at = Math.max(0, Integer.parseInt(p[2]));
-                    List<Plex.Item> tracks = plex.artistTracks(p[1], at, QUEUE_MAX);
-                    for (int i = 0; i < tracks.size(); i++) out.add(track("ak:" + p[1] + ":" + (at + i), tracks.get(i), plex, true));
-                } else if (id.startsWith("sh:")) {
-                    /* Echter Zufall, jedes Mal neu (Zufallsgenerator des Systems), ueber die GANZE Liste:
-                       - bis SHUFFLE_ALL Titel: alle laden und gleichverteilt mischen (Fisher-Yates);
-                       - darueber: zufaellig gewaehlte Stuecke aus der ganzen Liste, zusammen QUEUE_MAX Titel, gemischt.
-                         Die ganze Sammlung wird nie geladen. */
-                    String key = id.substring(3);
-                    java.security.SecureRandom rnd = new java.security.SecureRandom();
-                    int n = plex.count(key);
-                    List<MediaItem> picked = new ArrayList<>();
-                    if (n <= SHUFFLE_ALL) {
-                        for (int at = 0; at < n; at += CHUNK) {
-                            List<Plex.Item> tracks = plex.tracks(key, at, CHUNK);
-                            for (int i = 0; i < tracks.size(); i++) picked.add(track("tr:" + key + ":" + (at + i), tracks.get(i), plex, true));
-                            if (tracks.isEmpty()) break;
-                        }
-                    } else {
-                        List<Integer> pieces = new ArrayList<>();
-                        for (int at = 0; at < n; at += PIECE) pieces.add(at);
-                        java.util.Collections.shuffle(pieces, rnd);
-                        for (int k = 0; k < pieces.size() && picked.size() < QUEUE_MAX; k++) {
-                            int at = pieces.get(k);
-                            List<Plex.Item> tracks = plex.tracks(key, at, PIECE);
-                            for (int i = 0; i < tracks.size(); i++) picked.add(track("tr:" + key + ":" + (at + i), tracks.get(i), plex, true));
-                        }
-                    }
-                    /* System I-145: a whole list in the order of its round (each song once before any again, kept over
-                       trips); a list too long to load whole stays a random sample as before */
-                    if (n <= SHUFFLE_ALL) picked = inRound(key, picked);
-                    else java.util.Collections.shuffle(picked, rnd);
-                    out.addAll(lessSkipped(picked));
-                } else if (id.startsWith("sk:")) {
-                    /* eine Statistik-Liste ab dem angetippten Titel */
-                    String[] p = id.split(":");
-                    List<Plex.Item> l = stat(plex, p[1], false);
-                    for (int i = 0; i < l.size(); i++) out.add(track("sk:" + p[1] + ":" + i, l.get(i), plex, true));
-                    start = Math.max(0, Math.min(l.size() - 1, Integer.parseInt(p[2])));
-                } else if (id.startsWith("ss:")) {
-                    List<Plex.Item> l = new ArrayList<>(stat(plex, id.substring(3), true));
-                    java.util.Collections.shuffle(l, new java.security.SecureRandom());
-                    List<MediaItem> picked = new ArrayList<>();
-                    for (Plex.Item t : l) picked.add(track("rk:" + t.key, t, plex, true));
-                    out.addAll(lessSkipped(picked));
-                } else if (id.startsWith("sm:")) {
-                    List<MediaItem> picked = new ArrayList<>();
-                    for (Plex.Item t : plex.moodTracks(id.substring(3), QUEUE_MAX)) picked.add(track("rk:" + t.key, t, plex, true));
-                    out.addAll(lessSkipped(picked));
-                } else if (id.startsWith("rd:")) {
-                    /* Radio zum laufenden Titel (oder zum zuletzt gespielten) */
-                    String[] k = new String[1];
-                    java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
-                    mMain.post(() -> { k[0] = keyOf(mPlayer.getCurrentMediaItem()); done.countDown(); });
-                    try { done.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
-                    Plex.Item seed = k[0] == null ? null : plex.track(k[0]);
-                    if (seed != null) { List<Plex.Item> seeds = new ArrayList<>(); seeds.add(seed); out.addAll(radio(plex, seeds)); }
-                } else if (id.startsWith("ra:")) {
-                    /* Radio zu einem Kuenstler: drei seiner Titel und was ihnen klanglich aehnelt */
-                    List<Plex.Item> his = new ArrayList<>(plex.artistTracks(id.substring(3), 0, 200));
-                    java.util.Collections.shuffle(his, new java.security.SecureRandom());
-                    out.addAll(radio(plex, his.subList(0, Math.min(3, his.size()))));
-                } else if (id.startsWith("rk:") || id.startsWith("gk:")) {
-                    Plex.Item t = plex.track(id.substring(3));
-                    if (t != null) out.add(track(id, t, plex, true));
-                } else if (id.startsWith("pl:")) {
-                    String key = id.substring(3);
-                    List<Plex.Item> tracks = plex.tracks(key, 0, QUEUE_MAX);
-                    for (int i = 0; i < tracks.size(); i++) out.add(track("tr:" + key + ":" + i, tracks.get(i), plex, true));
-                } else if (id.startsWith("sr:")) {
-                    List<Plex.Item> found = mFound;
-                    for (int i = 0; i < found.size(); i++) out.add(track("sr:" + i, found.get(i), plex, true));
-                    start = Math.max(0, Math.min(found.size() - 1, Integer.parseInt(id.substring(3))));
-                }
-                return new MediaSession.MediaItemsWithStartPosition(out, start, positionMs);
-            }
-        }
     }
 }

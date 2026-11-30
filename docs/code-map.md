@@ -22,12 +22,12 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 | `carlink/` | Mate's own additions to the link with the car: car Wi-Fi login and internet, pairing, Bluetooth, power, Shizuku start, head-up display text | `PortalLogin`, `InternetWatch`, `CarPairing`, `SelfAdb`, `HudText` |
 | `navi/map/` | Mate Navi's screen: `MateNaviScreen` puts it together; its state and plain steps (`NaviScreenState`), planning (`NaviPlanning`), changes on the way (`NaviGuiding`), the effects (`NaviTripEffects`, `NaviGuideEffects`, `NaviCameraEffects`) and its parts (`NaviMap`, `NaviTurnArea`, `NaviPanels`, `NaviTripTiles`, `NaviHints`); map style, tiles, region packs, menus | `MateNaviScreen`, `NaviScreenState`, `NaviPlanning`, `MapStyle`, `RegionPacks`, `NaviMenu` |
 | `navi/route/` | routing session, routes, stops, resume, trip plan | `NaviSession`, `NaviTripPlan`, `NaviStops` |
-| `navi/guide/` | guidance in the background, maneuvers, announcements, speed and limits, arrival | `NaviKeep`, `NaviManeuver`, `NaviSpeaker`, `NaviLimits` |
+| `navi/guide/` | guidance in the background (`NaviKeep` with `NaviKeepWatch`, `NaviKeepWarnings`, `NaviKeepTraffic`, `NaviKeepCharge`), maneuvers, announcements, speed and limits, arrival | `NaviKeep`, `NaviManeuver`, `NaviSpeaker`, `NaviLimits` |
 | `navi/traffic/` | traffic messages, closures, flow tiles | `NaviTraffic`, `NaviFlowTiles` |
 | `navi/search/` | search, places, destinations | `NaviSearch`, `Places`, `NaviDestination` |
 | `navi/charge/` | charge planning: chargers, chain, rolling plan, speeds | `ChargePlanner`, `ChargeChain`, `ChargeRolling`, `ChargerIndex` |
 | `navi/vehicle/` | vehicle model: energy, heights, weather, preheating | `EnergyModel`, `ChargeEnergy`, `NaviPreheat`, `VehicleModels` |
-| `music/` | Mate Music: Plex, offline, shuffle - one media app among others | `MusicService`, `Plex`, `Offline` |
+| `music/` | Mate Music: Plex, offline, shuffle - one media app among others; what Android Auto asks of it in `MusicCallback` | `MusicService`, `MusicCallback`, `Plex`, `Offline` |
 | `sound/` | Mate Sound: equaliser, measuring, presets, loudness, fades | `CarEq`, `CarSound`, `Loudness` |
 | `link/` | connections: IDmate server (read API, logbook, plans) and IDTelemetry stick, IDmate Auto (the car app behind the dashboard) | `VehicleHub`, `Telemetry`, `ReadApi`, `StickLink`, `ServerLogbook` |
 

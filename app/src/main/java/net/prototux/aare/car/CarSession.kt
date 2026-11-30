@@ -50,6 +50,8 @@ import app.idmate.mate.music.MusicService
 import app.idmate.mate.navi.guide.CarFixes
 import app.idmate.mate.navi.guide.NaviHeadUp
 import app.idmate.mate.navi.guide.NaviKeep
+import app.idmate.mate.navi.guide.carBack
+import app.idmate.mate.navi.guide.carGone
 import app.idmate.mate.navi.guide.NaviSpeaker
 import app.idmate.mate.sound.AudioTrials
 import app.idmate.mate.sound.MediaFade

@@ -1,0 +1,116 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.idmate.mate.navi.guide
+
+import android.content.Context
+import app.idmate.mate.core.GeoMath
+import app.idmate.mate.navi.route.NaviSession
+import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.navi.traffic.TomTomBudget
+import org.maplibre.spatialk.geojson.Position
+import uniffi.ferrostar.TripState
+
+// Traffic on the guided route: a faster way round a jam, a closure ahead, the jams kept for the line (from NaviKeep, System L-126).
+
+/**
+ * F2 (O218: "er soll auch bei Staus prüfen was schneller ist"): with [MIN_DELAY_S] or more of delay ahead, the routes
+ * from here to the same waypoints are planned and each gets its own incidents' delay (the next 50 km); one at least
+ * [MIN_SAVING_S] faster is offered - said and shown with "Wechseln", as Google does. Checked at most every
+ * [FASTER_MS], and only with a jam ahead (the day's TomTom budget).
+ */
+internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, speaker: NaviSpeaker, t: TripState.Navigating, r: uniffi.ferrostar.Route, driven: Double) {
+    val nowMs = android.os.SystemClock.uptimeMillis()
+    if (faster.value != null || nowMs - fasterCheckedAt < FASTER_MS) return
+    val delay = trafficDelayS(driven)
+    if (delay < MIN_DELAY_S) return
+    fasterCheckedAt = nowMs
+    val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
+    val waypoints = t.remainingWaypoints.map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }
+    if (waypoints.isEmpty()) return
+    val current = t.progress.durationRemaining + delay
+    android.util.Log.i("MateNavi", "faster route: asking from %.5f,%.5f to %s".format(java.util.Locale.ROOT, here.latitude, here.longitude,
+        waypoints.joinToString(";") { "%.5f,%.5f".format(java.util.Locale.ROOT, it.latitude, it.longitude) }))
+    val alts = runCatching { session.routesFrom(here, waypoints, chargeStops.value.map { it.charger.at }) }.onFailure { android.util.Log.w("MateNavi", "faster route: $it") }.getOrNull().orEmpty()
+    var best: Pair<uniffi.ferrostar.Route, Double>? = null
+    for (a in alts) {
+        val line = a.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
+        val near = ArrayList<Position>(); var m = 0.0
+        for (k in line.indices) { if (k > 0) m += GeoMath.metres(line[k - 1], line[k]); near += line[k]; if (m > TRAFFIC_AHEAD_M) break }
+        val own = if (TomTomBudget.exhausted(app)) 0.0 else runCatching { NaviTraffic.incidentsAlong(app, near) }.getOrNull().orEmpty()
+            .sumOf { (it.incident.delayS ?: 0).toDouble() }
+        val total = a.steps.sumOf { it.duration } + own
+        if (best == null || total < best.second) best = a to total
+    }
+    val b = best ?: return
+    val saved = current - b.second
+    android.util.Log.i("MateNavi", "faster route: now %.0f min with %.0f min delay, best other %.0f min - saves %.0f min".format(current / 60, delay / 60, b.second / 60, saved / 60))
+    if (saved >= MIN_SAVING_S) {
+        aroundClosure.value = false
+        faster.value = b.first to Math.round(saved / 60).toInt()
+        speaker.warn(app.getString(net.prototux.aare.R.string.traffic_faster_say, Math.round(saved / 60).toInt()))
+    }
+}
+
+
+/**
+ * 17.11.2026 (drive): "Er hat eine Straßensperrung erkannt, 3 Kilometer vorher ... aber er leitet mich da trotzdem
+ * durch ... Er sagt Straßensperrung, hau durch da." Closures were only kept away from when planning; one that shows up
+ * on the way was only said. Now a closure on the route within [CLOSURE_AHEAD_M] is kept from as well: the routes from
+ * here are planned without it and one free of it is offered at once ("Route um die Sperrung", "Wechseln"), said too.
+ * Each closure offered once; one without a free route is looked at again after [CLOSURE_RETRY_MS].
+ */
+internal suspend fun NaviKeep.checkClosure(app: Context, session: NaviSession, speaker: NaviSpeaker, t: TripState.Navigating, r: uniffi.ferrostar.Route, driven: Double) {
+    if (faster.value != null) return
+    val c = trafficAhead.value.firstOrNull { it.incident.kind == 8 && it.along && it.alongM > driven && it.alongM - driven < CLOSURE_AHEAD_M } ?: return
+    val key = "%.4f,%.4f".format(java.util.Locale.ROOT, c.incident.start.latitude, c.incident.start.longitude)
+    val nowMs = android.os.SystemClock.uptimeMillis()
+    val tried = closuresHandled[key]
+    if (tried != null && (tried == Long.MAX_VALUE || nowMs - tried < CLOSURE_RETRY_MS)) return
+    closuresHandled[key] = nowMs
+    // the closed stretch as the route runs over it
+    val all = r.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
+    val closed = ArrayList<Position>(); var m = 0.0
+    for (k in all.indices) { if (k > 0) m += GeoMath.metres(all[k - 1], all[k]); if (m >= c.alongM - 20 && m <= maxOf(c.endM, c.alongM + 50) + 20) closed += all[k] }
+    if (closed.size < 2) return
+    val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
+    val waypoints = t.remainingWaypoints.map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }
+    if (waypoints.isEmpty()) return
+    session.closures = (session.closures + NaviTraffic.excludePoints(listOf(closed))).distinct()
+    val alts = runCatching { session.routesFrom(here, waypoints, chargeStops.value.map { it.charger.at }) }.onFailure { android.util.Log.w("MateNavi", "around the closure: $it") }.getOrNull().orEmpty()
+    val free = alts.firstOrNull { a -> NaviTraffic.onClosures(a.geometry.map { Position(longitude = it.lng, latitude = it.lat) }, listOf(closed)) == 0.0 }
+    // into the kept log (24.11.2026: whether a way round a closure was offered could not be seen)
+    net.prototux.aare.DiagLog.add("closure %.0f m ahead: %d routes from here, %s".format(java.util.Locale.ROOT, c.alongM - driven, alts.size,
+        if (free != null) "one free of it - offered" else "none free of it - looked at again in 2 min"), area = "NAVI")
+    if (free == null) return
+    closuresHandled[key] = Long.MAX_VALUE
+    val more = free.steps.sumOf { it.duration } - t.progress.durationRemaining
+    aroundClosure.value = true
+    faster.value = free to Math.round(more / 60).toInt()
+    speaker.warn(app.getString(net.prototux.aare.R.string.traffic_closure_route_say))
+}
+
+/** Jams of [placed] (delay of a minute or more, along the route) into the session's known jams, newest kept. */
+internal fun NaviKeep.keepJams(session: NaviSession, all: List<Position>, placed: List<NaviTraffic.Ahead>) {
+    val now = android.os.SystemClock.elapsedRealtime()
+    val fresh = placed.filter { it.along && (it.incident.delayS ?: 0) >= JAM_MIN_S }.map { a ->
+        NaviTraffic.KnownJam(a.incident.start, pointAlong(all, a.alongM + 60.0), a.incident.delayS ?: 0, now)
+    }
+    if (fresh.isEmpty()) return
+    val key = { j: NaviTraffic.KnownJam -> "%.4f,%.4f".format(java.util.Locale.ROOT, j.start.latitude, j.start.longitude) }
+    session.knownJams = (fresh + session.knownJams).distinctBy(key).take(JAM_MAX)
+    android.util.Log.i("MateNavi", "known jams: ${session.knownJams.size} (${fresh.size} from this look)")
+}
+
+
+/** The point [m] metres along [line] (its end beyond). */
+internal fun NaviKeep.pointAlong(line: List<Position>, m: Double): Position {
+    var acc = 0.0
+    for (k in 1 until line.size) {
+        val d = GeoMath.metres(line[k - 1], line[k])
+        if (acc + d >= m) { val f = if (d > 0) (m - acc) / d else 0.0
+            return Position(longitude = line[k - 1].longitude + f * (line[k].longitude - line[k - 1].longitude),
+                latitude = line[k - 1].latitude + f * (line[k].latitude - line[k - 1].latitude)) }
+        acc += d
+    }
+    return line.last()
+}
