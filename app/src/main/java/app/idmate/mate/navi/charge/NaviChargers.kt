@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -32,7 +33,7 @@ internal object NaviChargers {
 
     /** All chargers of the chosen networks except the stops (L-099, 23.11.2026: "nur die den Filter entsprechen … dann aber auch alle, nicht nur die auf der Route"). */
     fun ofNetworks(all: List<Charger>, stops: List<Position>, max: Int = NETWORK_MAX) =
-        all.filter { c -> stops.none { ChargerIndex.distanceM(it, c.at) < SAME_M } }.sortedByDescending { it.kw }.take(max)
+        all.filter { c -> stops.none { GeoMath.metres(it, c.at) < SAME_M } }.sortedByDescending { it.kw }.take(max)
     private const val STEP_M = 1_500.0
     private const val SAME_M = 150.0
 
@@ -47,13 +48,13 @@ internal object NaviChargers {
         var walked = 0.0
         val step = maxOf(STEP_M, radiusM / 2)
         for (p in route) {
-            walked += last?.let { ChargerIndex.distanceM(it, p) } ?: step
+            walked += last?.let { GeoMath.metres(it, p) } ?: step
             last = p
             if (walked < step) continue
             walked = 0.0
             seen += near(p, radiusM, minKw).filter(keep)
         }
-        val others = seen.filter { c -> stops.none { ChargerIndex.distanceM(it, c.at) < SAME_M } }
+        val others = seen.filter { c -> stops.none { GeoMath.metres(it, c.at) < SAME_M } }
             .sortedByDescending { it.kw }.take(max)
         return Found(stops, others)
     }

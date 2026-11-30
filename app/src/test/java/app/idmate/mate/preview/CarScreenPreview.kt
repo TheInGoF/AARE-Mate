@@ -69,8 +69,8 @@ import app.idmate.mate.navi.guide.NaviLimits
 import app.idmate.mate.navi.guide.NaviSpeed
 import app.idmate.mate.navi.guide.NaviSpeedSource
 import app.idmate.mate.navi.guide.NaviTravelSpeedCard
-import app.idmate.mate.navi.map.HubTile
-import app.idmate.mate.navi.map.NaviHub
+import app.idmate.mate.navi.map.MenuTile
+import app.idmate.mate.navi.map.NaviMenu
 import app.idmate.mate.navi.route.LocalNaviShare
 import app.idmate.mate.navi.route.NaviRouteList
 import app.idmate.mate.navi.route.NaviRouteStrip
@@ -542,9 +542,9 @@ class CarScreenPreview {
             CompositionLocalProvider(LocalDensity provides car(1f)) {
                 Column(Modifier.fillMaxSize().padding(top = 130.dp, bottom = 130.dp, start = 16.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     listOf(false, true).forEach { right ->
-                        val tiles = listOf(HubTile(Icons.Rounded.Search, "Zwischenziel hinzufügen") {},
-                            HubTile(Icons.Rounded.Search, "Ziel ändern") {})
-                        NaviHub("Musterstadt", tiles, Modifier.weight(1f), null, {}, {}, {}, right)
+                        val tiles = listOf(MenuTile(Icons.Rounded.Search, "Zwischenziel hinzufügen") {},
+                            MenuTile(Icons.Rounded.Search, "Ziel ändern") {})
+                        NaviMenu("Musterstadt", tiles, Modifier.weight(1f), null, {}, {}, {}, right)
                     }
                 }
             }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.dash
 
+import app.idmate.mate.core.GeoMath
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -328,7 +329,7 @@ private fun DashMap(go: (String) -> Unit) {
             shown = p; shownHeading = h
             if (follow && introDone) {
                 // a jump (the first place, or far): the camera there at once; else along with the car each frame
-                val far = lastFollow?.let { ChargerIndex.distanceM(it, p) > JUMP_KM * 1000 } ?: true
+                val far = lastFollow?.let { GeoMath.metres(it, p) > JUMP_KM * 1000 } ?: true
                 if (far) runCatching { camera.animateTo(CameraPosition(target = p, zoom = followZoom, padding = FOLLOW_PADDING), 300.milliseconds) }
                 else runCatching { camera.position = CameraPosition(target = p, zoom = followZoom, padding = FOLLOW_PADDING, bearing = camera.position.bearing, tilt = camera.position.tilt) }
                 lastFollow = p
@@ -558,7 +559,7 @@ private fun DashCarLayers(at: () -> Position?, heading: () -> Double?, carImage:
     val ch = heading()
     val tail = DashTrail.last()
     val head = remember(tail, c) {
-        if (tail == null || c == null || DashDrive.distanceM(tail, c) > 2_000) DashMapGeo.EMPTY
+        if (tail == null || c == null || GeoMath.metres(tail, c) > 2_000) DashMapGeo.EMPTY
         else DashMapGeo.lineCollection(listOf(listOf(doubleArrayOf(tail.longitude, tail.latitude), doubleArrayOf(c.longitude, c.latitude))))
     }
     LineLayer(id = "dash-own-trail-head", source = rememberGeoJsonSource(GeoJsonData.JsonString(head)),

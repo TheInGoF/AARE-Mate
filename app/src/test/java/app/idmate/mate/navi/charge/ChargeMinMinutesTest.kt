@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.vehicle.EnergyModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,7 +19,7 @@ class ChargeMinMinutesTest {
     private val track = ChargePlanner.Track(pts, DoubleArray(km + 1) { it * 1000.0 }, DoubleArray(km + 1) { it * 36.0 }, DoubleArray(km + 1) { it * 180.0 })
     private val car = EnergyModel.Car(capacityWh = 77_000, socPercent = 95.0)
     private val charger = Charger(Position(longitude = 300 / 111.32, latitude = 0.0), 150, 4, "mate-test")
-    private val near: (Position, Double, Int) -> List<Charger> = { p, r, _ -> listOf(charger).filter { ChargerIndex.distanceM(it.at, p) <= r } }
+    private val near: (Position, Double, Int) -> List<Charger> = { p, r, _ -> listOf(charger).filter { GeoMath.metres(it.at, p) <= r } }
 
     @Test fun shortStopChargesTheMinutesSet() {
         val short = ChargePlanner.replay(track, car, 95.0, listOf(charger), ChargePlanner.Rules(chargeUpTo = 80.0))

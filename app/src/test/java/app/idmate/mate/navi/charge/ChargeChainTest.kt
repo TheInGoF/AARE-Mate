@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.vehicle.EnergyModel
 import java.util.Random
 import org.junit.Assert.assertEquals
@@ -29,7 +30,7 @@ internal object ChargeTestWorld {
         return { p, r, kw ->
             val k = Math.floor(p.longitude * 111.32 / 10).toInt()
             (k - 1 - (r / 10_000).toInt()..k + 1 + (r / 10_000).toInt()).flatMap { cells[it].orEmpty() }
-                .filter { it.kw >= kw && ChargerIndex.distanceM(it.at, p) <= r }
+                .filter { it.kw >= kw && GeoMath.metres(it.at, p) <= r }
         }
     }
 

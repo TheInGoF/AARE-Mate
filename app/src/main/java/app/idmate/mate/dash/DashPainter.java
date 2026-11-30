@@ -13,7 +13,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import app.idmate.mate.link.Hub;
+import app.idmate.mate.link.VehicleHub;
 import app.idmate.mate.link.Telemetry;
 import java.util.Locale;
 import java.util.Map;
@@ -34,11 +34,11 @@ final class DashPainter {
     static volatile int sNoMap;
 
     private final Context mCtx;
-    private final Hub mHub;
+    private final VehicleHub mHub;
     private final Telemetry mTelemetry;
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    DashPainter(Context ctx, Hub hub) {
+    DashPainter(Context ctx, VehicleHub hub) {
         mCtx = ctx;
         mHub = hub;
         mTelemetry = hub.telemetry;

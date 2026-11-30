@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.dash
 
+import app.idmate.mate.core.GeoMath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -36,7 +37,7 @@ internal object DashTrail {
         lastAtMs = atMs
         val last = points.lastOrNull()
         if (last != null) {
-            val d = DashDrive.distanceM(org.maplibre.spatialk.geojson.Position(longitude = last[0], latitude = last[1]),
+            val d = GeoMath.metres(org.maplibre.spatialk.geojson.Position(longitude = last[0], latitude = last[1]),
                 org.maplibre.spatialk.geojson.Position(longitude = lon, latitude = lat))
             if (d < STEP_M) return
             // a jump (the car carried, a fix far off): a gap in the line, not a straight stroke across the map

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.sound
 
+import net.prototux.aare.notify.CarNotificationListener
 import android.content.ComponentName
 import android.content.Context
 import android.media.session.MediaController
@@ -50,7 +51,7 @@ object SpokenPause {
         if (kind == CarSound.Kind.NAVI || !net.prototux.aare.Settings(c).promptPauses(kind)) return@post
         val ctl = runCatching {
             c.getSystemService(MediaSessionManager::class.java)
-                .getActiveSessions(ComponentName(c, "net.prototux.aare.notify.CarNotificationListener"))
+                .getActiveSessions(ComponentName(c, CarNotificationListener::class.java))
                 .firstOrNull { it.packageName == pkg && it.playbackState?.state == PlaybackState.STATE_PLAYING }
         }.getOrNull() ?: return@post
         runCatching { ctl.transportControls.pause() }.onFailure { return@post }

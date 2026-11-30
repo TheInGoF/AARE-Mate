@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.maplibre.spatialk.geojson.Position
@@ -13,7 +14,7 @@ class NaviChargersPlanTest {
     private val near = Charger(Position(10.3, 52.002), 150, 4, "Unbekannt") // close, but another network
     private val all = listOf(far, near)
     private val index: (Position, Double, Int) -> List<Charger> = { p, r, kw ->
-        all.filter { it.kw >= kw && ChargerIndex.distanceM(it.at, p) <= r }
+        all.filter { it.kw >= kw && GeoMath.metres(it.at, p) <= r }
     }
 
     @Test fun drivingShowsOnlyTheNearOnes() {

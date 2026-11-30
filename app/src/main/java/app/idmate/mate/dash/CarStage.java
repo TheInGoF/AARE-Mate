@@ -20,7 +20,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import app.idmate.mate.core.Memory;
-import app.idmate.mate.link.Hub;
+import app.idmate.mate.link.VehicleHub;
 import app.idmate.mate.link.Link;
 import net.prototux.aare.R;
 
@@ -28,7 +28,7 @@ public final class CarStage {
     private static final String TAG = "IDmateStage";
 
     private final Context mCtx;
-    private final Hub mHub;
+    private final VehicleHub mHub;
     private final DashPainter mPainter;
     private final Handler mMain = new Handler(Looper.getMainLooper());
     /** The car screen's context the views were made with: another one (a new connection) builds them anew. */
@@ -59,7 +59,7 @@ public final class CarStage {
         sNight = on;
     }
 
-    CarStage(Context ctx, Hub hub) {
+    CarStage(Context ctx, VehicleHub hub) {
         mCtx = ctx;
         mHub = hub;
         mPainter = new DashPainter(ctx, hub);
@@ -88,7 +88,7 @@ public final class CarStage {
         return true;
     }
 
-    Hub hub() {
+    VehicleHub hub() {
         return mHub;
     }
 

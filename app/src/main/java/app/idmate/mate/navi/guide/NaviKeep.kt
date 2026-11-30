@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.guide
 
+import app.idmate.mate.core.GeoMath
 import android.content.Context
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -206,16 +207,16 @@ internal object NaviKeep {
      * ([ChargePlanner.Rules.targetAt]); forgotten when the trip ends.
      */
     val chargeOverrides = mutableStateOf<List<Pair<Charger, Double>>>(emptyList())
-    fun chargeTargetFor(c: Charger): Double? = chargeOverrides.value.firstOrNull { ChargerIndex.distanceM(it.first.at, c.at) < OVERRIDE_SAME_M }?.second
+    fun chargeTargetFor(c: Charger): Double? = chargeOverrides.value.firstOrNull { GeoMath.metres(it.first.at, c.at) < OVERRIDE_SAME_M }?.second
     fun setChargeTarget(c: Charger, percent: Double?) {
-        chargeOverrides.value = chargeOverrides.value.filter { ChargerIndex.distanceM(it.first.at, c.at) >= OVERRIDE_SAME_M } +
+        chargeOverrides.value = chargeOverrides.value.filter { GeoMath.metres(it.first.at, c.at) >= OVERRIDE_SAME_M } +
             listOfNotNull(percent?.let { c to it })
     }
     private const val OVERRIDE_SAME_M = 60.0
 
     /** Navi I-089: own stops at chargers where the driver took the charging out (all stops removed) - stops, not charging stops. */
     val noCharge = mutableStateOf<List<Position>>(emptyList())
-    fun noChargeAt(p: Position) = noCharge.value.any { ChargerIndex.distanceM(it, p) < NaviTripPlan.OWN_AT_CHARGER_M }
+    fun noChargeAt(p: Position) = noCharge.value.any { GeoMath.metres(it, p) < NaviTripPlan.OWN_AT_CHARGER_M }
     fun noChargeHere(p: Position) { if (!noChargeAt(p)) noCharge.value = noCharge.value + listOf(p) }
     private var targetWatch: kotlinx.coroutines.Job? = null
     private var wayWatch: kotlinx.coroutines.Job? = null
@@ -263,7 +264,7 @@ internal object NaviKeep {
         val r = rollingRoute?.takeIf { it === session.route.value } ?: return null
         val car = CarDataService.car(app) ?: return null
         val driven = r.distance - t.progress.distanceRemaining
-        val next = stillToCharge(t).firstOrNull { ChargerIndex.distanceM(it.charger.at, stop.charger.at) > 150 }
+        val next = stillToCharge(t).firstOrNull { GeoMath.metres(it.charger.at, stop.charger.at) > 150 }
         val toM = next?.let { roll.alongM(it.charger) } ?: roll.endM
         if (toM <= driven) return null
         val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(app))
@@ -351,7 +352,7 @@ internal object NaviKeep {
         for (a in alts) {
             val line = a.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
             val near = ArrayList<Position>(); var m = 0.0
-            for (k in line.indices) { if (k > 0) m += ChargerIndex.distanceM(line[k - 1], line[k]); near += line[k]; if (m > TRAFFIC_AHEAD_M) break }
+            for (k in line.indices) { if (k > 0) m += GeoMath.metres(line[k - 1], line[k]); near += line[k]; if (m > TRAFFIC_AHEAD_M) break }
             val own = if (TomTomBudget.exhausted(app)) 0.0 else runCatching { NaviTraffic.incidentsAlong(app, near) }.getOrNull().orEmpty()
                 .sumOf { (it.incident.delayS ?: 0).toDouble() }
             val total = a.steps.sumOf { it.duration } + own
@@ -390,7 +391,7 @@ internal object NaviKeep {
         // the closed stretch as the route runs over it
         val all = r.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
         val closed = ArrayList<Position>(); var m = 0.0
-        for (k in all.indices) { if (k > 0) m += ChargerIndex.distanceM(all[k - 1], all[k]); if (m >= c.alongM - 20 && m <= maxOf(c.endM, c.alongM + 50) + 20) closed += all[k] }
+        for (k in all.indices) { if (k > 0) m += GeoMath.metres(all[k - 1], all[k]); if (m >= c.alongM - 20 && m <= maxOf(c.endM, c.alongM + 50) + 20) closed += all[k] }
         if (closed.size < 2) return
         val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
         val waypoints = t.remainingWaypoints.map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }
@@ -435,7 +436,7 @@ internal object NaviKeep {
     private fun pointAlong(line: List<Position>, m: Double): Position {
         var acc = 0.0
         for (k in 1 until line.size) {
-            val d = ChargerIndex.distanceM(line[k - 1], line[k])
+            val d = GeoMath.metres(line[k - 1], line[k])
             if (acc + d >= m) { val f = if (d > 0) (m - acc) / d else 0.0
                 return Position(longitude = line[k - 1].longitude + f * (line[k].longitude - line[k - 1].longitude),
                     latitude = line[k - 1].latitude + f * (line[k].latitude - line[k - 1].latitude)) }
@@ -487,13 +488,13 @@ internal object NaviKeep {
             // is the arrival - a parking place is rarely the route's last metre
             val end = r.geometry.lastOrNull()
             val here = t.userLocation.coordinates
-            val crow = end?.let { ChargerIndex.distanceM(Position(longitude = here.lng, latitude = here.lat), Position(longitude = it.lng, latitude = it.lat)) }
+            val crow = end?.let { GeoMath.metres(Position(longitude = here.lng, latitude = here.lat), Position(longitude = it.lng, latitude = it.lat)) }
             // the car in P, said within the last half minute
             val parked = net.prototux.aare.car.CarData.state.value.gear?.let { it.value == 101 && System.currentTimeMillis() - it.atMillis < 30_000 } == true
             // a planned charging stop or an own stop close by: P there is a break, not the arrival
             val hereP = Position(longitude = here.lng, latitude = here.lat)
-            val atStop = atCharger.value != null || chargeStops.value.any { ChargerIndex.distanceM(it.charger.at, hereP) < STOP_NEAR_M } ||
-                ownStops.value.any { ChargerIndex.distanceM(it.first, hereP) < STOP_NEAR_M }
+            val atStop = atCharger.value != null || chargeStops.value.any { GeoMath.metres(it.charger.at, hereP) < STOP_NEAR_M } ||
+                ownStops.value.any { GeoMath.metres(it.first, hereP) < STOP_NEAR_M }
             // for a car gone right now (carGone): standing or in P near the end counts as arrived
             stillNearEnd = if (!atStop && kmh != null && (kmh < 3.0 || parked) && t.progress.distanceRemaining <= ARRIVE_P_WAY_M)
                 System.currentTimeMillis() to "%.0f m of the way left%s".format(t.progress.distanceRemaining, if (parked) ", in P" else "") else null
@@ -522,9 +523,9 @@ internal object NaviKeep {
                 if (full) trafficFullAt = nowMs
                 val all = r.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
                 var m = 0.0; var start = 0
-                for (k in 1 until all.size) { m += ChargerIndex.distanceM(all[k - 1], all[k]); if (m <= driven) start = k }
+                for (k in 1 until all.size) { m += GeoMath.metres(all[k - 1], all[k]); if (m <= driven) start = k }
                 val line = ArrayList<Position>(); var ahead = 0.0
-                for (k in start until all.size) { if (k > start) ahead += ChargerIndex.distanceM(all[k - 1], all[k]); line += all[k]; if (!full && ahead > TRAFFIC_AHEAD_M) break }
+                for (k in start until all.size) { if (k > start) ahead += GeoMath.metres(all[k - 1], all[k]); line += all[k]; if (!full && ahead > TRAFFIC_AHEAD_M) break }
                 val nearEnd = driven + TRAFFIC_AHEAD_M
                 scope.launch {
                     val found = runCatching { NaviTraffic.incidentsAlong(app, line) }.onFailure { android.util.Log.w("MateNavi", "incidents: $it") }.getOrNull()
@@ -644,7 +645,7 @@ internal object NaviKeep {
     private const val MIN_SAVING_S = 300.0
     private const val TRAFFIC_AHEAD_M = 50_000.0
     private const val TRAFFIC_FULL_MS = 900_000L
-    private fun startM(all: List<Position>, start: Int): Double { var m = 0.0; for (k in 1..start) m += ChargerIndex.distanceM(all[k - 1], all[k]); return m }
+    private fun startM(all: List<Position>, start: Int): Double { var m = 0.0; for (k in 1..start) m += GeoMath.metres(all[k - 1], all[k]); return m }
     private const val TRAFFIC_SAY_M = 3_000.0
 
     /**
@@ -657,12 +658,12 @@ internal object NaviKeep {
         val left = (t.remainingWaypoints.size - 1).coerceAtLeast(0)
         if (vias != null && left <= vias.size) {
             val chargers = vias.takeLast(left).filter { it.charger }
-            val ahead = chargeStops.value.filter { s -> s.charger !in visited && chargers.any { ChargerIndex.distanceM(it.at, s.charger.at) < NaviStops.STOP_MATCH_M } }
+            val ahead = chargeStops.value.filter { s -> s.charger !in visited && chargers.any { GeoMath.metres(it.at, s.charger.at) < NaviStops.STOP_MATCH_M } }
             return (listOfNotNull(atCharger.value) + ahead).distinct()
         }
         // a charger reached already is behind (I-080: a waypoint of the driver's own just after it is not the charger again)
         val ahead = chargeStops.value.filter { s -> s.charger !in visited && t.remainingWaypoints.any { w ->
-            ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), s.charger.at) < NaviStops.STOP_MATCH_M } }
+            GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), s.charger.at) < NaviStops.STOP_MATCH_M } }
         return (listOfNotNull(atCharger.value) + ahead).distinct()
     }
     private const val LEAVE_M = 300.0
@@ -830,14 +831,14 @@ internal object NaviKeep {
                         val at = Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat)
                         // Navi I-081: the waypoint passed, as Mate asked for it - a planned charger or not, exactly
                         val passed = session.viasOf(session.route.value)?.let { v -> (lastWaypoints.size - 1).takeIf { it in 1..v.size }?.let { v.takeLast(it).first() } }
-                        approaching = if (passed != null) passed.takeIf { it.charger }?.let { p -> chargeStops.value.minByOrNull { ChargerIndex.distanceM(it.charger.at, p.at) }
-                                ?.takeIf { ChargerIndex.distanceM(it.charger.at, p.at) < NaviStops.STOP_MATCH_M } }
-                            else chargeStops.value.firstOrNull { ChargerIndex.distanceM(it.charger.at, at) < NaviStops.STOP_MATCH_M }
+                        approaching = if (passed != null) passed.takeIf { it.charger }?.let { p -> chargeStops.value.minByOrNull { GeoMath.metres(it.charger.at, p.at) }
+                                ?.takeIf { GeoMath.metres(it.charger.at, p.at) < NaviStops.STOP_MATCH_M } }
+                            else chargeStops.value.firstOrNull { GeoMath.metres(it.charger.at, at) < NaviStops.STOP_MATCH_M }
                         closest = Double.MAX_VALUE
                     }
                     val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
                     approaching?.let { stop ->
-                        val d = ChargerIndex.distanceM(stop.charger.at, here)
+                        val d = GeoMath.metres(stop.charger.at, here)
                         // there: close by, or past the closest point of a charger a little off the road
                         val there = d <= THERE_M || (closest < NEAR_M && d > closest + 15)
                         closest = minOf(closest, d)
@@ -856,10 +857,10 @@ internal object NaviKeep {
                     }
                     lastWaypoints = now
                     atCharger.value?.let { s ->
-                        if (ChargerIndex.distanceM(s.charger.at, here) > LEAVE_M) { atCharger.value = null; leftCharger.value = s; android.util.Log.i("MateNavi", "charging stop left") }
+                        if (GeoMath.metres(s.charger.at, here) > LEAVE_M) { atCharger.value = null; leftCharger.value = s; android.util.Log.i("MateNavi", "charging stop left") }
                     }
                     stoppedAt.value?.let { s ->
-                        if (ChargerIndex.distanceM(s.charger.at, here) > LEAVE_M) {
+                        if (GeoMath.metres(s.charger.at, here) > LEAVE_M) {
                             stoppedAt.value = null; chargeTarget.value = null
                             // Navi I-082: what was kept for going on from this stop is done with
                             wayWatch?.cancel(); keptTarget.value = null; runCatching { NaviResume.clearKept(app) }

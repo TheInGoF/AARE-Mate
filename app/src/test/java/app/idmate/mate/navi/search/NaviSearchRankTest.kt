@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.ChargerIndex
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -20,7 +21,7 @@ class NaviSearchRankTest {
 
     @Test fun theNearestFirst() {
         val hits = listOf(hit("LUV", 480.0, "08056 Zwickau"), hit("Luv", 250.0, "Hannover"), hit("LUV", 4.0, "23554 Lübeck"))
-        assertEquals(listOf(4.0, 250.0, 480.0), NaviSearch.ranked(hits, "luv", here).map { Math.round(ChargerIndex.distanceM(here, it.at) / 1000.0).toDouble() })
+        assertEquals(listOf(4.0, 250.0, 480.0), NaviSearch.ranked(hits, "luv", here).map { Math.round(GeoMath.metres(here, it.at) / 1000.0).toDouble() })
     }
 
     @Test fun aTownInTheQueryComesFirst() {

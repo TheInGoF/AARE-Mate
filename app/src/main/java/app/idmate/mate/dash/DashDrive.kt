@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.dash
 
-import kotlin.math.atan2
+import app.idmate.mate.core.GeoMath
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sqrt
 import org.maplibre.spatialk.geojson.Position
 
 /**
@@ -32,13 +31,13 @@ internal class DashDrive {
         if (last != null && p.latitude == last.latitude && p.longitude == last.longitude) return
         val shownNow = atLocked(atMs)
         if (last != null && atMs > fixAt) {
-            val d = distanceM(last, p)
+            val d = GeoMath.metres(last, p)
             val dt = (atMs - fixAt) / 1000.0
             aheadMs = (0.7 * aheadMs + 0.3 * 1.5 * (atMs - fixAt)).toLong().coerceIn(AHEAD_MS, AHEAD_MAX_MS)
             if (d > JUMP_M) { speedMs = 0.0; offLat = 0.0; offLon = 0.0 }
             else {
                 speedMs = if (dt > 0) (d / dt).coerceAtMost(MAX_MS) else speedMs
-                if (d >= TURN_MIN_M) bearing = bearingDeg(last, p)
+                if (d >= TURN_MIN_M) bearing = GeoMath.bearing(last, p)
                 // what was shown against the new place: blended away
                 shownNow?.let { (s, _) -> offLat = s.latitude - p.latitude; offLon = s.longitude - p.longitude }
             }
@@ -77,16 +76,6 @@ internal class DashDrive {
         private const val MAX_MS = 70.0
         private const val M_PER_DEG = 111_320.0
 
-        fun distanceM(a: Position, b: Position): Double {
-            val dLat = (b.latitude - a.latitude) * M_PER_DEG
-            val dLon = (b.longitude - a.longitude) * M_PER_DEG * cos(Math.toRadians((a.latitude + b.latitude) / 2))
-            return sqrt(dLat * dLat + dLon * dLon)
-        }
 
-        fun bearingDeg(a: Position, b: Position): Double {
-            val dLat = b.latitude - a.latitude
-            val dLon = (b.longitude - a.longitude) * cos(Math.toRadians((a.latitude + b.latitude) / 2))
-            return (Math.toDegrees(atan2(dLon, dLat)) + 360) % 360
-        }
     }
 }

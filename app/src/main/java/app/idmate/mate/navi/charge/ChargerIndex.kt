@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import android.content.Context
 import kotlin.math.cos
 import kotlin.math.floor
@@ -27,7 +28,7 @@ internal class ChargerIndex private constructor(private val cells: Map<Long, Lis
         val out = ArrayList<Charger>()
         for (la in cell(p.latitude - dLat)..cell(p.latitude + dLat))
             for (lo in cell(p.longitude - dLon)..cell(p.longitude + dLon))
-                cells[key(la, lo)]?.forEach { c -> if (c.kw >= minKw && distanceM(c.at, p) <= radiusM) out += c }
+                cells[key(la, lo)]?.forEach { c -> if (c.kw >= minKw && GeoMath.metres(c.at, p) <= radiusM) out += c }
         return out
     }
 
@@ -61,11 +62,6 @@ internal class ChargerIndex private constructor(private val cells: Map<Long, Lis
         private fun cell(deg: Double) = floor(deg / CELL).toInt()
         private fun key(lat: Int, lon: Int) = (lat.toLong() shl 32) or (lon.toLong() and 0xffffffffL)
 
-        fun distanceM(a: Position, b: Position): Double {
-            val x = (a.longitude - b.longitude) * cos(Math.toRadians((a.latitude + b.latitude) / 2))
-            val y = a.latitude - b.latitude
-            return Math.sqrt(x * x + y * y) * M_PER_DEG
-        }
     }
 }
 

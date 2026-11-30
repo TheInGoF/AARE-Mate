@@ -49,10 +49,10 @@ import net.prototux.aare.R
  * Mikrofoneingabe nach links rutschen, damit man als Fahrer da besser dran kommt ... verknüpfen mit der Fahrersitzposition")
  * - on the right where the driver sits on the right. Before, the search stood at the top right, as Google has it.
  */
-internal class HubTile(val icon: ImageVector, val label: String, val tint: Color = Mate.accent, val onClick: () -> Unit)
+internal class MenuTile(val icon: ImageVector, val label: String, val tint: Color = Mate.accent, val onClick: () -> Unit)
 
 @Composable
-internal fun NaviHub(title: String, tiles: List<HubTile>, modifier: Modifier, onBack: (() -> Unit)?, onClose: () -> Unit,
+internal fun NaviMenu(title: String, tiles: List<MenuTile>, modifier: Modifier, onBack: (() -> Unit)?, onClose: () -> Unit,
                      onKeyboard: (() -> Unit)? = null, onMic: (() -> Unit)? = null, driverOnRight: Boolean = false) {
     Column(modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(Mate.cardSolid.copy(alpha = 0.97f)).padding(20.dp)) {
         Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
@@ -62,15 +62,15 @@ internal fun NaviHub(title: String, tiles: List<HubTile>, modifier: Modifier, on
             Row(Modifier.align(if (driverOnRight) Alignment.CenterEnd else Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val back: @Composable () -> Unit = {
-                    HubRound(if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Close,
+                    MenuRound(if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Close,
                         stringResource(if (onBack != null) R.string.common_back else R.string.common_close), onBack ?: onClose)
                 }
                 // the search by typing or by voice, together in one pill, next to back at the driver's side
                 val search: @Composable () -> Unit = {
                     if (onKeyboard != null || onMic != null) Row(Modifier.clip(RoundedCornerShape(28.dp)).background(Mate.plate),
                         verticalAlignment = Alignment.CenterVertically) {
-                        onKeyboard?.let { HubPillIcon(Icons.Rounded.Keyboard, stringResource(R.string.mate_navi_search), it) }
-                        onMic?.let { HubPillIcon(Icons.Rounded.Mic, stringResource(R.string.mate_navi_voice), it) }
+                        onKeyboard?.let { MenuPillIcon(Icons.Rounded.Keyboard, stringResource(R.string.mate_navi_search), it) }
+                        onMic?.let { MenuPillIcon(Icons.Rounded.Mic, stringResource(R.string.mate_navi_voice), it) }
                     }
                 }
                 // back stays at the outer edge, the search beside it
@@ -83,14 +83,14 @@ internal fun NaviHub(title: String, tiles: List<HubTile>, modifier: Modifier, on
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                tiles.forEach { t -> HubTileView(t) }
+                tiles.forEach { t -> MenuTileView(t) }
             }
         }
     }
 }
 
 @Composable
-private fun HubTileView(t: HubTile) {
+private fun MenuTileView(t: MenuTile) {
     Column(Modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick = t.onClick).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(112.dp).clip(RoundedCornerShape(26.dp)).background(Mate.surface), contentAlignment = Alignment.Center) {
@@ -103,14 +103,14 @@ private fun HubTileView(t: HubTile) {
 }
 
 @Composable
-private fun HubRound(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun MenuRound(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(Modifier.size(56.dp).clip(CircleShape).background(Mate.plate).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, label, tint = Mate.text, modifier = Modifier.size(28.dp))
     }
 }
 
 @Composable
-private fun HubPillIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun MenuPillIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(Modifier.clip(CircleShape).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
         Icon(icon, label, tint = Mate.text, modifier = Modifier.size(30.dp))
     }

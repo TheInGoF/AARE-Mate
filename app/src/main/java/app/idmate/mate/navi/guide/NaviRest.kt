@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.guide
 
+import app.idmate.mate.core.GeoMath
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -56,7 +57,7 @@ internal object NaviRest {
         var last: Position? = null
         var walked = STEP_M
         for (p in route) {
-            walked += last?.let { ChargerIndex.distanceM(it, p) } ?: 0.0
+            walked += last?.let { GeoMath.metres(it, p) } ?: 0.0
             last = p
             if (walked < STEP_M) continue
             walked = 0.0
@@ -74,7 +75,7 @@ internal object NaviRest {
         val out = ArrayList<Stop>()
         for (la in cell(p.latitude - dLat)..cell(p.latitude + dLat))
             for (lo in cell(p.longitude - dLon)..cell(p.longitude + dLon))
-                cells[key(la, lo)]?.forEach { s -> if (ChargerIndex.distanceM(s.at, p) <= radiusM) out += s }
+                cells[key(la, lo)]?.forEach { s -> if (GeoMath.metres(s.at, p) <= radiusM) out += s }
         return out
     }
 

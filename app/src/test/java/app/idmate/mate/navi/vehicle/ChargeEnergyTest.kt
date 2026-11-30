@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.vehicle
 
+import app.idmate.mate.core.GeoMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -83,8 +84,8 @@ class ChargeEnergyTest {
 
     @Test fun bearingAndHeadwind() {
         val a = Position(longitude = 12.0, latitude = 50.0)
-        assertEquals(0.0, ChargeEnergy.bearing(a, Position(longitude = 12.0, latitude = 50.1)), 0.5)
-        assertEquals(90.0, ChargeEnergy.bearing(a, Position(longitude = 12.1, latitude = 50.0)), 0.5)
+        assertEquals(0.0, GeoMath.bearing(a, Position(longitude = 12.0, latitude = 50.1)), 0.5)
+        assertEquals(90.0, GeoMath.bearing(a, Position(longitude = 12.1, latitude = 50.0)), 0.5)
         assertEquals(10.0 * ChargeEnergy.GROUND, ChargeEnergy.headwindMs(0.0, 0.0, 10.0), 1e-9)
         assertEquals(-10.0 * ChargeEnergy.GROUND, ChargeEnergy.headwindMs(0.0, 180.0, 10.0), 1e-9)
     }

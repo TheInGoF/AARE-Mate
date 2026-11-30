@@ -14,13 +14,13 @@ import android.content.SharedPreferences;
 import app.idmate.mate.dash.DashView;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-public final class Hub {
+public final class VehicleHub {
     static final String MODE_ALL = "all", MODE_BACKEND = "backend", MODE_STICK = "stick", MODE_CAR = "car";
 
-    private static Hub sHub;
+    private static VehicleHub sHub;
 
-    public static synchronized Hub get(Context c) {
-        if (sHub == null) sHub = new Hub(c.getApplicationContext());
+    public static synchronized VehicleHub get(Context c) {
+        if (sHub == null) sHub = new VehicleHub(c.getApplicationContext());
         return sHub;
     }
 
@@ -31,7 +31,7 @@ public final class Hub {
     private ReadApi mApi;
     private StickLink mStick;
 
-    private Hub(Context c) {
+    private VehicleHub(Context c) {
         mCtx = c;
         applyMode();
     }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.map
 
+import app.idmate.mate.core.GeoMath
 import android.util.Log
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -357,10 +358,10 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             net.prototux.aare.DiagLog.Level.INFO)
         // O225: a stop of the driver's at a charger is a charging stop - charged there, never left out
         // [fixed]: charging stops kept from the plan before (on the part of the route a move left as it was) - kept like these
-        val atOwn = via.filter { p -> !NaviKeep.noChargeAt(p) }.mapNotNull { p -> index.near(p, OWN_CHARGER_M, 0).minByOrNull { ChargerIndex.distanceM(it.at, p) } }
+        val atOwn = via.filter { p -> !NaviKeep.noChargeAt(p) }.mapNotNull { p -> index.near(p, OWN_CHARGER_M, 0).minByOrNull { GeoMath.metres(it.at, p) } }
         // Navi L-064: a charger the driver set a level for stays a stop of the plan (it lies by this route) and is routed over
         val targeted = NaviKeep.chargeOverrides.value.map { it.first }.filter { ch ->
-            (atOwn + fixed).none { ChargerIndex.distanceM(it.at, ch.at) < 60 } && NaviStops.offLineM(raw(c.route), ch.at) < TARGETED_OFF_M }
+            (atOwn + fixed).none { GeoMath.metres(it.at, ch.at) < 60 } && NaviStops.offLineM(raw(c.route), ch.at) < TARGETED_OFF_M }
         val ownChargers = atOwn + fixed + targeted
         if (ownChargers.isNotEmpty()) chargeLog("charging: ${ownChargers.size} own stop(s) at a charger" + if (targeted.isNotEmpty()) ", ${targeted.size} with a level set by the driver" else "")
         val options = RouteOptions.of(settings)
@@ -494,7 +495,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
     fun startRolling(route: uniffi.ferrostar.Route) {
         val car = CarDataService.car(context) ?: run { NaviKeep.rolling = null; return }
         val index = ChargerIndex.get(context)
-        val own = ownStops.mapNotNull { (p, _) -> index.near(p, OWN_CHARGER_M, 0).minByOrNull { ChargerIndex.distanceM(it.at, p) } }
+        val own = ownStops.mapNotNull { (p, _) -> index.near(p, OWN_CHARGER_M, 0).minByOrNull { GeoMath.metres(it.at, p) } }
         NaviKeep.rolling = ChargeRolling(guidedTrack(route, car), car, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)), index::near,
             car.socPercent, chargeStops.map { it.charger }.filter { it !in own }, own, ChargeBuffer.of(context).missPer100) { missed, km ->
             ChargeBuffer.note(context, missed, km)
@@ -627,11 +628,11 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         // an own stop counts as ahead while a waypoint within OWN_SNAP_M is left - Valhalla puts a stop off the road onto
         // the nearest one, so its waypoint can lie a few hundred metres off (17.11.: the first stop got lost)
         val ownAhead = if (stop) ownStops.filter { (p, _) -> (session.state.value.tripState as? TripState.Navigating)?.remainingWaypoints?.any { w ->
-            ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } == true } else emptyList()
-        val newOwn = resumeOwn ?: if (stop && replacing != null && ownAhead.any { ChargerIndex.distanceM(it.first, replacing) < 1.0 }) {
+            GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } == true } else emptyList()
+        val newOwn = resumeOwn ?: if (stop && replacing != null && ownAhead.any { GeoMath.metres(it.first, replacing) < 1.0 }) {
             val picked = Position(longitude = place.lon, latitude = place.lat) to place.name
             Log.i(TAG, "stop replaced: ${ownAhead.size} own stop(s) ahead")
-            ownAhead.map { if (ChargerIndex.distanceM(it.first, replacing) < 1.0) picked else it }
+            ownAhead.map { if (GeoMath.metres(it.first, replacing) < 1.0) picked else it }
         } else if (stop) {
             // the new stop where it lies along the guided route (17.11.: added last, the trip grew to 522 km)
             val all = ownAhead + (Position(longitude = place.lon, latitude = place.lat) to place.name)
@@ -792,7 +793,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
     fun removeStop(c: Charger) {
         val o = routeOptions.getOrNull(chosen) ?: return
         // Navi I-089: a charging stop that is one of the driver's own stops goes with it - planned anew without the stop
-        val at = pendingOwn.filter { ChargerIndex.distanceM(it.first, c.at) < NaviTripPlan.OWN_AT_CHARGER_M }
+        val at = pendingOwn.filter { GeoMath.metres(it.first, c.at) < NaviTripPlan.OWN_AT_CHARGER_M }
         if (at.isNotEmpty()) { pending?.let { dest -> chargeLog("charging: own stop at the charger taken out by the driver"); choose(dest, pendingOwn - at.toSet()) }; return }
         setChargers(o.preview.stops.map { it.charger }.filter { it !== c }, o.preview.removed + c, "stop taken out by the driver")
     }
@@ -803,7 +804,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
     fun removeAllStops() {
         val o = routeOptions.getOrNull(chosen) ?: return
         // Navi I-089: the driver's own stops at chargers stay as stops, without charging
-        pendingOwn.filter { (p, _) -> o.preview.stops.any { ChargerIndex.distanceM(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }.forEach { (p, _) -> NaviKeep.noChargeHere(p) }
+        pendingOwn.filter { (p, _) -> o.preview.stops.any { GeoMath.metres(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }.forEach { (p, _) -> NaviKeep.noChargeHere(p) }
         setChargers(emptyList(), o.preview.removed + o.preview.stops.map { it.charger }, "all stops taken out by the driver")
     }
     /**
@@ -964,8 +965,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             start()
             // Navi I-082: the car stands at a charging stop of the trip (it came back on there) - the stop counts as reached,
             // so the charge target is worked out live on the way on and the way is kept again while it stands
-            r.stops.filter { s -> stops.none { it === s } }.minByOrNull { ChargerIndex.distanceM(it.charger.at, from) }
-                ?.takeIf { ChargerIndex.distanceM(it.charger.at, from) <= NaviResume.AT_STOP_M }?.let { s ->
+            r.stops.filter { s -> stops.none { it === s } }.minByOrNull { GeoMath.metres(it.charger.at, from) }
+                ?.takeIf { GeoMath.metres(it.charger.at, from) <= NaviResume.AT_STOP_M }?.let { s ->
                     NaviKeep.visited += s.charger
                     NaviKeep.stoppedAt.value = s; NaviKeep.atCharger.value = s
                     NaviKeep.keptTarget.value?.let { (tg, _) -> NaviKeep.keptTarget.value = tg to s }
@@ -1018,11 +1019,11 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val r = resume ?: run { NaviKeep.keptTarget.value = null; return@LaunchedEffect }
         while (!guiding) {
             val here = carAt
-            val kept = NaviResume.loadTarget(context)?.takeIf { here != null && ChargerIndex.distanceM(it.at, here) <= NaviResume.AT_STOP_M }
+            val kept = NaviResume.loadTarget(context)?.takeIf { here != null && GeoMath.metres(it.at, here) <= NaviResume.AT_STOP_M }
             val car = CarDataService.car(context)
             NaviKeep.keptTarget.value = kept?.let { k ->
                 k.now(car?.socPercent) { from, to -> if (car != null) ChargePlanner.chargeMinutes(from, to, k.kw, car) else 0.0 } to
-                    r.stops.minByOrNull { ChargerIndex.distanceM(it.charger.at, k.at) }?.takeIf { ChargerIndex.distanceM(it.charger.at, k.at) < 1.0 } }
+                    r.stops.minByOrNull { GeoMath.metres(it.charger.at, k.at) }?.takeIf { GeoMath.metres(it.charger.at, k.at) < 1.0 } }
             kotlinx.coroutines.delay(KEPT_TARGET_MS)
         }
     }
@@ -1090,10 +1091,10 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
         val end = t.remainingWaypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) } ?: return
         val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
-            ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
+            GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
         // only the stops still among the waypoints ahead (one passed is not driven back to)
         val keepAhead = keep.filter { s -> s.charger !in NaviKeep.visited && t.remainingWaypoints.any { w ->
-            ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), s.charger.at) < NaviStops.STOP_MATCH_M } }
+            GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), s.charger.at) < NaviStops.STOP_MATCH_M } }
         val via = NaviStops.inOrder(raw(r), waypointsOver(ownAhead, keepAhead.map { it.charger.at }))
         scope.launch {
             val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)), keepAhead.map { it.charger.at }) }
@@ -1113,9 +1114,9 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         // Navi I-089 ("dann lade halt nicht mehr bei IONITY - jetzt behält er IONITY aber als Zwischenziel drin"): a charging
         // stop that is one of the driver's own stops goes with it; all stops out: the own stops stay, without charging
         if (c != null) {
-            val at = ownStops.filter { ChargerIndex.distanceM(it.first, c.at) < NaviTripPlan.OWN_AT_CHARGER_M }
+            val at = ownStops.filter { GeoMath.metres(it.first, c.at) < NaviTripPlan.OWN_AT_CHARGER_M }
             if (at.isNotEmpty()) { ownStops = ownStops - at.toSet(); chargeLog("charging: the own stop at it goes with it (${at.size})") }
-        } else ownStops.filter { (p, _) -> chargeStops.any { ChargerIndex.distanceM(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }
+        } else ownStops.filter { (p, _) -> chargeStops.any { GeoMath.metres(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }
             .forEach { (p, _) -> NaviKeep.noChargeHere(p) }
         routeOver(keep, (if (c == null) "all stops taken out by the driver" else "stop taken out by the driver: " + NaviTripPlan.chargerName(c)) +
             " - on with ${keep.size} stop(s), no new ones on the way")
@@ -1145,9 +1146,9 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             if (!guiding || session.route.value !== g) return@launch
             val anew = res.stops()
             val behind = chargeStops.filter { s -> anew.none { it.charger === s.charger } && ahead.none { it === s } }
-            val atOwn = ownStops.mapNotNull { (p, _) -> ChargerIndex.get(context).near(p, OWN_CHARGER_M, 0).minByOrNull { ChargerIndex.distanceM(it.at, p) } }
+            val atOwn = ownStops.mapNotNull { (p, _) -> ChargerIndex.get(context).near(p, OWN_CHARGER_M, 0).minByOrNull { GeoMath.metres(it.at, p) } }
             val needless = anew.filter { s -> s.leavePercent - s.arrivePercent < 0.5 && NaviKeep.chargeTargetFor(s.charger) == null &&
-                atOwn.none { ChargerIndex.distanceM(it.at, s.charger.at) < 60 } }
+                atOwn.none { GeoMath.metres(it.at, s.charger.at) < 60 } }
             chargeLog("charging: levels ahead anew - " + anew.joinToString { "%s %.0f->%.0f %%".format(java.util.Locale.ROOT, NaviTripPlan.chargerName(it.charger), it.arrivePercent, it.leavePercent) } +
                 if (needless.isNotEmpty()) "; ${needless.size} stop(s) no longer needed" else "")
             val all = (behind + anew).sortedBy { it.atM }
@@ -1187,7 +1188,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
         val end = t.remainingWaypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) } ?: return
         val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
-            ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
+            GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
         val via = NaviStops.inOrder(raw(r), waypointsOver(ownAhead, keep.map { it.charger.at }))
         scope.launch {
             val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)), keep.map { it.charger.at }) }
@@ -1269,7 +1270,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                     val end = t.remainingWaypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) } ?: continue
                     // the driver's own stops still ahead stay, the planned chargers are the new ones
                     val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
-                        ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
+                        GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
                     val via = NaviStops.inOrder(raw(r), waypointsOver(ownAhead, d.chain.map { it.at }))
                     val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)),
                         d.chain.map { it.at }) }
@@ -1298,7 +1299,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                     NaviKeep.rollingRoute = nr; NaviKeep.rollingDriven = 0.0; simM = 0.0
                     val timed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                         val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context))
-                        val ownCh = ownAhead.mapNotNull { p -> ChargerIndex.get(context).near(p, OWN_CHARGER_M, 0).minByOrNull { ChargerIndex.distanceM(it.at, p) } }
+                        val ownCh = ownAhead.mapNotNull { p -> ChargerIndex.get(context).near(p, OWN_CHARGER_M, 0).minByOrNull { GeoMath.metres(it.at, p) } }
                         ChargeChain.solve(nt, ChargeCorridor.candidates(nt, { _, _, _ -> emptyList() }, rules, 0, d.chain + ownCh), car, soc, rules)
                     }
                     chargeStops = timed.stops()
@@ -1459,7 +1460,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val lim = NaviKeep.limits.value?.takeIf { it.of(g) }
             ?: run { chargeLog("charging: $why - speeds ahead kept (the map's limits not there)"); return }
         val driven = g.distance - t.progress.distanceRemaining
-        val ahead = chargeStops.filter { it.atM > driven + 500 && (skip == null || ChargerIndex.distanceM(it.charger.at, skip.at) > 150) }.sortedBy { it.atM }
+        val ahead = chargeStops.filter { it.atM > driven + 500 && (skip == null || GeoMath.metres(it.charger.at, skip.at) > 150) }.sortedBy { it.atM }
         val before = legs.of(ahead)
         val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context))
         val t0 = System.nanoTime()
@@ -1473,7 +1474,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         }.onFailure { chargeLog("charging: $why - speeds ahead not weighed anew: ${it.message}") }.getOrNull() } ?: return
         val (kmh, plan) = got
         if (!guiding || session.route.value !== g) return
-        NaviKeep.speedLegs.value = ChargeSpeed.Legs(legs.toCharger.filter { (p, _) -> ahead.none { ChargerIndex.distanceM(it.charger.at, p) < 150 } } +
+        NaviKeep.speedLegs.value = ChargeSpeed.Legs(legs.toCharger.filter { (p, _) -> ahead.none { GeoMath.metres(it.charger.at, p) < 150 } } +
             ahead.mapIndexed { i, st -> st.charger.at to kmh[i] }, kmh.last())
         NaviKeep.speedStep.value = null
         chargeLog("charging: $why at %.0f %% - speeds ahead %s km/h (were %s), %.0f min to the destination (%.0f ms)".format(java.util.Locale.ROOT,
@@ -1537,7 +1538,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                     val line = raw(g)
                     // ahead: not reached yet, and nearer the destination than the car
                     val ahead = chargeStops.filter { st -> st.charger !in NaviKeep.visited && st.charger !== NaviKeep.atCharger.value?.charger &&
-                        ChargerIndex.distanceM(st.charger.at, end) < ChargerIndex.distanceM(here, end) - 500 }
+                        GeoMath.metres(st.charger.at, end) < GeoMath.metres(here, end) - 500 }
                     val off = ahead.filter { NaviStops.offLineM(line, it.charger.at) > STOP_OFF_ROUTE_M }
                     val nowMs = android.os.SystemClock.elapsedRealtime()
                     val first = off.firstOrNull()
@@ -1548,7 +1549,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                         net.prototux.aare.DiagLog.add("charging: the route does not go to the planned stop $name (%.1f km beside it) - made over it"
                             .format(java.util.Locale.ROOT, NaviStops.offLineM(line, first.charger.at) / 1000), net.prototux.aare.DiagLog.Level.ERROR, area = "CHARGE")
                         val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
-                            ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
+                            GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
                         val via = NaviStops.inOrder(line, waypointsOver(ownAhead, ahead.map { it.charger.at }))
                         val nr = runCatching { session.planOne(tripKind ?: NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)),
                             ahead.map { it.charger.at }) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
@@ -1609,7 +1610,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val t = trip ?: return@LaunchedEffect
         if (testDrive || ownStops.isEmpty()) return@LaunchedEffect
         val left = ownStops.filter { (p, _) -> t.remainingWaypoints.any { w ->
-            ChargerIndex.distanceM(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
+            GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
         if (left.size != ownStops.size) { ownStops = left; saveTrip() }
     }
     // F4: the spoken instructions, each once when Ferrostar reaches its distance
@@ -1802,7 +1803,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 a.incident.kind, a.alongM / 1000, if (!NaviTraffic.onOurWay(a)) "beside it (a ramp, a service area), not shown"
                     else if (NaviTraffic.shownKind(a) == 9 && a.incident.kind != 9) "on our way, shown as road works" else "on our way, shown", a.incident.text.take(120)))
         for (a in aheadNow) for (st in chargeStops) {
-            val d = ChargerIndex.distanceM(a.incident.start, st.charger.at)
+            val d = GeoMath.metres(a.incident.start, st.charger.at)
             if (d < 500 && signsLogged.add("${a.incident.kind}@${a.incident.start.latitude},${a.incident.start.longitude}"))
                 chargeLog("strip: %s (TomTom kind %d) %.0f m from the charging stop %s".format(java.util.Locale.ROOT,
                     NaviTraffic.word(context, a.incident.kind), a.incident.kind, d, NaviTripPlan.chargerName(st.charger)))
@@ -1817,7 +1818,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         else run {
             val raw = g.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
             val drawn = NaviRoute.smooth(raw)
-            fun len(l: List<Position>) = (1 until l.size).sumOf { ChargerIndex.distanceM(l[it - 1], l[it]) }
+            fun len(l: List<Position>) = (1 until l.size).sumOf { GeoMath.metres(l[it - 1], l[it]) }
             val scale = len(raw).let { r -> if (r > 0) len(drawn) / r else 1.0 }
             NaviTraffic.stretches(drawn, aheadNow, drivenStep * 200.0, flowNow, scale)
         }.also { (a, b, c) ->
@@ -1829,7 +1830,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         if (!guiding || g == null || aheadNow.none { NaviTraffic.shownKind(it) == 9 }) null else {
             val raw = g.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
             val drawn = NaviRoute.smooth(raw)
-            fun len(l: List<Position>) = (1 until l.size).sumOf { ChargerIndex.distanceM(l[it - 1], l[it]) }
+            fun len(l: List<Position>) = (1 until l.size).sumOf { GeoMath.metres(l[it - 1], l[it]) }
             val scale = len(raw).let { r -> if (r > 0) len(drawn) / r else 1.0 }
             NaviTraffic.worksStretches(drawn, aheadNow, drivenStep * 200.0, scale)
         }
@@ -1865,7 +1866,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                     val mPerPx = 156_543.0 * Math.cos(Math.toRadians(pos.latitude)) / Math.pow(2.0, camera.position.zoom) / altDensity
                     // the chargers shown (L-099: from zoom 7 while planning, 10 otherwise)
                     val ch = if (camera.position.zoom < (if (planningMap) 7.0 else 10.0)) null
-                        else chargerOthers.filter { ChargerIndex.distanceM(it.at, pos) < 40 * mPerPx }.minByOrNull { ChargerIndex.distanceM(it.at, pos) }
+                        else chargerOthers.filter { GeoMath.metres(it.at, pos) < 40 * mPerPx }.minByOrNull { GeoMath.metres(it.at, pos) }
                     if (ch == null) org.maplibre.compose.util.ClickResult.Pass else {
                         Log.i(TAG, "map: charger tapped")
                         val p = NaviStep.Pick(ch.at, ch, (panel as? NaviStep.Preview)?.place)
@@ -1874,8 +1875,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                     }
                 } else {
                     val mPerPx = 156_543.0 * Math.cos(Math.toRadians(pos.latitude)) / Math.pow(2.0, camera.position.zoom) / altDensity
-                    val hit = altMarks.minByOrNull { ChargerIndex.distanceM(it.charger.at, pos) }
-                        ?.takeIf { ChargerIndex.distanceM(it.charger.at, pos) < 36 * mPerPx }
+                    val hit = altMarks.minByOrNull { GeoMath.metres(it.charger.at, pos) }
+                        ?.takeIf { GeoMath.metres(it.charger.at, pos) < 36 * mPerPx }
                     if (hit == null) org.maplibre.compose.util.ClickResult.Pass else {
                         altPicked = hit; planLook = hit.charger.at; following = false; touchedAt = android.os.SystemClock.uptimeMillis()
                         Log.i(TAG, "trip plan: alternative tapped on the map")
@@ -2238,15 +2239,15 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             // O228: the route's own full-screen tiles while guiding (the small menu before)
             NaviStep.Menu -> {
                 val tiles = buildList {
-                    add(HubTile(androidx.compose.material.icons.Icons.Rounded.Route, context.getString(net.prototux.aare.R.string.mate_navi_plan)) { panel = NaviStep.Plan })
-                    add(HubTile(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, context.getString(net.prototux.aare.R.string.mate_navi_menu_stop)) {
+                    add(MenuTile(androidx.compose.material.icons.Icons.Rounded.Route, context.getString(net.prototux.aare.R.string.mate_navi_plan)) { panel = NaviStep.Plan })
+                    add(MenuTile(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, context.getString(net.prototux.aare.R.string.mate_navi_menu_stop)) {
                         book = Places.load(context); purpose = Purpose.STOP; panel = NaviStep.Lists })
-                    add(HubTile(androidx.compose.material.icons.Icons.Rounded.EditLocationAlt, context.getString(net.prototux.aare.R.string.mate_navi_menu_change)) {
+                    add(MenuTile(androidx.compose.material.icons.Icons.Rounded.EditLocationAlt, context.getString(net.prototux.aare.R.string.mate_navi_menu_change)) {
                         book = Places.load(context); purpose = Purpose.CHANGE; panel = NaviStep.Lists })
-                    add(HubTile(androidx.compose.material.icons.Icons.Rounded.Tune, context.getString(net.prototux.aare.R.string.navi_options)) { panel = NaviStep.Options(NaviStep.Menu) })
-                    add(HubTile(androidx.compose.material.icons.Icons.Rounded.Close, context.getString(net.prototux.aare.R.string.mate_navi_menu_end), Mate.danger) { end() })
+                    add(MenuTile(androidx.compose.material.icons.Icons.Rounded.Tune, context.getString(net.prototux.aare.R.string.navi_options)) { panel = NaviStep.Options(NaviStep.Menu) })
+                    add(MenuTile(androidx.compose.material.icons.Icons.Rounded.Close, context.getString(net.prototux.aare.R.string.mate_navi_menu_end), Mate.danger) { end() })
                 }
-                NaviHub(target?.name ?: context.getString(net.prototux.aare.R.string.mate_navi_menu), tiles, hubMod, onBack = { panel = NaviStep.Plan }, onClose = { panel = NaviStep.None },
+                NaviMenu(target?.name ?: context.getString(net.prototux.aare.R.string.mate_navi_menu), tiles, hubMod, onBack = { panel = NaviStep.Plan }, onClose = { panel = NaviStep.None },
                     driverOnRight = driverOnRight,
                     onKeyboard = { book = Places.load(context); purpose = Purpose.CHANGE; panel = NaviStep.Search },
                     onMic = { purpose = Purpose.CHANGE; NaviSearchStart.voice = true; panel = NaviStep.Search })
@@ -2342,7 +2343,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 val pinned = book.places.filter { it.pinned && !it.home }
                 fun category(kind: NaviCategories.Kind) { NaviSearchStart.kept = ""; NaviSearchStart.category = kind; panel = NaviStep.Search }
                 val tiles = buildList {
-                    if (pins.isNotEmpty()) add(HubTile(androidx.compose.material.icons.Icons.Rounded.History, context.getString(net.prototux.aare.R.string.mate_navi_recent)) {
+                    if (pins.isNotEmpty()) add(MenuTile(androidx.compose.material.icons.Icons.Rounded.History, context.getString(net.prototux.aare.R.string.mate_navi_recent)) {
                         panel = NaviStep.Recent
                         // the pins in the picture beside the panel
                         scope.launch {
@@ -2352,27 +2353,27 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                             camera.animateTo(b, 0.0, 0.0, PaddingValues(start = 640.dp, top = 80.dp, end = 80.dp, bottom = 160.dp))
                         }
                     })
-                    val places = listOfNotNull(home?.let { h -> HubTile(androidx.compose.material.icons.Icons.Rounded.Home, context.getString(net.prototux.aare.R.string.mate_navi_home)) { choose(h) } }) +
-                        pinned.map { p -> HubTile(androidx.compose.material.icons.Icons.Rounded.PushPin, p.name) { choose(p) } }
+                    val places = listOfNotNull(home?.let { h -> MenuTile(androidx.compose.material.icons.Icons.Rounded.Home, context.getString(net.prototux.aare.R.string.mate_navi_home)) { choose(h) } }) +
+                        pinned.map { p -> MenuTile(androidx.compose.material.icons.Icons.Rounded.PushPin, p.name) { choose(p) } }
                     val kinds = listOf(
-                        HubTile(androidx.compose.material.icons.Icons.Rounded.Bolt, context.getString(net.prototux.aare.R.string.mate_navi_cat_chargers)) {
+                        MenuTile(androidx.compose.material.icons.Icons.Rounded.Bolt, context.getString(net.prototux.aare.R.string.mate_navi_cat_chargers)) {
                             category(NaviCategories.Kind.CHARGER) },
-                        HubTile(androidx.compose.material.icons.Icons.Rounded.Wc, context.getString(net.prototux.aare.R.string.mate_navi_cat_rest)) {
+                        MenuTile(androidx.compose.material.icons.Icons.Rounded.Wc, context.getString(net.prototux.aare.R.string.mate_navi_cat_rest)) {
                             category(NaviCategories.Kind.REST) },
                         // Google's further kinds, the nearest by the map server's reverse search (O228)
-                        HubTile(androidx.compose.material.icons.Icons.Rounded.Restaurant, context.getString(net.prototux.aare.R.string.mate_navi_cat_food)) {
+                        MenuTile(androidx.compose.material.icons.Icons.Rounded.Restaurant, context.getString(net.prototux.aare.R.string.mate_navi_cat_food)) {
                             NaviSearchStart.tag = "amenity:restaurant"; panel = NaviStep.Search },
-                        HubTile(androidx.compose.material.icons.Icons.Rounded.Coffee, context.getString(net.prototux.aare.R.string.mate_navi_cat_cafe)) {
+                        MenuTile(androidx.compose.material.icons.Icons.Rounded.Coffee, context.getString(net.prototux.aare.R.string.mate_navi_cat_cafe)) {
                             NaviSearchStart.tag = "amenity:cafe"; panel = NaviStep.Search },
-                        HubTile(androidx.compose.material.icons.Icons.Rounded.ShoppingCart, context.getString(net.prototux.aare.R.string.mate_navi_cat_shop)) {
+                        MenuTile(androidx.compose.material.icons.Icons.Rounded.ShoppingCart, context.getString(net.prototux.aare.R.string.mate_navi_cat_shop)) {
                             NaviSearchStart.tag = "shop:supermarket"; panel = NaviStep.Search })
                     // on the way the chargers and rest stops first (Google's "Hinzufügen"), else the own places
                     if (purpose == Purpose.STOP) { addAll(kinds); addAll(places) } else { addAll(places); addAll(kinds) }
-                    book.categories.forEach { c -> add(HubTile(placeIcon(c.icon), c.name) { panel = NaviStep.List(c) }) }
-                    if (purpose != Purpose.STOP) add(HubTile(androidx.compose.material.icons.Icons.Rounded.Tune, context.getString(net.prototux.aare.R.string.navi_options)) {
+                    book.categories.forEach { c -> add(MenuTile(placeIcon(c.icon), c.name) { panel = NaviStep.List(c) }) }
+                    if (purpose != Purpose.STOP) add(MenuTile(androidx.compose.material.icons.Icons.Rounded.Tune, context.getString(net.prototux.aare.R.string.navi_options)) {
                         panel = NaviStep.Options(NaviStep.Lists) })
                 }
-                NaviHub(pickTitle, tiles, hubMod, onBack = if (guiding) ({ panel = NaviStep.Plan }) else null, onClose = { panel = NaviStep.None },
+                NaviMenu(pickTitle, tiles, hubMod, onBack = if (guiding) ({ panel = NaviStep.Plan }) else null, onClose = { panel = NaviStep.None },
                     driverOnRight = driverOnRight,
                     onKeyboard = { panel = NaviStep.Search }, onMic = { NaviSearchStart.voice = true; panel = NaviStep.Search })
             }
@@ -2413,7 +2414,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val ahead = if (trip == null || stopMarks.isEmpty()) null else guided?.let { r ->
             NaviStops.next(stopMarks, r.distance - trip.progress.distanceRemaining, r.steps.sumOf { it.duration } - trip.progress.durationRemaining)
         }
-        val aheadCharger = ahead != null && chargeStops.any { ChargerIndex.distanceM(it.charger.at, ahead.mark.at) < NaviStops.STOP_MATCH_M }
+        val aheadCharger = ahead != null && chargeStops.any { GeoMath.metres(it.charger.at, ahead.mark.at) < NaviStops.STOP_MATCH_M }
         // the charging still ahead counts into the arrival, as the preview and Google show it (it said 3 h 28 min where the
         // preview said 3 h 56 min with two stops, 16.11.2026)
         // with the stop the car stands at now (it charges there before going on)
@@ -2466,7 +2467,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 socNow, NaviKeep.stoppedAt.value) {
                 val g = guided
                 val next = NaviKeep.stillToCharge(trip).firstOrNull { it !== NaviKeep.atCharger.value }
-                val mark = next?.let { st -> stopMarks.firstOrNull { ChargerIndex.distanceM(it.at, st.charger.at) < NaviStops.STOP_MATCH_M } }
+                val mark = next?.let { st -> stopMarks.firstOrNull { GeoMath.metres(it.at, st.charger.at) < NaviStops.STOP_MATCH_M } }
                 val driven = g?.let { it.distance - trip.progress.distanceRemaining }
                 val car = CarDataService.car(context)
                 if (next != null && rollNow != null && car != null && driven != null && rollNow.alongM(next.charger) > driven) {
@@ -2485,7 +2486,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
             // way when that stop comes into doubt: one step slower, 110 and then 100, held until the stop
             val legsNow = NaviKeep.speedLegs.value
             val nextAt = NaviKeep.stillToCharge(trip).firstOrNull { it !== NaviKeep.atCharger.value }?.charger?.at
-            val stepNow = NaviKeep.speedStep.value?.takeIf { (at, _) -> if (at == null) nextAt == null else nextAt != null && ChargerIndex.distanceM(at, nextAt) < 150 }
+            val stepNow = NaviKeep.speedStep.value?.takeIf { (at, _) -> if (at == null) nextAt == null else nextAt != null && GeoMath.metres(at, nextAt) < 150 }
             val adviseKmh = legsNow?.before(nextAt)?.let { base -> stepNow?.second?.let { minOf(it, base) } ?: base }
             // the route of the moment, since when (a new one settles first)
             val routeSince = remember(guided) { android.os.SystemClock.elapsedRealtime() }

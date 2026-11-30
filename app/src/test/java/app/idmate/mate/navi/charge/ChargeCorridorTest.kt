@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,7 +16,7 @@ class ChargeCorridorTest {
     private fun c(atKm: Double, offM: Double = 0.0, kw: Int = 150, op: String = "mate-test") =
         Charger(Position(longitude = atKm / 111.32, latitude = offM / 111_320.0), kw, 4, op)
     private fun near(all: List<Charger>): (Position, Double, Int) -> List<Charger> =
-        { p, r, kw -> all.filter { it.kw >= kw && ChargerIndex.distanceM(it.at, p) <= r } }
+        { p, r, kw -> all.filter { it.kw >= kw && GeoMath.metres(it.at, p) <= r } }
 
     @Test fun foundAlongWithTheWayOff() {
         val a = c(50.0, offM = 600.0); val b = c(120.0)

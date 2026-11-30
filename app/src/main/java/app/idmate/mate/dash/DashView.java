@@ -8,7 +8,7 @@ import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
-import app.idmate.mate.link.Hub;
+import app.idmate.mate.link.VehicleHub;
 import java.time.Instant;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -38,7 +38,7 @@ public final class DashView {
     private static final Runnable LET_GO = () -> {
         if (!sHeld) return;
         sHeld = false;
-        Hub hub = sStage != null ? sStage.hub() : null;
+        VehicleHub hub = sStage != null ? sStage.hub() : null;
         if (hub != null) { hub.unlisten(CHANGED); hub.release(); }
     };
 
@@ -48,7 +48,7 @@ public final class DashView {
      */
     public static View show(Context ctx, int dpi, java.util.function.Consumer<String> go) {
         Context app = ctx.getApplicationContext();
-        Hub hub = Hub.get(app);
+        VehicleHub hub = VehicleHub.get(app);
         MAIN.removeCallbacks(LET_GO);
         if (!sHeld) {
             sHeld = true;
@@ -83,7 +83,7 @@ public final class DashView {
     public static void carStart(Context ctx) {
         if (sCar) return;
         sCar = true;
-        Hub.get(ctx.getApplicationContext()).acquire();
+        VehicleHub.get(ctx.getApplicationContext()).acquire();
         /* the map's data at hand while the car is connected: no waiting when the dashboard opens */
         DashMapCache.INSTANCE.start(ctx);
     }
@@ -92,7 +92,7 @@ public final class DashView {
     public static void carStop(Context ctx) {
         if (!sCar) return;
         sCar = false;
-        Hub.get(ctx.getApplicationContext()).release();
+        VehicleHub.get(ctx.getApplicationContext()).release();
         DashMapCache.INSTANCE.stop();
         /* nothing of the gone connection kept: neither its navigation (holding its runtime) nor views of its screen */
         CarStage.sGo = null;
@@ -127,7 +127,7 @@ public final class DashView {
             if (d.length() == 0) return;
             JSONObject t = new JSONObject();
             t.put("v", 1).put("src", SRC).put("ts", Instant.now().toString()).put("seq", ++sSeq).put("type", "status").put("data", d);
-            Hub.get(ctx.getApplicationContext()).telemetry.accept(t.toString());
+            VehicleHub.get(ctx.getApplicationContext()).telemetry.accept(t.toString());
         } catch (JSONException e) {
             return;
         }
@@ -135,7 +135,7 @@ public final class DashView {
     }
 
     /** Without a link to IDmate: the values painted, as before on the car app's surface. */
-    private static View values(Context ctx, Hub hub, int dpi) {
+    private static View values(Context ctx, VehicleHub hub, int dpi) {
         final DashPainter painter = new DashPainter(ctx.getApplicationContext(), hub);
         final float dp = dpi / 160f;
         return new View(ctx) {

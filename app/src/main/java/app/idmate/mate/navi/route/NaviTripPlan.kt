@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
+import app.idmate.mate.core.GeoMath
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -160,12 +161,12 @@ internal object NaviTripPlan {
         val chargeAt = HashMap<Int, ChargePlanner.Stop>()
         for (c in charges) {
             val best = marks.indices.filter { marks[it].metres > drivenM + PASSED_M && it !in chargeAt }
-                .minByOrNull { ChargerIndex.distanceM(c.charger.at, marks[it].at) } ?: continue
-            val d = ChargerIndex.distanceM(c.charger.at, marks[best].at)
+                .minByOrNull { GeoMath.metres(c.charger.at, marks[it].at) } ?: continue
+            val d = GeoMath.metres(c.charger.at, marks[best].at)
             // a waypoint nearer to an own stop stays the driver's - unless that stop lies at this very charger (I-088)
-            val mine = own.minByOrNull { ChargerIndex.distanceM(it.first, marks[best].at) }
-            if (d >= SAME_M || (mine != null && ChargerIndex.distanceM(mine.first, marks[best].at) < d &&
-                    ChargerIndex.distanceM(mine.first, c.charger.at) > OWN_AT_CHARGER_M)) continue
+            val mine = own.minByOrNull { GeoMath.metres(it.first, marks[best].at) }
+            if (d >= SAME_M || (mine != null && GeoMath.metres(mine.first, marks[best].at) < d &&
+                    GeoMath.metres(mine.first, c.charger.at) > OWN_AT_CHARGER_M)) continue
             chargeAt[best] = c
         }
         // Navi I-089: each planned stop once - a second waypoint at the same charger (the own stop beside it) is no row of its own
@@ -177,16 +178,16 @@ internal object NaviTripPlan {
             val exact = vias?.takeIf { it.size == marks.size }?.get(k)
             // Navi I-088: a waypoint asked as a charger is the planned stop nearest to it - the place asked, or the driver's own
             // stop at that charger (picked from the search, a little off the charger's own point)
-            val c = if (exact != null) exact.takeIf { it.charger }?.let { v -> charges.minByOrNull { ChargerIndex.distanceM(it.charger.at, v.at) }
-                ?.takeIf { ChargerIndex.distanceM(it.charger.at, v.at) < SAME_M } } ?: chargeAt[k].takeIf { exact.charger } else chargeAt[k]
+            val c = if (exact != null) exact.takeIf { it.charger }?.let { v -> charges.minByOrNull { GeoMath.metres(it.charger.at, v.at) }
+                ?.takeIf { GeoMath.metres(it.charger.at, v.at) < SAME_M } } ?: chargeAt[k].takeIf { exact.charger } else chargeAt[k]
             if (c != null && !shown.add(c)) continue
             if (c != null) {
                 out += Row(Kind.CHARGE, chargerName(c.charger), arrive, m.metres - drivenM, c.arrivePercent, c.leavePercent, c.chargeMinutes, c.charger.network,
                     charger = c.charger, overLimit = c.overLimit)
                 chargedS += c.stayMinutes * 60
             } else {
-                val mine = exact?.let { v -> own.firstOrNull { ChargerIndex.distanceM(it.first, v.at) < 1.0 } }
-                    ?: own.minByOrNull { ChargerIndex.distanceM(it.first, m.at) }?.takeIf { ChargerIndex.distanceM(it.first, m.at) < OWN_SNAP_M }
+                val mine = exact?.let { v -> own.firstOrNull { GeoMath.metres(it.first, v.at) < 1.0 } }
+                    ?: own.minByOrNull { GeoMath.metres(it.first, m.at) }?.takeIf { GeoMath.metres(it.first, m.at) < OWN_SNAP_M }
                 // the stop as the driver chose it (its place and name), for moving it in the plan
                 out += Row(Kind.OWN, mine?.second.orEmpty(), arrive, m.metres - drivenM, arrivePercent = levelAt?.invoke(m.metres), at = mine?.first ?: m.at)
             }
@@ -323,7 +324,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
             // Navi I-086: held without moving, an own stop is put another in its place (held and moved: it moves, O222)
             val canDrag = (sortable || onReplaceOwn != null) && r.kind == NaviTripPlan.Kind.OWN && r.at != null
             val place = r.charger?.at ?: r.at
-            val isSelected = selected != null && place != null && ChargerIndex.distanceM(selected, place) < 30
+            val isSelected = selected != null && place != null && GeoMath.metres(selected, place) < 30
             Column(Modifier.then(if (dragging) Modifier else Modifier.animateItem()).zIndex(if (dragging) 1f else 0f)
                 .graphicsLayer { translationY = if (dragging) dragY else 0f }) {
             // the stretch before this stop: from the previous one (or from here) - its kilometres and the driving time

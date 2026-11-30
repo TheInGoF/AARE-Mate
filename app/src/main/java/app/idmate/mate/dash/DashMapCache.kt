@@ -5,7 +5,7 @@ package app.idmate.mate.dash
 import android.content.Context
 import android.util.Log
 import app.idmate.mate.link.DashData
-import app.idmate.mate.link.Hub
+import app.idmate.mate.link.VehicleHub
 import app.idmate.mate.link.Telemetry
 import app.idmate.mate.navi.vehicle.CarDataService
 import app.idmate.mate.navi.vehicle.EnergyModel
@@ -161,7 +161,7 @@ internal object DashMapCache {
 
     private fun makeArea(context: Context, raw: JSONObject): DashMapGeo.Area? {
         val f = stretchFactor(context)
-        val t0 = Hub.get(context).telemetry
+        val t0 = VehicleHub.get(context).telemetry
         val cLat = t0.number("lat"); val cLon = t0.number("lon")
         val scale: ((List<DoubleArray>) -> List<DoubleArray>)? =
             if (Math.abs(f - 1) < 0.01 || cLat == null || cLon == null) null
@@ -172,7 +172,7 @@ internal object DashMapCache {
             val kmh = p.optDouble("kmh", Double.NaN); val dir = p.optDouble("dir", Double.NaN)
             if (kmh.isNaN() || dir.isNaN()) null else kmh to dir } }) }
         if (wind == null || wind.ms < RangeWind.CALM_MS) return DashMapGeo.area(raw, scale = scale)
-        val t = Hub.get(context).telemetry
+        val t = VehicleHub.get(context).telemetry
         val lat = t.number("lat"); val lon = t.number("lon")
         val car = CarDataService.car(context) ?: EnergyModel.Car(capacityWh = 77_000, socPercent = 50.0)
         var center: DoubleArray? = null

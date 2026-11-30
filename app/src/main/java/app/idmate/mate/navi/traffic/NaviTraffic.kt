@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.traffic
 
+import app.idmate.mate.core.GeoMath
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -113,7 +114,7 @@ internal object NaviTraffic {
                     if (kind == 9) {
                         val on = onRoute(pts, chunk)
                         if (on.isNotEmpty()) works += "%d m (magnitude %d)".format(java.util.Locale.ROOT,
-                            on.sumOf { l -> l.zipWithNext { p, q -> ChargerIndex.distanceM(p, q) }.sum() }.toInt(), props.optInt("magnitudeOfDelay"))
+                            on.sumOf { l -> l.zipWithNext { p, q -> GeoMath.metres(p, q) }.sum() }.toInt(), props.optInt("magnitudeOfDelay"))
                         continue
                     }
                     // the part of the closed stretch the route runs on (19.11.2026: see onRoute); on a motorway weighed below
@@ -142,7 +143,7 @@ internal object NaviTraffic {
                 if (parts.isNotEmpty()) { out += parts; fromFlow++; continue }
                 // for checking: a closed line near the route that was not taken - how near, which way
                 if (told < 8) {
-                    val d = l.minOf { p -> line.minOf { ChargerIndex.distanceM(it, p) } }
+                    val d = l.minOf { p -> line.minOf { GeoMath.metres(it, p) } }
                     if (d < 100) { told++; android.util.Log.i("MateNavi", "closure not taken: %.5f,%.5f-%.5f,%.5f nearest %.0f m".format(java.util.Locale.ROOT,
                         l.first().latitude, l.first().longitude, l.last().latitude, l.last().longitude, d)) }
                 }
@@ -170,14 +171,14 @@ internal object NaviTraffic {
 
     /** Whether any point of [a] lies within [m] of any point of [b]. */
     fun near(a: List<org.maplibre.spatialk.geojson.Position>, b: List<org.maplibre.spatialk.geojson.Position>, m: Double): Boolean =
-        a.any { p -> b.any { q -> ChargerIndex.distanceM(p, q) <= m } }
+        a.any { p -> b.any { q -> GeoMath.metres(p, q) <= m } }
 
     /** Whether the closure [pts] near its point [p] runs along [line] (close by and in its direction, either way). */
     private fun runsAlong(p: org.maplibre.spatialk.geojson.Position, pts: List<org.maplibre.spatialk.geojson.Position>,
                           line: List<org.maplibre.spatialk.geojson.Position>): Boolean {
-        val k = line.indices.minByOrNull { ChargerIndex.distanceM(line[it], p) } ?: return false
-        if (ChargerIndex.distanceM(line[k], p) >= ON_ROUTE_M) return false
-        val j = pts.indices.minByOrNull { ChargerIndex.distanceM(pts[it], p) } ?: return false
+        val k = line.indices.minByOrNull { GeoMath.metres(line[it], p) } ?: return false
+        if (GeoMath.metres(line[k], p) >= ON_ROUTE_M) return false
+        val j = pts.indices.minByOrNull { GeoMath.metres(pts[it], p) } ?: return false
         return sameWay(pts[maxOf(0, j - 1)], pts[minOf(pts.size - 1, j + 1)], line, k, either = true)
     }
 
@@ -196,7 +197,7 @@ internal object NaviTraffic {
         var run = ArrayList<org.maplibre.spatialk.geojson.Position>()
         fun close() { if (run.size * SAMPLE_M >= MIN_ON_ROUTE_M) out += run; run = ArrayList() }
         for ((i, p) in samples.withIndex()) {
-            val k = line.indices.minByOrNull { ChargerIndex.distanceM(line[it], p) }
+            val k = line.indices.minByOrNull { GeoMath.metres(line[it], p) }
             // to the line itself, not to its nearest point (the route's points lie up to some 50 m apart)
             val d = k?.let { segmentDistM(p, line, it) } ?: Double.MAX_VALUE
             val a = samples[maxOf(0, i - 1)]; val b = samples[minOf(samples.size - 1, i + 1)]
@@ -211,7 +212,7 @@ internal object NaviTraffic {
     private fun segmentDistM(p: org.maplibre.spatialk.geojson.Position, line: List<org.maplibre.spatialk.geojson.Position>, k: Int): Double {
         val kx = Math.cos(Math.toRadians(p.latitude)) * 111_320.0
         fun xy(q: org.maplibre.spatialk.geojson.Position) = (q.longitude - p.longitude) * kx to (q.latitude - p.latitude) * 111_320.0
-        var best = ChargerIndex.distanceM(line[k], p)
+        var best = GeoMath.metres(line[k], p)
         for (j in maxOf(0, k - 1) until minOf(line.size - 1, k + 1)) {
             val (ax, ay) = xy(line[j]); val (bx, by) = xy(line[j + 1])
             val dx = bx - ax; val dy = by - ay; val l2 = dx * dx + dy * dy
@@ -239,13 +240,13 @@ internal object NaviTraffic {
      */
     fun onClosures(route: List<org.maplibre.spatialk.geojson.Position>, lines: List<List<org.maplibre.spatialk.geojson.Position>>): Double {
         if (route.size < 2 || lines.isEmpty()) return 0.0
-        val cum = DoubleArray(route.size); for (i in 1 until route.size) cum[i] = cum[i - 1] + ChargerIndex.distanceM(route[i - 1], route[i])
+        val cum = DoubleArray(route.size); for (i in 1 until route.size) cum[i] = cum[i - 1] + GeoMath.metres(route[i - 1], route[i])
         var on = 0.0; var last = -1e9
         for (i in route.indices) {
             if (cum[i] - last < 20 || cum[i] < FREE_ENDS_M || cum.last() - cum[i] < FREE_ENDS_M) continue
             last = cum[i]
             val p = route[i]
-            if (lines.any { l -> l.any { ChargerIndex.distanceM(it, p) < 12 } && runsAlong(p, l, route) }) on += 20
+            if (lines.any { l -> l.any { GeoMath.metres(it, p) < 12 } && runsAlong(p, l, route) }) on += 20
         }
         return on
     }
@@ -260,11 +261,11 @@ internal object NaviTraffic {
         // corners for all its areas (error 176, 17.11.2026 - the boxes went over it and the areas were never used)
         val out = ArrayList<List<org.maplibre.spatialk.geojson.Position>>(); var used = 0; var perimeter = 0.0
         for (l in lines) {
-            val len = (1 until l.size).sumOf { ChargerIndex.distanceM(l[it - 1], l[it]) }
+            val len = (1 until l.size).sumOf { GeoMath.metres(l[it - 1], l[it]) }
             val pts = inside(l, maxOf(25.0, (len - 2 * CLEAR_END_M) / 6), CLEAR_END_M).let { if (it.size == 1) listOf(it[0], it[0]) else it }
             val ring = band(pts, 4.0)
             // and at most [MAX_PERIMETER_M] of edges for all of them (Valhalla's max_exclude_polygons_length, 10 km)
-            val edge = (1 until ring.size).sumOf { ChargerIndex.distanceM(ring[it - 1], ring[it]) }
+            val edge = (1 until ring.size).sumOf { GeoMath.metres(ring[it - 1], ring[it]) }
             if (used + ring.size > maxVertices || perimeter + edge > MAX_PERIMETER_M) break
             out += ring; used += ring.size; perimeter += edge
         }
@@ -287,7 +288,7 @@ internal object NaviTraffic {
     /** Points inside a closed stretch: every [STEP_M] from [END_M] after its start to [END_M] before its end, or its middle. */
     fun inside(pts: List<org.maplibre.spatialk.geojson.Position>, step: Double = STEP_M, end: Double = END_M): List<org.maplibre.spatialk.geojson.Position> {
         if (pts.size < 2) return emptyList()
-        val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + ChargerIndex.distanceM(pts[i - 1], pts[i])
+        val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + GeoMath.metres(pts[i - 1], pts[i])
         val len = cum.last()
         val marks = if (len < 2 * end + 1) listOf(len / 2) else generateSequence(end) { it + step }.takeWhile { it <= len - end }.toList()
         return marks.map { m ->
@@ -322,7 +323,7 @@ internal object NaviTraffic {
         val out = ArrayList<List<org.maplibre.spatialk.geojson.Position>>()
         var cur = ArrayList<org.maplibre.spatialk.geojson.Position>(); var m = 0.0
         for (p in line) {
-            if (cur.isNotEmpty()) m += ChargerIndex.distanceM(cur.last(), p)
+            if (cur.isNotEmpty()) m += GeoMath.metres(cur.last(), p)
             cur += p
             if (m >= CHUNK_M) { out += cur; cur = arrayListOf(p); m = 0.0 }
         }
@@ -438,7 +439,7 @@ internal object NaviTraffic {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val base = net.prototux.aare.Settings(context).mapServer.trimEnd('/')
             if (base.isBlank() || line.size < 2) return@withContext emptyList()
-            val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + ChargerIndex.distanceM(line[i - 1], line[i])
+            val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + GeoMath.metres(line[i - 1], line[i])
             val client = NaviServer.client(context)
             val out = ArrayList<Ahead>()
             for (chunk in chunks(line)) {
@@ -457,7 +458,7 @@ internal object NaviTraffic {
                     val pr = o.optJSONObject("properties") ?: continue
                     // its place along the route: the nearest point of the line, if close enough
                     var best = -1; var bestD = ON_ROUTE_M
-                    for (k in line.indices) { val d = ChargerIndex.distanceM(line[k], start); if (d < bestD) { bestD = d; best = k } }
+                    for (k in line.indices) { val d = GeoMath.metres(line[k], start); if (d < bestD) { bestD = d; best = k } }
                     if (best < 0) continue
                     // in the route's direction only: a closed road crossing the route (a tunnel under it) is not on it
                     if (next != null && !sameWay(start, next, line, best)) continue
@@ -466,11 +467,11 @@ internal object NaviTraffic {
                     // the route's point nearest the incident's last point, further on than its start; else its own length
                     val last = coords.getJSONArray(coords.length() - 1).let { org.maplibre.spatialk.geojson.Position(longitude = it.getDouble(0), latitude = it.getDouble(1)) }
                     var own = 0.0
-                    for (k in 1 until coords.length()) own += ChargerIndex.distanceM(
+                    for (k in 1 until coords.length()) own += GeoMath.metres(
                         coords.getJSONArray(k - 1).let { org.maplibre.spatialk.geojson.Position(longitude = it.getDouble(0), latitude = it.getDouble(1)) },
                         coords.getJSONArray(k).let { org.maplibre.spatialk.geojson.Position(longitude = it.getDouble(0), latitude = it.getDouble(1)) })
                     var endIdx = -1; var endD = ON_ROUTE_M
-                    for (k in best until line.size) { val d = ChargerIndex.distanceM(line[k], last); if (d < endD) { endD = d; endIdx = k } }
+                    for (k in best until line.size) { val d = GeoMath.metres(line[k], last); if (d < endD) { endD = d; endIdx = k } }
                     val endM = if (endIdx > best) cum[endIdx] else cum[best] + own.coerceAtLeast(100.0)
                     out += Ahead(Incident(pr.optInt("iconCategory"), start, if (pr.isNull("delay")) null else pr.optInt("delay"), text,
                         pr.optInt("magnitudeOfDelay")), cum[best], endM, along = endIdx > best && cum[endIdx] - cum[best] >= 0.5 * own)
@@ -488,7 +489,7 @@ internal object NaviTraffic {
             val base = net.prototux.aare.Settings(context).mapServer.trimEnd('/')
             if (base.isBlank() || line.size < 2 || TomTomBudget.exhausted(context)) return@withContext emptyList()
             val part = ArrayList<org.maplibre.spatialk.geojson.Position>(); var m = 0.0
-            for (k in line.indices) { if (k > 0) m += ChargerIndex.distanceM(line[k - 1], line[k]); part += line[k]; if (m > maxM) break }
+            for (k in line.indices) { if (k > 0) m += GeoMath.metres(line[k - 1], line[k]); part += line[k]; if (m > maxM) break }
             val client = NaviServer.client(context)
             val fetch: (String) -> ByteArray? = { u -> runCatching { client.newCall(okhttp3.Request.Builder().url(u).build()).execute()
                 .use { if (it.isSuccessful) it.body.bytes() else null } }.getOrNull() }
@@ -702,7 +703,7 @@ internal object NaviTraffic {
     /** Stretches of [line] between metres along it, as a GeoJSON FeatureCollection of lines. */
     fun linesAlong(line: List<org.maplibre.spatialk.geojson.Position>, ranges: List<Pair<Double, Double>>): String {
         if (line.size < 2 || ranges.isEmpty()) return "{\"type\":\"FeatureCollection\",\"features\":[]}"
-        val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + ChargerIndex.distanceM(line[i - 1], line[i])
+        val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + GeoMath.metres(line[i - 1], line[i])
         fun at(m: Double): org.maplibre.spatialk.geojson.Position {
             if (m <= 0) return line.first()
             var k = 1; while (k < line.size - 1 && cum[k] < m) k++
@@ -725,7 +726,7 @@ internal object NaviTraffic {
                   flow: List<Triple<Double, Double, Int>> = emptyList(),
                   /** [line] is the drawn (smoothed) line: metres of the route's own geometry times this */
                   scale: Double = 1.0): Triple<String, String, String> {
-        val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + ChargerIndex.distanceM(line[i - 1], line[i])
+        val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + GeoMath.metres(line[i - 1], line[i])
         fun at(m: Double): org.maplibre.spatialk.geojson.Position {
             if (m <= 0 || line.size < 2) return line.first()
             var k = 1; while (k < line.size - 1 && cum[k] < m) k++

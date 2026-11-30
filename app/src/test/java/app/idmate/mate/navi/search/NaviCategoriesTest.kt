@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.guide.NaviRest
@@ -16,7 +17,7 @@ class NaviCategoriesTest {
     private val route = (0..100).map { p(it.toDouble()) }
     private val all = listOf(Charger(p(10.0, 0.3), 150, 4, "mate-test A"), Charger(p(40.0, 0.2), 300, 4, "mate-test B"),
         Charger(p(5.0, 5.0), 150, 2, "mate-test far off the route"), Charger(p(2.0), 50, 2, "mate-test behind"))
-    private val chargers: (Position, Double) -> List<Charger> = { q, r -> all.filter { ChargerIndex.distanceM(it.at, q) <= r } }
+    private val chargers: (Position, Double) -> List<Charger> = { q, r -> all.filter { GeoMath.metres(it.at, q) <= r } }
     private val none: (Position, Double) -> List<NaviRest.Stop> = { _, _ -> emptyList() }
 
     @Test fun aheadOnTheRoute() {
@@ -30,7 +31,7 @@ class NaviCategoriesTest {
     @Test fun nearTheCarByItsOwnWay() {
         val near = listOf(Charger(p(5.4, 0.1), 150, 2, "mate-test 400 m"), Charger(p(5.9, 0.2), 300, 2, "mate-test 900 m"),
             Charger(p(4.5, 0.1), 150, 2, "mate-test passed"))
-        val look: (Position, Double) -> List<Charger> = { q, r -> near.filter { ChargerIndex.distanceM(it.at, q) <= r } }
+        val look: (Position, Double) -> List<Charger> = { q, r -> near.filter { GeoMath.metres(it.at, q) <= r } }
         val f = NaviCategories.find(NaviCategories.Kind.CHARGER, p(5.0), route, 5_000.0, look, none)
         assertEquals(listOf("mate-test 400 m", "mate-test 900 m"), f.map { it.charger!!.operator })
         assertEquals(400.0, f[0].metres, 50.0)

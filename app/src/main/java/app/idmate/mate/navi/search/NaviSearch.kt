@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
+import app.idmate.mate.core.GeoMath
 import android.content.Context
 import app.idmate.mate.core.Language
 import app.idmate.mate.navi.charge.ChargerIndex
@@ -89,7 +90,7 @@ internal object NaviSearch {
         if (near == null || hits.size < 2) return hits
         val words = words(query)
         if (words.isEmpty()) return hits
-        fun d(h: Hit) = ChargerIndex.distanceM(near, h.at)
+        fun d(h: Hit) = GeoMath.metres(near, h.at)
         val town = hits.filter { h -> h.settlement && words(h.name).containsAll(words) }
         val inTown = (hits - town.toSet()).filter { h -> val name = words(h.name); words.any { it !in name && it in words(h.town) } }
         val rest = hits - town.toSet() - inTown.toSet()
@@ -107,14 +108,14 @@ internal object NaviSearch {
         val recent = NaviPins.loadPins(context).filter { it.name.isNotBlank() }.map { Hit(it.name, "", it.at, own = true) to it.name }
         return (places + recent).mapNotNull { (h, text) -> NaviFuzzy.cost(query, text)?.let { h to it } }
             .sortedBy { it.second }.map { it.first }
-            .fold(emptyList<Hit>()) { acc, h -> if (acc.any { ChargerIndex.distanceM(it.at, h.at) < 50 }) acc else acc + h }
+            .fold(emptyList<Hit>()) { acc, h -> if (acc.any { GeoMath.metres(it.at, h.at) < 50 }) acc else acc + h }
             .take(max)
     }
 
     /** The own ones first, then the server's that are not one of them (within 50 m); null only when both have nothing to say. */
     fun merged(own: List<Hit>, server: List<Hit>?): List<Hit>? =
         if (server == null && own.isEmpty()) null
-        else own + server.orEmpty().filter { s -> own.none { ChargerIndex.distanceM(it.at, s.at) < 50 } }
+        else own + server.orEmpty().filter { s -> own.none { GeoMath.metres(it.at, s.at) < 50 } }
 
     /**
      * The same name within [SAME_PLACE_M] once (16.11.2026: "Hamburg Hauptbahnhof" five times - its entrances and stops in
@@ -122,7 +123,7 @@ internal object NaviSearch {
      */
     fun oneEach(hits: List<Hit>): List<Hit> {
         val out = ArrayList<Hit>()
-        for (h in hits) if (out.none { it.name.equals(h.name, ignoreCase = true) && ChargerIndex.distanceM(it.at, h.at) < SAME_PLACE_M }) out += h
+        for (h in hits) if (out.none { it.name.equals(h.name, ignoreCase = true) && GeoMath.metres(it.at, h.at) < SAME_PLACE_M }) out += h
         return out
     }
     private const val SAME_PLACE_M = 1_000.0
@@ -149,7 +150,7 @@ internal object NaviSearch {
         val wide = askPhoton(context, b, query, near, around = false)
         val nearHits = local?.await()
         if (wide == null && nearHits == null) return@withContext null
-        val all = nearHits.orEmpty() + wide.orEmpty().filter { w -> nearHits.orEmpty().none { it.name == w.name && ChargerIndex.distanceM(it.at, w.at) < 50 } }
+        val all = nearHits.orEmpty() + wide.orEmpty().filter { w -> nearHits.orEmpty().none { it.name == w.name && GeoMath.metres(it.at, w.at) < 50 } }
         ranked(oneEach(all), query, near).take(MAX_HITS)
     }
     private const val MAX_HITS = 8
@@ -246,10 +247,10 @@ internal object NaviSearch {
                     val at = Position(longitude = c.getDouble(0), latitude = c.getDouble(1))
                     val name = s("name") ?: return@mapNotNull null
                     val street = s("street")?.let { listOfNotNull(it, s("housenumber")).joinToString(" ") }
-                    val m = ChargerIndex.distanceM(near, at)
+                    val m = GeoMath.metres(near, at)
                     val far = distanceText(m, 50)
                     Hit(name, listOfNotNull(far, street).joinToString(" · "), at)
-                }.sortedBy { ChargerIndex.distanceM(near, it.at) }
+                }.sortedBy { GeoMath.metres(near, it.at) }
             }
         }.onFailure { e ->
             lastFailure = if (e is java.io.IOException) Failure.NO_CONNECTION else Failure.SERVER

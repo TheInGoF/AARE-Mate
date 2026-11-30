@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
+import app.idmate.mate.core.GeoMath
 import android.content.Context
 import androidx.core.content.edit
 import app.idmate.mate.navi.charge.ChargePlanner
@@ -34,10 +35,10 @@ internal object NaviResume {
         /** The charging stops still ahead of [here]: along the saved line beyond the car, not the one it stands at. */
         fun stopsAhead(here: Position): List<ChargePlanner.Stop> {
             if (stops.isEmpty()) return emptyList()
-            if (line.size < 2) return stops.filter { ChargerIndex.distanceM(it.charger.at, here) > AT_STOP_M }
+            if (line.size < 2) return stops.filter { GeoMath.metres(it.charger.at, here) > AT_STOP_M }
             val along = alongOf(line)
             val me = along[nearest(line, here)]
-            return stops.filter { ChargerIndex.distanceM(it.charger.at, here) > AT_STOP_M && along[nearest(line, it.charger.at)] > me + PASSED_M }
+            return stops.filter { GeoMath.metres(it.charger.at, here) > AT_STOP_M && along[nearest(line, it.charger.at)] > me + PASSED_M }
         }
     }
 
@@ -47,14 +48,14 @@ internal object NaviResume {
     /** The line kept with a point at least this far from the one before. */
     const val LINE_STEP_M = 150.0
 
-    private fun alongOf(l: List<Position>): DoubleArray = DoubleArray(l.size).also { m -> for (i in 1 until l.size) m[i] = m[i - 1] + ChargerIndex.distanceM(l[i - 1], l[i]) }
-    private fun nearest(l: List<Position>, p: Position): Int = l.indices.minByOrNull { ChargerIndex.distanceM(l[it], p) } ?: 0
+    private fun alongOf(l: List<Position>): DoubleArray = DoubleArray(l.size).also { m -> for (i in 1 until l.size) m[i] = m[i - 1] + GeoMath.metres(l[i - 1], l[i]) }
+    private fun nearest(l: List<Position>, p: Position): Int = l.indices.minByOrNull { GeoMath.metres(l[it], p) } ?: 0
 
     /** [l] with a point every [LINE_STEP_M] or so (and its end). */
     fun thin(l: List<Position>): List<Position> {
         if (l.size < 3) return l
         val out = arrayListOf(l.first())
-        for (i in 1 until l.size - 1) if (ChargerIndex.distanceM(out.last(), l[i]) >= LINE_STEP_M) out += l[i]
+        for (i in 1 until l.size - 1) if (GeoMath.metres(out.last(), l[i]) >= LINE_STEP_M) out += l[i]
         out += l.last()
         return out
     }
@@ -108,11 +109,11 @@ internal object NaviResume {
     class Way(val from: Position, val atMillis: Long, val kind: String?, val vias: List<NaviSession.Via>, val bytes: ByteArray) {
         /** Usable for a car at [here]: it starts where the car stands and is not too old. */
         fun usableAt(here: Position, nowMillis: Long = System.currentTimeMillis()) =
-            ChargerIndex.distanceM(from, here) <= WAY_NEAR_M && nowMillis - atMillis in 0..WAY_VALID_MS
+            GeoMath.metres(from, here) <= WAY_NEAR_M && nowMillis - atMillis in 0..WAY_VALID_MS
         /** Over the same stops as [stops] (the chargers still ahead) - a plan changed since is asked for anew. */
         fun over(stops: List<ChargePlanner.Stop>): Boolean {
             val mine = vias.filter { it.charger }.map { it.at }
-            return mine.size == stops.size && mine.all { p -> stops.any { ChargerIndex.distanceM(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }
+            return mine.size == stops.size && mine.all { p -> stops.any { GeoMath.metres(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }
         }
     }
     private fun wayFile(c: Context) = java.io.File(c.filesDir, "navi_way_on.json")

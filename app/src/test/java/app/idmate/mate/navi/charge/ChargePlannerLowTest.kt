@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.vehicle.EnergyModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -20,7 +21,7 @@ class ChargePlannerLowTest {
     private fun charger(atKm: Int, kw: Int = 150, offM: Double = 0.0) =
         Charger(Position(longitude = atKm / 111.32, latitude = offM / 111_320.0), kw, 4, "mate-test")
     private fun look(vararg all: Charger): (Position, Double, Int) -> List<Charger> =
-        { p, r, kw -> all.filter { it.kw >= kw && ChargerIndex.distanceM(it.at, p) <= r } }
+        { p, r, kw -> all.filter { it.kw >= kw && GeoMath.metres(it.at, p) <= r } }
 
     @Test fun belowTheReserveAtTheStart() {
         // 8 % at the start: no point is reached with 10 % - before, no stop at all

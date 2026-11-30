@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.vehicle
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargerIndex
-import kotlin.math.atan2
 import kotlin.math.cos
 import org.maplibre.spatialk.geojson.Position
 
@@ -40,13 +40,6 @@ internal object ChargeEnergy {
 
     /** Head wind in m/s for a car going [headingDeg] in a wind from [fromDeg] of [ms] at 10 m (ground level: [GROUND]). */
     fun headwindMs(headingDeg: Double, fromDeg: Double, ms: Double) = ms * GROUND * cos(Math.toRadians(fromDeg - headingDeg))
-
-    /** The direction from [a] to [b] in degrees, 0 = north, 90 = east. */
-    fun bearing(a: Position, b: Position): Double {
-        val x = (b.longitude - a.longitude) * cos(Math.toRadians((a.latitude + b.latitude) / 2))
-        val y = b.latitude - a.latitude
-        return (Math.toDegrees(atan2(x, y)) + 360.0) % 360.0
-    }
 
     /**
      * Wh for [metres] at [kmh] climbing [climbM] (down: negative), with [headMs] of head wind, at [celsius] (null: the
@@ -92,7 +85,7 @@ internal object ChargeEnergy {
         // the weather changes over kilometres and the hour: asked every [WEATHER_M], not at every point
         var cond: Conditions? = null; var condAtM = -1e9
         for (i in 1 until n) {
-            val d = ChargerIndex.distanceM(points[i - 1], points[i])
+            val d = GeoMath.metres(points[i - 1], points[i])
             m[i] = m[i - 1] + d
             val v = kmh[i].coerceIn(5.0, 200.0)
             s[i] = s[i - 1] + d / (v / 3.6)
@@ -107,7 +100,7 @@ internal object ChargeEnergy {
             if (weather != null && m[i] - condAtM >= WEATHER_M) { cond = weather.at(points[i], s[i]); condAtM = m[i] }
             val c = cond
             if (c != null) parts.weatherPieces++
-            val head = if (c?.windFromDeg != null) headwindMs(bearing(points[i - 1], points[i]), c.windFromDeg, c.windMs) else 0.0
+            val head = if (c?.windFromDeg != null) headwindMs(GeoMath.bearing(points[i - 1], points[i]), c.windFromDeg, c.windMs) else 0.0
             val rain = learnedRain?.invoke(points[i], s[i]) ?: c?.let { rainKwh100(it.rainMmH, v, car) } ?: 0.0
             e[i] = e[i - 1] + pieceWh(v, d, climb, head, c?.celsius, rain, car, parts)
         }

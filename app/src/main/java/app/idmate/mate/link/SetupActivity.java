@@ -56,7 +56,7 @@ public final class SetupActivity extends ComponentActivity {
             mMain.postDelayed(this, 1000);
         }
     };
-    private Hub mHub;
+    private VehicleHub mHub;
     private float mDp;
     private TextView mState, mStateDot, mStick, mDebug;
     private LinearLayout mModes;
@@ -68,7 +68,7 @@ public final class SetupActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        mHub = Hub.get(this);
+        mHub = VehicleHub.get(this);
         mDp = getResources().getDisplayMetrics().density;
         /* hinter den (durchsichtigen) Systemleisten; der Inhalt bleibt per fitsSystemWindows frei davon */
         getWindow().getDecorView().setBackgroundColor(BG);
@@ -168,7 +168,7 @@ public final class SetupActivity extends ComponentActivity {
         dbg.addView(text(getString(R.string.dbg_source), 14, DIM));
         mModes = row();
         mModes.setPadding(0, dp(8), 0, 0);
-        String[] modes = { Hub.MODE_ALL, Hub.MODE_BACKEND, Hub.MODE_STICK, Hub.MODE_CAR };
+        String[] modes = { VehicleHub.MODE_ALL, VehicleHub.MODE_BACKEND, VehicleHub.MODE_STICK, VehicleHub.MODE_CAR };
         int[] labels = { R.string.dbg_src_all, R.string.dbg_src_backend, R.string.dbg_src_stick, R.string.dbg_src_car };
         for (int i = 0; i < modes.length; i++) {
             final String mode = modes[i];

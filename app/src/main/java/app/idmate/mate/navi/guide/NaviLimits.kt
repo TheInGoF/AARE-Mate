@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.guide
 
+import app.idmate.mate.core.GeoMath
 import android.content.Context
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.route.NaviServer
@@ -35,7 +36,7 @@ internal class NaviLimits internal constructor(private val points: List<Position
 
     /** Metres from the start to each point. */
     private val metres = DoubleArray(points.size).also { m ->
-        for (i in 1 until points.size) m[i] = m[i - 1] + ChargerIndex.distanceM(points[i - 1], points[i])
+        for (i in 1 until points.size) m[i] = m[i - 1] + GeoMath.metres(points[i - 1], points[i])
     }
 
     /**
@@ -60,7 +61,7 @@ internal class NaviLimits internal constructor(private val points: List<Position
             if (points.size < 2) return@walk null
             var best = at; var bd = Double.MAX_VALUE
             val from = maxOf(0, at - WALK_BACK); val to = minOf(points.lastIndex, at + WALK_ON)
-            for (i in from..to) { val d = ChargerIndex.distanceM(points[i], p); if (d < bd) { bd = d; best = i } }
+            for (i in from..to) { val d = GeoMath.metres(points[i], p); if (d < bd) { bd = d; best = i } }
             at = best
             if (bd > WALK_OFF_M) null else limit[best].takeIf { it != 0 }
         }
@@ -99,7 +100,7 @@ internal class NaviLimits internal constructor(private val points: List<Position
             val out = ArrayList<Pair<Int, Int>>()
             var start = 0; var m = 0.0
             for (i in 1 until points.size) {
-                m += ChargerIndex.distanceM(points[i - 1], points[i])
+                m += GeoMath.metres(points[i - 1], points[i])
                 if (m >= PIECE_M || i - start >= PIECE_POINTS) { out += start to i; start = i; m = 0.0 }
             }
             if (start < points.size - 1 || out.isEmpty()) out += start to points.size - 1

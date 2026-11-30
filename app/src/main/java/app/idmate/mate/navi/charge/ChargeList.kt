@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.link.ServerLogbook
 import app.idmate.mate.trips.TripStore
 import org.maplibre.spatialk.geojson.Position
@@ -57,9 +58,9 @@ internal object ChargeList {
         if (e.home) return Station(emptyList(), null, true)
         val place = e.place
         val likely = place?.let { ChargeAsk.candidates(near, it, learned) }.orEmpty()
-        val choices = (likely + near.sortedBy { c -> place?.let { ChargerIndex.distanceM(c.at, it) } ?: 0.0 })
+        val choices = (likely + near.sortedBy { c -> place?.let { GeoMath.metres(c.at, it) } ?: 0.0 })
             .distinct().take(maxOf(CHOICES, likely.size))
-        fun at(p: Position) = choices.minByOrNull { ChargerIndex.distanceM(it.at, p) }?.takeIf { ChargerIndex.distanceM(it.at, p) < SAME_M } ?: find(p)
+        fun at(p: Position) = choices.minByOrNull { GeoMath.metres(it.at, p) }?.takeIf { GeoMath.metres(it.at, p) < SAME_M } ?: find(p)
         if (link != null) {
             val p = ChargerVisits.linkPlace(link) ?: return Station(choices, null, true)
             at(p)?.let { return Station(withFirst(choices, it), it, true) }
@@ -67,7 +68,7 @@ internal object ChargeList {
         val from = e.startMs ?: e.endMs
         val to = e.endMs ?: e.startMs
         if (from != null && to != null) visits.filter { it.lastMillis in (from - BEFORE_MS)..(to + AFTER_MS) }
-            .filter { v -> place == null || ChargerIndex.distanceM(v.at, place) <= ChargeAsk.NEAR_M }
+            .filter { v -> place == null || GeoMath.metres(v.at, place) <= ChargeAsk.NEAR_M }
             .minByOrNull { kotlin.math.abs(it.lastMillis - to) }
             ?.let { v -> at(v.at)?.let { return Station(withFirst(choices, it), it, true) } }
         return Station(choices, likely.firstOrNull(), likely.size == 1)

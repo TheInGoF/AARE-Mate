@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.maplibre.spatialk.geojson.Position
@@ -80,7 +81,7 @@ internal object ChargeCorridor {
             to = minOf(track.size - 1, firstAtLeast(track.metres, m + lookM))
         }
         var bi = from; var bd = Double.MAX_VALUE
-        for (i in from..to) { val d = ChargerIndex.distanceM(track.points[i], at); if (d < bd) { bd = d; bi = i } }
+        for (i in from..to) { val d = GeoMath.metres(track.points[i], at); if (d < bd) { bd = d; bi = i } }
         return bi to bd
     }
 

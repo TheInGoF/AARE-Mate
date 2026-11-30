@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.carlink
 
+import net.prototux.aare.notify.CarNotificationListener
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -86,7 +87,7 @@ internal object QuietWithoutCar {
     /** A dropped link that comes back within this keeps the call. */
     private const val END_CALL_AFTER_MS = 15_000L
 
-    private fun component(c: Context) = ComponentName(c, "net.prototux.aare.notify.CarNotificationListener")
+    private fun component(c: Context) = ComponentName(c, CarNotificationListener::class.java)
     private fun manager(c: Context) = c.getSystemService(MediaSessionManager::class.java)
     private fun screenOn(c: Context) = c.getSystemService(PowerManager::class.java)?.isInteractive == true
 

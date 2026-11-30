@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.vehicle
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.ChargerIndex
 import kotlin.math.floor
 import okhttp3.MediaType.Companion.toMediaType
@@ -24,7 +25,7 @@ internal class ChargeHeights private constructor(private val samples: List<Posit
         val la = cell(p.latitude); val lo = cell(p.longitude)
         var best = -1; var bestM = NEAR_M
         for (a in la - 1..la + 1) for (b in lo - 1..lo + 1) cells[key(a, b)]?.forEach { i ->
-            val d = ChargerIndex.distanceM(samples[i], p)
+            val d = GeoMath.metres(samples[i], p)
             if (d < bestM) { bestM = d; best = i }
         }
         return if (best >= 0) heights[best] else null
@@ -50,7 +51,7 @@ internal class ChargeHeights private constructor(private val samples: List<Posit
             if (line.size < 2) return line
             val out = arrayListOf(line.first()); var since = 0.0
             for (i in 1 until line.size) {
-                since += ChargerIndex.distanceM(line[i - 1], line[i])
+                since += GeoMath.metres(line[i - 1], line[i])
                 if (since >= stepM - 1e-6) { out += line[i]; since = 0.0 }
             }
             if (out.last() !== line.last()) out += line.last()

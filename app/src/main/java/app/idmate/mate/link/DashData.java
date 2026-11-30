@@ -24,7 +24,7 @@ public final class DashData {
 
     /** Range in km from one source alone ("stick", "backend" …), at most [maxAgeMs] old; or null (System L-087). */
     public static Double rangeKmFrom(Context c, String src, long maxAgeMs) {
-        Telemetry.Value v = Hub.get(c).telemetry.from(src, "range");
+        Telemetry.Value v = VehicleHub.get(c).telemetry.from(src, "range");
         if (v == null || !(v.v instanceof Number)) return null;
         if (v.tsMs > 0 && System.currentTimeMillis() - v.tsMs > maxAgeMs) return null;
         return ((Number) v.v).doubleValue();
@@ -32,13 +32,13 @@ public final class DashData {
 
     /** The source a field's shown value comes from ("stick", "car", "backend" …), null when there is none. */
     public static String sourceOf(Context c, String field) {
-        Telemetry.Value v = Hub.get(c).telemetry.get(field);
+        Telemetry.Value v = VehicleHub.get(c).telemetry.get(field);
         return v != null ? v.src : null;
     }
 
     /** When the state of charge was measured (ms since 1970), or 0. */
     public static long socAtMs(Context c) {
-        Telemetry.Value v = Hub.get(c).telemetry.get("soc");
+        Telemetry.Value v = VehicleHub.get(c).telemetry.get("soc");
         return v != null ? v.tsMs : 0;
     }
 
@@ -47,7 +47,7 @@ public final class DashData {
      * planning a trip (Google Maps' charging stops, O107) may use the value from the last drive.
      */
     public static Double socWithin(Context c, long maxAgeMs) {
-        Telemetry.Value v = Hub.get(c).telemetry.get("soc");
+        Telemetry.Value v = VehicleHub.get(c).telemetry.get("soc");
         if (v == null || !(v.v instanceof Number)) return null;
         if (v.tsMs > 0 && System.currentTimeMillis() - v.tsMs > maxAgeMs) return null;
         return ((Number) v.v).doubleValue();
@@ -55,7 +55,7 @@ public final class DashData {
 
     /** Outside temperature in degrees Celsius as the car last reported it (field t_ext), at most six hours old; or null. */
     public static Double outsideCelsius(Context c) {
-        Telemetry.Value v = Hub.get(c).telemetry.get("t_ext");
+        Telemetry.Value v = VehicleHub.get(c).telemetry.get("t_ext");
         if (v == null || !(v.v instanceof Number)) return null;
         if (v.tsMs > 0 && System.currentTimeMillis() - v.tsMs > 6 * 3600_000L) return null;
         return ((Number) v.v).doubleValue();
@@ -63,7 +63,7 @@ public final class DashData {
 
     /** The battery's temperature from IDmate or the stick (Navi N-019: warming before a fast charger), null when older than 30 min. */
     public static Double batteryCelsius(Context c) {
-        Telemetry.Value v = Hub.get(c).telemetry.get("t_batt");
+        Telemetry.Value v = VehicleHub.get(c).telemetry.get("t_batt");
         if (v == null || !(v.v instanceof Number)) return null;
         if (v.tsMs > 0 && System.currentTimeMillis() - v.tsMs > 30 * 60_000L) return null;
         return ((Number) v.v).doubleValue();
@@ -71,12 +71,12 @@ public final class DashData {
 
     /** The car charges now (IDmate's flag), false when unknown: a battery warming while charging is no heating rate. */
     public static boolean charging(Context c) {
-        return Boolean.TRUE.equals(Hub.get(c).telemetry.flag("charging"));
+        return Boolean.TRUE.equals(VehicleHub.get(c).telemetry.flag("charging"));
     }
 
     /** When the battery's temperature was read (epoch ms), 0 when never. */
     public static long batteryAtMs(Context c) {
-        Telemetry.Value v = Hub.get(c).telemetry.get("t_batt");
+        Telemetry.Value v = VehicleHub.get(c).telemetry.get("t_batt");
         return v == null ? 0L : v.tsMs;
     }
 
@@ -113,7 +113,7 @@ public final class DashData {
      * main thread. A raster up to ten minutes old is taken as it is.
      */
     public static Rain rainNow(Context c, long waitMs) {
-        Hub hub = Hub.get(c);
+        VehicleHub hub = VehicleHub.get(c);
         long until = System.currentTimeMillis() + waitMs;
         while (hub.awaitsRain() && System.currentTimeMillis() < until) {
             try { Thread.sleep(100); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
@@ -124,7 +124,7 @@ public final class DashData {
 
     /** Extra kWh/100 km in rain by grade (index 1-3) as IDmate learned it; zeros without a model or a learned grade. */
     public static double[] rainExtra(Context c) {
-        Telemetry.EnergyModel m = Hub.get(c).telemetry.energyModel();
+        Telemetry.EnergyModel m = VehicleHub.get(c).telemetry.energyModel();
         return m != null ? m.rain.clone() : new double[4];
     }
 
@@ -137,27 +137,27 @@ public final class DashData {
         try {
             org.json.JSONObject t = new org.json.JSONObject().put("v", 1).put("src", "backend")
                 .put("ts", java.time.Instant.now().toString()).put("type", "status").put("data", data);
-            return Hub.get(c).telemetry.accept(t.toString());
+            return VehicleHub.get(c).telemetry.accept(t.toString());
         } catch (org.json.JSONException e) {
             return false;
         }
     }
 
-    public static void debugEnergyModel(Context c, String json) { Hub.get(c).telemetry.acceptEnergyModel(json); }
+    public static void debugEnergyModel(Context c, String json) { VehicleHub.get(c).telemetry.acceptEnergyModel(json); }
 
     /** The model, when the server served one with a consumption curve within the last hour; null otherwise. */
     public static Energy energy(Context c) {
-        Telemetry.EnergyModel m = Hub.get(c).telemetry.energyModel();
+        Telemetry.EnergyModel m = VehicleHub.get(c).telemetry.energyModel();
         if (m == null || m.speeds.length < 2 || System.currentTimeMillis() - m.receivedMs > 3600_000L) return null;
         return new Energy(m);
     }
 
     /** Average consumption over the last trips in kWh/100 km (IDmate's read API), or null. */
-    public static Double consumption(Context c) { return Hub.get(c).telemetry.summary().consumption; }
+    public static Double consumption(Context c) { return VehicleHub.get(c).telemetry.summary().consumption; }
 
     /** A number of IDmate's values (stick or server) at most [maxAgeMs] old, else null (trip log, System L-076). */
     public static Double number(Context c, String field, long maxAgeMs) {
-        Telemetry.Value v = Hub.get(c).telemetry.get(field);
+        Telemetry.Value v = VehicleHub.get(c).telemetry.get(field);
         if (v == null || !(v.v instanceof Number)) return null;
         if (v.tsMs > 0 && System.currentTimeMillis() - v.tsMs > maxAgeMs) return null;
         return ((Number) v.v).doubleValue();
@@ -165,14 +165,14 @@ public final class DashData {
 
     /** A yes/no of IDmate's values (charging, dc) at most [maxAgeMs] old, else null. */
     public static Boolean flag(Context c, String field, long maxAgeMs) {
-        Telemetry.Value v = Hub.get(c).telemetry.get(field);
+        Telemetry.Value v = VehicleHub.get(c).telemetry.get(field);
         if (v == null || !(v.v instanceof Boolean)) return null;
         if (v.tsMs > 0 && System.currentTimeMillis() - v.tsMs > maxAgeMs) return null;
         return (Boolean) v.v;
     }
 
     private static Double fresh(Context c, String field) {
-        Telemetry.Value v = Hub.get(c).telemetry.get(field);
+        Telemetry.Value v = VehicleHub.get(c).telemetry.get(field);
         if (v == null || !(v.v instanceof Number)) return null;
         if (v.tsMs > 0 && System.currentTimeMillis() - v.tsMs > FRESH_MS) return null;
         return ((Number) v.v).doubleValue();

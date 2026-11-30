@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.trips
 
+import app.idmate.mate.core.GeoMath
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -100,7 +101,7 @@ internal fun ChargesView(server: Boolean) {
             val links = ChargerVisits.links(ctx)
             list.associate { e ->
                 e.key to ChargeList.station(e, e.place?.let { p -> ix?.near(p, ChargeAsk.NEAR_M, ChargeAsk.MIN_KW) }.orEmpty(), learned, visits,
-                    links[e.key]) { p -> ix?.near(p, 15.0, 0)?.minByOrNull { ChargerIndex.distanceM(it.at, p) } }
+                    links[e.key]) { p -> ix?.near(p, 15.0, 0)?.minByOrNull { GeoMath.metres(it.at, p) } }
             }
         }
     }
@@ -189,7 +190,7 @@ private fun ChargeRow(e: ChargeList.Entry, s: ChargeList.Station?, fresh: Boolea
                 Text(stringResource(R.string.charges_which), style = MaterialTheme.typography.bodyLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     s.choices.forEach { c ->
-                        val d = e.place?.let { ChargerIndex.distanceM(c.at, it) }
+                        val d = e.place?.let { GeoMath.metres(c.at, it) }
                         FilterChip(ch === c && s.sure, onClick = { pick(ctx, e, s, c) }, label = {
                             Text(NaviTripPlan.chargerName(c, stringResource(R.string.charges_charger)) + (d?.let { " · ${it.toInt()} m" } ?: ""),
                                 maxLines = 1) })

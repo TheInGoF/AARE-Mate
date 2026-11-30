@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.vehicle.EnergyModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,7 +21,7 @@ class ChargePlannerLimitTest {
     private val car = EnergyModel.Car(capacityWh = 77_000, socPercent = 60.0)
     private fun chargersAt(vararg atKm: Int): (Position, Double, Int) -> List<Charger> {
         val all = atKm.map { Charger(Position(longitude = it / 111.32, latitude = 0.0), 150, 4, "mate-test") }
-        return { p, r, _ -> all.filter { ChargerIndex.distanceM(it.at, p) <= r } }
+        return { p, r, _ -> all.filter { GeoMath.metres(it.at, p) <= r } }
     }
 
     @Test fun overTheLimitWhenNothingElseReaches() {
@@ -55,7 +56,7 @@ class ChargePlannerNetworkTest {
     private val car = EnergyModel.Car(capacityWh = 77_000, socPercent = 60.0)
     private val all = listOf(Charger(Position(longitude = 190 / 111.32, latitude = 0.0), 300, 4, "IONITY GmbH"),
         Charger(Position(longitude = 160 / 111.32, latitude = 0.0), 150, 4, "EnBW mobility+ AG und Co.KG"))
-    private val near: (Position, Double, Int) -> List<Charger> = { p, r, _ -> all.filter { ChargerIndex.distanceM(it.at, p) <= r } }
+    private val near: (Position, Double, Int) -> List<Charger> = { p, r, _ -> all.filter { GeoMath.metres(it.at, p) <= r } }
 
     @Test fun networksAreRecognised() {
         assertEquals("ionity", all[0].network); assertEquals("enbw", all[1].network)
@@ -80,7 +81,7 @@ class ChargePlannerAlternativesTest {
     private fun c(atKm: Int, kw: Int, op: String) = Charger(Position(longitude = atKm / 111.32, latitude = 0.0), kw, 4, op)
     private val planned = c(150, 300, "mate-test planned")
     private val all = listOf(planned, c(140, 150, "EnBW"), c(155, 400, "mate-test strong"), c(100, 350, "mate-test too early"), c(170, 300, "mate-test too late"))
-    private val near: (Position, Double, Int) -> List<Charger> = { p, r, _ -> all.filter { ChargerIndex.distanceM(it.at, p) <= r } }
+    private val near: (Position, Double, Int) -> List<Charger> = { p, r, _ -> all.filter { GeoMath.metres(it.at, p) <= r } }
     private val stop = ChargePlanner.Stop(planned, 150_000.0, 15.0, 60.0, 20.0)
 
     @Test fun nearAndStrongFirst() {
@@ -119,7 +120,7 @@ class ChargePlannerOnlyTest {
     private val track = ChargePlanner.Track(pts, DoubleArray(km + 1) { it * 1000.0 }, DoubleArray(km + 1) { it * 36.0 }, DoubleArray(km + 1) { it * 180.0 })
     private val car = EnergyModel.Car(capacityWh = 77_000, socPercent = 60.0)
     private fun at(k: Int, op: String) = Charger(Position(longitude = k / 111.32, latitude = 0.0), 300, 4, op)
-    private fun near(all: List<Charger>): (Position, Double, Int) -> List<Charger> = { p, r, _ -> all.filter { ChargerIndex.distanceM(it.at, p) <= r } }
+    private fun near(all: List<Charger>): (Position, Double, Int) -> List<Charger> = { p, r, _ -> all.filter { GeoMath.metres(it.at, p) <= r } }
     private val only = ChargePlanner.Rules(preferred = setOf("tesla", "ionity"), only = true)
 
     @Test fun chosenEarlyBeatsOtherLate() {
@@ -154,7 +155,7 @@ class ChargePlannerRatingTest {
     private val tesla = Charger(Position(longitude = 190 / 111.32, latitude = 0.0), 250, 8, "Tesla Germany GmbH")
     private val ionity = Charger(Position(longitude = 191 / 111.32, latitude = 0.0), 350, 4, "IONITY GmbH")
     private val enbw = Charger(Position(longitude = 192 / 111.32, latitude = 0.0), 400, 4, "EnBW")
-    private val near: (Position, Double, Int) -> List<Charger> = { p, r, _ -> listOf(tesla, ionity, enbw).filter { ChargerIndex.distanceM(it.at, p) <= r } }
+    private val near: (Position, Double, Int) -> List<Charger> = { p, r, _ -> listOf(tesla, ionity, enbw).filter { GeoMath.metres(it.at, p) <= r } }
 
     @Test fun strongestWithoutRating() {
         val plan = ChargeChain.plan(track, car, 60.0, near, ChargePlanner.Rules(preferred = setOf("tesla", "ionity"), only = true)).let { ChargePlanner.Plan(it.stops(), it.arrivePercent) }

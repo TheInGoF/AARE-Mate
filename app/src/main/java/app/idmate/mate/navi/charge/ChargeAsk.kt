@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import app.idmate.mate.navi.route.NaviTripPlan
@@ -36,9 +37,9 @@ internal object ChargeAsk {
      * Pure, for the tests.
      */
     fun learnedFor(learned: List<Learned>, place: Position): Pair<Position, Int>? {
-        val near = learned.filter { ChargerIndex.distanceM(it.at, place) <= GEOFENCE_M }
+        val near = learned.filter { GeoMath.metres(it.at, place) <= GEOFENCE_M }
         if (near.isEmpty()) return null
-        val groups = near.groupBy { l -> near.first { ChargerIndex.distanceM(it.charger, l.charger) < 5.0 }.charger }
+        val groups = near.groupBy { l -> near.first { GeoMath.metres(it.charger, l.charger) < 5.0 }.charger }
         val ranked = groups.entries.sortedByDescending { it.value.size }
         if (ranked.size > 1 && ranked[0].value.size == ranked[1].value.size) return null
         return ranked[0].key to ranked[0].value.size - (near.size - ranked[0].value.size)
@@ -83,10 +84,10 @@ internal object ChargeAsk {
         fun step(soc: Double, at: Position, speedMs: Double?, nowMs: Long): Charged? {
             val prevAt = lastAt; val prevMs = lastMs
             val v = speedMs ?: if (prevAt != null && nowMs > prevMs && nowMs - prevMs < 60_000L)
-                ChargerIndex.distanceM(prevAt, at) / ((nowMs - prevMs) / 1000.0) else 0.0
+                GeoMath.metres(prevAt, at) / ((nowMs - prevMs) / 1000.0) else 0.0
             val moving = v > MOVING_MS
             if (prevAt != null && prevMs > 0 && nowMs - prevMs >= LONG_STOP_MS) {
-                if (ChargerIndex.distanceM(prevAt, at) <= SAME_PLACE_M) { stop = prevAt; stopUntil = nowMs }
+                if (GeoMath.metres(prevAt, at) <= SAME_PLACE_M) { stop = prevAt; stopUntil = nowMs }
                 standingSince = 0L; standingAt = null
             }
             if (!moving) { if (standingSince == 0L) { standingSince = nowMs; standingAt = at } }
@@ -128,7 +129,7 @@ internal object ChargeAsk {
         // kept when it changed noticeably or once a minute, not with every reading
         val s = w.baseSoc
         if (s != null && (storedSoc.isNaN() || kotlin.math.abs(s - storedSoc) >= 0.5 || nowMs - storedMs >= 60_000L ||
-                storedAt?.let { ChargerIndex.distanceM(at, it) > 100 } != false)) {
+                storedAt?.let { GeoMath.metres(at, it) > 100 } != false)) {
             storedSoc = s; storedAt = at; storedMs = nowMs
             prefs(context).edit().putFloat("soc", s.toFloat()).putFloat("lat", at.latitude.toFloat()).putFloat("lon", at.longitude.toFloat()).putLong("ms", nowMs).apply()
         }
@@ -170,13 +171,13 @@ internal object ChargeAsk {
      * [planned] stop reached comes first, where it is one of them.
      */
     fun candidates(near: List<Charger>, place: Position, learned: List<Learned> = emptyList(), planned: Position? = null): List<Charger> {
-        val sorted = near.sortedBy { ChargerIndex.distanceM(it.at, place) }
+        val sorted = near.sortedBy { GeoMath.metres(it.at, place) }
         val first = sorted.firstOrNull() ?: return emptyList()
         fun net(c: Charger) = c.network ?: c.operator
         val known = learnedFor(learned, place)
-        val hit = known?.let { (at, _) -> sorted.firstOrNull { ChargerIndex.distanceM(it.at, at) < 5.0 } }
+        val hit = known?.let { (at, _) -> sorted.firstOrNull { GeoMath.metres(it.at, at) < 5.0 } }
         if (hit != null && known.second >= SURE_AFTER) return listOf(hit)
-        val head = hit ?: planned?.let { p -> sorted.firstOrNull { ChargerIndex.distanceM(it.at, p) < 5.0 } } ?: first
+        val head = hit ?: planned?.let { p -> sorted.firstOrNull { GeoMath.metres(it.at, p) < 5.0 } } ?: first
         val others = sorted.filter { it !== head && net(it) != net(head) }.distinctBy { net(it) }
         return (listOf(head) + others).take(3)
     }

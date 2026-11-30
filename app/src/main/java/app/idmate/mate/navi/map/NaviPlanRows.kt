@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.map
 
+import app.idmate.mate.core.GeoMath
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.Route
@@ -29,7 +30,7 @@ internal fun freeMs(r: uniffi.ferrostar.Route, m: Double): Double {
 internal fun pointAt(line: List<Position>, m: Double): Position {
     var at = 0.0
     for (i in 1 until line.size) {
-        val d = ChargerIndex.distanceM(line[i - 1], line[i])
+        val d = GeoMath.metres(line[i - 1], line[i])
         if (at + d >= m && d > 0) { val f = (m - at) / d
             return Position(longitude = line[i - 1].longitude + (line[i].longitude - line[i - 1].longitude) * f,
                 latitude = line[i - 1].latitude + (line[i].latitude - line[i - 1].latitude) * f) }
@@ -43,7 +44,7 @@ internal fun pointAt(line: List<Position>, m: Double): Position {
  * stops (the stop is that charging stop) once, as the own stop; before, both went in and the place stood twice.
  */
 internal fun waypointsOver(own: List<Position>, chargers: List<Position>): List<Position> =
-    own + chargers.filter { c -> own.none { ChargerIndex.distanceM(it, c) < NaviTripPlan.OWN_AT_CHARGER_M } }
+    own + chargers.filter { c -> own.none { GeoMath.metres(it, c) < NaviTripPlan.OWN_AT_CHARGER_M } }
 /** Where the destination choice stands. */
 internal sealed interface NaviStep {
     data object None : NaviStep

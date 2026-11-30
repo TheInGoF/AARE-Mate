@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.core.Language
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargeSpeed
@@ -103,9 +104,9 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         val json = runCatching { org.json.JSONObject(text) }.getOrNull()
         if (json == null || json.has("exclude_locations") || json.has("exclude_polygons")) return@Interceptor chain.proceed(req)
         val from = json.optJSONArray("locations")?.optJSONObject(0)?.let { Position(longitude = it.optDouble("lon"), latitude = it.optDouble("lat")) }
-        val points = closures.filter { from == null || ChargerIndex.distanceM(it, from) > NEAR_CAR_M }
+        val points = closures.filter { from == null || GeoMath.metres(it, from) > NEAR_CAR_M }
         if (points.isNotEmpty()) json.put("exclude_locations", org.json.JSONArray(points.map { org.json.JSONObject().put("lat", it.latitude).put("lon", it.longitude) }))
-        val areas = closureAreas.filter { ring -> from == null || ring.none { ChargerIndex.distanceM(it, from) < NEAR_CAR_M } }
+        val areas = closureAreas.filter { ring -> from == null || ring.none { GeoMath.metres(it, from) < NEAR_CAR_M } }
         if (areas.isNotEmpty()) json.put("exclude_polygons", org.json.JSONArray(areas.map { ring -> org.json.JSONArray(ring.map { org.json.JSONArray().put(it.longitude).put(it.latitude) }) }))
         if (points.isEmpty() && areas.isEmpty()) return@Interceptor chain.proceed(req)
         android.util.Log.i(TAG, "route request: the trip's ${points.size} closure point(s), ${areas.size} area(s) put in")
@@ -367,7 +368,7 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
     /** The first [m] metres of [l]. */
     private fun head(l: List<Position>, m: Double): List<Position> {
         var d = 0.0
-        for (i in 1 until l.size) { d += ChargerIndex.distanceM(l[i - 1], l[i]); if (d >= m) return l.subList(0, i + 1) }
+        for (i in 1 until l.size) { d += GeoMath.metres(l[i - 1], l[i]); if (d >= m) return l.subList(0, i + 1) }
         return l
     }
     private val MAX_ROUNDS = 4
@@ -398,10 +399,10 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         val here = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
         // Navi I-075: a planned charger among them as one (not taken to the motorway beside it)
         val points = waypoints.map { w -> GeographicCoordinate(w.latitude, w.longitude).let { at ->
-            if (chargers.any { ChargerIndex.distanceM(it, w) < CHARGER_SAME_M } || ownChargerAt(w)) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null) } }
+            if (chargers.any { GeoMath.metres(it, w) < CHARGER_SAME_M } || ownChargerAt(w)) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null) } }
         // no exclusions right at the car: Valhalla finds no start on an excluded road and answers 400 (17.11.2026); the
         // points only, the areas are for the planning - given to this request, the trip's own closures stay as they are
-        val json = options(false, 2, routeOptions, closures.filter { ChargerIndex.distanceM(it, from) > NEAR_CAR_M }, emptyList())
+        val json = options(false, 2, routeOptions, closures.filter { GeoMath.metres(it, from) > NEAR_CAR_M }, emptyList())
         // the waypoints here are where Valhalla put them on the road: a planned charger within its distance (Navi I-088)
         runCatching { planner(json).getRoutes(here, points).also { rs -> rs.forEach { keepVias(it, viasFrom(waypoints.dropLast(1), chargers, CHARGER_SAME_M)) } } }.getOrElse { e ->
             // Valhalla's own words for the log (Ferrostar keeps only the status)
@@ -433,7 +434,7 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
             val at = GeographicCoordinate(p.latitude, p.longitude)
             // a charger of the plan (Navi I-066): only a road right by it - one reached only from far off (a site behind a
             // fence, the village road behind a service area) is refused, and the plan takes another charger, not a way round
-            if (chargers.any { ChargerIndex.distanceM(it, p) < 1.0 } || ownChargerAt(p)) chargerWaypoint(at)
+            if (chargers.any { GeoMath.metres(it, p) < 1.0 } || ownChargerAt(p)) chargerWaypoint(at)
             else Waypoint(at, WaypointKind.BREAK, null)
         }
         val places = listOf(from) + via + listOf(to)
@@ -463,7 +464,7 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         val here = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
         val points = (via + listOf(to)).map { p ->
             val at = GeographicCoordinate(p.latitude, p.longitude)
-            if (chargers.any { ChargerIndex.distanceM(it, p) < 1.0 } || ownChargerAt(p)) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null)
+            if (chargers.any { GeoMath.metres(it, p) < 1.0 } || ownChargerAt(p)) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null)
         }
         val (keptPoints, keptAreas) = awayFrom(listOf(from) + via + listOf(to), closures, closureAreas, NEAR_STOP_M)
         fun ask(json: String): Pair<Route, ByteArray> {
@@ -527,7 +528,7 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
      * the driver's own stop.
      */
     private fun viasFrom(points: List<Position>, chargers: List<Position>, tolM: Double = 1.0) =
-        points.map { p -> Via(p, chargers.any { ChargerIndex.distanceM(it, p) < tolM } || ownChargerAt(p)) }
+        points.map { p -> Via(p, chargers.any { GeoMath.metres(it, p) < tolM } || ownChargerAt(p)) }
 
     /**
      * Navi I-088 (29.11.2026: "bei eigenen Ladestopps, die ich als Zwischenziel hinzugefügt habe … erkennt er es nicht als
@@ -602,6 +603,6 @@ internal data class RouteOptions(val avoidFerries: Boolean = false, val avoidMot
  * destination of a route over stops): Valhalla finds no road for a place on an excluded one and refuses the route (I-035).
  */
 internal fun awayFrom(places: List<Position>, points: List<Position>, areas: List<List<Position>>, metres: Double): Pair<List<Position>, List<List<Position>>> {
-    fun near(p: Position) = places.any { ChargerIndex.distanceM(it, p) < metres }
+    fun near(p: Position) = places.any { GeoMath.metres(it, p) < metres }
     return points.filterNot(::near) to areas.filterNot { ring -> ring.any(::near) }
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.guide
 
-import kotlin.math.atan2
+import app.idmate.mate.core.GeoMath
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -25,8 +25,6 @@ internal object NaviRoundabout {
     private fun metres(a: Pair<Double, Double>, b: Pair<Double, Double>): Double =
         hypot((b.first - a.first) * 111_200.0, (b.second - a.second) * 111_200.0 * cos(Math.toRadians((a.first + b.first) / 2)))
 
-    private fun bearing(a: Pair<Double, Double>, b: Pair<Double, Double>): Double =
-        (Math.toDegrees(atan2((b.second - a.second) * cos(Math.toRadians((a.first + b.first) / 2)), b.first - a.first)) + 360) % 360
 
     /** The point [m] metres along [pts] (lat, lon) from its start, the last one when the way is shorter. */
     private fun along(pts: List<Pair<Double, Double>>, m: Double): Pair<Double, Double> {
@@ -44,7 +42,7 @@ internal object NaviRoundabout {
         if (pts.size < 2) return null
         var a = along(pts, SKIP_M); val b = along(pts, LOOK_M)
         if (metres(a, b) < 3.0) a = pts.first()
-        return if (metres(a, b) < 1.0) null else bearing(a, b)
+        return if (metres(a, b) < 1.0) null else GeoMath.bearing(a.first, a.second, b.first, b.second)
     }
 
     /** The direction driven over the last metres of [pts], towards its end. */

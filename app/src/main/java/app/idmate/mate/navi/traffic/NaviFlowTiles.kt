@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.traffic
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.ChargerIndex
 import org.maplibre.spatialk.geojson.Position
 
@@ -16,7 +17,7 @@ internal object NaviFlowTiles {
         val tiles = LinkedHashSet<Pair<Int, Int>>()
         var last: Position? = null
         for (p in line) {
-            if (last != null && ChargerIndex.distanceM(last, p) < 150) continue
+            if (last != null && GeoMath.metres(last, p) < 150) continue
             last = p; tiles += tileOf(p)
         }
         line.lastOrNull()?.let { tiles += tileOf(it) }
@@ -40,7 +41,7 @@ internal object NaviFlowTiles {
     fun flowLines(fetch: (String) -> ByteArray?, base: String, line: List<Position>): List<Flow> {
         val tiles = LinkedHashSet<Pair<Int, Int>>()
         var last: Position? = null
-        for (p in line) { if (last != null && ChargerIndex.distanceM(last, p) < 150) continue; last = p; tiles += tileOf(p) }
+        for (p in line) { if (last != null && GeoMath.metres(last, p) < 150) continue; last = p; tiles += tileOf(p) }
         line.lastOrNull()?.let { tiles += tileOf(it) }
         val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
         try {
@@ -115,7 +116,7 @@ internal object NaviFlowTiles {
         val out = ArrayList<Triple<Double, Double, Int>>()
         var m = 0.0; var nextAt = 0.0; var curLvl = -1; var curFrom = 0.0
         for (k in 1 until route.size) {
-            val a = route[k - 1]; val b = route[k]; val seg = ChargerIndex.distanceM(a, b); val br = bearing(a, b)
+            val a = route[k - 1]; val b = route[k]; val seg = GeoMath.metres(a, b); val br = bearing(a, b)
             while (nextAt <= m + seg) {
                 val f = if (seg <= 0) 0.0 else (nextAt - m) / seg
                 val p = Position(longitude = a.longitude + (b.longitude - a.longitude) * f, latitude = a.latitude + (b.latitude - a.latitude) * f)

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.ChargerIndex
 import org.maplibre.spatialk.geojson.Position
 
@@ -21,10 +22,10 @@ internal object NaviStops {
     fun marks(points: List<Position>, steps: List<Pair<Double, Double>>, stops: List<Position>): List<Mark> {
         if (points.size < 2 || stops.isEmpty()) return emptyList()
         val m = DoubleArray(points.size)
-        for (i in 1 until points.size) m[i] = m[i - 1] + ChargerIndex.distanceM(points[i - 1], points[i])
+        for (i in 1 until points.size) m[i] = m[i - 1] + GeoMath.metres(points[i - 1], points[i])
         var from = 0
         return stops.map { s ->
-            val i = (from until points.size).minByOrNull { ChargerIndex.distanceM(points[it], s) } ?: from
+            val i = (from until points.size).minByOrNull { GeoMath.metres(points[it], s) } ?: from
             from = i
             Mark(s, m[i], secondsAt(m[i], steps))
         }
@@ -52,8 +53,8 @@ internal object NaviStops {
      */
     fun inOrder(line: List<Position>, points: List<Position>): List<Position> {
         if (line.size < 2 || points.size < 2) return points
-        val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + ChargerIndex.distanceM(line[i - 1], line[i])
-        return points.sortedBy { p -> cum[line.indices.minByOrNull { ChargerIndex.distanceM(line[it], p) } ?: 0] }
+        val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + GeoMath.metres(line[i - 1], line[i])
+        return points.sortedBy { p -> cum[line.indices.minByOrNull { GeoMath.metres(line[it], p) } ?: 0] }
     }
 
     /**
@@ -62,7 +63,7 @@ internal object NaviStops {
      */
     fun offLineM(line: List<Position>, p: Position): Double {
         if (line.isEmpty()) return Double.MAX_VALUE
-        if (line.size == 1) return ChargerIndex.distanceM(line[0], p)
+        if (line.size == 1) return GeoMath.metres(line[0], p)
         val kx = 111_320.0 * Math.cos(Math.toRadians(p.latitude)); val ky = 111_320.0
         var best = Double.MAX_VALUE
         for (i in 1 until line.size) {

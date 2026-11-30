@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.vehicle.ChargeEnergy
 import app.idmate.mate.navi.vehicle.EnergyModel
 import java.util.Random
@@ -31,12 +32,12 @@ internal class MockValhalla(private val base: ChargePlanner.Track, private val f
         if (refuse(chargers)) throw java.io.IOException("Route request failed with status code 400")
         val pts = ArrayList<Position>(); val wh = ArrayList<Double>(); val sec = ArrayList<Double>()
         var e = 0.0; var s = 0.0
-        val at = chargers.associateBy { c -> (0 until base.size).minBy { ChargerIndex.distanceM(base.points[it], c.at) } }
+        val at = chargers.associateBy { c -> (0 until base.size).minBy { GeoMath.metres(base.points[it], c.at) } }
         for (i in 0 until base.size) {
             if (i > 0) { e += (base.wh[i] - base.wh[i - 1]) * factor; s += base.seconds[i] - base.seconds[i - 1] }
             pts += base.points[i]; wh += e; sec += s
             at[i]?.let { c ->
-                val off = ChargerIndex.distanceM(base.points[i], c.at)
+                val off = GeoMath.metres(base.points[i], c.at)
                 if (off > 1) {
                     // out to the charger and back on the same road
                     val d = off * ChargeCorridor.ROAD / 1000
@@ -46,7 +47,7 @@ internal class MockValhalla(private val base: ChargePlanner.Track, private val f
             }
         }
         val m = DoubleArray(pts.size)
-        for (i in 1 until pts.size) m[i] = m[i - 1] + ChargerIndex.distanceM(pts[i - 1], pts[i])
+        for (i in 1 until pts.size) m[i] = m[i - 1] + GeoMath.metres(pts[i - 1], pts[i])
         val more = extraS(chargers)
         val secs = sec.toDoubleArray().let { a -> DoubleArray(a.size) { i -> a[i] + more * i / maxOf(1, a.size - 1) } }
         return ChargePlanner.Track(pts, m, secs, wh.toDoubleArray())

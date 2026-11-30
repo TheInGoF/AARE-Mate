@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -31,7 +32,7 @@ class ChargeAskTest {
         assertNotNull(found)
         assertEquals(20.0, found!!.from, 0.01)
         assertEquals(80.0, found.to, 0.01)
-        assertEquals(0.0, ChargerIndex.distanceM(found.at!!, charger), 1.0)
+        assertEquals(0.0, GeoMath.metres(found.at!!, charger), 1.0)
         // asked once
         assertNull(w.step(80.0, north(200.0), 12.0, t0 + 27 * min))
     }
@@ -45,7 +46,7 @@ class ChargeAskTest {
         assertNull(w.step(20.0, north(900.0), 0.0, t0 + 32 * min))
         val found = w.step(78.0, north(900.0), 0.0, t0 + 32 * min + 10_000) ?: w.step(78.0, north(950.0), 6.0, t0 + 32 * min + 20_000)
         assertNotNull(found)
-        assertEquals(0.0, ChargerIndex.distanceM(found!!.at!!, charger), 1.0)
+        assertEquals(0.0, GeoMath.metres(found!!.at!!, charger), 1.0)
     }
 
     @Test fun drivingNeverLooksLikeCharging() {
@@ -67,7 +68,7 @@ class ChargeAskTest {
         assertNotNull(found)
         assertEquals(30.0, found!!.from, 0.01)
         assertEquals(60.0, found.to, 0.01)
-        assertEquals(0.0, ChargerIndex.distanceM(found.at!!, charger), 1.0)
+        assertEquals(0.0, GeoMath.metres(found.at!!, charger), 1.0)
     }
 
     @Test fun aCarMovedWithoutMateIsNotPlaced() {

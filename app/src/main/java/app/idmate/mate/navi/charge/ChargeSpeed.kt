@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.guide.NaviLimits
 import app.idmate.mate.navi.vehicle.EnergyModel
 import org.maplibre.spatialk.geojson.Position
@@ -89,7 +90,7 @@ internal object ChargeSpeed {
     class Legs(val toCharger: List<Pair<Position, Int>>, val toEnd: Int) {
         /** The speed of the stretch ending at [charger] (null: the destination); a charger the plan did not have: the slowest. */
         fun before(charger: Position?): Int = if (charger == null) toEnd
-            else toCharger.firstOrNull { ChargerIndex.distanceM(it.first, charger) < SAME_M }?.second ?: (toCharger.map { it.second } + toEnd).min()
+            else toCharger.firstOrNull { GeoMath.metres(it.first, charger) < SAME_M }?.second ?: (toCharger.map { it.second } + toEnd).min()
         /** The speeds of the stretches ending at [stops] (in order) and at the destination. */
         fun of(stops: List<ChargePlanner.Stop>): List<Int> = stops.map { before(it.charger.at) } + toEnd
         fun describe() = (toCharger.map { it.second } + toEnd).joinToString("/") + " km/h"

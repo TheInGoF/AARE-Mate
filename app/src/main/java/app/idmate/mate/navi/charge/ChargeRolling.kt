@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.vehicle.ChargeBuffer
 import app.idmate.mate.navi.vehicle.EnergyModel
 import org.maplibre.spatialk.geojson.Position
@@ -290,7 +291,7 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
     fun alongM(c: Charger): Double {
         val t = track
         var best = 0; var bd = Double.MAX_VALUE
-        for (i in 0 until t.size) { val d = ChargerIndex.distanceM(t.points[i], c.at); if (d < bd) { bd = d; best = i } }
+        for (i in 0 until t.size) { val d = GeoMath.metres(t.points[i], c.at); if (d < bd) { bd = d; best = i } }
         return t.metres[best]
     }
 

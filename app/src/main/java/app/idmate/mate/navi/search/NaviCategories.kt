@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.guide.NaviRest
@@ -52,14 +53,14 @@ internal object NaviCategories {
             Kind.REST -> rest(p, r).map { Found(it.at, 0.0, rest = it) }
         }
         if (route == null || route.size < 2) {
-            return lookup(here, AROUND_M).map { Found(it.at, ChargerIndex.distanceM(here, it.at), it.charger, it.rest) }
+            return lookup(here, AROUND_M).map { Found(it.at, GeoMath.metres(here, it.at), it.charger, it.rest) }
                 .sortedBy { it.metres }.distinctBy { it.at }.take(max)
         }
         // along the route ahead: looked up every STEP_M, each found measured at the point of the route nearest to it -
         // not at the point it was found from, which put all within ROUTE_M of the car at "0 m" (bauplan step 12);
         // what lies behind the car is left out
         val cum = DoubleArray(route.size)
-        for (i in 1 until route.size) cum[i] = cum[i - 1] + ChargerIndex.distanceM(route[i - 1], route[i])
+        for (i in 1 until route.size) cum[i] = cum[i - 1] + GeoMath.metres(route[i - 1], route[i])
         val out = LinkedHashMap<Position, Found>()
         var walked = STEP_M
         for (i in route.indices) {

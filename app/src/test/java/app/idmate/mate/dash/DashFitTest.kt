@@ -5,7 +5,7 @@ package app.idmate.mate.dash
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
-import app.idmate.mate.link.Hub
+import app.idmate.mate.link.VehicleHub
 import java.time.Instant
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,7 +25,7 @@ class DashFitTest {
 
     private fun painter(): DashPainter {
         val ctx = RuntimeEnvironment.getApplication()
-        val hub = Hub.get(ctx)
+        val hub = VehicleHub.get(ctx)
         hub.telemetry.accept("""{"v":1,"src":"stick","ts":"${Instant.now()}","seq":1,"type":"status","data":
             {"soc":74,"range":312,"power":182,"speed":0,"t_ext":-1,"t_batt":21,"odometer":48211,"charging":true,"dc":true}}""")
         return DashPainter(ctx, hub)

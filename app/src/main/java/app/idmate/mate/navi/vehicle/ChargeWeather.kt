@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.vehicle
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.ChargerIndex
 import org.maplibre.spatialk.geojson.Position
 
@@ -21,7 +22,7 @@ internal class ChargeWeather private constructor(private val points: List<Positi
     override fun at(at: Position, secondsAhead: Double): ChargeEnergy.Conditions? {
         if (points.isEmpty() || hours.isEmpty()) return null
         var k = 0; var bd = Double.MAX_VALUE
-        for (i in points.indices) { val d = ChargerIndex.distanceM(points[i], at); if (d < bd) { bd = d; k = i } }
+        for (i in points.indices) { val d = GeoMath.metres(points[i], at); if (d < bd) { bd = d; k = i } }
         if (bd > FAR_M) return null
         val t = (nowMs() + (secondsAhead * 1000).toLong()) / 1000
         // the hour the car is there (hours start at their full hour)
@@ -51,11 +52,11 @@ internal class ChargeWeather private constructor(private val points: List<Positi
         /** The points asked for along [line]: every [STEP_M], the start and the end, rounded to 0.1°, each once. */
         fun points(line: List<Position>): List<Position> {
             if (line.isEmpty()) return emptyList()
-            val total = line.zipWithNext { a, b -> ChargerIndex.distanceM(a, b) }.sum()
+            val total = line.zipWithNext { a, b -> GeoMath.metres(a, b) }.sum()
             val step = maxOf(STEP_M, total / (MAX_POINTS - 1))
             val out = arrayListOf(line.first()); var since = 0.0
             for (i in 1 until line.size) {
-                since += ChargerIndex.distanceM(line[i - 1], line[i])
+                since += GeoMath.metres(line[i - 1], line[i])
                 if (since >= step) { out += line[i]; since = 0.0 }
             }
             out += line.last()

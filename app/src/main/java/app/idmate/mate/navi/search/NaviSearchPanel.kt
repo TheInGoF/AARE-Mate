@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
+import app.idmate.mate.core.GeoMath
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -118,7 +119,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviSearchPanel(near
             val r = right?.await(); val t = typed.await()
             // Navi I-087: what was typed found as it is ("Lidl") - no town in its place ("Lüdinghausen")
             if (fixed != null && NaviSearch.foundAsTyped(t, query.trim())) { fixedUsed = false; t }
-            else { fixedUsed = fixed != null; if (r == null) t else r + t.orEmpty().filter { h -> r.none { ChargerIndex.distanceM(it.at, h.at) < 50 } } }
+            else { fixedUsed = fixed != null; if (r == null) t else r + t.orEmpty().filter { h -> r.none { GeoMath.metres(it.at, h.at) < 50 } } }
         }
         corrected = fixed?.takeIf { fixedUsed }
         hits = NaviSearch.merged(own, server)
@@ -209,7 +210,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviSearchPanel(near
                         Column(Modifier.weight(1f)) {
                             Text(h.name, style = MaterialTheme.typography.titleMedium, color = Mate.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             // Navi I-076: how far, beside the address - the nearest are first
-                            val far = near?.takeIf { !h.charger }?.let { n -> NaviSearch.distanceText(ChargerIndex.distanceM(n, h.at), 100) }
+                            val far = near?.takeIf { !h.charger }?.let { n -> NaviSearch.distanceText(GeoMath.metres(n, h.at), 100) }
                             val line = listOfNotNull(far, h.address.ifBlank { null }).joinToString(" · ")
                             if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodySmall, color = Mate.textDim,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)

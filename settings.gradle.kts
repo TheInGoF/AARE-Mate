@@ -20,7 +20,7 @@ dependencyResolutionManagement {
         maven("https://jitpack.io") { content { includeGroupByRegex("com\\.github\\.MuntashirAkon.*") } }
     }
 }
-rootProject.name = "AARE"
+rootProject.name = "Mate"
 include(":aap")
 include(":app")
 include(":headunit")

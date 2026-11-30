@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.route.NaviFerries
 import app.idmate.mate.navi.vehicle.ChargeEnergy
@@ -94,7 +95,7 @@ internal object ChargePlanner {
         val pct = { wh: Double -> wh / car.capacityWh * 100.0 }
         // each stop's place on the new track, in order
         var from = 0
-        val at = stops.map { c -> ((from until track.size).minByOrNull { ChargerIndex.distanceM(track.points[it], c.at) } ?: from).also { from = it } }
+        val at = stops.map { c -> ((from until track.size).minByOrNull { GeoMath.metres(track.points[it], c.at) } ?: from).also { from = it } }
         var level = startPercent; var fromI = 0
         val out = stops.mapIndexed { k, c ->
             val i = at[k]
@@ -135,7 +136,7 @@ internal object ChargePlanner {
             if (m < stop.atM - BEFORE_M || m > stop.atM + AFTER_M || m - lastM < SAMPLE_M) continue
             lastM = m
             for (c in chargers(track.points[i], rules.searchM, rules.minKw)) {
-                if (planned.any { ChargerIndex.distanceM(it.at, c.at) < 150 } || c in found) continue
+                if (planned.any { GeoMath.metres(it.at, c.at) < 150 } || c in found) continue
                 found[c] = m - stop.atM
             }
         }
@@ -195,7 +196,7 @@ internal object ChargePlanner {
         val ferry = ferrySteps?.let { BooleanArray(pts.size) }
         var k = 0; var m = 0.0
         for (i in 1 until pts.size) {
-            m += ChargerIndex.distanceM(pts[i - 1], pts[i])
+            m += GeoMath.metres(pts[i - 1], pts[i])
             while (k < route.steps.lastIndex && m > stepEnd[k]) k++
             val st = route.steps[k]
             kmh[i] = if (st.duration > 0) (st.distance / st.duration * 3.6).coerceIn(5.0, 200.0) else 50.0

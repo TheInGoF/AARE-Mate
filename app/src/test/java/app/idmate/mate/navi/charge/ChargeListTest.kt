@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import app.idmate.mate.core.GeoMath
 import android.content.Context
 import app.idmate.mate.link.ServerLogbook
 import org.json.JSONObject
@@ -90,7 +91,7 @@ class ChargeListTest {
         assertSame(enbw, ChargeList.station(entry(), listOf(shell, enbw), emptyList(), listOf(old), null, ::none).charger)
         // a charge without a place (an older server): the visit at its time and the charger found there
         val noPlace = ChargeList.station(entry(at = null), emptyList(), emptyList(), listOf(v), null) { p ->
-            if (ChargerIndex.distanceM(p, shell.at) < 5) shell else null }
+            if (GeoMath.metres(p, shell.at) < 5) shell else null }
         assertSame(shell, noPlace.charger)
     }
 
@@ -136,6 +137,6 @@ class ChargeListTest {
         val l = ChargerVisits.links(ctx)
         assertEquals("", l["s3"])
         val p = ChargerVisits.linkPlace(l.getValue("s2"))!!
-        assertTrue(ChargerIndex.distanceM(p, shell.at) < 1)
+        assertTrue(GeoMath.metres(p, shell.at) < 1)
     }
 }
