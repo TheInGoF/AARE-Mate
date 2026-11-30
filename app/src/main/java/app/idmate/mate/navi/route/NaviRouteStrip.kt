@@ -34,9 +34,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.idmate.mate.core.Clock
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.language.Clock
 import app.idmate.mate.navi.traffic.TrafficSign
+import app.idmate.mate.theme.Mate
 import kotlin.math.roundToInt
 
 /**

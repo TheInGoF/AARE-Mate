@@ -27,8 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.guide.NaviSpeaker
+import app.idmate.mate.theme.Mate
+
+// The round buttons over the map: back to the car, the voice.
 
 /** L-009: puts the map back on the car after the driver moved it (no glide back by time without a route). */
 @Composable

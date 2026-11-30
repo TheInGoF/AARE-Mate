@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
-import app.idmate.mate.core.GeoMath
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -10,7 +9,8 @@ import android.graphics.Path
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.core.GeoMath
+import app.idmate.mate.theme.Mate
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.spatialk.geojson.Position

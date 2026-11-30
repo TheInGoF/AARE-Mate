@@ -6,7 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.theme.Mate
 
 /**
  * The edge of a card floating over the map (O207, 16.11.2026: "an der navigationsanzeige oben links flackert die karte am

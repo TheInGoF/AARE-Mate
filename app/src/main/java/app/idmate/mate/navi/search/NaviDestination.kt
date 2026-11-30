@@ -51,8 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.core.Clock
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.language.Clock
 import app.idmate.mate.navi.charge.ChargeNetworks
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargeSpeed
@@ -67,6 +66,7 @@ import app.idmate.mate.navi.route.NaviRouteList
 import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.RouteOptionsButton
+import app.idmate.mate.theme.Mate
 import java.util.Locale
 import kotlin.math.roundToInt
 import net.prototux.aare.R

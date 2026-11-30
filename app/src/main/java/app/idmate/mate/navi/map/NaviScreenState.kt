@@ -14,8 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.DpOffset
 import app.idmate.mate.core.GeoMath
-import app.idmate.mate.kit.Mate
-import app.idmate.mate.link.IdmatePlan
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargeRolling
 import app.idmate.mate.navi.charge.ChargeSpeed
@@ -30,6 +28,7 @@ import app.idmate.mate.navi.guide.NaviLimits
 import app.idmate.mate.navi.guide.NaviLiveLocation
 import app.idmate.mate.navi.guide.NaviSpeaker
 import app.idmate.mate.navi.guide.TripDone
+import app.idmate.mate.navi.route.IdmatePlan
 import app.idmate.mate.navi.route.NaviResume
 import app.idmate.mate.navi.route.NaviRoute
 import app.idmate.mate.navi.route.NaviSession
@@ -41,6 +40,7 @@ import app.idmate.mate.navi.vehicle.CarDataService
 import app.idmate.mate.navi.vehicle.ChargeBuffer
 import app.idmate.mate.navi.vehicle.EnergyModel
 import app.idmate.mate.navi.vehicle.NaviPreheat
+import app.idmate.mate.theme.Mate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.maplibre.compose.camera.CameraState

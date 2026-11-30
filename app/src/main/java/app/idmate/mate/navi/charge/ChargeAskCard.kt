@@ -40,8 +40,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.route.NaviTripPlan
+import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 
 /** How long the tile stays without a touch (Navi L-001: "verschwindet nach 10 Sekunden von selbst"). */

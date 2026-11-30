@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.idmate.mate.carlink
+package app.idmate.mate.debug
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

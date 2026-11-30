@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.dash
 
-import app.idmate.mate.core.GeoMath
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -55,8 +54,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.idmate.mate.core.Clock
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.core.GeoMath
+import app.idmate.mate.language.Clock
 import app.idmate.mate.link.DashData
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.guide.CarFixes
@@ -64,6 +63,7 @@ import app.idmate.mate.navi.guide.NaviLiveLocation
 import app.idmate.mate.navi.map.OSM_CREDIT
 import app.idmate.mate.navi.map.RegionPacks
 import app.idmate.mate.navi.map.mapStyle
+import app.idmate.mate.theme.Mate
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

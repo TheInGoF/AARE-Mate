@@ -36,14 +36,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
-import app.idmate.mate.link.IdmatePlan
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.charge.NaviChargers
 import app.idmate.mate.navi.charge.TravelSpeed
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.guide.NaviRest
+import app.idmate.mate.navi.route.IdmatePlan
 import app.idmate.mate.navi.route.NaviResume
 import app.idmate.mate.navi.route.NaviRouteOptions
 import app.idmate.mate.navi.route.NaviStops
@@ -64,6 +63,7 @@ import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.search.Preview
 import app.idmate.mate.navi.search.placeIcon
 import app.idmate.mate.navi.vehicle.CarDataService
+import app.idmate.mate.theme.Mate
 import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
 import org.maplibre.compose.camera.CameraPosition

@@ -38,9 +38,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.CarAppEntry
+
+// An app dragged into a half of the split screen.
 
 /**
  * An app in the hand: the two halves of the screen to lay it into (the one under the finger lit), and the app's card

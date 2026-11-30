@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.idmate.mate.navi.guide
+package app.idmate.mate.language
 
+import app.idmate.mate.navi.guide.NaviSpeaker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.idmate.mate.navi.charge
+package app.idmate.mate.trips
 
-import app.idmate.mate.core.GeoMath
 import android.content.Context
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.link.ServerLogbook
+import app.idmate.mate.navi.charge.Charger
+import app.idmate.mate.navi.charge.ChargerVisits
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.trips
 
-import app.idmate.mate.core.GeoMath
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,10 +47,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.core.ShownFailure
 import app.idmate.mate.link.ServerLogbook
 import app.idmate.mate.navi.charge.ChargeAsk
-import app.idmate.mate.navi.charge.ChargeList
 import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.charge.ChargerVisits

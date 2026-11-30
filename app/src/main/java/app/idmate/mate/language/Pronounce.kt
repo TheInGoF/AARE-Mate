@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.idmate.mate.speech
+package app.idmate.mate.language
 
 /**
  * Text made easier for the device voices (Piper, Kokoro) before it is computed (17.11.2026: "eine Baumstraße ... hat

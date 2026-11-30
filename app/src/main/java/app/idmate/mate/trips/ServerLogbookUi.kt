@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.idmate.mate.link
+package app.idmate.mate.trips
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,10 +49,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.core.ShownFailure
-import app.idmate.mate.trips.TripRouteMap
-import app.idmate.mate.trips.logDay
-import app.idmate.mate.trips.logNum
-import app.idmate.mate.trips.logTime
+import app.idmate.mate.link.ServerLogbook
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale

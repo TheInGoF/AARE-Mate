@@ -70,6 +70,8 @@ import net.prototux.aare.car.CarData
 import net.prototux.aare.host.CarAppCatalog
 import net.prototux.aare.service.ProjectionService
 
+// Tablet app: the car (kind, data, overrides), the car screen, saved views, the dashboard, the navigation and music apps.
+
 /**
  * The kind of car (O99, System I-117a): electric or combustion, set as the first start sets it - a combustion car loses
  * the dashboard's battery data and the charging stops in Google Maps, Mate keeps its basic areas. It was three switches

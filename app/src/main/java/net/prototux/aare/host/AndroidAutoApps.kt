@@ -10,7 +10,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.provider.Telephony
 import androidx.core.graphics.drawable.toBitmap
-import app.idmate.mate.core.Language
+import app.idmate.mate.language.Language
 import net.prototux.aare.media.MediaDiscovery
 import org.xmlpull.v1.XmlPullParser
 

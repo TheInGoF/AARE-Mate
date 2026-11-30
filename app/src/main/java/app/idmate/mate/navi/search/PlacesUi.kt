@@ -68,9 +68,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.map.mapStyle
 import app.idmate.mate.navi.route.NaviServer
+import app.idmate.mate.theme.Mate
 import java.util.Locale
 import kotlinx.coroutines.launch
 import net.prototux.aare.R

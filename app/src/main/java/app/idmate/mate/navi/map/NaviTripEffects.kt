@@ -11,7 +11,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import app.idmate.mate.core.GeoMath
-import app.idmate.mate.link.IdmatePlan
 import app.idmate.mate.navi.charge.ChargeChain
 import app.idmate.mate.navi.charge.ChargeCorridor
 import app.idmate.mate.navi.charge.ChargeNetworks
@@ -25,6 +24,7 @@ import app.idmate.mate.navi.charge.NaviPace
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.guide.NaviLimits
 import app.idmate.mate.navi.guide.NaviRest
+import app.idmate.mate.navi.route.IdmatePlan
 import app.idmate.mate.navi.route.NaviRequests
 import app.idmate.mate.navi.route.NaviResume
 import app.idmate.mate.navi.route.NaviSession

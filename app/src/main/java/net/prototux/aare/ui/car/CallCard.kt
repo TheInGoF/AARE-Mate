@@ -32,7 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 
 private val Green = Color(0xFF2E7D32)

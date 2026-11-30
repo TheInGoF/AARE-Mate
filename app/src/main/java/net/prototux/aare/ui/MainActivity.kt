@@ -92,9 +92,9 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.idmate.mate.carlink.SelfAdb
-import app.idmate.mate.core.Language
 import app.idmate.mate.core.appDetails
 import app.idmate.mate.core.startSafely
+import app.idmate.mate.language.Language
 import app.idmate.mate.navi.charge.ChargeNetworks
 import app.idmate.mate.navi.charge.ChargerVisits
 import app.idmate.mate.navi.charge.NetworkLogos
@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity() {
         setContent { PhoneTheme(dark = isSystemInDarkTheme()) { Surface(Modifier.fillMaxSize()) { Home() } } }
     }
 
-    // singleTask: when AARE is already open, ./headunit.sh's intent arrives here.
+    // singleTask: when AARE is already open, scripts/headunit.sh's intent arrives here.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Debug builds only: lets ./headunit.sh switch the head unit server on over adb. Returns true if applied. */
+    /** Debug builds only: lets scripts/headunit.sh switch the head unit server on over adb. Returns true if applied. */
     private fun applyDebugExtras(intent: Intent?): Boolean {
         if (!net.prototux.aare.BuildConfig.DEBUG || intent?.hasExtra("hu_server") != true) return false
         Settings(this).headUnitServer = intent.getBooleanExtra("hu_server", false)

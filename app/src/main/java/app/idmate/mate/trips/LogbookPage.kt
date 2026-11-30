@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.link.ServerLogbook
-import app.idmate.mate.link.ServerLogbookView
 import app.idmate.mate.navi.charge.ChargerVisits
 import java.text.DateFormat
 import java.util.Date

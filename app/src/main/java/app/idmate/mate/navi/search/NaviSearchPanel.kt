@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
-import app.idmate.mate.core.GeoMath
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -45,13 +44,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.ChargeNetworks
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.charge.NetworkLogo
 import app.idmate.mate.navi.map.NaviDebug
 import app.idmate.mate.navi.route.NaviServer
 import app.idmate.mate.speech.Dictation
+import app.idmate.mate.theme.Mate
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import net.prototux.aare.R

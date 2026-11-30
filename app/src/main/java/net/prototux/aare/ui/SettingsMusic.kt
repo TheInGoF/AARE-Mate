@@ -43,6 +43,8 @@ import kotlinx.coroutines.withContext
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 
+// Tablet app: Mate Music (playlists on the device, its folder).
+
 /**
  * Playlists kept on the device (18.11.2026: "Auch Playlisten abonnieren, dass die immer aktuell offline gehalten werden"):
  * a switch per list of the server, how far each is loaded, Wi-Fi only, sync now, the space used and emptying it.

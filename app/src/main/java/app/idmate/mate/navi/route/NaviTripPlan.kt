@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
-import app.idmate.mate.core.GeoMath
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,8 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import app.idmate.mate.core.Clock
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.core.GeoMath
+import app.idmate.mate.language.Clock
 import app.idmate.mate.navi.charge.ChargeNetworks
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargeSpeed
@@ -57,6 +56,7 @@ import app.idmate.mate.navi.charge.NetworkLogo
 import app.idmate.mate.navi.map.OWN_SNAP_M
 import app.idmate.mate.navi.search.NaviSearch
 import app.idmate.mate.navi.search.PanelHeader
+import app.idmate.mate.theme.Mate
 import kotlin.math.roundToInt
 import net.prototux.aare.R
 import org.maplibre.spatialk.geojson.Position

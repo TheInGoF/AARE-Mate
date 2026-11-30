@@ -1,14 +1,14 @@
 #!/bin/sh
 # Pseudo head unit on the desktop, for a phone (or emulator) connected with adb.
 #
-#   ./headunit.sh                 Mate on the phone, through Mate's own desktop head unit
-#   ./headunit.sh google          the official Android Auto app, through Google's Desktop Head Unit
+#   scripts/headunit.sh                 Mate on the phone, through Mate's own desktop head unit
+#   scripts/headunit.sh google          the official Android Auto app, through Google's Desktop Head Unit
 #
 # Both follow a simulated Paris -> Marseille drive: Mate's head unit sends it as the car's GPS,
 # and on an emulator the phone's own GPS is moved along it too (so apps using the phone's location
 # follow as well). Extra options are passed to the head unit, e.g.:
-#   ./headunit.sh --res 1920x1080 --time-scale 10 --speed 110 --rhd
-#   ./headunit.sh google --time-scale 60
+#   scripts/headunit.sh --res 1920x1080 --time-scale 10 --speed 110 --rhd
+#   scripts/headunit.sh google --time-scale 60
 set -e
 # before the cd, while "$0" still resolves; prints the comment block above
 case "$1" in
@@ -16,7 +16,7 @@ case "$1" in
         awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"
         exit 0 ;;
 esac
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 
 MODE=aare
@@ -36,7 +36,7 @@ if [ "$MODE" = aare ]; then
     adb forward tcp:5277 localabstract:aare_hu >/dev/null
     command -v ffmpeg >/dev/null || { echo "ffmpeg not found: install it (it decodes the car screen)" >&2; exit 1; }
     if ! adb shell pm path app.idmate.mate >/dev/null 2>&1; then
-        echo "Mate isn't installed on $SERIAL: ./build.sh && adb install -r app/build/outputs/apk/debug/app-debug.apk" >&2
+        echo "Mate isn't installed on $SERIAL: scripts/build.sh && adb install -r app/build/outputs/apk/debug/app-debug.apk" >&2
         exit 1
     fi
     # Debug builds of Mate turn their head unit server on when asked (release builds: toggle it in the app).

@@ -26,11 +26,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.map.floatEdge
 import app.idmate.mate.navi.route.NaviFerries
 import app.idmate.mate.navi.vehicle.CarDataService
 import app.idmate.mate.navi.vehicle.EnergyModel
+import app.idmate.mate.theme.Mate
 import kotlin.math.roundToInt
 import net.prototux.aare.R
 import uniffi.ferrostar.RouteStep

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Chat
@@ -57,11 +55,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.carlink.ProjectedInput
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.speech.VoiceAssistant
-import kotlinx.coroutines.delay
+import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppKind
@@ -69,41 +65,8 @@ import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.CarUiState
 import net.prototux.aare.ui.car.PhoneStatusIcons
 import net.prototux.aare.ui.car.TitleLine
+// The control bar at the driver's side: apps, areas, back, home, the assistant.
 
-/**
- * The keyboard for a projected app's text field (O97): Maps' search, typed here and handed to Maps as a search.
- * While driving it works in bursts like the music search - 5 s of typing from the first key, then 5 s of rest.
- */
-@Composable
-internal fun ProjectedKeyboard(driving: Boolean, modifier: Modifier) {
-    val input = ProjectedInput
-    var typing by remember { mutableStateOf(false) }
-    var rest by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    LaunchedEffect(typing, driving) { if (typing && driving) { delay(5_000); typing = false; rest = 5 } }
-    LaunchedEffect(rest > 0) { while (rest > 0) { delay(1_000); rest-- } }
-    // the width comes from the caller: the driver's part of the screen (test drive U1)
-    Column(modifier.fillMaxHeight(0.88f).padding(16.dp).clip(RoundedCornerShape(22.dp)).background(Ink).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp).clip(CircleShape).background(Mate.plate).clickable { input.close() }, contentAlignment = Alignment.Center) {
-                Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.idmate_dictate_cancel), tint = Color.White, modifier = Modifier.size(28.dp))
-            }
-            Spacer(Modifier.width(16.dp))
-            Text(input.text.ifEmpty { input.hint.orEmpty() }, color = if (input.text.isEmpty()) TextDim else Color.White, fontSize = Mate.display, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Mate.plate).padding(horizontal = 20.dp, vertical = 12.dp))
-        }
-        Spacer(Modifier.height(12.dp))
-        if (driving && rest > 0) Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.search_attention, rest), color = TextDim, fontSize = Mate.title)
-        } else net.prototux.aare.media.CarKeyboard(
-            onText = { input.text += it; if (driving) typing = true },
-            onBackspace = { input.text = input.text.dropLast(1) },
-            onClear = { input.text = "" },
-            onSearch = { input.submit() },
-            searchEnabled = input.text.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().weight(1f),
-        )
-    }
-}
 /** The controls on their dimmed patch. Left-hand drive: voice, area, time, status from the left; mirrored otherwise. */
 @Composable
 internal fun Controls(

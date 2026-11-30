@@ -8,8 +8,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.charge.Charger
+import app.idmate.mate.theme.Mate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

@@ -1,5 +1,5 @@
 # Builds everything and runs the tests - only when started by hand (Actions → CI → Run workflow),
-# so pushes cost no Actions minutes. Local checks: ./build.sh assembleDebug and :app:testDebugUnitTest.
+# so pushes cost no Actions minutes. Local checks: scripts/build.sh assembleDebug and :app:testDebugUnitTest.
 name: CI
 
 on:

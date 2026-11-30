@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.navi.guide.NaviArrival
-import app.idmate.mate.navi.guide.NaviArrow
 import app.idmate.mate.navi.guide.NaviManeuver
 import app.idmate.mate.navi.guide.NaviTurnCard
 import uniffi.ferrostar.TripState

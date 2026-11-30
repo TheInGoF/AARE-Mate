@@ -46,6 +46,8 @@ import kotlinx.coroutines.launch
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 
+// Tablet app: the voices and the speech recognition.
+
 /**
  * The voice messages are read with: the voices the system's speech engine has for this language, best first.
  * Some are computed on the device, some by the engine's server (those need the internet). A tap on "Probe" lets

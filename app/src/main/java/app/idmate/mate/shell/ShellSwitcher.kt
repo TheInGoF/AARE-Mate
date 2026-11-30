@@ -61,15 +61,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.carlink.MessagePeople
-import app.idmate.mate.core.Clock as CoreClock
 import app.idmate.mate.dash.Clock
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.language.Clock as CoreClock
+import app.idmate.mate.theme.Mate
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarUiState
+
+// The switcher: the areas and their apps as tiles, the app drawer, the partners shown beside.
 
 /** The switcher's tiles: square, of a size a hand reaches (O196); an area's app list is wider for the names. */
 private val SwitcherTile = 128.dp

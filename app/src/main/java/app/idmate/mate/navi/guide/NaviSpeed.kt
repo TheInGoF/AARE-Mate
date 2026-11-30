@@ -37,12 +37,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.idmate.mate.core.Clock
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.language.Clock
 import app.idmate.mate.navi.charge.TravelSpeed
 import app.idmate.mate.navi.map.floatEdge
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.search.NaviSearch
+import app.idmate.mate.theme.Mate
 import kotlin.math.roundToInt
 
 /**

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.idmate.mate.navi.guide
+package app.idmate.mate.language
 
 /**
  * Valhalla's spoken instructions per language: how they are smoothed for the voice ([Rules.polish]), shortened to the

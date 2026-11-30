@@ -11,9 +11,10 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 
 | Folder | What | Main files |
 |---|---|---|
-| `core/` | base: settings storage, storage places, language, memory watch, token vault, geo sums, Shizuku shell, moved class names | `Storage`, `Language`, `Memory`, `GeoMath`, `ShizukuShell`, `MovedComponents` |
-| `kit/` | Mate's colours and sizes (from `res/values/mate_colors.xml`) | `Mate` |
-| `debug/` | diagnosis log parts, fault note, recorders, test hooks of the car screen | `FaultMark`, `CarRecorder`, `ShellDebug` |
+| `core/` | base: storage places, token vault, memory watch, geo sums, Shizuku shell, moved class names | `Storage`, `Memory`, `GeoMath`, `ShizukuShell`, `MovedComponents` |
+| `theme/` | Mate's look: its colours (from `res/values/mate_colors.xml`) | `Mate` |
+| `language/` | everything per language: the language Mate uses, regional clock times, pronunciation for the voices, the navigation's phrases; the voice command words in `app/src/main/resources/app/idmate/mate/language/` (screen texts: `res/values-<language>/`, see `docs/language-library.md`) | `Language`, `Clock`, `Pronounce`, `NaviPhrases` |
+| `debug/` | diagnosis: fault note, recorders, the screen's thread watched, battery and power for the log, test hooks of the car screen | `FaultMark`, `CarRecorder`, `MainWatch`, `BatteryWatch`, `ShellDebug` |
 | `shell/` | the car screen: bar, areas, split, switcher, cinema, calls | `IdmateShell`, `ShellControls`, `ShellSwitcher`, `ShellSplit`, `ShellCinema` |
 | `phone/` | parts of the tablet app (its pages are in `net/prototux/aare/ui/Settings*.kt`): home panels, backup and transfer | `MateTransfer`, `PanelArt` |
 | `dash/` | the dashboard: map, range, values, IDmate Auto's drawing | `CarDashboard`, `DashMap`, `DashPainter`, `CarStage` |
@@ -34,11 +35,20 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 `media/` (AARE) is not `music/`: `media/` is the player on the car screen for every media app (Spotify,
 podcasts, Mate Music); `music/` is Mate Music, one source for it.
 
+## Outside the app code
+
+| Folder | What |
+|---|---|
+| `scripts/` | `build.sh` (finds a JDK, runs Gradle), `headunit.sh` (Mate through the desktop head unit) |
+| `aap/`, `headunit/` | AARE's protocol module and desktop head unit |
+| `kartenserver/` | the map server stack (names as on the server) |
+| `docs/` | this map, notes, release notes, screenshots |
+
 ## Rules
 
 - A new file of Mate's own goes into `app/idmate/mate/<part>/`; a file with lines from AARE stays under
   `net/prototux/aare/`. Tests lie in the same folder below `app/src/test/java`.
-- A part uses only the parts below it: base (`core`, `kit`, `debug`) → `sound`, `speech`, `music`, `link` →
+- A part uses only the parts below it: base (`core`, `theme`, `language`, `debug`) → `sound`, `speech`, `music`, `link` →
   `navi`, `carlink`, `trips`, `dash` → `shell` and `phone` on top. `BoundaryTest` checks this and the licence
   per folder; the few known crossings are listed there with their reason.
 - Texts: `res/values/strings.xml` and one file per part (`strings_navi.xml`, `strings_music.xml` ...), German

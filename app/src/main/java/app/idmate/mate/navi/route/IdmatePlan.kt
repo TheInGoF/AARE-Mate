@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.idmate.mate.link
+package app.idmate.mate.navi.route
 
 import android.content.Context
+import app.idmate.mate.link.ReadApiCall
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargeSpeed
 import app.idmate.mate.navi.charge.Charger
-import app.idmate.mate.navi.route.NaviResume
-import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.search.Places
 import org.json.JSONObject
 import org.maplibre.spatialk.geojson.Position

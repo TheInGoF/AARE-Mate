@@ -23,7 +23,7 @@ import androidx.car.app.model.Distance
 import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.navigation.model.Trip
 import app.idmate.mate.carlink.HudText
-import app.idmate.mate.core.Clock
+import app.idmate.mate.language.Clock
 import com.google.protobuf.ByteString
 import java.text.DateFormat
 import java.util.Date

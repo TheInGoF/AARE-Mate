@@ -57,6 +57,8 @@ import net.prototux.aare.R
 import net.prototux.aare.Settings
 import rikka.shizuku.Shizuku
 
+// Tablet app: test recording, the log, about and licences, moving the settings to another device.
+
 /**
  * Test recording (O98): shown when a task has been left (files/pruef/aufgabe.txt) or a recording runs. The user
  * records what the task asks for on the car screen, with a photo after each step.

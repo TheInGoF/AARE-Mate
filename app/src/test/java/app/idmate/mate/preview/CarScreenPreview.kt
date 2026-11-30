@@ -51,7 +51,6 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.carlink.InternetWatch
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.charge.ChargeAsk
 import app.idmate.mate.navi.charge.ChargeChain
 import app.idmate.mate.navi.charge.ChargePlanner
@@ -90,6 +89,7 @@ import app.idmate.mate.shell.DebugScreen
 import app.idmate.mate.shell.IdmateShell
 import app.idmate.mate.shell.MateViews
 import app.idmate.mate.sound.MateEqScreen
+import app.idmate.mate.theme.Mate
 import java.io.File
 import net.prototux.aare.media.CircleButton
 import net.prototux.aare.media.Pill
@@ -106,7 +106,7 @@ import org.robolectric.annotation.GraphicsMode
  * Pictures of the car screen's controls at the ID.7's real measure (18.11.2026: "Du könntest mir mal ein paar
  * Screenshots reinstellen"): the 1920x1080 frame the car asks for, drawn at the density it names (183 dpi), with the
  * app's own components. Written to app/build/preview/. Not a check - run on purpose:
- *   ./build.sh :app:testDebugUnitTest --tests '*CarScreenPreview*' -Ppreview
+ *   scripts/build.sh :app:testDebugUnitTest --tests '*CarScreenPreview*' -Ppreview
  * The bars of the car (top 122, bottom 121 px) are drawn as grey bands, as they lie over the picture in the car.
  */
 @RunWith(RobolectricTestRunner::class)

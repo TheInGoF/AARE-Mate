@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.debug.ShellDebug
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.charge.ChargeTargetCard
 import app.idmate.mate.navi.charge.NaviAtCharger
 import app.idmate.mate.navi.charge.NaviChargeHint
@@ -41,6 +40,7 @@ import app.idmate.mate.navi.route.NaviServer
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.theme.Mate
 import kotlin.math.roundToLong
 import uniffi.ferrostar.TripState
 

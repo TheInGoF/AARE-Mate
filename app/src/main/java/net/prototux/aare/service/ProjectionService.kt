@@ -27,12 +27,12 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
-import app.idmate.mate.carlink.BatteryWatch
 import app.idmate.mate.carlink.CarInternet
-import app.idmate.mate.carlink.PowerState
 import app.idmate.mate.carlink.QuietWithoutCar
 import app.idmate.mate.carlink.UsbReattach
+import app.idmate.mate.debug.BatteryWatch
 import app.idmate.mate.debug.DiagAapLog
+import app.idmate.mate.debug.PowerState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

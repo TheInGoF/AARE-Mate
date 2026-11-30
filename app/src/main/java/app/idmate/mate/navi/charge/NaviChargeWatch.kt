@@ -16,13 +16,13 @@ import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.map.floatEdge
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.traffic.TrafficSign
 import app.idmate.mate.navi.vehicle.NaviPreheat
+import app.idmate.mate.theme.Mate
 import kotlin.math.roundToInt
 
 /**

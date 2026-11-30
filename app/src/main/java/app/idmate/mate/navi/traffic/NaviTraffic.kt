@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.traffic
 
-import app.idmate.mate.core.GeoMath
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -14,10 +13,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.core.Language
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.core.GeoMath
+import app.idmate.mate.language.Language
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.route.NaviServer
+import app.idmate.mate.theme.Mate
 
 /** F2: the traffic's own signs on the map. */
 internal object NaviTraffic {

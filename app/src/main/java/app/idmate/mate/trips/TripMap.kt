@@ -11,11 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.link.ServerLogbook
 import app.idmate.mate.navi.map.RegionPacks
 import app.idmate.mate.navi.map.mapStyle
 import app.idmate.mate.navi.route.NaviServer
+import app.idmate.mate.theme.Mate
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.rememberCameraState
 import org.maplibre.compose.expressions.dsl.const

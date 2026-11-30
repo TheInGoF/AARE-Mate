@@ -44,9 +44,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.carlink.CarInternet
-import app.idmate.mate.carlink.PowerState
 import app.idmate.mate.core.appDetails
 import app.idmate.mate.core.startSafely
+import app.idmate.mate.debug.PowerState
 import app.idmate.mate.link.ScanActivity
 import app.idmate.mate.navi.route.NaviServer
 import java.text.DateFormat
@@ -60,6 +60,8 @@ import net.prototux.aare.car.PhoneLocationFeed
 import net.prototux.aare.cert.CertificateDownload
 import net.prototux.aare.cert.CertificateStore
 import net.prototux.aare.service.ProjectionService
+
+// Tablet app: the connection to the car, the head unit server, certificates, the map server, battery optimisation.
 
 /** The map server: Tailscale address and token, and a check that tries a tile through the gate. */
 @Composable

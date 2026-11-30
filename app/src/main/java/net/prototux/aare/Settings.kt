@@ -6,8 +6,8 @@ package net.prototux.aare
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import app.idmate.mate.core.Language
 import app.idmate.mate.core.TokenVault
+import app.idmate.mate.language.Language
 import app.idmate.mate.sound.CarEq
 import app.idmate.mate.sound.CarSound
 import app.idmate.mate.speech.GoogleAsr

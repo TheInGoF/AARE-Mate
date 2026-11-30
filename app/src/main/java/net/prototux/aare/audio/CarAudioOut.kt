@@ -7,7 +7,7 @@ import aap_protobuf.service.media.sink.message.AudioStreamTypeOuterClass.AudioSt
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
-import app.idmate.mate.carlink.PowerState
+import app.idmate.mate.debug.PowerState
 import app.idmate.mate.sound.AudioTrials
 import app.idmate.mate.sound.CarEq
 import app.idmate.mate.sound.CarEqProcessor

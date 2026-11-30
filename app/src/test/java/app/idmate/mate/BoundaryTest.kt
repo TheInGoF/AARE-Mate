@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate
 
+import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * System L-126: the folder tells the part (the apps planned in System L-121) and the licence. This test keeps it so:
@@ -15,11 +15,12 @@ class BoundaryTest {
     private val src = File("src/main/java")
     private val own = File(src, "app/idmate/mate")
 
-    /** Which other parts each part may use. Base: core (settings, storage, language…), kit (colours), debug (log). */
+    /** Which other parts each part may use. Base: core (storage, secrets…), theme (colours), language, debug (log, diagnosis). */
     private val allowed = mapOf(
-        "core" to setOf("kit", "debug"),
-        "kit" to setOf("core", "debug"),
-        "debug" to setOf("core", "kit"),
+        "core" to BASE - "core",
+        "theme" to BASE - "theme",
+        "language" to BASE - "language",
+        "debug" to BASE - "debug",
         "sound" to BASE,
         "speech" to BASE + "sound",
         "music" to BASE + setOf("sound", "speech"),
@@ -37,8 +38,6 @@ class BoundaryTest {
     private val known = mapOf(
         "core/Storage.kt" to setOf("music"),                  // settles the music's place once (L-086): are lists subscribed?
         "speech/VoiceAssistant.kt" to setOf("music", "navi"), // the assistant plays music and starts the guidance on request
-        "link/IdmatePlan.kt" to setOf("navi"),                // a route planned in IDmate, handed to Mate Navi
-        "link/ServerLogbookUi.kt" to setOf("trips"),          // the server's logbook beside the own trips
         "link/DashData.java" to setOf("dash"),                // IDmate Auto: the car app behind the dashboard area
         "link/IdmateCarService.java" to setOf("dash"),
         "link/VehicleHub.java" to setOf("dash"),
@@ -77,6 +76,6 @@ class BoundaryTest {
     }
 
     private companion object {
-        val BASE = setOf("core", "kit", "debug")
+        val BASE = setOf("core", "theme", "language", "debug")
     }
 }

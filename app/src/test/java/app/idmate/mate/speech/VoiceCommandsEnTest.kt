@@ -74,7 +74,7 @@ class VoiceCommandsEnTest {
 
     /** Every commands-<language>.json level with the German one: the same commands in the same order, the same answers, the same placeholders. */
     @Test fun everyLanguageHasEveryCommandAndAnswer() {
-        fun read(lang: String) = VoiceCommands::class.java.getResourceAsStream("commands-$lang.json")!!.bufferedReader().use { JSONObject(it.readText()) }
+        fun read(lang: String) = VoiceCommands::class.java.getResourceAsStream("/app/idmate/mate/language/commands-$lang.json")!!.bufferedReader().use { JSONObject(it.readText()) }
         fun kinds(o: JSONObject) = o.getJSONArray("commands").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("kind") } }
         fun words(o: JSONObject) = o.getJSONObject("words").let { w -> w.keys().asSequence().associateWith { Regex("%[sd]").findAll(w.getString(it)).count() } }
         val de = read("de")

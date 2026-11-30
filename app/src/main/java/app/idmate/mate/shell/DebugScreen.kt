@@ -34,9 +34,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.sound.AudioTrials
+import app.idmate.mate.theme.Mate
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 

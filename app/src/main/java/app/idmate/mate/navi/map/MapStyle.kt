@@ -15,10 +15,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.route.NaviServer
 import app.idmate.mate.navi.traffic.TomTomBudget
+import app.idmate.mate.theme.Mate
 import org.maplibre.compose.expressions.dsl.const
+
+// Mate Navi's map style: the base style with the guiding veil and the traffic layer, the jam signs, whether the net is there.
 
 /** The guiding veil (L-047): its source and layer in the style, under the first label layer (withVeil, NaviStyleTest). */
 internal const val VEIL_ID = "fuehrung-schleier"

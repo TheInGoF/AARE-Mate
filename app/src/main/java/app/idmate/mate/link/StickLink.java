@@ -36,7 +36,7 @@ import android.os.Looper;
 import android.os.ParcelUuid;
 import android.util.Log;
 import app.idmate.mate.core.HiddenApi;
-import app.idmate.mate.core.Language;
+import app.idmate.mate.language.Language;
 import java.util.Collections;
 import java.util.UUID;
 import net.prototux.aare.R;

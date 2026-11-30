@@ -3,7 +3,7 @@
 package app.idmate.mate.navi.route
 
 import app.idmate.mate.core.GeoMath
-import app.idmate.mate.core.Language
+import app.idmate.mate.language.Language
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargeSpeed
 import app.idmate.mate.navi.charge.ChargerIndex

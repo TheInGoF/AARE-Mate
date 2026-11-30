@@ -8,7 +8,7 @@ import android.speech.tts.SynthesisRequest
 import android.speech.tts.TextToSpeech
 import android.speech.tts.TextToSpeechService
 import android.util.Log
-import app.idmate.mate.core.Language
+import app.idmate.mate.language.Language
 
 /**
  * Mate as the device's speech engine (17.11.2026: "Mate Navi nutzt die Kokoro-Stimmen ... aber alle anderen Apps,

@@ -29,7 +29,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.idmate.mate.dash.Dashboard
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
@@ -37,19 +37,8 @@ import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.CarUiState
 import net.prototux.aare.ui.car.phoneFavourites
+// The apps of the car screen's areas: the navigation and music apps there are, how often each was opened, the areas themselves.
 
-/** The combustion switch of the phone app (O99), followed while the car screen is on. */
-@Composable
-internal fun produceCombustion(context: Context): androidx.compose.runtime.State<Boolean> {
-    val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-    val state = remember { mutableStateOf(prefs.getBoolean("combustion", false)) }
-    androidx.compose.runtime.DisposableEffect(prefs) {
-        val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, k -> if (k == "combustion") state.value = p.getBoolean(k, false) }
-        prefs.registerOnSharedPreferenceChangeListener(l)
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(l) }
-    }
-    return state
-}
 /** How often each app was opened from this shell, kept across drives: the order of the app overview. */
 internal class AppUsage(context: Context) {
     private val prefs = context.getSharedPreferences("idmate_usage", Context.MODE_PRIVATE)

@@ -38,14 +38,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.speech.VoiceAssistant
+import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarUiState
 import net.prototux.aare.ui.car.CinemaControls
+
+// The cinema: the rail at the driver's side and its menu.
 
 /** System L-125: the room the cinema's rail takes at the driver's side. */
 internal val CinemaRailRoom = 72.dp + ControlsMargin * 2

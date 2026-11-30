@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 
+// Building blocks of the tablet app's pages: headers, sections, pills, toggles, choices, rows.
+
 @Composable
 internal fun Header() {
     Row(verticalAlignment = Alignment.CenterVertically) {

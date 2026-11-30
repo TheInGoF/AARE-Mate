@@ -34,11 +34,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.charge.ChargeNetworks
 import app.idmate.mate.navi.map.NaviTrafficSwitch
 import app.idmate.mate.navi.search.PanelHeader
 import app.idmate.mate.navi.traffic.TomTomBudget
+import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 

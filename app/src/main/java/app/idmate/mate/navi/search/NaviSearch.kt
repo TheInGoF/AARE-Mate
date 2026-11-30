@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
-import app.idmate.mate.core.GeoMath
 import android.content.Context
-import app.idmate.mate.core.Language
+import app.idmate.mate.core.GeoMath
+import app.idmate.mate.language.Language
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.map.NaviPins
 import app.idmate.mate.navi.route.NaviServer

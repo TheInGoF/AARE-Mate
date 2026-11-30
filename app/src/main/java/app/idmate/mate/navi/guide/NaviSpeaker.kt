@@ -9,7 +9,8 @@ import android.media.AudioManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
-import app.idmate.mate.core.Language
+import app.idmate.mate.language.Language
+import app.idmate.mate.language.NaviPhrases
 import app.idmate.mate.navi.map.NaviDebug
 import app.idmate.mate.sound.Loudness
 import app.idmate.mate.sound.MediaFade

@@ -36,13 +36,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.speech.Dictation
+import app.idmate.mate.theme.Mate
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarUiState
 import net.prototux.aare.ui.car.WaitingCard
+
+// Calls on the car screen: the card while it rings or runs, its buttons.
 
 internal val CallGreen get() = Mate.call
 private val CallRed get() = Mate.callEnd

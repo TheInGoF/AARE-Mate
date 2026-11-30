@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import app.idmate.mate.core.GeoMath
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.guide.CarFixes
 import app.idmate.mate.navi.guide.NaviKeep
@@ -30,6 +29,7 @@ import app.idmate.mate.navi.route.NaviTrack
 import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.search.Preview
 import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.theme.Mate
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.rememberCameraState
 import org.maplibre.compose.map.MapOptions

@@ -10,13 +10,13 @@ import app.idmate.mate.carlink.SelfAdb
 import app.idmate.mate.carlink.ShizukuStartJob
 import app.idmate.mate.core.Memory
 import app.idmate.mate.core.MovedComponents
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.link.DashData
 import app.idmate.mate.music.MusicSyncJob
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.sound.AudioTrials
 import app.idmate.mate.speech.Dictation
 import app.idmate.mate.speech.LocalTts
+import app.idmate.mate.theme.Mate
 
 class AareApp : Application() {
     override fun onCreate() {

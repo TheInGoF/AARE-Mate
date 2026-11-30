@@ -18,12 +18,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.core.GeoMath
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.charge.NaviChargers
 import app.idmate.mate.navi.charge.NetworkLogos
 import app.idmate.mate.navi.guide.NaviRest
 import app.idmate.mate.navi.search.Preview
 import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.theme.Mate
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.value.LineCap
 import org.maplibre.compose.expressions.value.LineJoin

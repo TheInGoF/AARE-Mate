@@ -73,6 +73,8 @@ import net.prototux.aare.host.PhoneApp
 import net.prototux.aare.service.ProjectionService
 import rikka.shizuku.Shizuku
 
+// Tablet app: Mate's sound for the car (equaliser, measuring, levels, prompts, ringtone).
+
 /**
  * Mate's sound for the car, in two layers (System L-007, L-010: "klar getrennt und beschriftet, was die Einmessung ist
  * und was nur ein Klang-Preset ist"): 1. the measurement of the car's speakers, kept per car, several to choose from

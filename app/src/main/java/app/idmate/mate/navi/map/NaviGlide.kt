@@ -9,6 +9,8 @@ import app.idmate.mate.navi.route.NaviTrack
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.spatialk.geojson.Position
 
+// The car gliding along the route between two positions, with the camera following it.
+
 private const val BEARING_DAMPING_MS = 700.0
 private const val CAMERA_BEHIND_M = 40.0
 /** How old a position is when it reaches the map (the car's GPS and the way to the tablet), seconds. */

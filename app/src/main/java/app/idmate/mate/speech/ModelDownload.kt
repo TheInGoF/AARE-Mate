@@ -4,7 +4,7 @@ package app.idmate.mate.speech
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
-import app.idmate.mate.core.Language
+import app.idmate.mate.language.Language
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL

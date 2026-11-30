@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.idmate.mate.link
+package app.idmate.mate.navi.route
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

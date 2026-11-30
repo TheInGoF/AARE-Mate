@@ -4,8 +4,6 @@ package app.idmate.mate.core
 
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import app.idmate.mate.core.ShownFailure
-import app.idmate.mate.core.Storage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.theme.Mate
 import org.maplibre.compose.expressions.dsl.const
 
 // The values of Mate Navi's screen, for its files (from MateNaviScreen, System E-061).

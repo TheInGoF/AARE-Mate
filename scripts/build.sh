@@ -1,15 +1,15 @@
 #!/bin/sh
 # Builds the debug APK (app/build/outputs/apk/debug/app-debug.apk) or runs the given Gradle tasks:
 #
-#   ./build.sh                    assembleDebug
-#   ./build.sh :aap:test          protocol tests
+#   scripts/build.sh                    assembleDebug
+#   scripts/build.sh :aap:test          protocol tests
 #
 # Gradle and the Android Gradle plugin want a JDK 17-21: JAVA_HOME is used if it is one, otherwise
 # the usual install locations are searched.
 # Set AARE_BUILD_MEMORY (e.g. 5G) to run the build in a memory-capped systemd scope, so that on a
 # machine without swap only the build dies if it grows too much.
 set -e
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 jdk_major() { "$1/bin/java" -version 2>&1 | sed -n 's/.*version "\([0-9]*\).*/\1/p' | head -1; }
 ok() { [ -x "$1/bin/java" ] && v=$(jdk_major "$1") && [ "$v" -ge 17 ] 2>/dev/null && [ "$v" -le 21 ]; }

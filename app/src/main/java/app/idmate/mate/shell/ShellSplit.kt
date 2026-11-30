@@ -33,7 +33,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.theme.Mate
+
+// The split screen: its shares, the preview of a change and the bar to move it.
 
 /** The navigation's shares of the split screen to choose from. */
 internal val SHARES = listOf(0.25f, 1f / 3, 0.5f, 2f / 3, 0.75f)

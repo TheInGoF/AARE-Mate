@@ -29,8 +29,8 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import app.idmate.mate.carlink.MainWatch
 import app.idmate.mate.carlink.TapSteady
+import app.idmate.mate.debug.MainWatch
 import net.prototux.aare.ui.car.CarFocusVisibility
 
 /**

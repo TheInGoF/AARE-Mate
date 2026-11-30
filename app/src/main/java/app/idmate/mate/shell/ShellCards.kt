@@ -38,10 +38,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.debug.FaultNote
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.speech.LongDictation
+import app.idmate.mate.theme.Mate
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
+
+// The cards for a fault note and for dictating.
 
 /**
  * What the fault just marked is, said to Mate (18.11.2026: "ein Textfeld, mit dem ich eingeben kann, was der Fehler ist.

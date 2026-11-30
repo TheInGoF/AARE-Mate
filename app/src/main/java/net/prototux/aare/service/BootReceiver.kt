@@ -6,8 +6,8 @@ package net.prototux.aare.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import app.idmate.mate.carlink.PowerState
 import app.idmate.mate.carlink.ShizukuStartJob
+import app.idmate.mate.debug.PowerState
 
 /** After a reboot: starts the idle service (if the developer server is on) and plans the start of Shizuku. */
 class BootReceiver : BroadcastReceiver() {

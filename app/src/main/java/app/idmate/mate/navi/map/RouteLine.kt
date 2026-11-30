@@ -2,23 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.map
 
-import app.idmate.mate.core.GeoMath
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.ChargePlanner
-import app.idmate.mate.navi.charge.Charger
-import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
-import app.idmate.mate.navi.search.Places
-import app.idmate.mate.navi.search.Preview
 import app.idmate.mate.navi.vehicle.EnergyModel
 import org.maplibre.spatialk.geojson.Position
+// The guided route as a line: its points, the point and the free speed at a distance, the waypoints over own stops and chargers, the route as rows of the preview.
 
 /** The route's own speed at [m] metres along it (its step's distance by its time), m/s - the free speed for the jams. */
 internal fun freeMs(r: uniffi.ferrostar.Route, m: Double): Double {
@@ -45,22 +42,6 @@ internal fun pointAt(line: List<Position>, m: Double): Position {
  */
 internal fun waypointsOver(own: List<Position>, chargers: List<Position>): List<Position> =
     own + chargers.filter { c -> own.none { GeoMath.metres(it, c) < NaviTripPlan.OWN_AT_CHARGER_M } }
-/** Where the destination choice stands. */
-internal sealed interface NaviStep {
-    data object None : NaviStep
-    data object Lists : NaviStep
-    data object Menu : NaviStep
-    /** O217: a place held on the map - navigate there, or (while guiding) stop there on the way. */
-    data class Pick(val at: Position, val charger: Charger? = null, val fromPreview: Places.Place? = null) : NaviStep
-    /** O209: the stops ahead and the destination, from the menu while guiding. */
-    data object Plan : NaviStep
-    data object Recent : NaviStep
-    data object Search : NaviStep
-    /** The route settings (O188); [back] is where the panel came from - a preview is planned again on return. */
-    data class Options(val back: NaviStep) : NaviStep
-    data class List(val category: Places.Category) : NaviStep
-    data class Preview(val place: Places.Place) : NaviStep
-}
 internal fun raw(route: uniffi.ferrostar.Route) = route.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
 /**
  * The route [r] as a list for the preview (L-035): its waypoints before the destination placed along it (the driver's
@@ -80,7 +61,3 @@ internal fun planRows(r: uniffi.ferrostar.Route, own: List<Pair<Position, String
     return NaviTripPlan.rows(marks, stops, own, 0.0, 0.0, r.distance, r.steps.sumOf { it.duration }, System.currentTimeMillis(), destination, destinationPercent, at,
         ferries = NaviTripPlan.ferries(r), vias = vias, levelAt = levels)
 }
-/** What a place chosen in the lists is for: a new trip, another destination, or a stop on the way. */
-internal enum class Purpose { NEW, CHANGE, STOP }
-/** A route of the preview to choose (O180). */
-internal class RouteOption(val kind: NaviSession.Kind, val route: uniffi.ferrostar.Route, val preview: Preview)

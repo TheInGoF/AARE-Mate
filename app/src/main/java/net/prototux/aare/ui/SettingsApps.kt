@@ -65,6 +65,8 @@ import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.mirror.MirrorTouchService
 import rikka.shizuku.Shizuku
 
+// Tablet app: the apps in the car's launcher and the voice assistants.
+
 /** Everything the car's launcher lists, as it groups it. */
 private class LauncherLists(val carApps: List<CarAppInfo>, val media: List<PhoneApp>, val messaging: List<PhoneApp>)
 @Composable

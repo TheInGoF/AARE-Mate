@@ -10,7 +10,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.idmate.mate.dash.Dashboard
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.theme.Mate
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.notify.PhoneGuidance
 

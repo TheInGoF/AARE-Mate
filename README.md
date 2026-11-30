@@ -118,14 +118,14 @@ You need a JDK 17-21 and the Android SDK (platform `android-37`).
 
 ```sh
 echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # or set ANDROID_HOME
-./build.sh                                    # debug APK: app/build/outputs/apk/debug/app-debug.apk
-./build.sh :aap:test                          # protocol tests
-./build.sh :app:testDebugUnitTest             # app tests (charging planner, routing, speech, ...)
-./build.sh :app:testDebugUnitTest -Ppreview   # screenshot tests of the car screen
-./build.sh :app:minifyReleaseWithR8           # check the R8 rules (JNI callbacks of the voices)
+scripts/build.sh                                    # debug APK: app/build/outputs/apk/debug/app-debug.apk
+scripts/build.sh :aap:test                          # protocol tests
+scripts/build.sh :app:testDebugUnitTest             # app tests (charging planner, routing, speech, ...)
+scripts/build.sh :app:testDebugUnitTest -Ppreview   # screenshot tests of the car screen
+scripts/build.sh :app:minifyReleaseWithR8           # check the R8 rules (JNI callbacks of the voices)
 ```
 
-`build.sh` finds a suitable JDK and runs Gradle. On a machine without swap, set
+`scripts/build.sh` finds a suitable JDK and runs Gradle. On a machine without swap, set
 `AARE_BUILD_MEMORY=5G` to run the build in a memory-capped systemd scope. If Maven Central answers
 with HTTP 429, run the build again.
 
@@ -139,9 +139,10 @@ publishes `mate-<version>.apk` with release notes.
 |---|---|
 | `aap/` | the Android Auto protocol, pure Kotlin/JVM (from AARE): framing, TLS, session, channels, wireless bootstrap, tests |
 | `app/src/main/java/net/prototux/aare/` | the base from AARE: projection session, USB/wireless transport, video, host for Android Auto apps, media bridge, and the tablet app's pages (GPL) |
-| `app/src/main/java/app/idmate/mate/` | Mate's own code, one folder per part: `shell` (car screen), `dash`, `speech`, `navi/*` (Mate Navi), `music`, `sound`, `link` (IDmate server, stick), `carlink`, `trips`, `core` (AGPL) - see [docs/code-map.md](docs/code-map.md) |
+| `app/src/main/java/app/idmate/mate/` | Mate's own code, one folder per part: `shell` (car screen), `dash`, `speech`, `navi/*` (Mate Navi), `music`, `sound`, `link` (IDmate server, stick), `carlink`, `trips`, `theme`, `language`, `core` (AGPL) - see [docs/code-map.md](docs/code-map.md) |
+| `scripts/` | `build.sh` (debug APK or any Gradle task, finds a JDK) and `headunit.sh` (desktop head unit) |
 | `kartenserver/` | the map server stack (Docker): gate with device tokens, tiles, Valhalla, Photon, traffic, region packs |
-| `headunit/` | AARE's desktop head unit for tests without a car (`./headunit.sh`) |
+| `headunit/` | AARE's desktop head unit for tests without a car (`scripts/headunit.sh`) |
 | `docs/` | [code map](docs/code-map.md), notes from AARE and Mate, [upstream.md](docs/upstream.md), release notes, screenshots |
 
 Every visible and spoken text lives in resources (`values/` English, `values-de/` German, one file per part), so a

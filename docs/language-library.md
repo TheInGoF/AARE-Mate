@@ -6,7 +6,7 @@ in every language at once.
 | What | Where | Base (English) | German |
 |---|---|---|---|
 | Screens, messages, head-up display words (`hud_*`) | Android resources, one file per part: `strings.xml` (car screen, tablet app, AARE base), `strings_navi.xml`, `strings_music.xml`, `strings_sound.xml`, `strings_speech.xml`, `strings_dash.xml`, `strings_link.xml`, `strings_trips.xml` | `app/src/main/res/values/` | `app/src/main/res/values-de/` (same file names) |
-| Voice control: command words and spoken answers (`say_*`) | `app/src/main/resources/app/idmate/mate/speech/` | `commands-en.json` | `commands-de.json` |
+| Voice control: command words and spoken answers (`say_*`) | `app/src/main/resources/app/idmate/mate/language/` | `commands-en.json` | `commands-de.json` |
 
 The language Mate uses follows the device (`Language.code`): German on a German device, English, the base, on any
 other. Speech recognition (Whisper) and the place search ask in that language too.

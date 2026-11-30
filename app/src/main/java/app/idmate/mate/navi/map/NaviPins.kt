@@ -9,8 +9,8 @@ import android.graphics.Paint
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.search.NaviSearch
+import app.idmate.mate.theme.Mate
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.spatialk.geojson.Position

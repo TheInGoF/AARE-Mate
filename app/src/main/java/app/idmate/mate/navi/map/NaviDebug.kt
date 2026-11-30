@@ -5,8 +5,10 @@ package app.idmate.mate.navi.map
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import app.idmate.mate.kit.Mate
+import app.idmate.mate.theme.Mate
 import org.maplibre.spatialk.geojson.Position
+
+// Test hooks of Mate Navi (debug builds) and the test start.
 
 /**
  * The test trip (wish of 16.11.2026: the old one "zu gerade und dauert zu lange"): Potsdamer Platz to the Siegessäule,

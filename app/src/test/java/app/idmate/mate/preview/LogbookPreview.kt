@@ -16,10 +16,10 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.link.Pick
 import app.idmate.mate.link.ServerLogbook
-import app.idmate.mate.link.ServerLogbookMonth
-import app.idmate.mate.link.TripValues
+import app.idmate.mate.trips.Pick
+import app.idmate.mate.trips.ServerLogbookMonth
+import app.idmate.mate.trips.TripValues
 import java.io.File
 import org.json.JSONObject
 import org.junit.Rule

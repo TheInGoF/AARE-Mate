@@ -51,9 +51,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.map.MateNaviScreen
 import app.idmate.mate.navi.map.floatEdge
+import app.idmate.mate.theme.Mate
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay

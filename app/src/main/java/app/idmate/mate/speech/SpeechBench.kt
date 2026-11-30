@@ -7,7 +7,7 @@ import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
-import app.idmate.mate.core.Language
+import app.idmate.mate.language.Language
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

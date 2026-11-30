@@ -3,8 +3,8 @@
 package app.idmate.mate.speech
 
 import android.content.Context
-import app.idmate.mate.core.Language
 import app.idmate.mate.core.Storage
+import app.idmate.mate.language.Language
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer

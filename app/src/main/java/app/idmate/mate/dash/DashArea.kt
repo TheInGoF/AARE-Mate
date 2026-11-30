@@ -27,9 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.navi.charge.ChargeTargetCard
 import app.idmate.mate.navi.guide.NaviKeep
+import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
 

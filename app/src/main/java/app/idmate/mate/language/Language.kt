@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package app.idmate.mate.core
+package app.idmate.mate.language
 
 /**
  * The language Mate shows, speaks and listens in: one of the language library's languages (res/values-<language>,

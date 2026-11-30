@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.speech
 
-import app.idmate.mate.core.Language
+import app.idmate.mate.language.Language
 import org.json.JSONObject
 
 /**
@@ -53,8 +53,8 @@ object VoiceCommands {
     /** The command words of [lang] (commands-<lang>.json), German when there is no file for it. */
     fun grammar(lang: String = Language.code): Grammar = synchronized(cache) {
         cache.getOrPut(lang) {
-            val res = VoiceCommands::class.java.getResourceAsStream("commands-$lang.json")
-                ?: VoiceCommands::class.java.getResourceAsStream("commands-de.json")!!
+            val res = VoiceCommands::class.java.getResourceAsStream("/app/idmate/mate/language/commands-$lang.json")
+                ?: VoiceCommands::class.java.getResourceAsStream("/app/idmate/mate/language/commands-de.json")!!
             Grammar(res.bufferedReader().use { it.readText() })
         }
     }

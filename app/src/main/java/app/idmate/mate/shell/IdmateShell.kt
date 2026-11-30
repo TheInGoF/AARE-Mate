@@ -57,12 +57,12 @@ import app.idmate.mate.carlink.ProjectedInput
 import app.idmate.mate.dash.Dashboard
 import app.idmate.mate.dash.NoticeOverlay
 import app.idmate.mate.debug.ShellDebug
-import app.idmate.mate.kit.Mate
 import app.idmate.mate.link.IdmateCarService
 import app.idmate.mate.navi.charge.ChargeAsk
 import app.idmate.mate.navi.charge.ChargeAskCard
 import app.idmate.mate.navi.route.LocalNaviShare
 import app.idmate.mate.speech.VoiceAssistant
+import app.idmate.mate.theme.Mate
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.CarActions

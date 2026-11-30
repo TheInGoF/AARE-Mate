@@ -69,7 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.idmate.mate.core.Clock
+import app.idmate.mate.language.Clock
 import app.idmate.mate.navi.guide.NaviManeuver
 import app.idmate.mate.navi.guide.NaviRoundabout
 import java.time.ZoneOffset
