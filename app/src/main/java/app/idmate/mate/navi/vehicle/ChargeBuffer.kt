@@ -10,7 +10,7 @@ import app.idmate.mate.navi.charge.ChargeRolling
  * the stretches driven with guidance on, kept on the device. From [MIN_SAMPLES] stretches it gives the miss per 100 km
  * ([missPer100]) for the ± of the tile; the plan gets no buffer from it (E-019).
  */
-internal class ChargeBuffer(private val samples: List<Sample>) {
+internal class ChargeBuffer(/** The stretches kept, oldest first (System L-128: the model data shows them one by one). */ val samples: List<Sample>) {
     /** A stretch driven: the percent the car used more than the model said (negative: less) over [km] km. */
     class Sample(val missedPercent: Double, val km: Double)
 

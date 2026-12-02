@@ -23,6 +23,7 @@ class AareApp : Application() {
         super.onCreate()
         instance = this
         DiagLog.init(this)
+        app.idmate.mate.debug.ModelBook.init(java.io.File(filesDir, "model"))      // System L-128: what the car's models see, kept
         // Mate's colours are read by screens outside IdmateShell too
         Mate.init(this)
         AudioTrials.load(this)

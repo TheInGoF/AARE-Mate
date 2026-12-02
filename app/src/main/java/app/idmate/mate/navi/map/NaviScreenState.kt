@@ -40,6 +40,7 @@ import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.vehicle.CarDataService
 import app.idmate.mate.navi.vehicle.ChargeBuffer
 import app.idmate.mate.navi.vehicle.EnergyModel
+import app.idmate.mate.navi.vehicle.ModelRecords
 import app.idmate.mate.navi.vehicle.NaviPreheat
 import app.idmate.mate.theme.Mate
 import kotlinx.coroutines.CoroutineScope
@@ -265,7 +266,11 @@ internal class NaviScreenState(
         val index = ChargerIndex.get(context)
         val own = ownStops.mapNotNull { (p, _) -> index.near(p, OWN_CHARGER_M, 0).minByOrNull { GeoMath.metres(it.at, p) } }
         NaviKeep.rolling = ChargeRolling(guidedTrack(route, car), car, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)), index::near,
-            car.socPercent, chargeStops.map { it.charger }.filter { it !in own }, own, ChargeBuffer.of(context).missPer100) { missed, km ->
+            car.socPercent, chargeStops.map { it.charger }.filter { it !in own }, own, ChargeBuffer.of(context).missPer100,
+            // System L-128: each stretch with its circumstances into the model data (not from a test drive)
+            detail = { s -> if (!testDrive) ModelRecords.stretch(context, s, car) }) { missed, km ->
+            // a test drive's level is made up: it taught the hit list all the same (found with System L-128)
+            if (testDrive) { chargeLog("charging: stretch of %.0f km of a test drive - not kept in the hit list".format(java.util.Locale.ROOT, km)); return@ChargeRolling }
             ChargeBuffer.note(context, missed, km)
             chargeLog("charging: stretch of %.0f km driven, the car used %+.1f %% more than the model said (hit list)".format(java.util.Locale.ROOT, km, missed))
         }

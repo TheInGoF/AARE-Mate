@@ -14,11 +14,13 @@ import java.net.URL
  */
 object ReadApiCall {
     @Throws(IOException::class)
-    fun call(context: Context, path: String, post: String? = null, maxBytes: Int = 512 * 1024): String? {
+    fun call(context: Context, path: String, post: String? = null, maxBytes: Int = 512 * 1024,
+             /** How long the answer may take to begin (System L-128: the model data is built from a year of trips). */
+             readTimeoutMs: Int = 15_000): String? {
         val link = Link.load(context) ?: return null
         val c = URL(link.url + path).openConnection() as HttpURLConnection
         try {
-            c.connectTimeout = 8_000; c.readTimeout = 15_000
+            c.connectTimeout = 8_000; c.readTimeout = readTimeoutMs
             c.instanceFollowRedirects = false; c.useCaches = false
             c.setRequestProperty("Authorization", "Bearer " + link.token)
             c.setRequestProperty("Accept", "application/json")

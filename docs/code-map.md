@@ -14,7 +14,7 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 | `core/` | base: storage places, token vault, memory watch, geo sums, Shizuku shell, moved class names | `Storage`, `Memory`, `GeoMath`, `ShizukuShell`, `MovedComponents` |
 | `theme/` | Mate's look: its colours (from `res/values/mate_colors.xml`) | `Mate` |
 | `language/` | everything per language: the language Mate uses, regional clock times, pronunciation for the voices, the navigation's phrases; the voice command words in `app/src/main/resources/app/idmate/mate/language/` (screen texts: `res/values-<language>/`, see `docs/language-library.md`) | `Language`, `Clock`, `Pronounce`, `NaviPhrases` |
-| `debug/` | diagnosis: fault note, recorders, the screen's thread watched, battery and power for the log, test hooks of the car screen | `FaultMark`, `CarRecorder`, `MainWatch`, `BatteryWatch`, `ShellDebug` |
+| `debug/` | diagnosis: fault note, recorders, what the car's models see kept in small files (`ModelBook`), the screen's thread watched, battery and power for the log, test hooks of the car screen | `FaultMark`, `CarRecorder`, `MainWatch`, `BatteryWatch`, `ShellDebug` |
 | `shell/` | the car screen: bar, areas, split, switcher, cinema, calls | `IdmateShell`, `ShellControls`, `ShellSwitcher`, `ShellSplit`, `ShellCinema` |
 | `phone/` | parts of the tablet app (its pages are in `net/prototux/aare/ui/Settings*.kt`): home panels, backup and transfer | `MateTransfer`, `PanelArt` |
 | `dash/` | the dashboard: map, range, values, IDmate Auto's drawing | `CarDashboard`, `DashMap`, `DashPainter`, `CarStage` |
@@ -22,12 +22,12 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 | `trips/` | logbook and charging book | `TripDetector`, `LogbookPage`, `ChargesUi` |
 | `carlink/` | Mate's own additions to the link with the car: car Wi-Fi login and internet, pairing, Bluetooth, power, Shizuku start, head-up display text | `PortalLogin`, `InternetWatch`, `CarPairing`, `SelfAdb`, `HudText` |
 | `navi/map/` | Mate Navi's screen: `MateNaviScreen` puts it together; its state and plain steps (`NaviScreenState`), planning (`NaviPlanning`), changes on the way (`NaviGuiding`), the effects (`NaviTripEffects`, `NaviGuideEffects`, `NaviCameraEffects`) and its parts (`NaviMap`, `NaviTurnArea`, `NaviPanels`, `NaviTripTiles`, `NaviHints`); map style, tiles, region packs, menus | `MateNaviScreen`, `NaviScreenState`, `NaviPlanning`, `MapStyle`, `RegionPacks`, `NaviMenu` |
-| `navi/route/` | routing session, routes, stops, resume, trip plan | `NaviSession`, `NaviTripPlan`, `NaviStops` |
+| `navi/route/` | routing session, routes, stops, resume, trip plan, the way's time as shown | `NaviSession`, `NaviTripPlan`, `NaviStops`, `NaviWayTime` |
 | `navi/guide/` | guidance in the background (`NaviKeep` with `NaviKeepWatch`, `NaviKeepWarnings`, `NaviKeepTraffic`, `NaviKeepCharge`), maneuvers, announcements, speed and limits, arrival | `NaviKeep`, `NaviManeuver`, `NaviSpeaker`, `NaviLimits` |
 | `navi/traffic/` | traffic messages, closures, flow tiles | `NaviTraffic`, `NaviFlowTiles` |
 | `navi/search/` | search, places, destinations | `NaviSearch`, `Places`, `NaviDestination` |
 | `navi/charge/` | charge planning: chargers, chain, rolling plan, speeds | `ChargePlanner`, `ChargeChain`, `ChargeRolling`, `ChargerIndex` |
-| `navi/vehicle/` | vehicle model: energy, heights, weather, preheating | `EnergyModel`, `ChargeEnergy`, `NaviPreheat`, `VehicleModels` |
+| `navi/vehicle/` | vehicle model: energy, heights, weather, preheating; the model data as a file | `EnergyModel`, `ChargeEnergy`, `NaviPreheat`, `VehicleModels`, `ModelExport`, `ModelRecords` |
 | `music/` | Mate Music: Plex, offline, shuffle - one media app among others; what Android Auto asks of it in `MusicCallback` | `MusicService`, `MusicCallback`, `Plex`, `Offline` |
 | `sound/` | Mate Sound: equaliser, measuring, presets, loudness, fades | `CarEq`, `CarSound`, `Loudness` |
 | `link/` | connections: IDmate server (read API, logbook, plans) and IDTelemetry stick, IDmate Auto (the car app behind the dashboard) | `VehicleHub`, `Telemetry`, `ReadApi`, `StickLink`, `ServerLogbook` |

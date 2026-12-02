@@ -26,8 +26,19 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
                              startSoc: Double, chain: List<Charger>, private val own: List<Charger> = emptyList(),
                              /** The hit list's miss per 100 km of earlier drives (ChargeBuffer.missPer100), null: none yet. */
                              private val learnedMissPer100: Double? = null,
+                             /** System L-128: the same stretch with what stands behind the figure, for the model data. Read by no decision. */
+                             private val detail: ((Stretch) -> Unit)? = null,
                              /** A stretch driven: percent the car used more than the model said, and its km (for the hit list). */
                              private val stretch: (Double, Double) -> Unit = { _, _ -> }) {
+    /**
+     * A stretch driven between two charges (System L-128): the level at its start and end, what the car took and what
+     * the model said for it (both in percent of the battery), how much of the model's figure came from the pace driven
+     * against the pace planned ([pacePercent], Navi I-071), the factor the drive stood at ([scale]: the car takes this
+     * much of the model) and whether it ended in a charge (else: the arrival).
+     */
+    class Stretch(val km: Double, val fromPercent: Double, val toPercent: Double, val takenPercent: Double, val modelPercent: Double,
+                  val pacePercent: Double, val scale: Double, val charged: Boolean)
+
     enum class Kind {
         /** The plan holds. */
         KEEP,
@@ -159,12 +170,17 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
     @Synchronized fun undo(old: List<Charger>) { chain = old; moves-- }
 
     /** Arrived: the last stretch for [ChargeBuffer] (under [scaleLock] alone: no wait for a check still planning). */
-    fun arrived(drivenM: Double, soc: Double) = noteStretch(drivenM, soc)
+    fun arrived(drivenM: Double, soc: Double) = noteStretch(drivenM, soc, charged = false)
 
-    private fun noteStretch(drivenM: Double, soc: Double) {
+    private fun noteStretch(drivenM: Double, soc: Double, charged: Boolean) {
         val (taken, model, km) = synchronized(scaleLock) {
             Triple(refSoc - soc, usedBefore + used(refM, drivenM) + paceSinceRef, kmBefore + (drivenM - refM) / 1000) }
         stretch(taken - model, km)
+        // System L-128: the same with what stands behind it; whatever the receiver does, the drive goes on
+        detail?.let { d -> runCatching {
+            val (from, pace) = synchronized(scaleLock) { refSoc to paceSinceRef }
+            d(Stretch(km, from, soc, taken, model, pace, scale(drivenM, soc), charged))
+        } }
     }
 
     /**
@@ -197,7 +213,7 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
     @Synchronized fun check(drivenM: Double, soc: Double, force: Boolean = false, atMs: Long? = null): Decision? {
         if (atMs != null) pace(drivenM, atMs)
         if (soc > lastSoc + CHARGED_PERCENT) {
-            noteStretch(drivenM, lastSoc)
+            noteStretch(drivenM, lastSoc, charged = true)
             synchronized(scaleLock) {
                 takenEarlier += refSoc - lastSoc; modelEarlier += usedBefore + used(refM, drivenM) + paceSinceRef; kmEarlier += kmBefore + (drivenM - refM) / 1000
                 refSoc = soc; refM = drivenM; usedBefore = 0.0; kmBefore = 0.0; paceSinceRef = 0.0

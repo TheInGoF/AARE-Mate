@@ -430,7 +430,10 @@ private fun Home() {
                         }
                         Page.CONNECTION -> item { ConnectionSettings(settings, refresh) }
                         Page.CAR_DATA -> item { CarDataCard() }
-                        Page.VEHICLE -> item { VehicleModelsPage() }
+                        Page.VEHICLE -> {
+                            item { VehicleModelsPage() }
+                            item { ModelDataCard() }       // System L-128: the models' data as a file
+                        }
                         Page.ADVANCED -> {
                             item { HeadUnitServerSettings(settings) }
                             item { CertificatesCard(certs, state) }

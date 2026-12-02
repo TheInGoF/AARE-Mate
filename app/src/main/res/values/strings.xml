@@ -864,6 +864,13 @@
     <string name="logbook_edit_purpose">Purpose</string>
     <string name="vehicle_title">My car</string>
     <string name="vehicle_sub">Consumption, charging, preheating – how Mate reckons</string>
+    <string name="vehicle_data_title">Model data</string>
+    <string name="vehicle_data_text">Everything the three models have learned and what they learned it from, as one file to work through: the figures of this page, the stretches driven and the battery\'s warmings with their circumstances, and from IDmate every trip with what the model says for it. No places, no addresses.</string>
+    <string name="vehicle_data_counts">Kept so far: %1$d stretches, %2$d warmings</string>
+    <string name="vehicle_data_save">Save model data</string>
+    <string name="vehicle_data_working">Fetching IDmate\'s part – this can take up to two minutes …</string>
+    <string name="vehicle_data_saved">Saved, with IDmate\'s part.</string>
+    <string name="vehicle_data_saved_without_server">Saved without IDmate\'s part (not reachable, or older than 1.2.364).</string>
     <string name="forget_car_wifi_title">Forget the car\'s Wi-Fi</string>
     <string name="forget_car_wifi_sub">If the tablet sits on a Wi-Fi without internet for 45 seconds while the car is connected, Mate has Android forget that Wi-Fi (through Shizuku). Then all apps stay on mobile data. The saved Wi-Fi is deleted from the tablet.</string>
     <string name="cinema_home">Home</string>

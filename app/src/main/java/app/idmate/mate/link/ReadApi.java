@@ -101,7 +101,10 @@ public final class ReadApi {
                         mTelemetry.acceptList(list);
                     }
                     try {
-                        mTelemetry.acceptEnergyModel(get("/energy-model"));
+                        String model = get("/energy-model");
+                        mTelemetry.acceptEnergyModel(model);
+                        /* System L-128: kept with its time for the model data (held in memory only, an hour, before) */
+                        if (model != null) app.idmate.mate.debug.ModelBook.telegram(model);
                     } catch (IOException e) {
                         /* Server vor 1.2.341 kennt die Abfrage nicht: kein Fehler der Verbindung */
                     }

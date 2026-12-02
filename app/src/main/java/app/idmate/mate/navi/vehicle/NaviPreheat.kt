@@ -153,6 +153,10 @@ internal object NaviPreheat {
     class Rates(private val seen: Map<Int, List<Double>> = emptyMap()) {
         private fun band(c: Double) = Math.floorDiv(Math.floor(c).toInt(), BAND_C) * BAND_C
 
+        /** System L-128: the band a warming at [c] outside is kept in (its lower edge), and all that is kept by band. */
+        fun bandOf(c: Double) = band(c)
+        fun bands(): Map<Int, List<Double>> = seen
+
         /** The warmings the rate at [outsideC] rests on: its band's, the nearest band's, or all; empty without any. */
         private fun basis(outsideC: Double?): List<Double> {
             if (seen.isEmpty()) return emptyList()
@@ -298,6 +302,11 @@ internal object NaviPreheat {
         private var startC = Double.NaN; private var startMs = 0L; private var lastC = Double.NaN
         private var lastMs = 0L; private var lastSource: String? = null
 
+        /** System L-128: the rise the last rate was read from (a bare rate tells nothing of how it came about). */
+        class Rise(val fromC: Double, val toC: Double, val minutes: Double)
+        var last: Rise? = null
+            private set
+
         /** Nothing seen so far counts (the car charged meanwhile). */
         fun reset() { startC = Double.NaN; lastC = Double.NaN; startMs = 0L; lastMs = 0L; lastSource = null }
 
@@ -313,6 +322,7 @@ internal object NaviPreheat {
             val min = (atMs - startMs) / 60_000.0
             if (min < MIN_SPAN_MIN || batteryC - startC < RISE_C) return null
             val rate = (batteryC - startC) / min
+            last = Rise(startC, batteryC, min)
             startC = batteryC; startMs = atMs
             return rate
         }

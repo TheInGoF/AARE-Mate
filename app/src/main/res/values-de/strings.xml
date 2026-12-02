@@ -855,6 +855,13 @@
     <string name="logbook_edit_purpose">Zweck</string>
     <string name="vehicle_title">Mein Fahrzeug</string>
     <string name="vehicle_sub">Verbrauch, Laden, Vorheizen – so rechnet Mate</string>
+    <string name="vehicle_data_title">Modelldaten</string>
+    <string name="vehicle_data_text">Alles, was die drei Modelle gelernt haben und woraus, als eine Datei zum Nachrechnen: die Werte dieser Seite, die gefahrenen Strecken und Vorheizungen mit ihren Umständen, und aus IDmate jede Fahrt mit dem, was das Modell dafür sagt. Ohne Orte und Adressen.</string>
+    <string name="vehicle_data_counts">Bisher aufgezeichnet: %1$d Strecken, %2$d Vorheizungen</string>
+    <string name="vehicle_data_save">Modelldaten speichern</string>
+    <string name="vehicle_data_working">Hole den Teil aus IDmate – das kann bis zu zwei Minuten dauern …</string>
+    <string name="vehicle_data_saved">Gespeichert, mit dem Teil aus IDmate.</string>
+    <string name="vehicle_data_saved_without_server">Gespeichert ohne den Teil aus IDmate (nicht erreichbar oder älter als 1.2.364).</string>
     <string name="forget_car_wifi_title">Auto-WLAN vergessen</string>
     <string name="forget_car_wifi_sub">Hängt das Tablet bei verbundenem Auto 45 Sekunden an einem WLAN ohne Internet, lässt Mate Android dieses WLAN vergessen (über Shizuku). Danach bleiben alle Apps im Mobilfunk. Das gespeicherte WLAN wird dabei vom Tablet gelöscht.</string>
     <string name="cinema_home">Startseite</string>

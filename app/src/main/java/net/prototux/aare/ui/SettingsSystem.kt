@@ -180,6 +180,51 @@ internal fun LogCard() {
         }
     }
 }
+/**
+ * System L-128 (02.12.2026: "die Modelldaten downloadbar machen ... die Datenanalyse nachvollziehen ... damit schärfen wir
+ * das Modell"): below the page "Mein Fahrzeug", the models' data saved as one file through the system's save dialog -
+ * the tablet's part and, fetched with the vehicle's access, IDmate's (ModelExport). No places, no addresses.
+ */
+@Composable
+internal fun ModelDataCard() {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+    val counts by androidx.compose.runtime.produceState(emptyMap<String, Int>(), busy) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            app.idmate.mate.debug.ModelBook.flush(); app.idmate.mate.debug.ModelBook.counts() }
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true; note = ctx.getString(R.string.vehicle_data_working)
+        scope.launch {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching {
+                val known = privateValues(ctx)
+                val mate = app.idmate.mate.navi.vehicle.ModelExport.build(app.idmate.mate.navi.vehicle.ModelExport.collect(ctx,
+                    net.prototux.aare.BuildConfig.VERSION_NAME) { LogScrub.scrub(it, known) })
+                val (server, why) = app.idmate.mate.navi.vehicle.ModelExport.server(ctx)
+                // "wt": a file chosen again is written anew, not over its longer old text
+                (ctx.contentResolver.openOutputStream(uri, "wt") ?: error("the file could not be opened"))
+                    .use { app.idmate.mate.navi.vehicle.ModelExport.write(it, mate, server, why) }
+                server != null
+            } }
+            busy = false
+            note = result.fold({ withServer -> ctx.getString(if (withServer) R.string.vehicle_data_saved else R.string.vehicle_data_saved_without_server) },
+                { ctx.getString(R.string.file_save_failed, it.message ?: it.javaClass.simpleName) })
+        }
+    }
+    Section(stringResource(R.string.vehicle_data_title)) {
+        Text(stringResource(R.string.vehicle_data_text), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.vehicle_data_counts, counts[app.idmate.mate.debug.ModelBook.STRETCHES] ?: 0, counts[app.idmate.mate.debug.ModelBook.HEATINGS] ?: 0),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+        androidx.compose.material3.FilledTonalButton(onClick = {
+            save.launch("mate-modell-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(java.util.Date()) + ".json")
+        }, enabled = !busy, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.vehicle_data_save)) }
+        note?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
+    }
+}
+
 /** Values Mate knows to be private, taken out of the issue log word for word (LogScrub). */
 private fun privateValues(ctx: android.content.Context): List<String> {
     val s = Settings(ctx)

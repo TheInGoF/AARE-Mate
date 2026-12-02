@@ -31,6 +31,7 @@ import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.vehicle.CarDataService
 import app.idmate.mate.navi.vehicle.EnergyModel
+import app.idmate.mate.navi.vehicle.ModelRecords
 import app.idmate.mate.navi.vehicle.NaviPreheat
 import com.stadiamaps.ferrostar.core.NavigationState
 import kotlinx.coroutines.launch
@@ -60,7 +61,10 @@ internal fun NaviScreenState.GuideEffects(guided: uniffi.ferrostar.Route?, trip:
                 lastAt = at
                 heats = seen.reading(bt, at, DashData.sourceOf(context, "t_batt"))
                 // Navi I-074: a rate learned only while a heating is seen - the drive's own warming is no heater's rate
-                watch.reading(bt, at, DashData.sourceOf(context, "t_batt"))?.takeIf { heats || heating != null }?.let { rate -> if (out != null) {
+                val seenRate = watch.reading(bt, at, DashData.sourceOf(context, "t_batt"))
+                // System L-128: every rise read, with how it came about and whether it was learned from
+                if (seenRate != null) ModelRecords.heating(context, watch.last, seenRate, out, DashData.sourceOf(context, "t_batt"), heats || heating != null)
+                seenRate?.takeIf { heats || heating != null }?.let { rate -> if (out != null) {
                     val r = NaviPreheat.Rates.of(context).learn(out, rate)
                     NaviPreheat.Rates.save(context, r)
                     net.prototux.aare.DiagLog.add("battery warm: %.2f K/min seen at %.0f °C outside - %s".format(java.util.Locale.ROOT, rate, out, r), area = "CHARGE")
