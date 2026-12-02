@@ -92,12 +92,50 @@ object NaviWayTime {
         return if (now.distance > 0) seconds(now, share) * (t.progress.distanceToNextManeuver / now.distance).coerceIn(0.0, 1.0) else 0.0
     }
 
+    /** Standing this long without a metre is a break (a stop at the baker's, a charge), not a traffic light. */
+    const val PAUSE_S = 150.0
+    /** A step of the guidance longer than this is a gap (the tablet slept): it tells nothing. */
+    private const val GAP_S = 30.0
+
     /**
-     * What one drive showed: [clockS] on the way, [serviceS] of the service's time used up on it, of that [slowS]
-     * weighed by [weight] (the part on slow roads). Null when the drive was too short to tell.
+     * What one guided drive shows of the town's roads, step by step: the clock and the route service's time, each
+     * weighed by how much of a town road the step driven is ([weight]). Only the slow roads are set against each other -
+     * Navi I-094 (02.12.2026, from the logs' drives: on roads planned faster than 70 km/h the car took 0.90 of the
+     * service's time, on those slower 1.11): a drive's whole clock against its whole service time let a motorway
+     * driven faster than planned pull the town's surcharge down.
      */
-    fun seen(clockS: Double, serviceS: Double, slowS: Double): Double? =
-        if (serviceS < MIN_SERVICE_S || slowS < MIN_SLOW_S) null else ((clockS - serviceS) / slowS).coerceIn(SEEN_LEAST, SEEN_MOST)
+    class Drive {
+        /** The clock on slow roads, and the service's time used up on them (both weighed), and that time in all. */
+        var slowClockS = 0.0; private set
+        var slowServiceS = 0.0; private set
+        var serviceS = 0.0; private set
+        private var standS = 0.0; private var standCountedS = 0.0      // the stand going on: how long, and what of it counted
+
+        /**
+         * A step of the guidance: [dtS] on the clock, the service's time left fell by [fellS] (null on a new route: its
+         * time left jumps), on a road of [weight]; [standing]: the car made no way. A stand that reaches [PAUSE_S] is a
+         * break - what was counted of it is taken back, and nothing more of it counts.
+         */
+        fun tick(dtS: Double, fellS: Double?, weight: Double, standing: Boolean) {
+            if (dtS <= 0 || dtS >= GAP_S) return
+            if (fellS != null && fellS > 0 && fellS < 600) { serviceS += fellS; slowServiceS += fellS * weight }
+            if (!standing) { standS = 0.0; standCountedS = 0.0; slowClockS += dtS * weight; return }
+            if (standS >= PAUSE_S) return
+            standS += dtS
+            if (standS >= PAUSE_S) { slowClockS -= standCountedS; standCountedS = 0.0 }
+            else { slowClockS += dtS * weight; standCountedS += dtS * weight }
+        }
+
+        /** The share more the slow roads took on this drive, null when it was too short to tell. */
+        fun seen(): Double? = seen(slowClockS, serviceS, slowServiceS)
+    }
+
+    /**
+     * What one drive showed: [slowClockS] on the clock on slow roads against [slowS] of the service's time on them
+     * (both weighed by [weight]); [serviceS] the service's time used up in all. Null when the drive was too short to tell.
+     */
+    fun seen(slowClockS: Double, serviceS: Double, slowS: Double): Double? =
+        if (serviceS < MIN_SERVICE_S || slowS < MIN_SLOW_S) null else (slowClockS / slowS - 1).coerceIn(SEEN_LEAST, SEEN_MOST)
 
     /** The surcharge after a drive that showed [seen] over [slowS] seconds, from [before] kept over [keptS]. */
     fun blend(before: Double, keptS: Double, seen: Double, slowS: Double): Double {
@@ -107,9 +145,9 @@ object NaviWayTime {
 
     /** A drive ended: its figures taken into the surcharge and kept. Returns what the drive itself showed, null when too short. */
     @Synchronized
-    fun learn(context: Context, clockS: Double, serviceS: Double, slowS: Double): Double? {
+    fun learn(context: Context, slowClockS: Double, serviceS: Double, slowS: Double): Double? {
         load(context)
-        val seen = seen(clockS, serviceS, slowS) ?: return null
+        val seen = seen(slowClockS, serviceS, slowS) ?: return null
         surcharge = blend(surcharge, seenS, seen, slowS)
         seenS = (seenS + slowS).coerceAtMost(MEMORY_S)
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

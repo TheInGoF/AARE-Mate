@@ -86,15 +86,14 @@ internal fun NaviKeep.noteEta(app: android.content.Context, route: Any, t: TripS
     // standing: under 2 m on in a step of a second or more; the route service's time for the way: what its remaining time fell by
     val dt = (now - e.lastTickMs) / 1000.0
     if (!e.lastRemainingM.isNaN() && dt > 0.5) {
-        if (e.lastRemainingM - t.progress.distanceRemaining < 2.0 * dt) { e.standingS += dt; e.standRunS += dt } else e.standRunS = 0.0
+        val stands = e.lastRemainingM - t.progress.distanceRemaining < 2.0 * dt
+        if (stands) e.standingS += dt
         val fell = e.lastDurationS - t.progress.durationRemaining
         // on a new route the time left jumps: that step tells nothing
-        if (route === e.lastRoute && fell > 0 && fell < 600) {
-            e.valhallaS += fell
-            e.slowS += fell * (t.remainingSteps.firstOrNull()?.let { NaviWayTime.weight(it) } ?: 0.0)
-        }
-        // the clock on the way: driving and standing as at a light; not a break, not a gap in the steps
-        if (dt < 30 && e.standRunS < NaviKeep.PAUSE_S) e.clockS += dt
+        val sameRoute = route === e.lastRoute
+        if (sameRoute && fell > 0 && fell < 600) e.valhallaS += fell
+        // Navi I-091, I-094: clock against the service's time on the town's roads only, step by step
+        e.drive.tick(dt, if (sameRoute) fell else null, t.remainingSteps.firstOrNull()?.let { NaviWayTime.weight(it) } ?: 0.0, stands)
     }
     e.lastRoute = route; e.mostTrafficS = maxOf(e.mostTrafficS, trafficS)
     e.lastTickMs = now; e.lastRemainingM = t.progress.distanceRemaining; e.lastDurationS = t.progress.durationRemaining
@@ -122,7 +121,8 @@ internal fun NaviKeep.etaArrived(app: android.content.Context) {
     val late = (now - e.saidMs) / 60_000.0
     val drove = (now - e.startMs) / 1000.0
     val before = NaviWayTime.surcharge
-    val seen = if (e.chargeS > 0 || e.mostTrafficS >= NaviKeep.JAM_DAY_S) null else runCatching { NaviWayTime.learn(app, e.clockS, e.valhallaS, e.slowS) }.getOrNull()
+    val seen = if (e.chargeS > 0 || e.mostTrafficS >= NaviKeep.JAM_DAY_S) null
+        else runCatching { NaviWayTime.learn(app, e.drive.slowClockS, e.drive.serviceS, e.drive.slowServiceS) }.getOrNull()
     val learned = when {
         seen != null -> "this drive showed %+.0f %% on town roads - %.1f %% now (%.1f before)".format(java.util.Locale.ROOT, seen * 100, NaviWayTime.surcharge * 100, before * 100)
         e.chargeS > 0 -> "a trip with charging stops: the town surcharge stays %.1f %%".format(java.util.Locale.ROOT, before * 100)
@@ -131,7 +131,8 @@ internal fun NaviKeep.etaArrived(app: android.content.Context) {
     }
     net.prototux.aare.DiagLog.add("eta: arrived ${clock(now)}, said ${clock(e.saidMs)} at the start - %s %.0f min; ".format(java.util.Locale.ROOT,
         if (late >= 0) "late by" else "early by", kotlin.math.abs(late)) +
-        "drove ${min(drove)} min (${min(e.clockS)} on the way), the route service's time for the way ${min(e.valhallaS)} min, of it ${min(e.slowS)} on town roads " +
+        "drove ${min(drove)} min, the route service's time for the way ${min(e.valhallaS)} min; on town roads ${min(e.drive.slowClockS)} min on the clock " +
+        "against the service's ${min(e.drive.slowServiceS)} " +
         "(way said ${min(e.routeS)} at the start), traffic said +${min(e.trafficS)} min (at most +${min(e.mostTrafficS)}), charging +${min(e.chargeS)} min, " +
         "stood ${min(e.standingS)} min; $learned",
         if (late >= 3) net.prototux.aare.DiagLog.Level.WARN else null, "NAVI")

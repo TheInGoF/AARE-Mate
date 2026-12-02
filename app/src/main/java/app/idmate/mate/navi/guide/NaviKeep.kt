@@ -109,14 +109,11 @@ internal object NaviKeep {
         var lastTickMs = startMs; var lastRemainingM = Double.NaN; var valhallaS = 0.0; var lastDurationS = Double.NaN
         var done = false
         /**
-         * Navi I-091, what the drive shows of the way's time: the clock on the way ([clockS]: driving, and standing as at
-         * a light - a stand of [PAUSE_S] or more is a break), of the route service's time used up ([valhallaS]) the part
-         * on slow roads ([slowS], weighed by NaviWayTime.weight), and the most the traffic was said to cost.
+         * Navi I-091, what the drive shows of the way's time on the town's roads ([drive], NaviWayTime.Drive), and the
+         * most the traffic was said to cost.
          */
-        var clockS = 0.0; var slowS = 0.0; var standRunS = 0.0; var mostTrafficS = 0.0; var lastRoute: Any? = null
+        val drive = app.idmate.mate.navi.route.NaviWayTime.Drive(); var mostTrafficS = 0.0; var lastRoute: Any? = null
     }
-    /** Standing this long without a metre is a break (a stop at the baker's), not a traffic light. */
-    internal const val PAUSE_S = 150.0
     /** With this much traffic said on the way the drive tells nothing about the town's everyday state. */
     internal const val JAM_DAY_S = 120.0
     @Volatile internal var eta: Eta? = null

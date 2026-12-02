@@ -35,16 +35,48 @@ class NaviWayTimeTest {
     }
 
     @Test fun theNineDrivesOfTheLogsGiveTheStartValue() {
-        // 22.-27.11.2026: 170.6 min said, 189.0 min driven, nearly all of it on town roads
-        val seen = NaviWayTime.seen(189.0 * 60, 170.6 * 60, 170.6 * 60 * 0.9)!!
-        assertEquals(NaviWayTime.START, seen, 0.01)
+        // 22.-27.11.2026, roads planned slower than 70 km/h: 185.5 min on the clock against 167.6 min of the route service
+        val seen = NaviWayTime.seen(185.5 * 60, 200.0 * 60, 167.6 * 60)!!
+        assertEquals(NaviWayTime.START, seen, 0.015)
     }
 
     @Test fun aDriveTooShortTellsNothingAndAJamIsNotTheTownsState() {
         assertNull(NaviWayTime.seen(200.0, 180.0, 180.0))                 // 3 min of the service's time
-        assertNull(NaviWayTime.seen(1_300.0, 1_200.0, 60.0))              // a motorway trip: one minute on slow roads
+        assertNull(NaviWayTime.seen(70.0, 1_200.0, 60.0))                 // a motorway trip: one minute on slow roads
         assertEquals(0.60, NaviWayTime.seen(3_000.0, 1_200.0, 1_200.0)!!, 1e-9)   // 30 min more on 20: counted as 60 % at most
         assertEquals(-0.10, NaviWayTime.seen(900.0, 1_200.0, 1_200.0)!!, 1e-9)
+    }
+
+    /** A drive in steps of a second: [seconds] on a road of [weight], the service's time falling by [pace] of the clock. */
+    private fun NaviWayTime.Drive.drive(seconds: Int, weight: Double, pace: Double) = repeat(seconds) { tick(1.0, pace, weight, standing = false) }
+    private fun NaviWayTime.Drive.stand(seconds: Int, weight: Double) = repeat(seconds) { tick(1.0, 0.0, weight, standing = true) }
+
+    /** Navi I-094: only the town's roads are set against each other - a motorway driven faster than planned says nothing of them. */
+    @Test fun aFastMotorwayDoesNotPullTheTownsSurchargeDown() {
+        val d = NaviWayTime.Drive()
+        // ten minutes of the service's time through town, taken 12 % slower: driving, and five lights of 14 s
+        d.drive(602, 1.0, 600.0 / 602); d.stand(70, 1.0)
+        // then half an hour of the service's time on the motorway in 27 minutes
+        d.drive(1_620, 0.0, 1_800.0 / 1_620)
+        assertEquals(0.12, d.seen()!!, 0.001)
+        assertEquals(2_400.0, d.serviceS, 0.5); assertEquals(600.0, d.slowServiceS, 0.5)
+        // the whole drive was quicker than said (2292 s against 2400): the surcharge would have gone down with it before
+        assertTrue(602 + 70 + 1_620 < d.serviceS)
+    }
+
+    @Test fun aBreakIsNoTrafficLight() {
+        val d = NaviWayTime.Drive()
+        d.drive(600, 1.0, 1.0)
+        d.stand(100, 1.0)                       // a long light: counts
+        assertEquals(700.0, d.slowClockS, 1e-6)
+        d.drive(10, 1.0, 1.0)
+        d.stand(600, 1.0)                       // ten minutes at the baker's: nothing of it counts, not even its first minutes
+        assertEquals(710.0, d.slowClockS, 1e-6)
+        d.drive(10, 1.0, 1.0)
+        assertEquals(720.0, d.slowClockS, 1e-6)
+        // a gap in the steps (the tablet slept) and a new route's jump tell nothing
+        d.tick(45.0, 30.0, 1.0, standing = false); d.tick(1.0, null, 1.0, standing = false)
+        assertEquals(721.0, d.slowClockS, 1e-6); assertEquals(620.0, d.serviceS, 1e-6)
     }
 
     @Test fun oneDriveMovesItALittleManyDrivesAllTheWay() {
@@ -62,7 +94,7 @@ class NaviWayTimeTest {
     @Test fun learnedIsKept() {
         val c = ApplicationProvider.getApplicationContext<Context>()
         c.getSharedPreferences("navi_way_time", Context.MODE_PRIVATE).edit().clear().commit()
-        val seen = NaviWayTime.learn(c, clockS = 1_200.0, serviceS = 1_000.0, slowS = 1_000.0)
+        val seen = NaviWayTime.learn(c, slowClockS = 1_200.0, serviceS = 1_000.0, slowS = 1_000.0)
         assertEquals(0.20, seen!!, 1e-9)
         assertEquals(0.1486, NaviWayTime.surcharge, 1e-3)
         assertEquals(0.1486, c.getSharedPreferences("navi_way_time", Context.MODE_PRIVATE).getFloat("surcharge", 0f).toDouble(), 1e-3)
