@@ -32,8 +32,15 @@ class ModelExportTest {
         rates = NaviPreheat.Rates.decode("0:0.31,0.35,0.28;5:0.40"), hits = listOf(ChargeBuffer.Sample(1.2, 80.0), ChargeBuffer.Sample(-0.4, 120.0),
             ChargeBuffer.Sample(0.9, 45.0), ChargeBuffer.Sample(3.0, 12.0)), cruiseKmh = 128.0, townSurcharge = 0.14, served = served,
         records = mapOf(ModelBook.STRETCHES to listOf(JSONObject().put("km", 80.0).put("missed_pct", 1.2)), ModelBook.HEATINGS to emptyList(),
-            ModelBook.CHARGES to emptyList(), ModelBook.MODELS to emptyList()),
-        log = listOf("02/12 07:41:10CHARGE charging: stretch of 80 km driven"), batteryC = 9.0)
+            ModelBook.MODELS to emptyList()),
+        log = listOf("02/12 07:41:10CHARGE charging: stretch of 80 km driven"), batteryC = 9.0,
+        trips = listOf(app.idmate.mate.trips.TripStore.TripRow(7, now - 3 * 3600_000L, now - 2 * 3600_000L, 52.5, 13.4, 52.6, 13.5, "Zuhause", "Büro",
+            64.2, 80.0, 62.0, 15.3, 23.8, 131.0, 240)),
+        charges = listOf(
+            app.idmate.mate.trips.TripStore.ChargeRow(3, now - 30 * 86_400_000L, now - 30 * 86_400_000L + 25 * 60_000L, 52.5, 13.4, "Ladepark Geheim", true, 12.0, 80.0, 58.5, 199.7,
+                app.idmate.mate.trips.TripDetector.ChargeSource.STICK, false),
+            app.idmate.mate.trips.TripStore.ChargeRow(2, now - 40 * 86_400_000L, now - 40 * 86_400_000L + 600 * 60_000L, 52.5, 13.4, "Zuhause", null, 40.0, 80.0, null, null,
+                app.idmate.mate.trips.TripDetector.ChargeSource.LEVEL, false)))
 
     private fun table(o: JSONObject) = o.getJSONArray("columns").let { c -> (0 until c.length()).map { c.getString(it) } } to
         o.getJSONArray("rows").let { r -> (0 until r.length()).map { r.getJSONArray(it) } }
@@ -64,6 +71,25 @@ class ModelExportTest {
         assertTrue(o.getJSONObject("model_served").has("note"))
     }
 
+    /** System I-160 (02.12.2026: "Keine Ladungen sagt er. Dabei gibt es vergangene vor dem Update"). */
+    @Test fun theTabletsOwnBookWithTheChargesOfBefore() {
+        val o = ModelExport.build(input())
+        val (cols, rows) = table(o.getJSONObject("book").getJSONObject("charges"))
+        assertEquals(2, rows.size)
+        assertEquals(58.5, rows[0].getDouble(cols.indexOf("kwh")), 1e-9); assertEquals(199.7, rows[0].getDouble(cols.indexOf("max_kw")), 1e-9)
+        assertEquals("STICK", rows[0].getString(cols.indexOf("source"))); assertEquals(25.0, rows[0].getDouble(cols.indexOf("min")), 1e-9)
+        assertTrue(rows[1].isNull(cols.indexOf("kwh")) && rows[1].isNull(cols.indexOf("dc")))          // found from the level alone
+        val (tcols, trips) = table(o.getJSONObject("book").getJSONObject("trips"))
+        assertEquals(64.2, trips.single().getDouble(tcols.indexOf("km")), 1e-9); assertEquals(60.0, trips.single().getDouble(tcols.indexOf("min")), 1e-9)
+        // the top says where the charges are, and no kind of record claims "0 charges"
+        val summary = o.getJSONObject("summary")
+        assertEquals(2, summary.getInt("book_charges")); assertFalse(summary.getJSONObject("records").has(ModelBook.CHARGES))
+        assertFalse(o.getJSONObject("records").has(ModelBook.CHARGES))
+        // nothing of where: no place's name, no position
+        val text = o.toString()
+        for (word in listOf("Geheim", "Zuhause", "Büro", "52.5", "13.4")) assertFalse(word, text.contains(word))
+    }
+
     @Test fun theModelServedWithItsAge() {
         val served = JSONObject().put("received_utc", "2026-12-02T07:11Z").put("received_ms", now - 30 * 60_000L).put("data", JSONObject().put("capacity", 84.2))
         val m = ModelExport.build(input(served)).getJSONObject("model_served")
@@ -90,6 +116,9 @@ class ModelExportTest {
         val with = ByteArrayOutputStream().also { ModelExport.write(it, mate, """ {"v":1,"type":"model_data","data":{"format":"idmate-model-data/1"}} """, "from IDmate") }
         val a = JSONObject(with.toString("UTF-8"))
         assertEquals("idmate-model-data/1", a.getJSONObject("server").getJSONObject("data").getString("format"))
+        // the server's own summary stands at the top too
+        val top = ByteArrayOutputStream().also { ModelExport.write(it, mate, """{"data":{"summary":{"charges_in_the_book":118,"dc_charges_with_curve":10}}}""", "from IDmate") }
+        assertEquals(118, JSONObject(top.toString("UTF-8")).getJSONObject("summary").getJSONObject("server").getInt("charges_in_the_book"))
         assertEquals(ModelExport.FORMAT, a.getString("format")); assertFalse(a.has("server_missing"))
         val without = ByteArrayOutputStream().also { ModelExport.write(it, mate, null, "IDmate could not be reached: SocketTimeoutException") }
         val b = JSONObject(without.toString("UTF-8"))

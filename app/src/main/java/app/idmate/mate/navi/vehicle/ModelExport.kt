@@ -8,6 +8,7 @@ import app.idmate.mate.link.DashData
 import app.idmate.mate.link.ReadApiCall
 import app.idmate.mate.navi.charge.NaviPace
 import app.idmate.mate.navi.route.NaviWayTime
+import app.idmate.mate.trips.TripStore
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -35,18 +36,34 @@ internal object ModelExport {
     /** All the export reads, so [build] can be worked out without a device (and tested). */
     class Input(val nowMs: Long, val version: String, val car: EnergyModel.Car, val levelKnown: Boolean, val variant: String, val useIdmateCurve: Boolean,
                 val rates: NaviPreheat.Rates, val hits: List<ChargeBuffer.Sample>, val cruiseKmh: Double?, val townSurcharge: Double,
-                val served: JSONObject?, val records: Map<String, List<JSONObject>>, val log: List<String>, val batteryC: Double?)
+                val served: JSONObject?, val records: Map<String, List<JSONObject>>, val log: List<String>, val batteryC: Double?,
+                /** System I-160: the tablet's own trip and charge book (it holds the charges of before the records began). */
+                val trips: List<TripStore.TripRow> = emptyList(), val charges: List<TripStore.ChargeRow> = emptyList(),
+                /** The consumption model was fetched for this file (none was held: away from the car, or longer than an hour ago). */
+                val modelFetchedNow: Boolean = false)
+
+    /** The kinds of records the file shows (charges are not kept one by one on the tablet: the book and the server have them). */
+    private val RECORDS = listOf(ModelBook.STRETCHES, ModelBook.HEATINGS, ModelBook.MODELS)
+    private const val BOOK_ROWS = 300
 
     fun collect(context: Context, version: String, scrub: (String) -> String): Input {
-        ModelBook.flush()
         val s = net.prototux.aare.Settings(context)
         NaviWayTime.load(context)
+        // System I-160: without a model held (away from the car, or an hour since) the one IDmate serves now is fetched -
+        // the file's tables shall show the model the planning takes on the road, not the built-in physics
+        val fetched = DashData.energy(context) == null && runCatching {
+            ReadApiCall.call(context, "/energy-model")?.takeIf { it.contains("\"energy_model\"") }?.let { raw ->
+                DashData.energyModelFetched(context, raw); ModelBook.telegram(raw); true } ?: false
+        }.getOrDefault(false)
+        ModelBook.flush()
+        val book = runCatching { TripStore.get(context) }.getOrNull()
         val log = net.prototux.aare.DiagLog.lines.value.map(net.prototux.aare.DiagLog::parse)
             .filter { it.area == "CHARGE" || it.text.startsWith("eta:") || it.text.startsWith("trip:") || it.text.startsWith("traffic flow") }
             .takeLast(LOG_LINES).map { "${it.stamp}${it.area} ${scrub(it.text)}" }
         return Input(System.currentTimeMillis(), version, VehicleModels.carOf(context), CarDataService.car(context) != null, s.evVariant, s.evUseIdmateCurve,
             NaviPreheat.Rates.of(context), ChargeBuffer.of(context).samples, NaviPace.cruise(context), NaviWayTime.surcharge,
-            ModelBook.telegramKept(), ModelBook.KEEP.keys.associateWith { ModelBook.read(it) }, log, DashData.batteryCelsius(context))
+            ModelBook.telegramKept(), RECORDS.associateWith { ModelBook.read(it) }, log, DashData.batteryCelsius(context),
+            runCatching { book?.trips(BOOK_ROWS) }.getOrNull().orEmpty(), runCatching { book?.charges(BOOK_ROWS) }.getOrNull().orEmpty(), fetched)
     }
 
     private fun r(v: Double, digits: Int = 2): Any = if (v.isNaN() || v.isInfinite()) JSONObject.NULL else
@@ -99,22 +116,45 @@ internal object ModelExport {
             .put("battery_c", i.batteryC?.let { r(it, 1) } ?: JSONObject.NULL)
             .put("note", "the car the planning reckons with now; without a level of late the page takes 50 % and the models need none") })
         o.put("model_served", part { i.served?.let { s -> JSONObject(s.toString()).put("age_min", r((i.nowMs - s.optLong("received_ms")) / 60_000.0, 0))
-            .apply { remove("received_ms") } } ?: JSONObject().put("note", "IDmate served no consumption model yet (or none since this version)") })
+            .put("fetched_for_this_file", i.modelFetchedNow).apply { remove("received_ms") } }
+            ?: JSONObject().put("note", "no consumption model of IDmate at hand (no access, or the server could not be reached): the tables " +
+                "below show the built-in physics, not what the planning takes with IDmate's curve") })
         o.put("learned", part { learned(i) })
         o.put("tables", part { tables(i) })
         o.put("constants", part { constants() })
         o.put("records", part { JSONObject().apply {
             i.records.forEach { (k, v) -> put(k, JSONArray(v)) }
-            put("note", "stretches, heatings, models: kept from this version on, newest last (${ModelBook.KEEP}); charges: none on the tablet " +
-                "yet - the charges one by one are in server.data.charging")
+            put("note", "kept from Mate 2.5.41 on, newest last: a stretch driven between two charges, a rise of the battery's temperature, " +
+                "the consumption model whenever what lasts of it changed. Empty until the car has driven with it. Charges are not here: " +
+                "see book.charges (the tablet's own) and server.data.charging (the server's book of the year, and the fast charges one by one).")
         } })
+        o.put("book", part { book(i) })
         o.put("log", part { JSONObject().put("lines", JSONArray(i.log)).put("note", "the diagnosis log's lines on charging plans, the hit list, " +
             "the battery's warming, arrival times and the traffic flow; names and private values taken out") })
         o.put("summary", part { JSONObject()
             .put("model", if (car.curve != null) "curve of IDmate" else "built-in physics")
             .put("hit_list_stretches", i.hits.size).put("heating_rates", i.rates.learnedCount())
-            .put("records", JSONObject().apply { i.records.forEach { (k, v) -> put(k, v.size) } }).put("log_lines", i.log.size) })
+            .put("records", JSONObject().apply { i.records.forEach { (k, v) -> put(k, v.size) } })
+            .put("book_trips", i.trips.size).put("book_charges", i.charges.size).put("log_lines", i.log.size)
+            .put("where_the_charges_are", "book.charges (the tablet's own charge book) and server.data.charging: book.charges (every charge " +
+                "of the year), charges (the fast charges one by one, per percent of level)") })
         return o
+    }
+
+    /** The tablet's own trip and charge book, newest first - without where (no positions, no names of places). */
+    private fun book(i: Input): JSONObject {
+        fun min(a: Long, b: Long) = if (b > a) r((b - a) / 60_000.0, 0) else JSONObject.NULL
+        fun n(v: Double?, digits: Int = 1): Any = v?.let { r(it, digits) } ?: JSONObject.NULL
+        return JSONObject()
+            .put("trips", table(listOf("start_utc", "min", "km", "level_from_pct", "level_to_pct", "kwh", "kwh100", "max_kmh"), i.trips.map { t ->
+                listOf(ModelBook.utc(t.startMs), min(t.startMs, t.endMs), n(t.distanceKm), n(t.socStart), n(t.socEnd), n(t.energyKwh, 2), n(t.consumption), n(t.maxKmh, 0)) }))
+            .put("charges", table(listOf("start_utc", "min", "dc", "level_from_pct", "level_to_pct", "kwh", "max_kw", "source", "cut"), i.charges.map { c ->
+                listOf(ModelBook.utc(c.startMs), min(c.startMs, c.endMs), c.dc ?: JSONObject.NULL, n(c.socStart), n(c.socEnd), n(c.energyKwh, 2), n(c.maxKw),
+                    c.source.name, c.cut) }))
+            .put("note", "what the tablet itself saw while connected to the car, the newest $BOOK_ROWS of each. A charge of source STICK was " +
+                "watched (energy and peak power from the stick's power); one of source LEVEL was found afterwards from the level alone - no " +
+                "energy, no power, and its start is the end of the trip before, so its minutes are not the charging time. cut: the car went " +
+                "away while it still charged. The server's book (server.data.charging.book) is the fuller one.")
     }
 
     private fun learned(i: Input): JSONObject {
@@ -195,7 +235,12 @@ internal object ModelExport {
 
     /** The file: [mate]'s part with the server's put in as it came ("server"), or the reason it is missing ("server_missing"). */
     fun write(out: java.io.OutputStream, mate: JSONObject, serverRaw: String?, serverNote: String) {
-        val own = (if (serverRaw == null) JSONObject(mate.toString()).put("server_missing", serverNote) else mate).toString()
+        // System I-160: the server's own summary beside the tablet's at the top - a reader of the top alone saw "no charges"
+        val top = JSONObject(mate.toString())
+        if (serverRaw == null) top.put("server_missing", serverNote)
+        else runCatching { JSONObject(serverRaw).optJSONObject("data")?.optJSONObject("summary") }.getOrNull()
+            ?.let { top.optJSONObject("summary")?.put("server", it) }
+        val own = top.toString()
         val w = out.bufferedWriter(Charsets.UTF_8)
         if (serverRaw == null) w.write(own)
         else { w.write(own.substring(0, own.length - 1)); w.write(",\"server\":"); w.write(serverRaw.trim()); w.write("}") }

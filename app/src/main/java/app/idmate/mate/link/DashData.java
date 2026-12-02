@@ -145,6 +145,13 @@ public final class DashData {
 
     public static void debugEnergyModel(Context c, String json) { VehicleHub.get(c).telemetry.acceptEnergyModel(json); }
 
+    /**
+     * System I-160: the answer of /energy-model fetched for the model data file - away from the car none is held
+     * (it is asked for only while connected, and kept an hour), and the file showed the built-in physics instead of
+     * the model the planning takes on the road.
+     */
+    public static void energyModelFetched(Context c, String json) { VehicleHub.get(c).telemetry.acceptEnergyModel(json); }
+
     /** The model, when the server served one with a consumption curve within the last hour; null otherwise. */
     public static Energy energy(Context c) {
         Telemetry.EnergyModel m = VehicleHub.get(c).telemetry.energyModel();
