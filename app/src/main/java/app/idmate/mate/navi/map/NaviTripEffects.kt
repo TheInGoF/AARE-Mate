@@ -32,6 +32,7 @@ import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.search.Places
+import app.idmate.mate.navi.search.PlacesToIdmate
 import app.idmate.mate.navi.vehicle.CarDataService
 import kotlinx.coroutines.launch
 import org.maplibre.spatialk.geojson.Position
@@ -49,6 +50,8 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
     // with, looked for at the start and every minute while nothing is guided
     LaunchedEffect(testDrive, NaviKeep.guiding.value) {
         if (testDrive) { fromIdmate = null; return@LaunchedEffect }
+        // Navi L-065: the places for IDmate's planner, when they changed since or were sent a day ago
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PlacesToIdmate.send(context) }
         while (!NaviKeep.guiding.value) {
             val p = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { IdmatePlan.fetch(context) }
             if (p?.id != fromIdmate?.id) {

@@ -94,7 +94,8 @@ object Places {
         val f = file(context)
         val tmp = File(f.parentFile, "$FILE.tmp")
         tmp.writeText(o.toString(1))
-        if (!tmp.renameTo(f)) net.prototux.aare.DiagLog.error("places: $FILE.tmp could not replace $FILE")
+        if (!tmp.renameTo(f)) { net.prototux.aare.DiagLog.error("places: $FILE.tmp could not replace $FILE"); return }
+        PlacesToIdmate.soon(context)       // Navi L-065: IDmate's route planner offers them
     }
 
     private fun defaultCategories(context: Context) = listOf(
