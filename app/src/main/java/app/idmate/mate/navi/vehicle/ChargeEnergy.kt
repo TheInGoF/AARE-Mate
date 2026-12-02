@@ -44,7 +44,8 @@ internal object ChargeEnergy {
     /**
      * Wh for [metres] at [kmh] climbing [climbM] (down: negative), with [headMs] of head wind, at [celsius] (null: the
      * temperature of now) and [rainKwh100] of extra for rain. Climbing takes the car's weight up through the drive's
-     * losses; down the car gets [REGEN] of it back.
+     * losses; down the car gets [REGEN] of it back. The temperature counts twice: for heating or cooling, and for the
+     * air's density (Navi L-066) - both in the part "temperature".
      */
     fun pieceWh(kmh: Double, metres: Double, climbM: Double, headMs: Double, celsius: Double?, rainKwh100: Double,
                 car: EnergyModel.Car, parts: Parts? = null): Double {
@@ -52,8 +53,10 @@ internal object ChargeEnergy {
         val drive = EnergyModel.tripW(kmh, car) * sec / 3600.0
         val lift = car.massKg * 9.81 * climbM / 3600.0
         val climb = if (climbM >= 0) lift / car.efficiency else lift * REGEN
-        val wind = EnergyModel.windW(kmh, headMs, car) * sec / 3600.0
-        val climate = celsius?.let { EnergyModel.climateDeltaW(it, car) * sec / 3600.0 } ?: 0.0
+        // Navi L-066: the air of the piece's temperature - denser when cold - for the head wind and for the drag itself
+        val air = celsius ?: car.outsideCelsius.toDouble()
+        val wind = EnergyModel.windW(kmh, headMs, car, air) * sec / 3600.0
+        val climate = ((celsius?.let { EnergyModel.climateDeltaW(it, car) } ?: 0.0) + EnergyModel.airDeltaW(kmh, air, car)) * sec / 3600.0
         val rain = rainKwh100 * metres / 100.0
         parts?.let { it.drive += drive; it.climb += climb; it.wind += wind; it.climate += climate; it.rain += rain }
         // never less than standing takes - the electronics and the heating, which run by the time (N-019 step 1): slow

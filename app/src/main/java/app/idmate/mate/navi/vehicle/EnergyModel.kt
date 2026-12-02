@@ -45,6 +45,8 @@ internal object EnergyModel {
     private const val ROLLING = 0.008
     private const val DRAG_AREA = 0.566
     private const val AIR_DENSITY = 1.225
+    /** The air the drag figures hold for: the standard air of 15 °C (1.225 kg/m3). */
+    const val STANDARD_AIR_C = 15.0
     /** Electronics while driving, without heating and cooling (those are in the temperature table). */
     private const val BASE_W = 400.0
     /** The speed the physics is compared to the trips' average at: a mix of town, road and motorway. */
@@ -92,11 +94,36 @@ internal object EnergyModel {
      */
     fun idleW(celsius: Double, car: Car): Double = BASE_W + climateW(celsius.toFloat())
 
-    /** Extra power in W for a head wind of [headMs] (negative: from behind) at [kmh], from the ID.7's drag. */
-    fun windW(kmh: Double, headMs: Double, car: Car): Double {
+    /**
+     * Navi L-066 (02.12.2026: "die Temperaturen und die Dichte der Luft bei Temperatur X"): the air's density at
+     * [celsius] against the standard air - the drag goes with it. Air at one pressure: at 0 °C 5.5 % denser than at
+     * 15 °C, at 30 °C 5 % thinner. (Height and the weather's pressure are not counted.)
+     */
+    fun airShare(celsius: Double): Double = (273.15 + STANDARD_AIR_C) / (273.15 + celsius.coerceIn(-40.0, 50.0))
+
+    /** Power against the air alone at [kmh] in standard air, in W at the battery (the ID.7's drag through the drive's losses). */
+    fun dragW(kmh: Double, car: Car): Double {
+        val v = kmh / 3.6
+        return 0.5 * AIR_DENSITY * DRAG_AREA * v * v * v / car.efficiency
+    }
+
+    /**
+     * What the air's density at [celsius] changes against what [tripW] counts, in W (Navi L-066): IDmate's curve holds
+     * the air of now, as it holds the heating of now; the physics the standard air. Negative in warmer air.
+     */
+    fun airDeltaW(kmh: Double, celsius: Double, car: Car): Double {
+        val counted = if (car.curve != null) car.outsideCelsius.toDouble() else STANDARD_AIR_C
+        return dragW(kmh, car) * (airShare(celsius) / airShare(counted) - 1)
+    }
+
+    /**
+     * Extra power in W for a head wind of [headMs] (negative: from behind) at [kmh], from the ID.7's drag, in the air
+     * of [celsius] (the outside temperature of now when none is given).
+     */
+    fun windW(kmh: Double, headMs: Double, car: Car, celsius: Double = car.outsideCelsius.toDouble()): Double {
         val v = kmh / 3.6
         val air = v + headMs
-        return 0.5 * AIR_DENSITY * DRAG_AREA * (air * Math.abs(air) - v * v) * v / car.efficiency
+        return 0.5 * AIR_DENSITY * airShare(celsius) * DRAG_AREA * (air * Math.abs(air) - v * v) * v / car.efficiency
     }
 
     /** Heating and cooling in W by the outside temperature (the table Google's model gets), between its points. */

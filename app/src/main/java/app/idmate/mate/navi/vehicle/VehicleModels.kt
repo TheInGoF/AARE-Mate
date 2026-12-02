@@ -75,13 +75,14 @@ internal object VehicleModels {
 
     /** kWh/100 km at [kmh] and [celsius] outside: the planning's own power ([EnergyModel.tripW], the climate's change). */
     fun kwh100(car: EnergyModel.Car, kmh: Double, celsius: Double = car.outsideCelsius.toDouble()): Double =
-        (EnergyModel.tripW(kmh, car) + EnergyModel.climateDeltaW(celsius, car)) / kmh / 10.0
+        (EnergyModel.tripW(kmh, car) + EnergyModel.climateDeltaW(celsius, car) + EnergyModel.airDeltaW(kmh, celsius, car)) / kmh / 10.0
 
     /** Km from a full battery at [kwh100]. */
     fun rangeKm(car: EnergyModel.Car, kwh100: Double): Double = car.capacityWh / 1000.0 / kwh100 * 100.0
 
     /** What a head wind of [WIND_MS] adds at [kmh], in percent. */
-    fun windPercent(car: EnergyModel.Car, kmh: Double): Double = EnergyModel.windW(kmh, WIND_MS, car) / EnergyModel.tripW(kmh, car) * 100.0
+    fun windPercent(car: EnergyModel.Car, kmh: Double): Double = EnergyModel.windW(kmh, WIND_MS, car) / (EnergyModel.tripW(kmh, car) +
+        EnergyModel.airDeltaW(kmh, car.outsideCelsius.toDouble(), car)) * 100.0
 
     /** kW into the battery at [pct] at a charger of [kw], the battery at [batteryC] - as the planning counts it. */
     fun chargeKw(car: EnergyModel.Car, kw: Int, pct: Double, batteryC: Double): Double =
