@@ -53,6 +53,7 @@ internal fun NaviScreenState.routeOver(keep: List<ChargePlanner.Stop>, why: Stri
         val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)), keepAhead.map { it.charger.at }) }
             .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
         if (nr == null) { chargeLog("charging: the route without the stop was refused - it stays as it was"); NaviKeep.noNewStops = false; return@launch }
+        if (!guiding) return@launch     // Navi I-090: ended while the route was asked for
         chargeStops = keep
         session.go(nr, simulate = testDrive)
         show(nr); drawRoute(nr); limits = null
@@ -150,6 +151,7 @@ internal fun NaviScreenState.swapGuided(old: Charger, charger: Charger) {
         val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)), keep.map { it.charger.at }) }
             .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
         if (nr == null) { chargeLog("charging: the route over the other charger was refused - it stays as it was"); return@launch }
+        if (!guiding) return@launch     // Navi I-090: ended while the route was asked for
         chargeStops = keep
         session.go(nr, simulate = testDrive)
         show(nr); drawRoute(nr); limits = null

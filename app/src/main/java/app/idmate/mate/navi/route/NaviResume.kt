@@ -97,6 +97,15 @@ internal object NaviResume {
     }.getOrNull()
 
     fun clear(c: Context) { prefs(c).edit { remove("trip") }; clearKept(c) }
+
+    /**
+     * Navi I-090: the trip as it is kept now, for [held] (a copy loaded before): the same object while nothing changed, null
+     * once it was cleared (ended by the driver, arrived), the newer one when it was saved again since.
+     */
+    fun current(c: Context, held: Saved?, nowMillis: Long = System.currentTimeMillis()): Saved? {
+        val now = load(c, nowMillis) ?: return null
+        return if (held != null && now.atMillis == held.atMillis) held else now
+    }
     /** Navi I-082: the way on and the charge target kept at a charging stop - done with once the car left it, or a new trip began. */
     fun clearKept(c: Context) { prefs(c).edit { remove("way"); remove("target") }; runCatching { wayFile(c).delete() } }
 

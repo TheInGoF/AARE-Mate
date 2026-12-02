@@ -12,6 +12,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.maplibre.spatialk.geojson.Position
@@ -113,5 +115,22 @@ class NaviResumeTest {
         assertEquals(10.0, NaviResume.loadTarget(ctx)!!.arrivePercent, 1e-9)
         NaviResume.clear(ctx)
         assertEquals(null, NaviResume.loadTarget(ctx))
+    }
+
+    /** Navi I-090: a copy of the trip loaded while it was guided is no trip to go on with once the driver ended it. */
+    @Test fun aCopyEndsWithTheTripKept() {
+        val now = 1_800_000_000_000L
+        NaviResume.save(ctx, place, listOf(north(50.0) to "Halt"), nowMillis = now, line = line)
+        val held = NaviResume.load(ctx, now + 1_000)!!
+        assertSame(held, NaviResume.current(ctx, held, now + 2_000))
+        // saved again on the way (a stop reached, the backup every 2 min): the newer one takes the copy's place
+        NaviResume.save(ctx, place, emptyList(), nowMillis = now + 120_000, line = line)
+        val newer = NaviResume.current(ctx, held, now + 121_000)!!
+        assertEquals(now + 120_000, newer.atMillis)
+        assertEquals(0, newer.own.size)
+        // "Navigation beenden": gone, whatever copy the screen holds
+        NaviResume.clear(ctx)
+        assertNull(NaviResume.current(ctx, held, now + 122_000))
+        assertNull(NaviResume.current(ctx, newer, now + 122_000))
     }
 }

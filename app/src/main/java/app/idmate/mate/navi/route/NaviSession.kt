@@ -164,6 +164,8 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
                 if (pick != 0) net.prototux.aare.DiagLog.add("reroute: not Valhalla's first route but number ${pick + 1}, round a known jam (${desc.joinToString("; ")})")
             }
             val r = routes.getOrNull(pick) ?: return@AlternativeRouteProcessor
+            // Navi I-090: the guidance was stopped while this new route was asked for - it would start it again
+            if (_route.value == null) { android.util.Log.i(TAG, "reroute: answered after the stop - dropped"); return@AlternativeRouteProcessor }
             // I-081: the new route's waypoints are those still ahead on the one before - their meaning goes with them
             viasOf(_route.value)?.let { before -> (r.waypoints.size - 2).takeIf { it in 0..before.size }?.let { keepVias(r, before.takeLast(it)) } }
             c.replaceRoute(r, config)

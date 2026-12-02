@@ -300,6 +300,8 @@ internal class NaviScreenState(
         NaviKeep.rolling = null
         NaviKeep.speedLegs.value = null; NaviKeep.speedStep.value = null
         NaviResume.clear(context)
+        // Navi I-090: the trip kept in memory goes too - else "Fortsetzen" took it up again at once, over its old stops
+        resume = null
         NaviKeep.keptTarget.value = null
         NaviKeep.chargeOverrides.value = emptyList(); NaviKeep.noCharge.value = emptyList()
         Log.i(TAG, "guidance ended by the driver")

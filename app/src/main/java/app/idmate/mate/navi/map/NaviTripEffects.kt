@@ -41,7 +41,8 @@ import uniffi.ferrostar.TripState
 @Composable
 internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, chargeRoute: uniffi.ferrostar.Route?, chargeAt: List<Position>, planningMap: Boolean) {
     LaunchedEffect(testDrive) {
-        resume = if (testDrive) null else NaviResume.load(context)
+        // Navi I-090: not while a trip is guided - what is kept then is that very trip (it was offered again after "beenden")
+        resume = if (testDrive || guiding) null else NaviResume.load(context)
         resume?.let { Log.i(TAG, "resume offered: ${it.own.size} own stop(s), saved ${(System.currentTimeMillis() - it.atMillis) / 60_000} min ago") }
     }
     // Navi L-057 (IDMate L-017): a trip planned in IDmate's route tab and sent to the car - offered like a trip to go on
@@ -79,8 +80,14 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
     // Wegstrecke, Linie"): a trip lost with the connection within [AUTO_RESUME_MS] is planned anew from here as soon as
     // the car's position is known - the preview's countdown starts it; the way driven and the time count on
     LaunchedEffect(resume, carAt != null, guiding) {
-        val r = resume ?: return@LaunchedEffect
-        if (testDrive || guiding || carAt == null || NaviKeep.autoResumed == r.atMillis) return@LaunchedEffect
+        val held = resume ?: return@LaunchedEffect
+        if (testDrive || guiding || carAt == null) return@LaunchedEffect
+        // Navi I-090 (02.12.2026: "je mehr Zwischenziele ich habe, desto öfters muss ich die stoppen"): only the trip as it
+        // is kept on the device now - ended by the driver it is gone (the screen's own copy took it up again, over its old
+        // stops, once per copy); a newer one (saved since) replaces the copy
+        val r = NaviResume.current(context, held)
+        if (r !== held) { resume = r; return@LaunchedEffect }
+        if (r == null || NaviKeep.autoResumed == r.atMillis) return@LaunchedEffect
         if (System.currentTimeMillis() - r.atMillis > AUTO_RESUME_MS) return@LaunchedEffect
         NaviKeep.autoResumed = r.atMillis
         NaviKeep.continuing = true
