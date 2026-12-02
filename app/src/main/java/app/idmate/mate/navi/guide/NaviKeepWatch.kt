@@ -9,6 +9,7 @@ import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.route.NaviResume
 import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.route.NaviStops
+import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.vehicle.CarDataService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -132,11 +133,11 @@ internal fun NaviKeep.watch(app: Context, session: NaviSession, speaker: NaviSpe
         session.state.collect { st ->
             // arrived, shown or not: nothing left to go on with (it was offered again after an arrival behind the
             // music and the car switched off)
-            if (guiding.value && st.tripState is TripState.Complete) { NaviResume.clear(app); notePin(app); etaArrived(); chargeOverrides.value = emptyList(); noCharge.value = emptyList() }
+            if (guiding.value && st.tripState is TripState.Complete) { NaviResume.clear(app); notePin(app); etaArrived(app); chargeOverrides.value = emptyList(); noCharge.value = emptyList() }
             val t = if (guiding.value) st.tripState as? TripState.Navigating else null
             if (t != null) session.route.value?.let { r ->
                 noteProgress(r, r.distance, t.progress.distanceRemaining)
-                runCatching { noteEta(t, t.progress.durationRemaining, trafficDelayS(r.distance - t.progress.distanceRemaining),
+                runCatching { noteEta(app, r, t, NaviWayTime.leftS(t), trafficDelayS(r, r.distance - t.progress.distanceRemaining),
                     stillToCharge(t).sumOf { it.stayMinutes } * 60) }
             }
             // a waypoint passed: a planned charging stop reached is said and shown; driven 300 m on, it goes
@@ -217,7 +218,7 @@ internal fun NaviKeep.watch(app: Context, session: NaviSession, speaker: NaviSpe
             if ((key == lastHeadUp && nowMs - lastHeadUpMs < 2000) || (key.first == lastHeadUp?.first && nowMs - lastHeadUpMs < 1000)) return@collect
             lastHeadUp = key; lastHeadUpMs = nowMs
             val charging = stillToCharge(t).sumOf { it.stayMinutes } * 60 +
-                (session.route.value?.let { r -> trafficDelayS(r.distance - t.progress.distanceRemaining) } ?: 0.0)
+                (session.route.value?.let { r -> trafficDelayS(r, r.distance - t.progress.distanceRemaining) } ?: 0.0)
             val trip = runCatching {
                 NaviHeadUp.trip(t, target.value?.name.orEmpty(), charging, System.currentTimeMillis()) { app.getString(net.prototux.aare.R.string.mate_navi_exit, it) }
             }.onFailure { android.util.Log.w("MateNavi", "head-up: $it") }.getOrNull()

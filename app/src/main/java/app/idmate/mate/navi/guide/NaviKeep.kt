@@ -21,6 +21,7 @@ import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.search.Places
+import app.idmate.mate.navi.traffic.NaviFlowTiles
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.traffic.TomTomBudget
 import app.idmate.mate.navi.vehicle.CarDataService
@@ -107,7 +108,17 @@ internal object NaviKeep {
         var lastLogMs = startMs; var lastSaidMs = saidMs; var standingS = 0.0
         var lastTickMs = startMs; var lastRemainingM = Double.NaN; var valhallaS = 0.0; var lastDurationS = Double.NaN
         var done = false
+        /**
+         * Navi I-091, what the drive shows of the way's time: the clock on the way ([clockS]: driving, and standing as at
+         * a light - a stand of [PAUSE_S] or more is a break), of the route service's time used up ([valhallaS]) the part
+         * on slow roads ([slowS], weighed by NaviWayTime.weight), and the most the traffic was said to cost.
+         */
+        var clockS = 0.0; var slowS = 0.0; var standRunS = 0.0; var mostTrafficS = 0.0; var lastRoute: Any? = null
     }
+    /** Standing this long without a metre is a break (a stop at the baker's), not a traffic light. */
+    internal const val PAUSE_S = 150.0
+    /** With this much traffic said on the way the drive tells nothing about the town's everyday state. */
+    internal const val JAM_DAY_S = 120.0
     @Volatile internal var eta: Eta? = null
 
     internal fun clock(ms: Long) = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(ms))
@@ -205,11 +216,12 @@ internal object NaviKeep {
     val atCharger = mutableStateOf<ChargePlanner.Stop?>(null)
     /** What the last look at the traffic found, by kind, as logged (only a change is logged). */
     @Volatile internal var lastTrafficSaid = ""
+    @Volatile internal var lastFlowSaid = ""
 
     /** F2 step 2: the incidents on the guided route ahead (TomTom), renewed every [TRAFFIC_MS] while guiding. */
     val trafficAhead = mutableStateOf<List<NaviTraffic.Ahead>>(emptyList())
     /** The flow's slow stretches on the guided route, in metres along it (0 slow, 1 jam, 2 standing). */
-    val flowAhead = mutableStateOf<List<Triple<Double, Double, Int>>>(emptyList())
+    val flowAhead = mutableStateOf<List<NaviFlowTiles.Slow>>(emptyList())
 
     /** Metres driven on the guided route now (0 without one) - for test hooks. */
     fun drivenM(): Double {
@@ -230,9 +242,18 @@ internal object NaviKeep {
         return out
     }
 
-    /** What the incidents ahead of [drivenM] cost, in seconds (those TomTom gives a delay for) - for the arrival. */
-    fun trafficDelayS(drivenM: Double): Double = trafficAhead.value.filter { it.alongM > drivenM && NaviTraffic.onOurWay(it) }.sumOf { (it.incident.delayS ?: 0).toDouble() } +
+    /** What the incidents ahead of [drivenM] cost, in seconds (those TomTom gives a delay for) - for the look for a faster road. */
+    fun incidentDelayS(drivenM: Double): Double = trafficAhead.value.filter { it.alongM > drivenM && NaviTraffic.onOurWay(it) }.sumOf { (it.incident.delayS ?: 0).toDouble() } +
         (NaviDebug.fakeDelayS ?: 0)
+
+    /**
+     * What the jams on route [r] cost from [drivenM] on, in seconds - for the arrival. Navi I-091: the very jams the map
+     * names ("+4 min": TomTom's reports and the flow's slow stretches, each place once), so the arrival says what the
+     * signs say; inside a jam the part of it still ahead counts (it fell out of the arrival at the jam's start before).
+     */
+    fun trafficDelayS(r: uniffi.ferrostar.Route, drivenM: Double): Double =
+        NaviTraffic.delayAheadS(NaviTraffic.jams(trafficAhead.value, flowAhead.value, drivenM) { m -> app.idmate.mate.navi.map.freeMs(r, m) }, drivenM) +
+            (NaviDebug.fakeDelayS ?: 0)
 
     /** F2: a faster route found while guiding (the route, minutes saved), until taken or left. */
     val faster = mutableStateOf<Pair<uniffi.ferrostar.Route, Int>?>(null)
@@ -325,6 +346,9 @@ internal object NaviKeep {
     }
     // every 10 min (17.11.2026: "reicht auch, wenn wir alle 10 TomTom fragen") - about 40-50 TomTom calls an hour of driving
     internal const val TRAFFIC_MS = 600_000L
+    /** With less than [TRAFFIC_NEAR_M] of the way left: asked this often. */
+    internal const val TRAFFIC_NEAR_MS = 240_000L
+    internal const val TRAFFIC_NEAR_M = 30_000.0
     internal const val FASTER_MS = 300_000L
     internal const val MIN_DELAY_S = 300.0
     internal const val MIN_SAVING_S = 300.0

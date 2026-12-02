@@ -6,6 +6,7 @@ import androidx.car.app.model.DateTimeWithZone
 import androidx.car.app.navigation.model.Destination
 import androidx.car.app.navigation.model.TravelEstimate
 import androidx.car.app.navigation.model.Trip
+import app.idmate.mate.navi.route.NaviWayTime
 import java.util.TimeZone
 import uniffi.ferrostar.TripState
 
@@ -39,7 +40,7 @@ internal object NaviHeadUp {
                 ?: s.visualInstructions.maxByOrNull { it.triggerDistanceBeforeManeuver }?.primaryContent
                 ?: if (i == 0) return null else continue
             // each turn is at the end of its step: the next one after the rest of this step and the whole steps between
-            if (i > 0) { ahead += s.distance; aheadS += s.duration }
+            if (i > 0) { ahead += s.distance; aheadS += NaviWayTime.seconds(s) }
             val exit = if (i == 0) c.exitNumbers?.firstOrNull { it.isNotBlank() } else s.visualInstructions.firstOrNull()?.primaryContent?.exitNumbers?.firstOrNull { it.isNotBlank() }
             // the road turned into is the next step's (a step's own name is the road driven along it: the car showed
             // "Potsdamer Platz" for the turn into the Ben-Gurion-Straße); the instruction's text names it too
@@ -49,7 +50,7 @@ internal object NaviHeadUp {
             val secs = if (i == 0) stepSeconds(t) else aheadS + stepSeconds(t)
             b.addStep(step, estimate(ahead, secs, nowMillis, zone))
         }
-        val destS = t.progress.durationRemaining + extraS
+        val destS = NaviWayTime.leftS(t) + extraS
         b.addDestination(Destination.Builder().setName(destination.ifBlank { " " }).build(),
             estimate(t.progress.distanceRemaining, destS, nowMillis, zone))
         steps.firstOrNull()?.roadName?.takeIf { it.isNotBlank() }?.let { b.setCurrentRoad(it) }
@@ -57,10 +58,7 @@ internal object NaviHeadUp {
     }
 
     /** The time to the next turn at the pace of the step driven now. */
-    private fun stepSeconds(t: TripState.Navigating): Double {
-        val s = t.remainingSteps.firstOrNull() ?: return 0.0
-        return if (s.distance > 0) s.duration * (t.progress.distanceToNextManeuver / s.distance) else 0.0
-    }
+    private fun stepSeconds(t: TripState.Navigating): Double = NaviWayTime.toTurnS(t)
 
     private fun estimate(metres: Double, seconds: Double, nowMillis: Long, zone: TimeZone): TravelEstimate =
         TravelEstimate.Builder(NaviManeuver.distance(metres), DateTimeWithZone.create(nowMillis + (seconds * 1000).toLong(), zone))

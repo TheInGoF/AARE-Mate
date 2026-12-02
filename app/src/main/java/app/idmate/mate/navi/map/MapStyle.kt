@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import app.idmate.mate.navi.route.NaviServer
+import app.idmate.mate.navi.traffic.NaviFlowTiles
 import app.idmate.mate.navi.traffic.TomTomBudget
 import app.idmate.mate.theme.Mate
 import org.maplibre.compose.expressions.dsl.const
@@ -82,6 +83,22 @@ internal fun withVeil(style: String, land: String): String = runCatching {
     o.toString()
 }.getOrDefault(style)
 /**
+ * Navi I-092: the road's grade in the flow tiles as a style expression - 2 standing, 1 jam, 0 slow, -1 as on any day - by
+ * the road's kind, with the very steps the route line uses ([NaviFlowTiles.grade]: a town road with its traffic lights
+ * is slow only when clearly below its everyday state). The kind from the tile's word for the road (road_type, in newer
+ * tiles road_category); a road without one counts as a main road.
+ */
+internal fun trafficGrade(): String {
+    fun words(of: Set<String>) = of.joinToString(",", "[", "]") { "\"$it\"" }    // plain lower-case words, nothing to escape
+    val level = """["to-number",["get","traffic_level"],1]"""
+    val kind = """["match",["downcase",["to-string",["coalesce",["get","road_type"],["get","road_category"],""]]],""" +
+        """${words(NaviFlowTiles.FAST_TYPES)},${NaviFlowTiles.FAST},${words(NaviFlowTiles.TOWN_TYPES)},${NaviFlowTiles.TOWN},${NaviFlowTiles.MAIN}]"""
+    fun below(steps: DoubleArray) = """["<",$level,["match",$kind,${NaviFlowTiles.FAST},${steps[NaviFlowTiles.FAST]},""" +
+        """${NaviFlowTiles.TOWN},${steps[NaviFlowTiles.TOWN]},${steps[NaviFlowTiles.MAIN]}]]"""
+    return """["case",${below(NaviFlowTiles.STANDING)},2,${below(NaviFlowTiles.JAM)},1,${below(NaviFlowTiles.SLOW)},0,-1]"""
+}
+
+/**
  * F2: the traffic on the roads from TomTom's flow tiles through the map server's gate (handover: the gate passes
  * TomTom's own paths on, /verkehr/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf, layer "Traffic flow", traffic_level
  * 0 standing ... 1 free): only what is slow, as Google colours it - orange, red, dark red. Closed roads are not a colour
@@ -95,10 +112,11 @@ private fun withTraffic(context: Context, style: String, night: Boolean): String
     val o = org.json.JSONObject(style)
     o.getJSONObject("sources").put("verkehr", org.json.JSONObject().put("type", "vector").put("minzoom", 10).put("maxzoom", 12)
         .put("tiles", org.json.JSONArray().put("$base/verkehr/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf")))
+    val grade = trafficGrade()
     val layer = org.json.JSONObject("""{"id":"verkehr","type":"line","source":"verkehr","source-layer":"Traffic flow","minzoom":10,
-        "filter":["all",["!",["has","road_closure"]],["<",["to-number",["get","traffic_level"],1],0.75]],
+        "filter":["all",["!",["has","road_closure"]],[">=",$grade,0]],
         "layout":{"line-cap":"round","line-join":"round"},
-        "paint":{"line-color":["step",["to-number",["get","traffic_level"],1],"${c("verkehr_steht")}",0.25,"${c("verkehr_stau")}",0.5,"${c("verkehr_zaeh")}"],
+        "paint":{"line-color":["match",$grade,2,"${c("verkehr_steht")}",1,"${c("verkehr_stau")}","${c("verkehr_zaeh")}"],
           "line-width":["interpolate",["linear"],["zoom"],9,1.5,13,3,16,6], "line-opacity":0.45,
           "line-offset":["interpolate",["linear"],["zoom"],9,0.5,13,2,16,4]}}""")
     // under it a light edge a little wider (the map's main roads are reddish themselves)

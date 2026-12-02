@@ -26,6 +26,7 @@ import app.idmate.mate.navi.route.NaviServer
 import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTrack
+import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.search.Preview
 import app.idmate.mate.navi.traffic.NaviTraffic
@@ -49,6 +50,7 @@ import uniffi.ferrostar.TripState
 @Composable
 internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carName: String = "", driverOnRight: Boolean = false) {
     val context = LocalContext.current
+    NaviWayTime.load(context)      // Navi I-091: the town surcharge the drives taught, for every time shown
     // F1: the real position (the car's GPS, else the phone's) - simulated only in the desk window (it must never show
     // where the desk is) and for the test hooks; pictures are only taken of simulated drives (mate-bild.sh)
     val deskWindow = remember(carName) { carName.contains("desktop head unit", ignoreCase = true) }
@@ -146,7 +148,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         // O206: the next stop on the way (a charging stop or the driver's own), placed once per guided route; also the
         // trip plan's stops (O209)
         val stopMarks = remember(guided) {
-            guided?.let { r -> NaviStops.marks(raw(r), r.steps.map { it.distance to it.duration },
+            guided?.let { r -> NaviStops.marks(raw(r), NaviWayTime.steps(r),
                 r.waypoints.drop(1).dropLast(1).map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }) }.orEmpty()
         }
         // the charging still ahead counts into the arrival, as the preview and Google show it (it said 3 h 28 min where the
@@ -154,7 +156,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         // with the stop the car stands at now (it charges there before going on)
         val chargingAheadS = if (trip == null) 0.0 else chargingAheadOf(trip) +
             // F2: and what the incidents ahead cost (Valhalla's times know no traffic), as Google's arrival does
-            (guided?.let { g -> NaviKeep.trafficDelayS(g.distance - trip.progress.distanceRemaining) } ?: 0.0)
+            (guided?.let { g -> NaviKeep.trafficDelayS(g, g.distance - trip.progress.distanceRemaining) } ?: 0.0)
         BoxWithConstraints(modifier.background(Mate.mapLand).pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {

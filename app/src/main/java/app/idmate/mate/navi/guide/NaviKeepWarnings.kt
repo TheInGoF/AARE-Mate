@@ -4,6 +4,7 @@ package app.idmate.mate.navi.guide
 
 import android.content.Context
 import app.idmate.mate.core.GeoMath
+import app.idmate.mate.navi.map.freeMs
 import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.traffic.TomTomBudget
@@ -75,7 +76,9 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
             trafficAt = 0L; trafficFullAt = 0L
             if (trafficAhead.value.isNotEmpty()) trafficAhead.value = emptyList()
             if (flowAhead.value.isNotEmpty()) flowAhead.value = emptyList()
-        } else if (trafficAt == 0L || nowMs - trafficAt > TRAFFIC_MS) {
+        // Navi I-091: a short trip through town saw TomTom two or three times in all - near the end of the way it is asked
+        // more often (few tiles there, the day's budget holds)
+        } else if (trafficAt == 0L || nowMs - trafficAt > (if (t.progress.distanceRemaining < TRAFFIC_NEAR_M) TRAFFIC_NEAR_MS else TRAFFIC_MS)) {
             trafficAt = nowMs
             // the next [TRAFFIC_AHEAD_M] every few minutes, the whole rest of the trip every [TRAFFIC_FULL_MS] (17.11.2026:
             // "Reichen 50 km aus um noch eine Alternativroute zu finden?" - a jam 80 km on can already call for another
@@ -99,7 +102,7 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
                     // the jams with their direction, kept for the trip: a new route after leaving this one is chosen
                     // round them (I-080) - also once the car has left this route and its incidents are asked no more
                     keepJams(session, all, placed)
-                    android.util.Log.i("MateNavi", "incidents on the route: ${found.size}, delay ahead %.0f s".format(trafficDelayS(driven)))
+                    android.util.Log.i("MateNavi", "incidents on the route: ${found.size}, delay ahead %.0f s".format(incidentDelayS(driven)))
                     // Navi I-070: what TomTom gave, by kind, into the diagnosis log when it changes (roadworks missing on the
                     // strip could not be told from the log: only closures were in it, once each)
                     val kinds = placed.groupingBy { it.incident.kind }.eachCount().toSortedMap().entries.joinToString { (k, n) -> "${NaviTraffic.word(app, k)} $n" }
@@ -108,7 +111,15 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
                 }
                 // the flow on the next 30 km: the route coloured as the roads (17.11.2026)
                 val flow = runCatching { NaviTraffic.flowAlong(app, line) }.onFailure { android.util.Log.w("MateNavi", "flow: $it") }.getOrNull()
-                if (flow != null && session.route.value === r) { val off = startM(all, start); flowAhead.value = flow.map { Triple(it.first + off, it.second + off, it.third) } }
+                if (flow != null && session.route.value === r) {
+                    val off = startM(all, start)
+                    val along = flow.map { it.copy(fromM = it.fromM + off, toM = it.toM + off) }
+                    flowAhead.value = along
+                    // Navi I-092: what the flow says, into the diagnosis log when it changes - the steps for slow / jam /
+                    // standing and what a jam costs are to be set from real drives (said, stood and flow side by side)
+                    val said = NaviTraffic.flowSaid(along) { at -> freeMs(r, at) } + NaviTraffic.roadsSeen.let { if (it.isEmpty()) "" else "; slow roads near: $it" }
+                    if (said != lastFlowSaid) { lastFlowSaid = said; net.prototux.aare.DiagLog.add("traffic flow on the next km ($said)", area = "NAVI") }
+                }
             }
         }
         // F2: a faster route round a jam

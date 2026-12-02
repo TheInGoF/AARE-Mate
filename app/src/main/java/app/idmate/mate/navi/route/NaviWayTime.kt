@@ -1,0 +1,119 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.idmate.mate.navi.route
+
+import android.content.Context
+import uniffi.ferrostar.Route
+import uniffi.ferrostar.RouteStep
+import uniffi.ferrostar.TripState
+
+/**
+ * Navi I-091 (02.12.2026: "auf einer 20-Minuten-Route bestimmt 10 Minuten später ... wie Google halt auch, also dass man
+ * ungefähr richtig ankommt"; "es ist ja auch nicht jede Ampel rot ... vielleicht jede zweite Ampel"): the route
+ * service's time is the road's own time - no red light, no queue - and while driving only the place counted, never the
+ * clock: every minute at a light moved the arrival a minute (nine drives through town in the logs: 11 % longer than
+ * said, eight of nine late). The time Mate shows is the service's time with what this car's drives showed on top: a
+ * share more on the slow roads, where the lights are - the wait at a light as its expected value, not every light red.
+ * Learned from each guided drive (clock time against the service's time). One place for every display (tile, trip plan,
+ * strip, head-up, preview), so they say the same; the energy plan and the choice between routes keep the service's own
+ * times.
+ */
+object NaviWayTime {
+    /** Up to this pace of a step (km/h) the whole surcharge counts: roads in town. */
+    const val TOWN_KMH = 50.0
+    /** From this pace on none of it: roads without lights. Between the two it falls evenly. */
+    const val OPEN_KMH = 90.0
+    /** The surcharge before a drive was seen: the nine drives of the logs (22.-27.11.2026). */
+    const val START = 0.12
+    /** The surcharge stays within these, whatever a drive says. */
+    const val LEAST = 0.0
+    const val MOST = 0.40
+    /** One drive's own figure counts within these (a drive twice as slow as said is a jam, not the town's state). */
+    private const val SEEN_LEAST = -0.10
+    private const val SEEN_MOST = 0.60
+    /** The start value weighs like this many seconds on slow roads; the memory holds about two hours of them. */
+    private const val PRIOR_S = 1_800.0
+    private const val MEMORY_S = 7_200.0
+    /** A drive tells something from this much of the service's time on, and this much of it on slow roads. */
+    const val MIN_SERVICE_S = 300.0
+    const val MIN_SLOW_S = 180.0
+
+    private const val PREFS = "navi_way_time"
+
+    /** The surcharge in use (a share of the service's time on town roads); [load] reads what the drives taught. */
+    @Volatile var surcharge = START
+        internal set
+    @Volatile private var seenS = PRIOR_S
+    @Volatile private var loaded = false
+
+    fun load(context: Context) {
+        if (loaded) return
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        surcharge = p.getFloat("surcharge", START.toFloat()).toDouble().coerceIn(LEAST, MOST)
+        seenS = p.getFloat("seen_s", PRIOR_S.toFloat()).toDouble().coerceIn(0.0, MEMORY_S)
+        loaded = true
+    }
+
+    /** How much of the surcharge a road of this pace takes: 1 in town, 0 on the open road. */
+    fun weight(kmh: Double): Double = when {
+        kmh <= TOWN_KMH -> 1.0
+        kmh >= OPEN_KMH -> 0.0
+        else -> (OPEN_KMH - kmh) / (OPEN_KMH - TOWN_KMH)
+    }
+
+    /** The same for a step of [metres] in [seconds] of the service's time; a step without a time (or a ferry) takes none. */
+    fun weight(metres: Double, seconds: Double, ferry: Boolean = false): Double =
+        if (ferry || seconds <= 0 || metres <= 0) 0.0 else weight(metres / seconds * 3.6)
+
+    fun weight(step: RouteStep): Double = weight(step.distance, step.duration, NaviFerries.isFerry(step))
+
+    /** The time a step takes as Mate says it. */
+    fun seconds(step: RouteStep, share: Double = surcharge): Double = step.duration * (1 + share * weight(step))
+
+    /** The whole route's time as Mate says it. */
+    fun wholeS(route: Route, share: Double = surcharge): Double = route.steps.sumOf { seconds(it, share) }
+
+    /** The route's steps as length and time, for the stops along it (NaviStops.marks, NaviTripPlan.rows). */
+    fun steps(route: Route, share: Double = surcharge): List<Pair<Double, Double>> = route.steps.map { it.distance to seconds(it, share) }
+
+    /**
+     * The driving time left as Mate says it: the rest of the step driven now by its length left, and the steps after it
+     * (as the guidance reckons its own time left, with the surcharge on each).
+     */
+    fun leftS(t: TripState.Navigating, share: Double = surcharge): Double {
+        val now = t.remainingSteps.firstOrNull() ?: return t.progress.durationRemaining
+        val rest = if (now.distance > 0) (t.progress.distanceToNextManeuver / now.distance).coerceIn(0.0, 1.0) else 0.0
+        return seconds(now, share) * rest + t.remainingSteps.drop(1).sumOf { seconds(it, share) }
+    }
+
+    /** The time to the next turn at the pace of the step driven now, as Mate says it. */
+    fun toTurnS(t: TripState.Navigating, share: Double = surcharge): Double {
+        val now = t.remainingSteps.firstOrNull() ?: return 0.0
+        return if (now.distance > 0) seconds(now, share) * (t.progress.distanceToNextManeuver / now.distance).coerceIn(0.0, 1.0) else 0.0
+    }
+
+    /**
+     * What one drive showed: [clockS] on the way, [serviceS] of the service's time used up on it, of that [slowS]
+     * weighed by [weight] (the part on slow roads). Null when the drive was too short to tell.
+     */
+    fun seen(clockS: Double, serviceS: Double, slowS: Double): Double? =
+        if (serviceS < MIN_SERVICE_S || slowS < MIN_SLOW_S) null else ((clockS - serviceS) / slowS).coerceIn(SEEN_LEAST, SEEN_MOST)
+
+    /** The surcharge after a drive that showed [seen] over [slowS] seconds, from [before] kept over [keptS]. */
+    fun blend(before: Double, keptS: Double, seen: Double, slowS: Double): Double {
+        val kept = keptS.coerceIn(0.0, MEMORY_S)
+        return ((before * kept + seen * slowS) / (kept + slowS)).coerceIn(LEAST, MOST)
+    }
+
+    /** A drive ended: its figures taken into the surcharge and kept. Returns what the drive itself showed, null when too short. */
+    @Synchronized
+    fun learn(context: Context, clockS: Double, serviceS: Double, slowS: Double): Double? {
+        load(context)
+        val seen = seen(clockS, serviceS, slowS) ?: return null
+        surcharge = blend(surcharge, seenS, seen, slowS)
+        seenS = (seenS + slowS).coerceAtMost(MEMORY_S)
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putFloat("surcharge", surcharge.toFloat()).putFloat("seen_s", seenS.toFloat()).apply()
+        return seen
+    }
+}

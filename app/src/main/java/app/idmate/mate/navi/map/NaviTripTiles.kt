@@ -31,6 +31,7 @@ import app.idmate.mate.navi.guide.NaviLimits
 import app.idmate.mate.navi.guide.NaviSpeed
 import app.idmate.mate.navi.guide.NaviSpeedSource
 import app.idmate.mate.navi.route.NaviStops
+import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.search.CancelButton
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.vehicle.CarDataService
@@ -44,7 +45,7 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
     with<NaviScreenState, Unit>(st) {
         // own speed and the limit above the controls at the bottom left (wish of 16.11.2026); the limit a placeholder for now
         val ahead = if (trip == null || stopMarks.isEmpty()) null else guided?.let { r ->
-            NaviStops.next(stopMarks, r.distance - trip.progress.distanceRemaining, r.steps.sumOf { it.duration } - trip.progress.durationRemaining)
+            NaviStops.next(stopMarks, r.distance - trip.progress.distanceRemaining, NaviWayTime.wholeS(r) - NaviWayTime.leftS(trip))
         }
         val aheadCharger = ahead != null && chargeStops.any { GeoMath.metres(it.charger.at, ahead.mark.at) < NaviStops.STOP_MATCH_M }
         // O237: inside a jam, the time to its end and how far it still goes
@@ -195,7 +196,7 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
                         // a combustion car: no battery tile (18.11.2026)
                         if (!net.prototux.aare.Settings(context).combustion) NaviChargeTile(tileArrival, Modifier)
                         NaviSpeed(kmh, limit, Modifier, speedFrom, adviseKmh, onAdviceHold = { speedChooser = true }) { beat }
-                        NaviEta(trip.progress.distanceRemaining, trip.progress.durationRemaining + chargingAheadS, Modifier,
+                        NaviEta(trip.progress.distanceRemaining, NaviWayTime.leftS(trip) + chargingAheadS, Modifier,
                             ahead, aheadCharger, jamLeft) { panel = NaviStep.Plan }
                     }
                 }

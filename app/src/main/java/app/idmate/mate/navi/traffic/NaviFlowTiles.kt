@@ -31,8 +31,50 @@ internal object NaviFlowTiles {
         } finally { pool.shutdown() }
     }
 
-    /** A road of the flow tiles with its traffic_level (speed now / free speed, 0..1). */
-    class Flow(val line: List<Position>, val level: Double)
+    /**
+     * A road of the flow tiles with its traffic_level (speed now / free speed, 0..1), its [kind] for the colours
+     * ([kindOf]) and the tile's own word for the road ([type], null without one).
+     */
+    class Flow(val line: List<Position>, val level: Double, val kind: Int = MAIN, val type: String? = null)
+
+    /**
+     * Navi I-092 (02.12.2026: "sehr viel wird manchmal rot angezeigt über TomTom, wo theoretisch Ampelstaus sind, aber
+     * nicht viel los ist"): the level is the speed now against the free one, and at traffic lights the speed measured
+     * holds the waiting - a town road in its everyday state lies at about half already. So a road counts as slow by
+     * its kind: the motorway as before, a main road later, a town road only when clearly below its everyday state.
+     */
+    const val FAST = 0
+    const val MAIN = 1
+    const val TOWN = 2
+    /** Below these levels a road is slow / a jam / standing, by kind (FAST, MAIN, TOWN). */
+    val SLOW = doubleArrayOf(0.75, 0.60, 0.45)
+    val JAM = doubleArrayOf(0.50, 0.38, 0.28)
+    val STANDING = doubleArrayOf(0.25, 0.20, 0.15)
+    /** The everyday level of a road of that kind (lights and crossings): what a jam costs counts from here. */
+    val EVERYDAY = doubleArrayOf(1.0, 0.85, 0.65)
+    /** A slow run on the route shorter than this is the queue of a light, not a jam (metres, by kind). */
+    val MIN_RUN_M = doubleArrayOf(50.0, 150.0, 200.0)
+    /** The tile's words for a road (road_type; road_category in newer tiles), lower case. */
+    val FAST_TYPES = setOf("motorway")
+    val TOWN_TYPES = setOf("major road", "secondary road", "connecting road", "major local road", "local road", "minor local road",
+        "non public road", "parking road", "primary", "secondary", "tertiary", "street")
+
+    /** The kind of a road from the tile's word for it; a main road when the tile names none (or one not known). */
+    fun kindOf(type: String?): Int = when (type?.trim()?.lowercase(java.util.Locale.ROOT)) {
+        null -> MAIN
+        in FAST_TYPES -> FAST
+        in TOWN_TYPES -> TOWN
+        else -> MAIN
+    }
+
+    /** 0 slow, 1 jam, 2 standing for a road of [kind] at [level]; -1 when it runs as on any day. */
+    fun grade(level: Double, kind: Int): Int {
+        val k = kind.coerceIn(FAST, TOWN)
+        return when { level < STANDING[k] -> 2; level < JAM[k] -> 1; level < SLOW[k] -> 0; else -> -1 }
+    }
+
+    /** A slow stretch of the route: metres along it, its [grade], the mean [level] on it and the roads' [kind]. */
+    data class Slow(val fromM: Double, val toM: Double, val grade: Int, val level: Double = 0.0, val kind: Int = MAIN)
 
     /**
      * Every road of the flow tiles the [line] runs through, with its level (17.11.2026: "laut Map sind alle Straßen gelb
@@ -67,38 +109,41 @@ internal object NaviFlowTiles {
         if (name != "Traffic flow") return emptyList()
         val levelKey = keys.indexOf("traffic_level").takeIf { it >= 0 } ?: return emptyList()
         val closureKey = keys.indexOf("road_closure")
+        val typeKey = keys.indexOf("road_type").takeIf { it >= 0 } ?: keys.indexOf("road_category")
         val out = ArrayList<Flow>()
         for (feat in features) {
             var tags = LongArray(0); var geom = LongArray(0)
             Pb(feat).fields { f, v -> when (f) { 2 -> tags = packed(v as ByteArray); 4 -> geom = packed(v as ByteArray) } }
-            var level = 1.0; var closed = false; var i = 0
+            var level = 1.0; var closed = false; var type: String? = null; var i = 0
             while (i + 1 < tags.size) {
                 val k = tags[i].toInt(); val v = values.getOrNull(tags[i + 1].toInt())
                 if (k == levelKey) level = (v as? Number)?.toDouble() ?: level
                 if (k == closureKey && v == true) closed = true
+                if (k == typeKey) type = v as? String
                 i += 2
             }
-            // closures are drawn as crosses; free-flowing roads need no colour
-            if (closed || level >= 0.75) continue
-            lines(geom, extent, tx, ty).forEach { out += Flow(it, level) }
+            // closures are drawn as crosses; roads running as on any day need no colour
+            val kind = kindOf(type)
+            if (closed || grade(level, kind) < 0) continue
+            lines(geom, extent, tx, ty).forEach { out += Flow(it, level, kind, type) }
         }
         return out
     }
 
     /**
-     * The [route]'s stretches on slow roads, in metres along it: (from, to, 0 slow / 1 jam / 2 standing) - the map's own
-     * steps (< 0.75, < 0.5, < 0.25). Checked every [stepM] m: a flow line within 15 m, running the route's way (each
-     * direction of a road is its own line).
+     * The [route]'s stretches on slow roads, in metres along it, with the map's own steps ([grade]). Checked every
+     * [stepM] m: a flow line within 15 m, running the route's way (each direction of a road is its own line). Navi I-092:
+     * a slow run shorter than [MIN_RUN_M] is left out - the queue before a light is no jam.
      */
-    fun levelsAlong(route: List<Position>, flows: List<Flow>, stepM: Double = 25.0): List<Triple<Double, Double, Int>> {
+    fun levelsAlong(route: List<Position>, flows: List<Flow>, stepM: Double = 25.0): List<Slow> {
         if (route.size < 2 || flows.isEmpty()) return emptyList()
         // the flow segments in a grid of ~100 m cells
-        class Seg(val a: Position, val b: Position, val level: Double)
+        class Seg(val a: Position, val b: Position, val level: Double, val kind: Int)
         val cell = 0.001
         val grid = HashMap<Long, ArrayList<Seg>>()
         fun key(lon: Double, lat: Double) = (Math.floor(lon / cell).toLong() shl 32) xor (Math.floor(lat / cell).toLong() and 0xffffffffL)
         for (f in flows) for (k in 1 until f.line.size) {
-            val sg = Seg(f.line[k - 1], f.line[k], f.level)
+            val sg = Seg(f.line[k - 1], f.line[k], f.level, f.kind)
             val lo0 = minOf(sg.a.longitude, sg.b.longitude); val lo1 = maxOf(sg.a.longitude, sg.b.longitude)
             val la0 = minOf(sg.a.latitude, sg.b.latitude); val la1 = maxOf(sg.a.latitude, sg.b.latitude)
             var x = Math.floor(lo0 / cell); while (x <= Math.floor(lo1 / cell)) { var y = Math.floor(la0 / cell)
@@ -113,29 +158,51 @@ internal object NaviFlowTiles {
             val t = if (l2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
             return Math.hypot(ax + t * dx, ay + t * dy)
         }
-        val out = ArrayList<Triple<Double, Double, Int>>()
+        val out = ArrayList<Slow>()
         var m = 0.0; var nextAt = 0.0; var curLvl = -1; var curFrom = 0.0
+        var sum = 0.0; var n = 0; var curKind = FAST        // of the stretch being built: its levels and its calmest kind
+        fun close(to: Double) { if (curLvl >= 0 && n > 0) out += Slow(curFrom, to, curLvl, sum / n, curKind) }
         for (k in 1 until route.size) {
             val a = route[k - 1]; val b = route[k]; val seg = GeoMath.metres(a, b); val br = bearing(a, b)
             while (nextAt <= m + seg) {
                 val f = if (seg <= 0) 0.0 else (nextAt - m) / seg
                 val p = Position(longitude = a.longitude + (b.longitude - a.longitude) * f, latitude = a.latitude + (b.latitude - a.latitude) * f)
-                var best = 1.0
+                // the worst road here by its own steps (a town road at 0.4 is slow, a motorway at 0.4 a jam)
+                var lvl = -1; var level = 1.0; var kind = MAIN
                 for (dx in -1..1) for (dy in -1..1) grid[key(p.longitude + dx * cell, p.latitude + dy * cell)]?.forEach { s ->
-                    if (s.level < best && near(p, s) < 15.0) {
+                    val g = grade(s.level, s.kind)
+                    if ((g > lvl || (g == lvl && s.level < level)) && near(p, s) < 15.0) {
                         val d = Math.abs(((bearing(s.a, s.b) - br + 540) % 360) - 180)
-                        if (d < 35) best = s.level     // the route's way only (each direction is its own line)
+                        if (d < 35) { lvl = g; level = s.level; kind = s.kind }     // the route's way only (each direction is its own line)
                     }
                 }
-                val lvl = when { best < 0.25 -> 2; best < 0.5 -> 1; best < 0.75 -> 0; else -> -1 }
-                if (lvl != curLvl) { if (curLvl >= 0) out += Triple(curFrom, nextAt, curLvl); curLvl = lvl; curFrom = nextAt }
+                if (lvl != curLvl) { close(nextAt); curLvl = lvl; curFrom = nextAt; sum = 0.0; n = 0; curKind = FAST }
+                if (lvl >= 0) { sum += level; n++; curKind = maxOf(curKind, kind) }
                 nextAt += stepM
             }
             m += seg
         }
-        if (curLvl >= 0) out += Triple(curFrom, m, curLvl)
-        // single 25 m blips (a crossing road's line) are left out
-        return out.filter { it.second - it.first >= stepM * 2 }
+        close(m)
+        return calm(out, stepM)
+    }
+
+    /**
+     * Navi I-092: of the slow stretches only the runs worth showing. A run is what touches end to start; shorter than
+     * [MIN_RUN_M] of its calmest kind it is the queue of a traffic light. Single [stepM] blips inside a run (a road
+     * running beside ours for a moment) go as before.
+     */
+    fun calm(found: List<Slow>, stepM: Double = 25.0): List<Slow> {
+        val out = ArrayList<Slow>()
+        var i = 0
+        while (i < found.size) {
+            var j = i
+            while (j + 1 < found.size && found[j + 1].fromM - found[j].toM < 0.5) j++
+            val run = found.subList(i, j + 1)
+            val least = MIN_RUN_M[run.maxOf { it.kind }.coerceIn(FAST, TOWN)]
+            if (run.last().toM - run.first().fromM >= least) out += run.filter { it.toM - it.fromM >= stepM * 2 }
+            i = j + 1
+        }
+        return out
     }
 
     private fun tileOf(p: Position): Pair<Int, Int> {

@@ -28,6 +28,7 @@ import app.idmate.mate.navi.route.NaviServer
 import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
+import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.search.Preview
@@ -420,7 +421,7 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
         val wh = NaviCharge.energyWh(r.steps, null, car)
         val prev = o.preview
         val speed = prev.speed?.along(plan.stops.map { it.atM }, r.distance)
-        val updated = RouteOption(o.kind, r, Preview(prev.name, r.distance / 1000, r.steps.sumOf { it.duration } / 60.0 + plan.stayMinutes,
+        val updated = RouteOption(o.kind, r, Preview(prev.name, r.distance / 1000, NaviWayTime.wholeS(r) / 60.0 + plan.stayMinutes,
             wh / 1000, plan.arrivePercent, plan.arrivePercent < rules.atDestination, plan.stops,
             NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent, session.viasOf(r), car), speed?.kmh), removed, speed = speed,
             styles = prev.styles))

@@ -484,7 +484,7 @@ internal object NaviTraffic {
      * The flow along the first [maxM] metres of [line]: slow stretches as (from, to, level) in metres along it
      * (17.11.2026, NaviFlowTiles.levelsAlong). Through the gate and its TomTom budget, as the closures.
      */
-    suspend fun flowAlong(context: android.content.Context, line: List<org.maplibre.spatialk.geojson.Position>, maxM: Double = 30_000.0): List<Triple<Double, Double, Int>> =
+    suspend fun flowAlong(context: android.content.Context, line: List<org.maplibre.spatialk.geojson.Position>, maxM: Double = 30_000.0): List<NaviFlowTiles.Slow> =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val base = net.prototux.aare.Settings(context).mapServer.trimEnd('/')
             if (base.isBlank() || line.size < 2 || TomTomBudget.exhausted(context)) return@withContext emptyList()
@@ -494,9 +494,42 @@ internal object NaviTraffic {
             val fetch: (String) -> ByteArray? = { u -> runCatching { client.newCall(okhttp3.Request.Builder().url(u).build()).execute()
                 .use { if (it.isSuccessful) it.body.bytes() else null } }.getOrNull() }
             val flows = NaviFlowTiles.flowLines(fetch, base, part)
-            NaviFlowTiles.levelsAlong(part, flows).also { android.util.Log.i("MateNavi", "flow along: ${flows.size} slow roads near, ${it.size} slow stretches on the route: " +
-                it.take(8).joinToString { (f, t, l) -> "%.0f-%.0f m L%d".format(java.util.Locale.ROOT, f, t, l) }) }
+            NaviFlowTiles.levelsAlong(part, flows).also {
+                // the tile's words for the roads beside the count: which kinds the steps were taken from (Navi I-092)
+                roadsSeen = flows.groupingBy { f -> f.type ?: "unnamed" }.eachCount().toSortedMap().entries.joinToString { (k, n) -> "$k $n" }
+                android.util.Log.i("MateNavi", "flow along: ${flows.size} slow roads near ($roadsSeen), ${it.size} slow stretches on the route: " +
+                    it.take(8).joinToString { s -> "%.0f-%.0f m L%d %.2f".format(java.util.Locale.ROOT, s.fromM, s.toM, s.grade, s.level) }) }
         }
+
+    /** The slow roads of the last look at the flow by the tile's word for them ("Motorway 3, Major road 12"), for the log. */
+    @Volatile var roadsSeen = ""
+        private set
+
+    /**
+     * What the flow's slow stretches say in one line, for the diagnosis log (Navi I-092: the steps are estimates until
+     * drives show what the tiles give): metres slow / jam / standing, the mean level and the minutes they would cost.
+     */
+    fun flowSaid(flow: List<NaviFlowTiles.Slow>, freeMs: (Double) -> Double): String {
+        if (flow.isEmpty()) return "none"
+        val m = DoubleArray(3); var weighed = 0.0; var len = 0.0; var costS = 0.0
+        for (s in flow) {
+            val l = s.toM - s.fromM
+            m[s.grade.coerceIn(0, 2)] += l; weighed += s.level * l; len += l; costS += flowDelayS(s, freeMs((s.fromM + s.toM) / 2))
+        }
+        return "slow %.0f m, jam %.0f m, standing %.0f m, mean level %.2f, would cost %.1f min".format(java.util.Locale.ROOT, m[0], m[1], m[2],
+            if (len > 0) weighed / len else 0.0, costS / 60)
+    }
+
+    /**
+     * What a slow stretch costs against its road's everyday state, in seconds: the way at the speed of now (the free
+     * speed times the level) less the way at the everyday speed ([NaviFlowTiles.EVERYDAY] - the wait at lights of any
+     * day is no jam, Navi I-092).
+     */
+    fun flowDelayS(s: NaviFlowTiles.Slow, freeMs: Double): Double {
+        val free = (s.toM - s.fromM) / freeMs.coerceAtLeast(1.0)
+        val everyday = NaviFlowTiles.EVERYDAY[s.kind.coerceIn(NaviFlowTiles.FAST, NaviFlowTiles.TOWN)]
+        return (free * (1 / s.level.coerceAtLeast(MIN_LEVEL) - 1 / everyday)).coerceAtLeast(0.0)
+    }
 
     /** A jam on the route: from [fromM] to [toM] along it, costing [delayS] seconds more than driving it freely. */
     class Jam(val fromM: Double, val toM: Double, val delayS: Double) {
@@ -512,20 +545,21 @@ internal object NaviTraffic {
     /**
      * O237 ("im Stau die Zeit im Stau anzeigen", as Google: "+4 min" at the jam): the jams ahead of [drivenM] with what
      * each costs. An incident's own delay from TomTom where it gives one; a slow stretch of the flow estimated from its
-     * level (the speed's share of the free one: [FLOW_SHARE]) and the route's free speed there ([freeMs], m/s);
+     * level and the route's free speed there ([freeMs], m/s; [flowDelayS]);
      * overlapping ones are one jam with the larger delay. Only those of [MIN_JAM_S] or more.
      */
-    fun jams(ahead: List<Ahead>, flow: List<Triple<Double, Double, Int>>, drivenM: Double, freeMs: (Double) -> Double): List<Jam> {
+    fun jams(ahead: List<Ahead>, flow: List<NaviFlowTiles.Slow>, drivenM: Double, freeMs: (Double) -> Double): List<Jam> {
         val all = ArrayList<Jam>()
         for (a in ahead) {
             if (!a.along || a.incident.kind == 8) continue
             val d = a.incident.delayS ?: continue
-            if (a.endM > a.alongM) all += Jam(a.alongM, a.endM, d.toDouble())
+            // a report without a length of its own still costs its delay (it counted in the arrival before): a short stretch
+            if (!onOurWay(a)) continue
+            all += Jam(a.alongM, maxOf(a.endM, a.alongM + POINT_M), d.toDouble())
         }
-        for ((f, t, lvl) in flow) {
-            if (t <= f) continue
-            val share = FLOW_SHARE.getOrElse(lvl) { FLOW_SHARE.last() }
-            all += Jam(f, t, (t - f) / freeMs((f + t) / 2).coerceAtLeast(1.0) * (1 / share - 1))
+        for (s in flow) {
+            if (s.toM <= s.fromM) continue
+            all += Jam(s.fromM, s.toM, flowDelayS(s, freeMs((s.fromM + s.toM) / 2)))
         }
         // one jam where they overlap or nearly touch
         val merged = ArrayList<Jam>()
@@ -540,8 +574,17 @@ internal object NaviTraffic {
         }
         return merged.filter { it.toM > drivenM && it.delayS >= MIN_JAM_S }
     }
-    /** The speed's share of the free one for the flow's levels (traffic_level below 0.75 / 0.5 / 0.25). */
-    private val FLOW_SHARE = doubleArrayOf(0.6, 0.37, 0.15)
+    /** What the [jams] cost from [drivenM] on: those ahead whole, the one the car is in by its part still ahead. */
+    fun delayAheadS(jams: List<Jam>, drivenM: Double): Double = jams.sumOf { j ->
+        when {
+            j.toM <= drivenM -> 0.0
+            drivenM <= j.fromM || j.toM <= j.fromM -> j.delayS
+            else -> j.delayS * (j.toM - drivenM) / (j.toM - j.fromM)
+        }
+    }
+    private const val POINT_M = 50.0
+    /** A level below this is taken as this (a road standing still for the moment is not a wait without end). */
+    private const val MIN_LEVEL = 0.08
     private const val JOIN_M = 200.0
     const val MIN_JAM_S = 60.0
 
@@ -723,7 +766,7 @@ internal object NaviTraffic {
     }
 
     fun stretches(line: List<org.maplibre.spatialk.geojson.Position>, ahead: List<Ahead>, drivenM: Double,
-                  flow: List<Triple<Double, Double, Int>> = emptyList(),
+                  flow: List<NaviFlowTiles.Slow> = emptyList(),
                   /** [line] is the drawn (smoothed) line: metres of the route's own geometry times this */
                   scale: Double = 1.0): Triple<String, String, String> {
         val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + GeoMath.metres(line[i - 1], line[i])

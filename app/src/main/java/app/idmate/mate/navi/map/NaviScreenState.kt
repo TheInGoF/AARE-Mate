@@ -33,6 +33,7 @@ import app.idmate.mate.navi.route.NaviResume
 import app.idmate.mate.navi.route.NaviRoute
 import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.route.NaviTripPlan
+import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.search.Preview
 import app.idmate.mate.navi.traffic.NaviTraffic
@@ -277,7 +278,7 @@ internal class NaviScreenState(
         val wh = car?.let { NaviCharge.energyWh(r.steps, null, it) }
         val plan = c.charging
         val pct = plan?.arrivePercent ?: if (car != null && wh != null) car.socPercent - wh / car.capacityWh * 100 else null
-        return RouteOption(c.kind, r, Preview(name, r.distance / 1000, r.steps.sumOf { it.duration } / 60.0 + (plan?.stayMinutes ?: 0.0),
+        return RouteOption(c.kind, r, Preview(name, r.distance / 1000, NaviWayTime.wholeS(r) / 60.0 + (plan?.stayMinutes ?: 0.0),
             wh?.let { it / 1000 }, pct, pct != null && pct < NaviCharge.reservePercent(context), plan?.stops.orEmpty(),
             NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct, session.viasOf(r), car), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
             styles = c.styles))

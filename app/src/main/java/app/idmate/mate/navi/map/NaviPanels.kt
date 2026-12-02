@@ -48,6 +48,7 @@ import app.idmate.mate.navi.route.NaviRouteOptions
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.NaviTripPlanPanel
+import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.search.NaviCategories
 import app.idmate.mate.navi.search.NaviDestinationButton
 import app.idmate.mate.navi.search.NaviMapPick
@@ -184,14 +185,14 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                 val r = guided; val t = trip
                 // the trip ended under the open plan: closed
                 if (r == null || t == null) { LaunchedEffect(Unit) { panel = NaviStep.None }; return@NaviPanel }
-                val routeS = r.steps.sumOf { it.duration }
+                val routeS = NaviWayTime.wholeS(r)       // Navi I-091: the times as Mate says them, in every display the same
                 // once per 50 m is enough for the minutes and the kilometres
                 val socKey = CarDataService.car(context)?.socPercent?.roundToLong()
                 // Navi I-085: the times from the clock now too (standing, the distance does not move)
                 val rows = remember(t.progress.distanceRemaining.roundToLong() / 50, stopMarks, chargeStops, ownStops, arrivalNow?.percent?.roundToLong(),
                     socKey, NaviKeep.stoppedAt.value, NaviKeep.chargeTarget.value?.percent?.roundToLong(), System.currentTimeMillis() / TIMES_MS,
                     NaviKeep.chargeTarget.value?.minutes?.roundToLong()) {
-                    NaviTripPlan.rows(stopMarks, chargeStops, ownStops, r.distance - t.progress.distanceRemaining, routeS - t.progress.durationRemaining,
+                    NaviTripPlan.rows(stopMarks, chargeStops, ownStops, r.distance - t.progress.distanceRemaining, routeS - NaviWayTime.leftS(t),
                         r.distance, routeS, System.currentTimeMillis(), target?.name.orEmpty(), arrivalNow?.percent, ferries = NaviTripPlan.ferries(r),
                         vias = session.viasOf(r), levelAt = levelsNow(t, r), waitS = waitHereS())
                         .let { NaviTripPlan.legSpeeds(it, NaviKeep.speedLegs.value) }

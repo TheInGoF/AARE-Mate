@@ -39,6 +39,7 @@ import app.idmate.mate.navi.route.NaviRouteStrip
 import app.idmate.mate.navi.route.NaviServer
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
+import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.theme.Mate
 import kotlin.math.roundToLong
@@ -53,11 +54,11 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
         val stripG = guided
         val share = LocalNaviShare.current
         val stripData = if ((share < 0.3f || share >= 0.6f) && trip != null && stripG != null) {
-            val routeS = stripG.steps.sumOf { it.duration }
+            val routeS = NaviWayTime.wholeS(stripG)
             val drivenM = stripG.distance - trip.progress.distanceRemaining
             val rows = remember(trip.progress.distanceRemaining.roundToLong() / 100, stopMarks, chargeStops, ownStops, arrivalNow?.percent?.roundToLong(),
                 NaviKeep.stoppedAt.value, System.currentTimeMillis() / TIMES_MS) {
-                NaviTripPlan.rows(stopMarks, chargeStops, ownStops, drivenM, routeS - trip.progress.durationRemaining,
+                NaviTripPlan.rows(stopMarks, chargeStops, ownStops, drivenM, routeS - NaviWayTime.leftS(trip),
                     stripG.distance, routeS, System.currentTimeMillis(), target?.name.orEmpty(), arrivalNow?.percent, ferries = NaviTripPlan.ferries(stripG),
                     vias = session.viasOf(stripG), levelAt = levelsNow(trip, stripG), waitS = waitHereS())
             }
@@ -97,7 +98,7 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
         if (atStop != null && panel == NaviStep.None && trip != null) NaviAtCharger(atStop,
             // after this stop: the driving and the later stops' charging
             target?.name?.let { context.getString(net.prototux.aare.R.string.mate_navi_at_charger_after,
-                minutesText(trip.progress.durationRemaining / 60.0 + NaviKeep.stillToCharge(trip).filter { it !== atStop }.sumOf { it.stayMinutes }), it) },
+                minutesText(NaviWayTime.leftS(trip) / 60.0 + NaviKeep.stillToCharge(trip).filter { it !== atStop }.sumOf { it.stayMinutes }), it) },
             hintMod) { NaviKeep.atCharger.value = null }
         // Navi L-058: the travel speed for today, over the hints
         if (speedChooser) NaviTravelSpeedCard(TravelSpeed.today(context), hintMod.width(560.dp), onPick = { pickSpeed(it) }, onClose = { speedChooser = false },
@@ -152,7 +153,7 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
                 else Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp))
         // a quarter of the screen: the route strip over the map
         if (stripData != null && share < 0.3f && trip != null)
-            NaviRouteStrip(stripData.first, stripData.second, trip.progress.distanceRemaining, trip.progress.durationRemaining + chargingAheadS,
+            NaviRouteStrip(stripData.first, stripData.second, trip.progress.distanceRemaining, NaviWayTime.leftS(trip) + chargingAheadS,
                 Modifier.pointerInput(Unit) { detectTapGestures { } }, incidents = stripIncidents)
     }
 }

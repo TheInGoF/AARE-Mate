@@ -127,7 +127,7 @@ internal object NaviTripPlan {
     }
 
     fun ferries(route: uniffi.ferrostar.Route): List<Ferry> =
-        ferries(route.steps.map { it.distance to it.duration }, route.steps.map { NaviFerries.isFerry(it) }, route.steps.map { it.roadName })
+        ferries(NaviWayTime.steps(route), route.steps.map { NaviFerries.isFerry(it) }, route.steps.map { it.roadName })
 
     /**
      * [marks] the stops before the destination along the guided route (NaviStops), [charges] the planned charging stops,

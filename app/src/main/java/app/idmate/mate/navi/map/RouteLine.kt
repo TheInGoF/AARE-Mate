@@ -13,6 +13,7 @@ import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
+import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.vehicle.EnergyModel
 import org.maplibre.spatialk.geojson.Position
 // The guided route as a line: its points, the point and the free speed at a distance, the waypoints over own stops and chargers, the route as rows of the preview.
@@ -51,13 +52,13 @@ internal fun planRows(r: uniffi.ferrostar.Route, own: List<Pair<Position, String
                       destinationPercent: Double?, vias: List<NaviSession.Via>? = null,
                       /** Navi I-084: the car - the level at the driver's own stops from the plan's model */
                       car: EnergyModel.Car? = null): List<NaviTripPlan.Row> {
-    val marks = NaviStops.marks(raw(r), r.steps.map { it.distance to it.duration },
+    val marks = NaviStops.marks(raw(r), NaviWayTime.steps(r),
         r.waypoints.drop(1).dropLast(1).map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) })
     val at = r.waypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }
     val levels = if (car == null || own.isEmpty()) null else runCatching {
         val track = ChargePlanner.track(r, car, heights = NaviKeep.heights, weather = NaviKeep.weather)
         NaviTripPlan.levelAlong(car.socPercent, 0.0, { m -> NaviTripPlan.usedPercent(track, car.capacityWh, m) }, stops.map { it.atM to it.leavePercent })
     }.getOrNull()
-    return NaviTripPlan.rows(marks, stops, own, 0.0, 0.0, r.distance, r.steps.sumOf { it.duration }, System.currentTimeMillis(), destination, destinationPercent, at,
+    return NaviTripPlan.rows(marks, stops, own, 0.0, 0.0, r.distance, NaviWayTime.wholeS(r), System.currentTimeMillis(), destination, destinationPercent, at,
         ferries = NaviTripPlan.ferries(r), vias = vias, levelAt = levels)
 }

@@ -21,7 +21,7 @@ import uniffi.ferrostar.TripState
 internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, speaker: NaviSpeaker, t: TripState.Navigating, r: uniffi.ferrostar.Route, driven: Double) {
     val nowMs = android.os.SystemClock.uptimeMillis()
     if (faster.value != null || nowMs - fasterCheckedAt < FASTER_MS) return
-    val delay = trafficDelayS(driven)
+    val delay = incidentDelayS(driven)     // the reports only: another road is asked for what TomTom itself calls a jam
     if (delay < MIN_DELAY_S) return
     fasterCheckedAt = nowMs
     val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
