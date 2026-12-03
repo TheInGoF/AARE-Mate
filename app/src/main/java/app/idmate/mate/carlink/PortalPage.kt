@@ -48,7 +48,10 @@ class PortalPage : Activity() {
                 @Suppress("SetJavaScriptEnabled")
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
-                webViewClient = PlainClient(net, applicationContext) { runOnUiThread { finish() } }
+                val notes = PortalNotes { PortalBack.say(applicationContext, it) }
+                webViewClient = PlainClient(net, applicationContext, notes) { runOnUiThread { finish() } }
+                webChromeClient = Asked(notes)
+                addJavascriptInterface(Heard(notes), PortalNotes.BRIDGE)
                 loadUrl(url)
             }
         }.getOrElse {
@@ -76,7 +79,62 @@ class PortalPage : Activity() {
      * given as a small page that sends on (a WebView takes no 3xx from here). A form sent by POST cannot go this way - the
      * WebView does not hand out the form's body - so it is left to the WebView (refused as before) and named in the log.
      */
-    private class PlainClient(private val network: Network, private val context: Context, private val gone: () -> Unit) : WebViewClient() {
+    /** What the page's own listener tells (System L-130): text only, cut and counted by [PortalNotes]. */
+    private class Heard(private val notes: PortalNotes) {
+        @android.webkit.JavascriptInterface fun note(text: String?) { notes.fromPage(text) }
+    }
+
+    /** What the page asks of the tablet (System L-130): named in the log; nothing is granted. */
+    private class Asked(private val notes: PortalNotes) : android.webkit.WebChromeClient() {
+        override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
+            notes.add("the page asks for " + request.resources.orEmpty().joinToString(", ") { it.substringAfterLast('.') } + " - not given")
+            runCatching { request.deny() }
+        }
+        override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: android.webkit.GeolocationPermissions.Callback?) {
+            notes.add("the page asks for the tablet's place - not given")
+            runCatching { callback?.invoke(origin, false, false) }
+        }
+        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean {
+            notes.add("the page wants a new window" + (if (isUserGesture) " (after a tap)" else "") + " - not opened")
+            return false
+        }
+        override fun onShowFileChooser(view: WebView, callback: android.webkit.ValueCallback<Array<android.net.Uri>>?, params: FileChooserParams?): Boolean {
+            notes.add("the page asks for a file - not given")
+            return false
+        }
+        override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+            if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR)
+                notes.add("the page's own error: " + PortalNotes.clean(message.message(), 160) + " (line ${message.lineNumber()})")
+            return true
+        }
+        override fun onJsAlert(view: WebView, url: String?, message: String?, result: android.webkit.JsResult): Boolean {
+            notes.add("the page says: " + PortalNotes.clean(message, 160)); result.confirm(); return true
+        }
+    }
+
+    private class PlainClient(private val network: Network, private val context: Context, private val notes: PortalNotes, private val gone: () -> Unit) : WebViewClient() {
+        override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) { notes.add("page opens: " + PortalNotes.place(url)) }
+        override fun onPageFinished(view: WebView, url: String?) {
+            notes.add("page loaded: " + PortalNotes.place(url))
+            runCatching { view.evaluateJavascript(PortalNotes.LISTENER, null) }
+        }
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+            if (request.isForMainFrame) notes.add("page failed: " + PortalNotes.place(request.url?.toString()) + " - ${error.errorCode} ${error.description}")
+        }
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+            notes.add("answer ${response.statusCode} for ${request.method} " + PortalNotes.place(request.url?.toString()))
+        }
+        override fun onReceivedSslError(view: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) {
+            notes.add("certificate not accepted (${error.primaryError}) for " + PortalNotes.place(error.url)); handler.cancel()
+        }
+        /** A link out of the web (an app, a phone number): named, not followed. */
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val scheme = request.url?.scheme?.lowercase()
+            if (scheme == "http" || scheme == "https") return false
+            notes.add("the page sends on to \"$scheme:\" (not a web address) - not followed")
+            return true
+        }
+
         /** The page's own part of the browser ended (a crash, memory): the page is closed, not this process with it. */
         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
             PortalBack.say(context, "the page's browser part " + (if (detail.didCrash()) "crashed" else "was ended by the system") + " - page closed")
@@ -86,6 +144,7 @@ class PortalPage : Activity() {
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url ?: return null
+            notes.request(request.method, url.toString(), request.isForMainFrame)
             if (!url.scheme.equals("http", true)) return null
             val u = url.toString()
             if (!request.method.equals("GET", true)) {
