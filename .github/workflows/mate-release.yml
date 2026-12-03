@@ -63,7 +63,8 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MATE_KEY_PASS -in "$keyfile" | tar -C "$work" -xf -
           set -a; . "$work/key.env"; set +a
           export AARE_KEYSTORE="$work/mate.jks"
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease -PversionName="$VERSION" -PversionCode="$CODE"
+          # --stacktrace: a build that fails names its cause (2.5.44 failed in packageRelease without one)
+          ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleRelease -PversionName="$VERSION" -PversionCode="$CODE"
           rm -rf "$work"
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk "out/mate-$VERSION.apk"
