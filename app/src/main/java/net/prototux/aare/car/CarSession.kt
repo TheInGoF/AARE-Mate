@@ -347,8 +347,10 @@ class CarSession(
                         "WPA_PERSONAL", "WPA2_PERSONAL", "WPA_WPA2_PERSONAL" -> net.prototux.aare.aap.wireless.WifiSecurity.WPA2_PERSONAL
                         else -> net.prototux.aare.aap.wireless.WifiSecurity.UNSUPPORTED
                     }
-                    runCatching { CarInternet.suggest(context,
-                        net.prototux.aare.aap.wireless.WifiCredentials(ssid, pass, null, security, 0, null)) }
+                    val named = net.prototux.aare.aap.wireless.WifiCredentials(ssid, pass, null, security, 0, null)
+                    runCatching { CarInternet.suggest(context, named) }
+                    // System L-132: the car's Wi-Fi as Mate's own network for the minute Shizuku's start needs one
+                    runCatching { app.idmate.mate.carlink.ShizukuWifi.offer(context, named) }
                     // suggested before: whether Android allows it now
                     runCatching { CarInternet.checkApproval(context) }
                 }
