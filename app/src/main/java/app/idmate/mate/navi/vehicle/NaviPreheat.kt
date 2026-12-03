@@ -44,7 +44,9 @@ internal object NaviPreheat {
      * The hint: start now, it takes [minutes] and about [kwh] (from [fromC] to [targetC]); [why] the weighing of the targets
      * for the log (Navi L-052), empty without a planned stop to weigh it by.
      */
-    class Advice(val minutes: Double, val kwh: Double, val fromC: Double, val targetC: Double = TARGET_C, val why: String = "")
+    class Advice(val minutes: Double, val kwh: Double, val fromC: Double, val targetC: Double = TARGET_C, val why: String = "",
+                 /** Navi L-067: the minutes the warming saves at the charger, all told (null where it was not weighed). */
+                 val saves: Double? = null)
 
     // ── Navi L-052: the target by the situation ─────────────────────────────────────────────────────────────────────
     // (27.11.2026: "Lohnt es sich überhaupt, auf 25 Grad zu heizen, oder reichen 18 oder 20 Grad? Das sollte alles dynamisch
@@ -147,7 +149,7 @@ internal object NaviPreheat {
         if (minutesToCharger > pick.minutes + MARGIN_MIN) return null
         val why = weighed.joinToString { "%.0f °C %+.0f min (%.0f min, %.1f kWh)".format(java.util.Locale.ROOT, it.targetC, it.saves, it.minutes, it.kwh) } +
             "; charging %.0f -> %.0f %%".format(java.util.Locale.ROOT, stop.arrivePct, stop.leavePct)
-        return Advice(pick.minutes, pick.kwh, batteryC, pick.targetC, why)
+        return Advice(pick.minutes, pick.kwh, batteryC, pick.targetC, why, pick.saves)
     }
 
     /**

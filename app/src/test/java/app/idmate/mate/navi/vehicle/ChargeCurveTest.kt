@@ -36,6 +36,22 @@ class ChargeCurveTest {
         assertEquals(25.83, ChargePlanner.chargeMinutes(10.0, 80.0, 150, small), 0.01)
     }
 
+    /** Navi L-067 (03.12.2026: "effizienter ist, 30 min vor der Ladung zu heizen, weil 18° zeitlich ausreichen"). */
+    @Test fun theHintNamesWhatItSavesAndTakesTheCoolestTargetThatSavesAsMuch() {
+        val stop = NaviPreheat.Stop(big, arrivePct = 15.0, leavePct = 80.0, leastPct = 5.0)
+        val rates = NaviPreheat.Rates.decode("5:0.40,0.40,0.40")
+        // 5 °C in the battery, a 300 kW charger half an hour on: 18 °C, not VW's 25 - it saves as much and costs less
+        val a = NaviPreheat.advice(5.0, 6.0, 300, 35.0, rates, stop)!!
+        assertEquals(18.0, a.targetC, 1e-9)
+        assertEquals(32.5, a.minutes, 0.1); assertEquals(2.7, a.kwh, 0.05)
+        assertEquals(12.8, a.saves!!, 0.6)
+        val all = NaviPreheat.weigh(big, 300, 15.0, 80.0, 5.0, 0.4, 5.0)
+        val to25 = all.first { it.targetC == 25.0 }
+        assertTrue(to25.saves - a.saves!! < 1.0 && to25.kwh > a.kwh + 1.0)        // 25 °C saves no more and takes 1.5 kWh more
+        // at 14 °C it is not worth a hint: the charge loses two minutes at most
+        assertTrue(NaviPreheat.advice(14.0, 6.0, 300, 20.0, rates, stop) == null)
+    }
+
     @Test fun aColdBatteryStillCostsMinutesAndWarmingPays() {
         val cold = NaviPreheat.chargeMinutes(big, 300, 10.0, 80.0, 5.0)
         val warm = NaviPreheat.chargeMinutes(big, 300, 10.0, 80.0, 20.0)

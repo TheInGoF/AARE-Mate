@@ -95,6 +95,11 @@ internal fun NaviPreheatHint(advice: NaviPreheat.Advice?, modifier: androidx.com
             val detail = when {
                 heating != null -> androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_preheating_detail,
                     heating.nowC.roundToInt(), heating.atChargerC.roundToInt(), heating.minutes.roundToInt(), String.format(java.util.Locale.getDefault(), "%.1f", heating.kwh))
+                // Navi L-067 (03.12.2026: "er muss aber den Vorteil erkennen ... 18° zeitlich ausreichen"): what the warming saves
+                // at the charger stands first - the target is the coolest that saves as much
+                advice?.saves != null -> androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_preheat_detail_saves,
+                    advice.fromC.roundToInt(), advice.minutes.roundToInt(), String.format(java.util.Locale.getDefault(), "%.1f", advice.kwh), advice.targetC.roundToInt(),
+                    advice.saves.roundToInt())
                 advice != null -> androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_preheat_detail,
                     advice.fromC.roundToInt(), advice.minutes.roundToInt(), String.format(java.util.Locale.getDefault(), "%.1f", advice.kwh), advice.targetC.roundToInt())
                 else -> ""
