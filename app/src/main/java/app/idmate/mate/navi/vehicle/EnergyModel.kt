@@ -158,9 +158,12 @@ internal object EnergyModel {
     }
 
     /**
-     * Fast-charging power in W at a level in Wh, into the battery: the ID.7's curve with a warm battery as it is
-     * measured at strong chargers (86 kWh: 200 kW up to a quarter, about 140 kW to 55 %, 93 kW at 80 %; the
-     * smaller battery peaks at 175 kW). Until IDmate serves the car's own curve.
+     * Fast-charging power in W at a level in Wh, into the battery, with a warm battery. System E-062 (03.12.2026: "die
+     * berechnete samt Temperatur-Empfindlichkeit"): the curve as measured on this car's own fast charges (ID.7 with
+     * 86 kWh, ten charges of 22.-29.11.2026 from IDmate's model data, per 5 % the middle of the rows at chargers that
+     * did not hold it back): about 197 kW up to 35 %, then falling evenly - 178 kW at 40 %, 149 at 50, 130 at 60,
+     * 110 at 70, 92 at 80. The curve before fell to 159 kW at 30 % already and lay 7-15 kW too high from 55 % on.
+     * Below 10 % and above 80 % one or two charges only; the smaller battery scaled as before (not measured).
      */
     fun dcCurveW(levelWh: Double, car: Car): Double {
         val scale = if (car.capacityWh > 80_000) 1.0 else 0.875
@@ -174,10 +177,10 @@ internal object EnergyModel {
 
     /** Level in percent to W. */
     private val DC_CURVE = listOf(
-        5.0 to 194_000.0, 10.0 to 197_000.0, 15.0 to 199_000.0, 20.0 to 200_000.0, 25.0 to 201_000.0, 30.0 to 159_000.0,
-        35.0 to 139_000.0, 40.0 to 140_000.0, 45.0 to 141_000.0, 50.0 to 142_000.0, 55.0 to 144_000.0, 60.0 to 124_000.0,
-        65.0 to 123_000.0, 70.0 to 113_000.0, 75.0 to 103_000.0, 80.0 to 93_000.0, 85.0 to 85_000.0, 90.0 to 76_000.0,
-        95.0 to 61_000.0, 100.0 to 36_000.0,
+        5.0 to 188_000.0, 10.0 to 192_000.0, 15.0 to 194_000.0, 20.0 to 196_000.0, 25.0 to 198_000.0, 30.0 to 199_000.0,
+        35.0 to 192_000.0, 40.0 to 178_000.0, 45.0 to 163_000.0, 50.0 to 149_000.0, 55.0 to 141_000.0, 60.0 to 130_000.0,
+        65.0 to 119_000.0, 70.0 to 110_000.0, 75.0 to 100_000.0, 80.0 to 92_000.0, 85.0 to 73_000.0, 90.0 to 64_000.0,
+        95.0 to 52_000.0, 100.0 to 36_000.0,
     )
 
     /** Chargers the time tables are made for, in W: what the stations are listed with, fast ones and the wallbox. */

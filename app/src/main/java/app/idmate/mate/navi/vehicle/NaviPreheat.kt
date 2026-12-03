@@ -72,7 +72,12 @@ internal object NaviPreheat {
         val (x0, y0) = t[i]; val (x1, y1) = t[i + 1]
         return y0 + (y1 - y0) * (c - x0) / (x1 - x0)
     }
-    // Navi I-074: at 20 °C the car itself said "volle Ladeleistung verfügbar" (27.11.2026) - full power from there
+    // Navi I-074: at 20 °C the car itself said "volle Ladeleistung verfügbar" (27.11.2026) - full power from there.
+    // System E-062, against the car's own charges (03.12.2026): a battery warm from driving took 0.96-1.0 of the curve at
+    // 18-24 °C; one charge begun at 14 °C took 0.77-0.82 at 13-17 °C - both as this table says. Below 13 °C nothing is
+    // measured yet. That cold charge stayed at 0.85 until the battery read about 30 °C (its cold cells lag the reading),
+    // but it warmed by about 1 K/min, not [SELF_K_MIN]: over its first quarter of an hour the two cancel, and the
+    // minutes reckoned here fit - to be parted once more cold charges are there.
     private val SHARE = listOf(-5.0 to 0.22, 0.0 to 0.3, 5.0 to 0.42, 10.0 to 0.6, 15.0 to 0.8, FULL_POWER_C to 1.0)
 
     /** Minutes to charge [car] from [fromPct] to [toPct] at a charger of [kw], the battery at [startC] and warming as it charges. */
