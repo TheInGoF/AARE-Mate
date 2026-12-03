@@ -22,6 +22,10 @@ class AareApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // System I-162: what ends Mate is written down as it happens; the login page's process (PortalPage) needs nothing else
+        val process = (if (android.os.Build.VERSION.SDK_INT >= 28) getProcessName() else packageName).removePrefix(packageName).trimStart(':').ifEmpty { "main" }
+        app.idmate.mate.debug.CrashNote.install(filesDir, process)
+        if (process == "portal") return
         DiagLog.init(this)
         app.idmate.mate.debug.ModelBook.init(java.io.File(filesDir, "model"))      // System L-128: what the car's models see, kept
         // Mate's colours are read by screens outside IdmateShell too
@@ -93,6 +97,10 @@ class AareApp : Application() {
      * first lines of the trace where Android keeps one. Each end is written once.
      */
     private fun lastExit() {
+        // System I-162: the crash as Mate wrote it down itself (Android keeps no trace of a Kotlin/Java crash)
+        app.idmate.mate.debug.CrashNote.take(filesDir).forEach { (at, what) ->
+            DiagLog.add("last crash of Mate at ${java.text.SimpleDateFormat("dd.MM. HH:mm:ss", java.util.Locale.GERMANY).format(java.util.Date(at))}: $what", DiagLog.Level.ERROR, "MEM")
+        }
         if (android.os.Build.VERSION.SDK_INT < 30) return
         runCatching {
             val am = getSystemService(android.app.ActivityManager::class.java)

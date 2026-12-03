@@ -104,7 +104,10 @@
             </intent-filter>
             <meta-data android:name="android.speech.tts" android:resource="@xml/mate_tts_engine" />
         </service>
-        <activity android:name="app.idmate.mate.carlink.PortalPage" android:exported="false" android:label="@string/portal_title" />
+        <!-- System I-162: a process of its own - a crash of the browser part on somebody's login page must not end Mate -->
+        <activity android:name="app.idmate.mate.carlink.PortalPage" android:exported="false" android:label="@string/portal_title"
+            android:process=":portal" android:taskAffinity="" android:excludeFromRecents="true" />
+        <receiver android:name="app.idmate.mate.carlink.PortalBack" android:exported="false" />
         <activity android:name="app.idmate.mate.speech.MateTtsSample" android:exported="true" android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.speech.tts.engine.GET_SAMPLE_TEXT" />
