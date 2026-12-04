@@ -4,6 +4,16 @@
 package net.prototux.aare.ui.car
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import app.idmate.mate.theme.MateAccent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -47,22 +57,87 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
     var aloud by remember { mutableStateOf(settings.readMessagesAloud) }
     var audio by remember { mutableStateOf(settings.carAudio) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
+    var accent by remember { mutableStateOf(settings.mateAccent) }
     LazyColumn(
         modifier.background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item { Text(stringResource(R.string.setup_app_entry_settings), style = MaterialTheme.typography.headlineSmall) }
+        item { Text(stringResource(R.string.setup_app_entry_settings), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground) }
+        // in groups, what is looked at first (System L-137): the look, the drive, messages, sound
+        item { Group(stringResource(R.string.car_settings_group_look)) }
         item {
             Choice(stringResource(R.string.setup_choice_colors), listOf(Settings.THEME_AUTO to stringResource(R.string.setup_choice_colors_auto), Settings.THEME_DARK to stringResource(R.string.setup_choice_dark), Settings.THEME_LIGHT to stringResource(R.string.setup_choice_light)), theme) {
                 theme = it; settings.carTheme = it
             }
         }
+        item { AccentChoice(accent, onLive = { Mate.pick(it) }) { accent = it; settings.mateAccent = it; Mate.pick(it) } }
+        item { Group(stringResource(R.string.car_settings_group_drive)) }
         // the same words as the phone app's settings (System N-039), not wordings of the car's own
         item { SwitchRow(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger) { passenger = it; settings.ignoreDriving = it } }
+        item { Group(stringResource(R.string.car_settings_group_messages)) }
         item { SwitchRow(stringResource(R.string.msg_toggle_banners_title), stringResource(R.string.msg_toggle_banners_subtitle), banners) { banners = it; settings.messageBanners = it } }
         item { SwitchRow(stringResource(R.string.msg_toggle_read_aloud_title), stringResource(R.string.msg_toggle_read_aloud_subtitle), aloud) { aloud = it; settings.readMessagesAloud = it } }
+        item { Group(stringResource(R.string.car_settings_group_sound)) }
         item { SwitchRow(stringResource(R.string.audio_toggle_enable_title), stringResource(R.string.audio_toggle_enable_subtitle), audio) { audio = it; settings.carAudio = it } }
+    }
+}
+
+/** The name of a group of settings, in the contrast colour, with a line above it. */
+@Composable
+private fun Group(title: String) {
+    Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(top = 8.dp)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 14.dp))
+    }
+}
+
+/**
+ * The contrast colour (System L-137), as the car sets its ambient light: one dark, round bar, in it a thin rainbow
+ * line - white at the left, then every hue - and a round dot where the choice is. Only the colour is picked; how
+ * bright it is drawn is Mate's part, so it always reads.
+ */
+@Composable
+private fun AccentChoice(selected: String, onLive: (String) -> Unit, onSelect: (String) -> Unit) {
+    val touch = LocalCarDimens.current.touchTarget
+    var key by remember { mutableStateOf(selected) }
+    if (selected == MateAccent.DEFAULT && key != selected) key = selected
+    fun rgb(c: Int) = Color(0xFF000000.toInt() or c)
+    val line = remember { androidx.compose.ui.graphics.Brush.horizontalGradient((0..72).map { rgb(MateAccent.at(it / 72.0)) }) }
+    val own = Mate.accent
+    Column(Modifier.widthIn(max = 1100.dp).fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                Text(stringResource(R.string.car_settings_accent), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                Text(stringResource(R.string.car_settings_accent_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Pill(stringResource(R.string.car_settings_accent_own), selected = selected == MateAccent.DEFAULT, onClick = { key = MateAccent.DEFAULT; onSelect(MateAccent.DEFAULT) })
+        }
+        Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(touch).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+            .pointerInput(Unit) {
+                val pad = 44.dp.toPx()
+                fun at(x: Float) = MateAccent.keyAt(((x - pad) / (size.width - 2 * pad)).toDouble())
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    key = at(down.position.x); onLive(key)
+                    while (true) {
+                        val e = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (!e.pressed) break
+                        key = at(e.position.x); onLive(key); e.consume()
+                    }
+                    onSelect(key)
+                }
+            }) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(touch)) {
+                val pad = 44.dp.toPx(); val y = size.height / 2; val w = size.width - 2 * pad
+                drawLine(line, androidx.compose.ui.geometry.Offset(pad, y), androidx.compose.ui.geometry.Offset(pad + w, y), strokeWidth = 6.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                val x = pad + (MateAccent.position(key) * w).toFloat()
+                drawCircle(Color.Black.copy(alpha = 0.55f), 17.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y))
+                drawCircle(own, 14.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y))
+            }
+        }
     }
 }
 
@@ -84,7 +159,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
     Row(Modifier.widthIn(max = 760.dp).fillMaxWidth().heightIn(min = LocalCarDimens.current.touchTarget).clickable { onChange(!checked) },
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // Mate's colours: the theme's own left the switch a grey bar without a visible knob on the dark screen (16.11.2026)

@@ -113,10 +113,18 @@ private val CarShapes = Shapes(
     extraLarge = RoundedCornerShape(36.dp),
 )
 
+/** The scheme with the driver's own contrast colour in the place of the teal (System L-137); unchanged without one. */
+private fun picked(scheme: ColorScheme, night: Boolean): ColorScheme {
+    if (!app.idmate.mate.theme.Mate.accentPicked) return scheme
+    val m = app.idmate.mate.theme.Mate
+    return if (night) scheme.copy(primary = m.accent, onPrimary = m.onAccent, primaryContainer = m.accentContainer, onPrimaryContainer = m.accent)
+    else scheme.copy(primary = m.accentDeep ?: scheme.primary)
+}
+
 @Composable
 fun CarTheme(night: Boolean, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (night) NightColors else DayColors,
+        colorScheme = picked(if (night) NightColors else DayColors, night),
         typography = CarType,
         shapes = CarShapes,
     ) { androidx.compose.runtime.CompositionLocalProvider(LocalCarNight provides night, content = content) }

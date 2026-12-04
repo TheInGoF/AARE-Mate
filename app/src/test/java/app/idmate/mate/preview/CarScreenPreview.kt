@@ -496,6 +496,19 @@ class CarScreenPreview {
     }
 
     /** Navi L-070: the card for a closed road the route goes round, and the note with the routes (L-069). */
+    @Test fun carSettings() { if (System.getProperty("preview") == null) return
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        Mate.init(ctx)
+        Mate.pick("hue:300")
+        val settings = net.prototux.aare.Settings(ctx).apply { mateAccent = "hue:300" }
+        shoot("einstellungen") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                net.prototux.aare.ui.car.CarSettingsScreen(settings, Modifier.fillMaxSize().padding(top = 122.dp, bottom = 121.dp))
+            }
+        }
+        Mate.pick(null)
+    }
+
     @Test fun naviClosure() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         val p = Preview("Musterstadt", 301.0, 215.0, 52.3, 24.0, false)

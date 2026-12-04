@@ -30,6 +30,7 @@ class AareApp : Application() {
         app.idmate.mate.debug.ModelBook.init(java.io.File(filesDir, "model"))      // System L-128: what the car's models see, kept
         // Mate's colours are read by screens outside IdmateShell too
         Mate.init(this)
+        Mate.pick(Settings(this).mateAccent)
         AudioTrials.load(this)
         // which Mate runs, once per start (System L-075: bugs reported against an older version stay recognisable)
         val mainProcess = android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName

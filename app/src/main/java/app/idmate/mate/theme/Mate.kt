@@ -4,6 +4,9 @@ package app.idmate.mate.theme
 
 import android.content.Context
 import android.content.res.Resources
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import net.prototux.aare.R
@@ -36,6 +39,23 @@ object Mate {
     private fun c(id: Int): Color = cache.getOrPut(id) { Color(res!!.getColor(id, null)) }
 
     /**
+     * The contrast colour the driver picked (System L-137), 0xRRGGBB already lifted by [MateAccent.fit]; null = the
+     * resources' own. A state: what is drawn with [accent] follows a new choice at once.
+     */
+    private var picked: Int? by mutableStateOf(null)
+
+    /** The driver's choice by its key in [MateAccent.choices]. */
+    fun pick(key: String?) { picked = MateAccent.of(key) }
+
+    private fun rgb(c: Int): Color = Color(0xFF000000.toInt() or c)
+
+    /** The contrast colour on a light screen (the car's own apps by day): dark enough to read on white. */
+    val accentDeep: Color? get() = picked?.let { rgb(MateAccent.deep(it)) }
+
+    /** True while the driver's own colour replaces the resources'. */
+    val accentPicked: Boolean get() = picked != null
+
+    /**
      * A colour of Mate Navi's map by its key in assets/navi/map-style-v4.json ("autobahn", "water" ...): mate_karte_<key>
      * by day, mate_karte_nacht_<key> by night - the block generated from IDmate's map (projekt/werkzeuge/navi-stil.mjs).
      */
@@ -55,9 +75,9 @@ object Mate {
     val textDim: Color get() = c(R.color.mate_text_dim)
     val textSoft: Color get() = c(R.color.mate_text_soft)
     val textFaint: Color get() = c(R.color.mate_text_faint)
-    val accent: Color get() = c(R.color.mate_accent)
+    val accent: Color get() = picked?.let { rgb(it) } ?: c(R.color.mate_accent)
     val onAccent: Color get() = c(R.color.mate_on_accent)
-    val accentContainer: Color get() = c(R.color.mate_accent_container)
+    val accentContainer: Color get() = picked?.let { rgb(MateAccent.container(it, res!!.getColor(R.color.mate_bg, null) and 0xFFFFFF)) } ?: c(R.color.mate_accent_container)
     val plate: Color get() = c(R.color.mate_plate)
     val scrim: Color get() = c(R.color.mate_scrim)
     val scrimSwitcher: Color get() = c(R.color.mate_scrim_switcher)
@@ -71,7 +91,7 @@ object Mate {
     val mapLand: Color get() = c(R.color.mate_map_land)
     val routeEdge: Color get() = c(R.color.mate_route_edge)
     val routeHalo: Color get() = c(R.color.mate_route_halo)
-    val route: Color get() = c(R.color.mate_route)
+    val route: Color get() = picked?.let { rgb(it) } ?: c(R.color.mate_route)
     val routeAlt: Color get() = c(R.color.mate_route_alt)
     val floatEdge: Color get() = c(R.color.mate_float_edge)
     val routeAltEdge: Color get() = c(R.color.mate_route_alt_edge)

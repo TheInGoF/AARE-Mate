@@ -238,7 +238,7 @@ internal fun IdmateShell(
         inner = null
         actions.openApp(app)
     }
-    MaterialTheme(colorScheme = remember { idmateColors() }, typography = MaterialTheme.typography) {
+    MaterialTheme(colorScheme = remember(Mate.accent) { idmateColors() }, typography = MaterialTheme.typography) {
         // Text without a colour of its own takes the content colour: light, as everything here is on dark.
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Mate.text) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Ink).then(modifier).onGloballyPositioned { shellOrigin = it.positionInRoot() }

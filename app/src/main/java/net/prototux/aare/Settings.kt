@@ -259,6 +259,11 @@ class Settings(context: Context) {
         get() = prefs.getString("car_theme", THEME_AUTO) ?: THEME_AUTO
         set(v) = prefs.edit { putString("car_theme", v) }
 
+    /** Mate's contrast colour, a key of [app.idmate.mate.theme.MateAccent.choices] (System L-137). */
+    var mateAccent: String
+        get() = prefs.getString("mate_accent", app.idmate.mate.theme.MateAccent.DEFAULT) ?: app.idmate.mate.theme.MateAccent.DEFAULT
+        set(v) = prefs.edit { putString("mate_accent", v) }
+
     /** Stream phone audio to the car (needs the screen-capture consent for audio). */
     var carAudio: Boolean
         get() = prefs.getBoolean("car_audio", true)
