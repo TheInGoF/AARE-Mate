@@ -15,26 +15,37 @@ class MateAccentTest {
     fun everyChoiceStandsOutOnTheScreenAndCarriesDarkWriting() {
         for (i in 0..1000) {
             val c = MateAccent.at(i / 1000.0)
-            assertTrue("place $i on the ground", MateAccent.contrast(c, ground) >= 8.0)
-            assertTrue("place $i under dark writing", MateAccent.contrast(c, ink) >= 7.0)
+            assertTrue("place $i on the ground", MateAccent.contrast(c, ground) >= MateAccent.MIN_CONTRAST)
+            assertTrue("place $i carries writing", MateAccent.contrast(c, MateAccent.on(c)) >= 3.9)
         }
     }
 
     @Test
-    fun aDarkColourIsLiftedAndABrightOneStays() {
+    fun aFullRedAndAFullGreenStayAndOnlyWhatIsTooDarkIsLifted() {
+        assertEquals(0xFF0000, MateAccent.fit(0xFF0000))
+        assertEquals(0x00FF00, MateAccent.fit(0x00FF00))
         assertEquals(0x1DE9B6, MateAccent.fit(0x1DE9B6))
-        assertEquals(0xFFE600, MateAccent.fit(0xFFE600))
+        val blue = MateAccent.fit(0x0000FF)
+        assertTrue("blue is lifted, and stays a blue", blue != 0x0000FF && (blue and 0xFF) == 0xFF && (blue shr 16 and 0xFF) < 0x80)
         for (dark in listOf(0x000000, 0x00008B, 0x4B0082, 0x8B0000, 0x003300)) {
-            assertTrue(MateAccent.luminance(MateAccent.fit(dark)) >= MateAccent.MIN_LUMINANCE)
+            assertTrue(MateAccent.contrast(MateAccent.fit(dark), ground) >= MateAccent.MIN_CONTRAST)
         }
+    }
+
+    @Test
+    fun aLogoTurnsWhereItIsTealAndNowhereElse() {
+        assertEquals(0xFF0000, MateAccent.tint(0x1DE9B6, 0xFF0000))
+        assertEquals(0x0E1B2C, MateAccent.tint(0x0E1B2C, 0xFF0000))      // the ink
+        assertEquals(0xE8EEF7, MateAccent.tint(0xE8EEF7, 0xFF0000))      // the light writing
+        assertEquals(0x3F5F8F, MateAccent.tint(0x3F5F8F, 0xFF0000))      // another app's blue
+        val edge = MateAccent.tint(0x158A75, 0xFF0000)                    // teal towards the dark at an edge
+        assertTrue("a darker red", (edge shr 16 and 0xFF) in 0x70..0xB0 && edge and 0xFFFF == 0)
     }
 
     @Test
     fun aLiftedColourKeepsItsHue() {
         val blue = MateAccent.fit(0x2F7BFF)
         assertTrue("blue stays the strongest part", (blue and 0xFF) > (blue shr 16 and 0xFF) && (blue and 0xFF) >= (blue shr 8 and 0xFF))
-        val red = MateAccent.fit(0xFF2D2D)
-        assertTrue("red stays the strongest part", (red shr 16 and 0xFF) > (red and 0xFF))
     }
 
     @Test
@@ -43,7 +54,7 @@ class MateAccentTest {
         assertNull(MateAccent.of(null))
         assertNull(MateAccent.of("gone"))
         assertNull(MateAccent.of("hue:x"))
-        assertEquals(MateAccent.fit(0xFF0000), MateAccent.of("hue:0"))
+        assertEquals(0xFF0000, MateAccent.of("hue:0"))
         assertEquals(0xFFFFFF, MateAccent.of(MateAccent.WHITE))
     }
 

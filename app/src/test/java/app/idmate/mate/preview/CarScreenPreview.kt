@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
+import net.prototux.aare.R
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
@@ -501,13 +503,19 @@ class CarScreenPreview {
     @Test fun carSettings() { if (System.getProperty("preview") == null) return
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         Mate.init(ctx)
-        Mate.pick("hue:300")
-        val settings = net.prototux.aare.Settings(ctx).apply { mateAccent = "hue:300" }
+        Mate.pick("hue:0")
+        val settings = net.prototux.aare.Settings(ctx).apply { mateAccent = "hue:0" }
         shoot("einstellungen") {
             CompositionLocalProvider(LocalDensity provides car(1f)) {
                 net.prototux.aare.ui.car.CarSettingsScreen(settings, Modifier.fillMaxSize().padding(top = 122.dp, bottom = 121.dp))
             }
         }
+        // the logos in the picked colour, large enough to look at
+        val logos = listOf(R.drawable.ic_car_mate_navi, R.drawable.ic_car_mate_eq, R.drawable.music_ic_app, R.drawable.dash_ic_app)
+            .map { Mate.logo(androidx.core.content.ContextCompat.getDrawable(ctx, it)!!.toBitmap(256, 256))!! }
+        val all = Bitmap.createBitmap(256 * logos.size, 256, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(all).apply { drawColor(0xFF0D1117.toInt()); logos.forEachIndexed { i, b -> drawBitmap(b, 256f * i, 0f, null) } }
+        File(File("build/preview").apply { mkdirs() }, "logos.png").outputStream().use { all.compress(Bitmap.CompressFormat.PNG, 100, it) }
         Mate.pick(null)
     }
 

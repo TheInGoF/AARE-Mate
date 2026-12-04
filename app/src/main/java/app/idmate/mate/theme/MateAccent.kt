@@ -19,8 +19,16 @@ object MateAccent {
     /** The part of the slider that is white, as in the car's own ambient light slider; the rainbow follows. */
     const val WHITE_PART = 0.06
 
-    /** The least brightness (relative luminance, 0-1): 8:1 against the screen's ground, 7:1 for dark writing on it. */
-    const val MIN_LUMINANCE = 0.42
+    /** The screen's ground (mate_bg) and the dark writing on the colour (mate_on_accent). */
+    const val GROUND = 0x0D1117
+    const val INK = 0x0E1B2C
+
+    /**
+     * The least contrast against the screen's ground (System L-138): 4.5:1, what writing needs. A full red and a
+     * full green have it and stay as they are; only what is darker - the blues and violets - is lifted, and only
+     * as far as needed.
+     */
+    const val MIN_CONTRAST = 4.5
 
     /** The picked colour as drawn, or null for Mate's own (and for a key that says nothing). */
     fun of(key: String?): Int? = when {
@@ -60,8 +68,26 @@ object MateAccent {
     fun fit(rgb: Int): Int {
         var c = rgb and 0xFFFFFF
         var steps = 0
-        while (luminance(c) < MIN_LUMINANCE && steps++ < 100) c = mix(c, 0xFFFFFF, 0.04)
+        while (contrast(c, GROUND) < MIN_CONTRAST && steps++ < 100) c = mix(c, 0xFFFFFF, 0.03)
         return c
+    }
+
+    /** What is written and drawn on the colour: the dark ink or white, whichever reads better. */
+    fun on(rgb: Int): Int = if (contrast(rgb, INK) >= contrast(rgb, 0xFFFFFF)) INK else 0xFFFFFF
+
+    /**
+     * One point of a Mate logo in the picked colour: what is teal in it (also the darker teal at an edge) becomes
+     * [accent] at the same brightness, everything else stays. Colours are 0xRRGGBB.
+     */
+    fun tint(pixel: Int, accent: Int): Int {
+        val r = pixel shr 16 and 0xFF; val g = pixel shr 8 and 0xFF; val b = pixel and 0xFF
+        val max = maxOf(r, g, b); val min = minOf(r, g, b)
+        if (max == 0 || (max - min).toDouble() / max < 0.45 || g != max || b <= r) return pixel   // not a teal: green leads, blue over red
+        val hue = 120 + 60.0 * (b - r) / (max - min)
+        if (hue < 145 || hue > 185) return pixel
+        val f = (max / 233.0).coerceAtMost(1.0)           // 233: the green of Mate's teal
+        fun ch(shift: Int) = ((accent shr shift and 0xFF) * f).toInt().coerceIn(0, 255)
+        return (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 
     /** The dark step of the colour behind a picked tile: mostly [ground], a little of the colour. */

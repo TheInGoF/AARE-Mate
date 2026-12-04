@@ -52,7 +52,7 @@ import net.prototux.aare.ui.theme.LocalCarDimens
  * stays in AARE on the phone.
  */
 @Composable
-internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
+internal fun CarSettingsScreen(settings: Settings, modifier: Modifier, onAccent: () -> Unit = {}) {
     var theme by remember { mutableStateOf(settings.carTheme) }
     var banners by remember { mutableStateOf(settings.messageBanners) }
     var aloud by remember { mutableStateOf(settings.readMessagesAloud) }
@@ -72,7 +72,7 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
                 theme = it; settings.carTheme = it
             }
         }
-        item { AccentChoice(accent, onLive = { Mate.pick(it) }) { accent = it; settings.mateAccent = it; Mate.pick(it) } }
+        item { AccentChoice(accent, onLive = { Mate.pick(it) }) { accent = it; settings.mateAccent = it; Mate.pick(it); onAccent() } }
         item { Group(stringResource(R.string.car_settings_group_drive)) }
         // the same words as the phone app's settings (System N-039), not wordings of the car's own
         item { SwitchRow(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger) { passenger = it; settings.ignoreDriving = it } }
@@ -119,7 +119,9 @@ private fun AccentChoice(selected: String, onLive: (String) -> Unit, onSelect: (
                 val pad = 44.dp.toPx()
                 fun at(x: Float) = MateAccent.keyAt(((x - pad) / (size.width - 2 * pad)).toDouble())
                 awaitEachGesture {
-                    val down = awaitFirstDown()
+                    // also a touch something above has seen; taken at once, so the list below does not scroll with it
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
                     key = at(down.position.x); onLive(key)
                     while (true) {
                         val e = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break

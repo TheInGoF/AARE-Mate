@@ -52,6 +52,20 @@ object Mate {
     /** The contrast colour on a light screen (the car's own apps by day): dark enough to read on white. */
     val accentDeep: Color? get() = picked?.let { rgb(MateAccent.deep(it)) }
 
+    /**
+     * A logo of Mate in the picked colour (System L-138): a copy with its teal replaced; the picture itself when
+     * nothing is picked.
+     */
+    fun logo(icon: android.graphics.Bitmap?): android.graphics.Bitmap? {
+        val accent = picked ?: return icon
+        if (icon == null) return null
+        val w = icon.width; val h = icon.height
+        val px = IntArray(w * h)
+        icon.getPixels(px, 0, w, 0, 0, w, h)
+        for (i in px.indices) { val p = px[i]; if (p ushr 24 != 0) px[i] = (p and 0xFF000000.toInt()) or MateAccent.tint(p and 0xFFFFFF, accent) }
+        return android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    }
+
     /** True while the driver's own colour replaces the resources'. */
     val accentPicked: Boolean get() = picked != null
 
@@ -76,7 +90,7 @@ object Mate {
     val textSoft: Color get() = c(R.color.mate_text_soft)
     val textFaint: Color get() = c(R.color.mate_text_faint)
     val accent: Color get() = picked?.let { rgb(it) } ?: c(R.color.mate_accent)
-    val onAccent: Color get() = c(R.color.mate_on_accent)
+    val onAccent: Color get() = picked?.let { rgb(MateAccent.on(it)) } ?: c(R.color.mate_on_accent)
     val accentContainer: Color get() = picked?.let { rgb(MateAccent.container(it, res!!.getColor(R.color.mate_bg, null) and 0xFFFFFF)) } ?: c(R.color.mate_accent_container)
     val plate: Color get() = c(R.color.mate_plate)
     val scrim: Color get() = c(R.color.mate_scrim)

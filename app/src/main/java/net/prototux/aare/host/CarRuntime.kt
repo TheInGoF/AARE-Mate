@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.host
 
+import app.idmate.mate.theme.Mate
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -599,7 +600,8 @@ class CarRuntime(
                 builtinIcon(R.drawable.ic_car_exit), CarAppKind.EXIT)
         }
         ui.apps.clear()
-        ui.apps.addAll(entries)
+        // Mate's own logos in the driver's contrast colour (System L-138)
+        ui.apps.addAll(entries.map { if (it.packageName == context.packageName) CarAppEntry(it.id, it.packageName, it.label, Mate.logo(it.icon), it.kind) else it })
         // Restore the last navigation and media apps, so the dashboard isn't empty. Not a navigation app that
         // finished itself: its map card would stay blank instead of offering the picker.
         if (ui.activeNavAppId == null) {
@@ -1132,7 +1134,7 @@ class CarRuntime(
                                     CarAppKind.MATE_NAVI -> MateNaviScreen(mod, ui.drivingRestricted, ui.headUnitName, ui.driverOnRight)
                                     CarAppKind.MATE_EQ -> MateEqScreen(mod)
                                     CarAppKind.PHONE -> PhoneScreen(this@CarRuntime, mod)
-                                    CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod)
+                                    CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod) { rebuildApps() }
                                     CarAppKind.NOTIFICATIONS -> NotificationsScreen(ui, mod)
                                     CarAppKind.DEBUG -> DebugScreen(mod)
                                     else -> shownConnection(app.id)?.let { CarAppScreen(it, this@CarRuntime, mod) }
