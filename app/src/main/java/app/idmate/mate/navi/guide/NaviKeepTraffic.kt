@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.guide
 
+import app.idmate.mate.navi.map.freeMs
 import android.content.Context
 import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.route.NaviSession
@@ -21,7 +22,12 @@ import uniffi.ferrostar.TripState
 internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, speaker: NaviSpeaker, t: TripState.Navigating, r: uniffi.ferrostar.Route, driven: Double) {
     val nowMs = android.os.SystemClock.uptimeMillis()
     if (faster.value != null || nowMs - fasterCheckedAt < FASTER_MS) return
-    val delay = incidentDelayS(driven)     // the reports only: another road is asked for what TomTom itself calls a jam
+    // Navi I-097 (04.12.2026, round a closed motorway: "Jetzt sagt er, ich soll mich schön in den Stau stellen, der bis zum
+    // Horizont die Bundesstraße mit LKWs verstopft … unser Navi sagt, alles frei, fahr ruhig geradeaus"): another road was
+    // asked for only on TomTom's reports - a jam of diverted traffic has none for a long while, the flow shows it at once.
+    // Now the reports or the flow's slow stretches (what the arrival counts), whichever says more.
+    val reported = incidentDelayS(driven)
+    val delay = maxOf(reported, trafficDelayS(r, driven))
     if (delay < MIN_DELAY_S) return
     fasterCheckedAt = nowMs
     val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
@@ -36,14 +42,21 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
         val line = a.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
         val near = ArrayList<Position>(); var m = 0.0
         for (k in line.indices) { if (k > 0) m += GeoMath.metres(line[k - 1], line[k]); near += line[k]; if (m > TRAFFIC_AHEAD_M) break }
-        val own = if (TomTomBudget.exhausted(app)) 0.0 else runCatching { NaviTraffic.incidentsAlong(app, near) }.getOrNull().orEmpty()
-            .sumOf { (it.incident.delayS ?: 0).toDouble() }
+        // each other road with its own reports and its own flow, counted as the guided road's (I-097: by the reports alone
+        // a road full of diverted traffic looked free)
+        val own = if (TomTomBudget.exhausted(app)) 0.0 else {
+            val inc = runCatching { NaviTraffic.incidentsAlong(app, near) }.getOrNull().orEmpty()
+            val flow = runCatching { NaviTraffic.flowAlong(app, near) }.getOrNull().orEmpty()
+            maxOf(inc.sumOf { (it.incident.delayS ?: 0).toDouble() },
+                NaviTraffic.delayAheadS(NaviTraffic.jams(inc, flow, 0.0) { m -> freeMs(a, m) }, 0.0))
+        }
         val total = a.steps.sumOf { it.duration } + own
         if (best == null || total < best.second) best = a to total
     }
     val b = best ?: return
     val saved = current - b.second
-    android.util.Log.i("MateNavi", "faster route: now %.0f min with %.0f min delay, best other %.0f min - saves %.0f min".format(current / 60, delay / 60, b.second / 60, saved / 60))
+    net.prototux.aare.DiagLog.add("faster route: now %.0f min with %.0f min delay (%.0f reported), best of %d other(s) %.0f min - saves %.0f min%s".format(java.util.Locale.ROOT,
+        current / 60, delay / 60, reported / 60, alts.size, b.second / 60, saved / 60, if (saved >= MIN_SAVING_S) ", offered" else ""), area = "NAVI")
     if (saved >= MIN_SAVING_S) {
         aroundClosure.value = false
         faster.value = b.first to Math.round(saved / 60).toInt()

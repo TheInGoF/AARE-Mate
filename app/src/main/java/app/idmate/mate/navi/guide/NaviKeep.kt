@@ -341,8 +341,11 @@ internal object NaviKeep {
         crowM <= ARRIVE_NEAR_M && wayLeftM <= ARRIVE_NEAR_M * 2 -> ARRIVE_STAND_S
         else -> null
     }
-    // every 10 min (17.11.2026: "reicht auch, wenn wir alle 10 TomTom fragen") - about 40-50 TomTom calls an hour of driving
-    internal const val TRAFFIC_MS = 600_000L
+    // every 10 min at first (17.11.2026: "reicht auch, wenn wir alle 10 TomTom fragen"); every 5 min since Navi I-097
+    // (04.12.2026: "ich weiß nicht, wie aktuell die sind und wie oft wir die abrufen … stumpf darauf zu vertrauen …
+    // funktioniert halt gerade nicht": at 130 km/h ten minutes are 22 km) - about 100 TomTom calls an hour of driving,
+    // the day's budget (TomTomBudget) still ends it at 2000
+    internal const val TRAFFIC_MS = 300_000L
     /** With less than [TRAFFIC_NEAR_M] of the way left: asked this often. */
     internal const val TRAFFIC_NEAR_MS = 240_000L
     internal const val TRAFFIC_NEAR_M = 30_000.0
