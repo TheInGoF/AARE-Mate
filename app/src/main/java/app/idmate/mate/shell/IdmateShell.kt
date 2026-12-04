@@ -221,7 +221,7 @@ internal fun IdmateShell(
     // The media screen's search and now-playing buttons sit in this shell's controls, at the driver's corner.
     androidx.compose.runtime.DisposableEffect(Unit) {
         net.prototux.aare.media.MediaControls.hosted = true
-        onDispose { net.prototux.aare.media.MediaControls.hosted = false }
+        onDispose { net.prototux.aare.media.MediaControls.hosted = false; net.prototux.aare.media.MediaControls.split = false }
     }
     val open: (CarAppEntry) -> Unit = { app ->
         usage.count(app.id)
@@ -270,6 +270,7 @@ internal fun IdmateShell(
                 ?: state.app(state.activeMediaAppId)?.takeIf { it.packageName != GOOGLE_AUTO_PACKAGE }
                 ?: musicList.firstOrNull()
             val splitOn = split && player != null
+            androidx.compose.runtime.SideEffect { net.prototux.aare.media.MediaControls.split = splitOn }
             val overview = inner == null && state.screen == CarScreen.Launcher
             // Saved view (O6): once per connection, the area it names comes to the front, after the dashboard has started.
             // System L-136 ("im Stand, wenn das Auto im Park ist, dass wir dann im Dashboard sind und in der Fahrt, dass wir

@@ -103,6 +103,8 @@ private const val WARM_PICTURES = 18
  */
 internal object MediaControls {
     var hosted by androidx.compose.runtime.mutableStateOf(false)
+    /** The shell shows the music in a part of the screen (split): no place for a keyboard (System I-167). */
+    var split by androidx.compose.runtime.mutableStateOf(false)
     var search by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
     /** The search by voice (System L-056), offered with [search]. */
     var searchVoice by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
@@ -116,6 +118,12 @@ internal object MediaControls {
     var voice by androidx.compose.runtime.mutableStateOf(false)
 
     fun clear() { voice = false; search = null; searchVoice = null; nowPlaying = null; browse = null; art = null; playing = false; playerShown = false }
+}
+
+/** What the music shows when its place gets narrow (System I-167): the search gives way, everything else stays. */
+internal object MediaLeave {
+    fun search(view: MediaView, playing: Boolean): MediaView =
+        if (view != MediaView.SEARCH) view else if (playing) MediaView.NOW_PLAYING else MediaView.BROWSE
 }
 
 /** The media screen's search and now-playing buttons for a shell's own controls (see [MediaControls]). */
@@ -194,6 +202,10 @@ internal fun MediaAppScreen(hub: DefaultMediaHub, app: MediaApp, driving: Boolea
     // a shell asked for what is playing (see NowPlayingRequest)
     val wanted = NowPlayingRequest.count
     LaunchedEffect(ui, wanted) { if (wanted != NowPlayingRequest.served) { NowPlayingRequest.served = wanted; ui.view = MediaView.NOW_PLAYING } }
+    // System I-167: going into the split view closes the search with its keyboard - squeezed into a third of the
+    // screen it could not be used; what plays (or the list) is shown instead. Opened there on purpose it stays.
+    val narrow = MediaControls.split
+    LaunchedEffect(ui, narrow) { if (narrow) ui.view = MediaLeave.search(ui.view, connection.state.value.info != null) }
     BackHandler(enabled = ui.canGoBack) { ui.back() }
     // What a shell shows at the driver's corner instead of the top bar's far side.
     val ready = status as? MediaConnection.Status.Ready
