@@ -35,7 +35,10 @@ class InternetWatch(private val context: Context) {
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
                 else -> "other"
             }
+            val came = kind == "wifi" && network != lastNetwork
             lastKind = kind; lastNetwork = network
+            if (kind != "wifi") carWifi = false
+            if (came) wifiCame(network)
             networks()
             change(when {
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) -> State.PORTAL
@@ -73,7 +76,7 @@ class InternetWatch(private val context: Context) {
         all.forEach { n -> cm.getNetworkCapabilities(n)?.let { c ->
             if (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                 (c.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) || !c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)))
-                Thread { PortalLogin.confirm(context, n) }.apply { isDaemon = true }.start()
+                Thread { if (!unwantedCar()) PortalLogin.confirm(context, n) }.apply { isDaemon = true }.start()
         } }
         if (text == networksSaid) return
         networksSaid = text
@@ -87,6 +90,29 @@ class InternetWatch(private val context: Context) {
      * thinks of the Wi-Fi. The link to the car is not touched (its sockets are made on the car's network itself). Undone as
      * soon as the Wi-Fi carries internet again, or the session ends.
      */
+    /**
+     * System I-163: the tablet's internet goes over the car's own Wi-Fi, which is not wanted (it is a paid hotspot, joined
+     * only so Shizuku can start). Mate does not wait for Android's or its own verdict on it (a login page, "online" with
+     * nothing coming through - two minutes went by before): its own traffic over mobile data at once, the Wi-Fi forgotten
+     * as soon as Shizuku runs. A Wi-Fi whose name is not known is probed at once instead of after a minute.
+     */
+    @Volatile private var carWifi = false
+
+    private fun unwantedCar(): Boolean = carWifi || (CarWifiForget.wanted(context) && CarWifiForget.joinedCar(context) == true)
+
+    private fun wifiCame(network: Network) {
+        runCatching { probe.interrupt() }
+        CarWifiForget.whenShizuku(context, alive = { running && lastNetwork == network }) {
+            main.post {
+                if (lastNetwork != network || carWifi) return@post
+                carWifi = true
+                DiagLog.add("internet: the Wi-Fi joined is the car's - Mate does not use it, it is forgotten once Shizuku runs", area = "NET")
+                PortalPage.withdraw(context)
+                overMobile(true)
+            }
+        }
+    }
+
     private var bound: Network?
         get() = mateBound
         set(v) { mateBound = v }
@@ -128,7 +154,8 @@ class InternetWatch(private val context: Context) {
      */
     private val probe = Thread {
         while (running) {
-            runCatching { Thread.sleep(PROBE_MS) }
+            // a first failure is checked again at once, not a minute later
+            runCatching { Thread.sleep(if (failed > 0) 5_000 else PROBE_MS) }
             if (!running) break
             val n = lastNetwork
             if ((seen != State.ONLINE && seen != State.WIFI_STUCK && seen != State.MOBILE_STUCK) || n == null) { failed = 0; continue }
@@ -143,7 +170,7 @@ class InternetWatch(private val context: Context) {
             }.getOrDefault(false) }
             failed = if (ok) 0 else failed + 1
             // the Wi-Fi in use gives nothing: perhaps its login page wants confirming
-            if (!ok && lastKind == "wifi") PortalLogin.confirm(context, n)
+            if (!ok && lastKind == "wifi" && !unwantedCar()) PortalLogin.confirm(context, n)
             val kind = lastKind
             main.post {
                 if (ok && (seen == State.WIFI_STUCK || seen == State.MOBILE_STUCK)) change(State.ONLINE, kind)
@@ -176,7 +203,8 @@ class InternetWatch(private val context: Context) {
         if (state == State.ONLINE) failed = 0
         DiagLog.add("internet: ${state.name.lowercase().replace('_', ' ')} ($kind)")
         // a Wi-Fi in the way without internet: Mate goes over mobile data itself; a Wi-Fi with internet again: back
-        overMobile(kind == "wifi" && state != State.ONLINE)
+        if (kind != "wifi") carWifi = false
+        overMobile(kind == "wifi" && (state != State.ONLINE || carWifi))
         main.removeCallbacks(tell)
         // A new network needs a moment to be checked, and a change of cells is over in one: only
         // what lasts is shown. Good news at once.
@@ -184,12 +212,12 @@ class InternetWatch(private val context: Context) {
         // System I-158: a Wi-Fi without internet (no login page) while the car is connected is the car's - forgotten once
         // it lasted, so the other apps are not left without internet
         main.removeCallbacks(forget)
-        if (state == State.WIFI_NO_INTERNET && kind == "wifi") main.postDelayed(forget, CarWifiForget.AFTER_MS)
+        if ((state == State.WIFI_NO_INTERNET || state == State.WIFI_STUCK) && kind == "wifi") main.postDelayed(forget, CarWifiForget.AFTER_MS)
     }
 
     private val forget = Runnable {
-        if (seen != State.WIFI_NO_INTERNET) return@Runnable
-        Thread { runCatching { CarWifiForget.forgetCurrent(context) } }.apply { isDaemon = true }.start()
+        if (seen != State.WIFI_NO_INTERNET && seen != State.WIFI_STUCK) return@Runnable
+        Thread { runCatching { CarWifiForget.forgetCurrent(context, dead = true, lastedMs = CarWifiForget.AFTER_MS) } }.apply { isDaemon = true }.start()
     }
 
     private fun tellNow() {

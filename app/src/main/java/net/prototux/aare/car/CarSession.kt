@@ -348,6 +348,8 @@ class CarSession(
                         else -> net.prototux.aare.aap.wireless.WifiSecurity.UNSUPPORTED
                     }
                     val named = net.prototux.aare.aap.wireless.WifiCredentials(ssid, pass, null, security, 0, null)
+                    // System I-163: by this name the car's Wi-Fi is known when the tablet joins it (and is forgotten then)
+                    runCatching { app.idmate.mate.carlink.CarWifiForget.named(context, ssid) }
                     runCatching { CarInternet.suggest(context, named) }
                     // System L-132: the car's Wi-Fi as Mate's own network for the minute Shizuku's start needs one
                     runCatching { app.idmate.mate.carlink.ShizukuWifi.offer(context, named) }

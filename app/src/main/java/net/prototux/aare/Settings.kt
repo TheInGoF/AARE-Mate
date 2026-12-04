@@ -68,10 +68,11 @@ class Settings(context: Context) {
      */
     /**
      * System I-158: a Wi-Fi without internet while the car is connected (the car's) forgotten through Shizuku, so the
-     * tablet stays on mobile data. It removes a saved network from the tablet: off until the driver switches it on.
+     * tablet stays on mobile data. It removes a saved network from the tablet. On from the start since System I-163
+     * (04.12.2026: "dann muss er sich das WLAN gleich wieder rauslöschen"), as the car's Wi-Fi is known by its name now.
      */
     var forgetCarWifi: Boolean
-        get() = prefs.getBoolean("forget_car_wifi", false)
+        get() = prefs.getBoolean("forget_car_wifi", true)
         set(v) = prefs.edit { putBoolean("forget_car_wifi", v) }
 
     var carInternet: Boolean

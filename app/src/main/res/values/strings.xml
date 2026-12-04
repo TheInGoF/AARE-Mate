@@ -872,7 +872,7 @@
     <string name="vehicle_data_saved">Saved, with IDmate\'s part.</string>
     <string name="vehicle_data_saved_without_server">Saved without IDmate\'s part (not reachable, or older than 1.2.364).</string>
     <string name="forget_car_wifi_title">Forget the car\'s Wi-Fi</string>
-    <string name="forget_car_wifi_sub">If the tablet sits on a Wi-Fi without internet for 45 seconds while the car is connected, Mate has Android forget that Wi-Fi (through Shizuku). Then all apps stay on mobile data. The saved Wi-Fi is deleted from the tablet.</string>
+    <string name="forget_car_wifi_sub">If the tablet sits on the car\'s Wi-Fi while the car is connected, Mate has Android forget that Wi-Fi as soon as Shizuku runs. Then all apps stay on mobile data. Mate knows the car\'s Wi-Fi by the name the car hands over the cable. Other Wi-Fi networks are left alone. The tablet\'s Wi-Fi stays switched on.</string>
     <string name="cinema_home">Home</string>
     <string name="cinema_recents">Recent apps</string>
 </resources>
