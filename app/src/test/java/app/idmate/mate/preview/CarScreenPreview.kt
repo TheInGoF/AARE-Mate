@@ -161,7 +161,7 @@ class CarScreenPreview {
                 CompositionLocalProvider(LocalDensity provides car(1.3f)) {
                     Box(Modifier.fillMaxSize().padding(top = 122.dp / (183f / 160f * 1.3f), bottom = 121.dp / (183f / 160f * 1.3f))) {
                         IdmateShell(state, noActions, appContent = { _, m -> Box(m.background(Color(0xFF223344))) },
-                            navMap = { _, m -> Box(m) }, overlay = {})
+                            overlay = {})
                     }
                 }
             }
@@ -200,7 +200,6 @@ class CarScreenPreview {
                 Box(Modifier.fillMaxSize().padding(top = 122.dp / (183f / 160f * 1.3f), bottom = 121.dp / (183f / 160f * 1.3f))) {
                     IdmateShell(state, actions,
                         appContent = { _, m -> Box(m) },
-                        navMap = { _, m -> Box(m) },
                         overlay = {})
                 }
             }
@@ -249,7 +248,6 @@ class CarScreenPreview {
                             IdmateShell(state, noActions,
                                 appContent = { app, m -> if (app.kind == net.prototux.aare.ui.car.CarAppKind.NAVIGATION) FakeMap(m)
                                     else Box(m.background(Color(0xFF1E2A30)), contentAlignment = Alignment.Center) { Text("Musik-App", color = Color.White) } },
-                                navMap = { _, m -> FakeMap(m) },
                                 overlay = {})
                         }
                     }
@@ -1018,7 +1016,6 @@ class CarScreenPreview {
                                         }
                                     }
                                 },
-                                navMap = { _, m -> FakeMap(m) },
                                 overlay = {})
                         }
                     }

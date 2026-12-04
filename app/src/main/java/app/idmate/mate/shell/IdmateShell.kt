@@ -54,7 +54,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.carlink.ProjectedInput
-import app.idmate.mate.dash.Dashboard
 import app.idmate.mate.dash.NoticeOverlay
 import app.idmate.mate.debug.ShellDebug
 import app.idmate.mate.link.IdmateCarService
@@ -147,7 +146,7 @@ private fun idmateColors() = (if (Mate.night) darkColorScheme() else androidx.co
  *
  * The switcher ("Bereiche") shows the areas (dashboard, navigation, audio, messenger, cinema) and the entry to the app
  * overview as tiles above the controls. An area only shows when there is something behind it; the
- * dashboard opens the IDmate car app when it is installed, AARE's own dashboard otherwise.
+ * dashboard opens Mate's dashboard (AARE's own start view is taken out, System L-135).
  *
  * The app overview shows the apps as coloured tiles with their names, nothing else: no filter, no
  * versions. The most used come first, what is rarely used moves to the pages behind by itself.
@@ -157,7 +156,6 @@ internal fun IdmateShell(
     state: CarUiState,
     actions: CarActions,
     appContent: @Composable (CarAppEntry, Modifier) -> Unit,
-    navMap: @Composable (CarAppEntry, Modifier) -> Unit,
     overlay: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -420,11 +418,12 @@ internal fun IdmateShell(
                         // System L-135 (04.12.2026: "Wenn Mate startet, dann öffnet zuerst immer die AARE-Standardoberfläche ...
                         // Und dann lädt erst die Mate-Oberfläche"): AARE's own start view showed for the moment the list of
                         // apps took to fill. Mate's dashboard is part of Mate itself and always comes: the screen stays Mate's
-                        // dark ground until then; AARE's view only where it really never came
+                        // dark ground until then; where it really never came, the list of the areas
                         CarScreen.Dashboard -> if (idmate == null) {
                             var never by remember { mutableStateOf(false) }
                             LaunchedEffect(Unit) { kotlinx.coroutines.delay(8_000); never = true }
-                            if (never) Dashboard(state, actions, navMap, Modifier.fillMaxSize().padding(10.dp))
+                            // AARE's own start view is gone (L-135, second step): the list of the areas instead
+                            LaunchedEffect(never) { if (never) { net.prototux.aare.DiagLog.add("start: Mate's dashboard did not come within 8 s - the list of areas shown"); actions.openLauncher() } }
                         }
                         CarScreen.Launcher -> Drawer(state, usage, open)
                         is CarScreen.App -> state.app(screen.appId)?.let { app ->

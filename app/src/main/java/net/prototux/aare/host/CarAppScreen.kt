@@ -54,10 +54,10 @@ import net.prototux.aare.host.templates.TemplateHost
 
 /**
  * One hosted car app on the car screen: its current template, its alerts, and loading/error
- * states. [compact] is the dashboard card version (a navigation app's map and next turn).
+ * states.
  */
 @Composable
-fun CarAppScreen(conn: CarAppConnection, runtime: CarRuntime, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun CarAppScreen(conn: CarAppConnection, runtime: CarRuntime, modifier: Modifier = Modifier) {
     DisposableEffect(conn) {
         runtime.acquireVisible(conn)
         onDispose { runtime.releaseVisible(conn) }
