@@ -208,9 +208,9 @@ public final class MusicService extends MediaLibraryService {
                     @NonNull androidx.media3.common.Player.PositionInfo now, int reason) {
                 String key = keyOf(old.mediaItem);
                 if (key == null) return;
-                /* System I-145: a song that came (played or skipped) is out of its round until all have come */
+                /* System L-133: a song that came (played or skipped) goes into the history the mixes are drawn by */
                 if (reason == androidx.media3.common.Player.DISCONTINUITY_REASON_AUTO_TRANSITION
-                        || (now.mediaItem != null && !now.mediaItem.equals(old.mediaItem))) ShuffleBag.INSTANCE.heard(MusicService.this, key);
+                        || (now.mediaItem != null && !now.mediaItem.equals(old.mediaItem))) MusicMix.INSTANCE.heard(MusicService.this, key);
                 long dur = durationOf(old.mediaItem);
                 boolean silentEnd = mSilentSkip;
                 mSilentSkip = false;
@@ -231,7 +231,7 @@ public final class MusicService extends MediaLibraryService {
             @Override
             public void onShuffleModeEnabledChanged(boolean on) { mSession.setMediaButtonPreferences(buttons()); mBagFor = null; if (on) bagShuffle(); }
 
-            /* a new queue with the shuffle button on: the list's round instead of ExoPlayer's fresh random order (I-145);
+            /* a new queue with the shuffle button on: a mix by what was heard instead of ExoPlayer's plain random order (L-133);
                once per queue - setting the order changes the timeline too */
             @Override
             public void onTimelineChanged(@NonNull androidx.media3.common.Timeline timeline, int reason) {
@@ -353,6 +353,8 @@ public final class MusicService extends MediaLibraryService {
             MediaItem cur = mPlayer.getCurrentMediaItem();
             String k = keyOf(cur);
             if (k != null && mPlayer.isPlaying()) report(k, "playing", mPlayer.getCurrentPosition(), durationOf(cur));
+            /* System L-133: half a minute in, a song counts as heard - the one a trip ends in must not open the next mix */
+            if (k != null && mPlayer.getCurrentPosition() >= HEARD_MS) MusicMix.INSTANCE.heard(MusicService.this, k);
             mMain.postDelayed(this, KEEP_MS);
         }
     };
@@ -477,69 +479,39 @@ public final class MusicService extends MediaLibraryService {
         return out;
     }
 
+    /** A song playing this long counts as heard, also when the trip ends in it. */
+    private static final long HEARD_MS = 30_000;
+
     /**
-     * Im Zufall seltener, was oft uebersprungen wird (L-105): ein Titel, der bei der Haelfte seiner Starts weitergedrueckt
-     * wurde, rutscht mit dieser Wahrscheinlichkeit ans Ende der Mischung.
+     * [items] as a mix drawn anew (MusicMix, System L-133): rarer what was heard lately, often, or is skipped often (L-105),
+     * one artist's songs apart.
      */
-    List<MediaItem> lessSkipped(List<MediaItem> mixed) {
-        java.security.SecureRandom rnd = new java.security.SecureRandom();
-        List<MediaItem> front = new ArrayList<>(), back = new ArrayList<>();
-        for (MediaItem m : mixed) {
-            String k = keyOf(m);
-            double r = k == null ? 0 : MusicStats.INSTANCE.skipRate(this, k);
-            (rnd.nextDouble() < r ? back : front).add(m);
-        }
-        front.addAll(back);
-        return front;
+    List<MediaItem> mixed(List<MediaItem> items) {
+        return MusicMix.INSTANCE.order(this, items, MusicService::keyOf, MusicService::artistOf);
     }
 
-    /** [items] of list [list] in the order of its round (ShuffleBag, System I-145). */
-    List<MediaItem> inRound(String list, List<MediaItem> items) {
-        List<String> keys = new ArrayList<>();
-        for (MediaItem m : items) { String k = keyOf(m); if (k != null) keys.add(k); }
-        return inRound(list, items, keys);
-    }
-
-    /** [items] in the order of the round over [all] the list's songs (keys); items without a key at the end. */
-    List<MediaItem> inRound(String list, List<MediaItem> items, List<String> all) {
-        java.util.Map<String, MediaItem> byKey = new java.util.LinkedHashMap<>();
-        List<MediaItem> rest = new ArrayList<>();
-        for (MediaItem m : items) { String k = keyOf(m); if (k == null || byKey.containsKey(k)) rest.add(m); else byKey.put(k, m); }
-        List<MediaItem> out = new ArrayList<>();
-        for (String k : ShuffleBag.INSTANCE.queue(this, list, all.isEmpty() ? new ArrayList<>(byKey.keySet()) : all, new java.security.SecureRandom())) {
-            MediaItem m = byKey.remove(k);
-            if (m != null) out.add(m);
-        }
-        out.addAll(byKey.values());
-        out.addAll(rest);
-        return out;
+    @Nullable
+    private static String artistOf(MediaItem item) {
+        CharSequence a = item.mediaMetadata.artist;
+        return a == null ? null : a.toString();
     }
 
     /**
-     * The shuffle button on a list played in its order ("tr:list:i"): ExoPlayer's random order replaced by the list's round,
-     * the title playing first (System I-145). On the main thread.
+     * The shuffle button on a queue in its own order (a list, an album): ExoPlayer's random order replaced by a mix drawn by
+     * what was heard, the title playing first (System L-133). A radio grows as it plays and stays as it is. On the main thread.
      */
     private void bagShuffle() {
-        if (mPlayer == null || !mPlayer.getShuffleModeEnabled() || mPlayer.getMediaItemCount() < 3) return;
-        MediaItem cur = mPlayer.getCurrentMediaItem();
-        String[] p = cur == null ? null : cur.mediaId.split(":");
-        if (p == null || p.length < 3 || !"tr".equals(p[0])) return;
+        if (mPlayer == null || mRadio || !mPlayer.getShuffleModeEnabled() || mPlayer.getMediaItemCount() < 3) return;
         int n = mPlayer.getMediaItemCount(), now = mPlayer.getCurrentMediaItemIndex();
         String queue = n + "|" + mPlayer.getMediaItemAt(0).mediaId + "|" + mPlayer.getMediaItemAt(n - 1).mediaId;
         if (queue.equals(mBagFor)) return;
         mBagFor = queue;
-        List<String> keys = new ArrayList<>();
-        java.util.Map<String, Integer> at = new java.util.HashMap<>();
-        for (int i = 0; i < n; i++) { String k = keyOf(mPlayer.getMediaItemAt(i)); if (k != null && !at.containsKey(k)) { at.put(k, i); keys.add(k); } }
+        List<Integer> at = new ArrayList<>();
+        for (int i = 0; i < n; i++) if (i != now) at.add(i);
         int[] order = new int[n];
-        boolean[] used = new boolean[n];
         int j = 0;
-        order[j++] = now; used[now] = true;
-        for (String k : ShuffleBag.INSTANCE.queue(this, p[1], keys, new java.security.SecureRandom())) {
-            Integer i = at.get(k);
-            if (i != null && !used[i]) { order[j++] = i; used[i] = true; }
-        }
-        for (int i = 0; i < n; i++) if (!used[i]) order[j++] = i;
+        order[j++] = now;
+        for (int i : MusicMix.INSTANCE.order(this, at, i -> keyOf(mPlayer.getMediaItemAt(i)), i -> artistOf(mPlayer.getMediaItemAt(i)))) order[j++] = i;
         mPlayer.setShuffleOrder(new androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, System.nanoTime()));
     }
 
@@ -591,10 +563,9 @@ public final class MusicService extends MediaLibraryService {
         if (kind != null) {
             List<Plex.Item> l = new ArrayList<>(stat(plex, kind, true));
             if (l.isEmpty()) return null;
-            java.util.Collections.shuffle(l, new java.security.SecureRandom());
             List<MediaItem> out = new ArrayList<>();
             for (int i = 0; i < l.size(); i++) out.add(track("rk:" + l.get(i).key, l.get(i), plex, true));
-            return new Object[] { lessSkipped(out), getString(statTitle(kind)), false };
+            return new Object[] { mixed(out), getString(statTitle(kind)), false };
         }
         if (t.contains("ähnlich") || t.contains("aehnlich") || t.contains("mehr davon") || t.contains("so was") || t.contains("sowas") || t.contains("radio")) {
             String[] k = new String[1];
@@ -623,10 +594,9 @@ public final class MusicService extends MediaLibraryService {
         Log.i(TAG, "Stimmung \"" + text + "\" -> " + named + ", " + all.size() + " Titel");
         if (all.isEmpty()) return null;
         List<Plex.Item> l = new ArrayList<>(all.values());
-        java.util.Collections.shuffle(l, new java.security.SecureRandom());
         List<MediaItem> out = new ArrayList<>();
         for (Plex.Item x : l) out.add(track("rk:" + x.key, x, plex, true));
-        return new Object[] { lessSkipped(out), getString(R.string.music_voice_mood), false };
+        return new Object[] { mixed(out), getString(R.string.music_voice_mood), false };
     }
 
     /** Titel und Stelle der Wiedergabe sichern. Treffer einer Suche ("sr:") gibt es nach einem Neustart nicht mehr. */
@@ -820,15 +790,11 @@ public final class MusicService extends MediaLibraryService {
         List<MediaItem> out = new ArrayList<>();
         int start = 0;
         if (id.startsWith("sh:")) {
-            /* System I-145: the list's round over all its songs - without a net only those on the tablet are played of it,
-               the others stay in the round for later (before, a mix made before the net was up held the loaded ones only) */
+            /* System L-133: without a net the songs on the tablet, mixed by the same history as online */
             List<MediaItem> picked = new ArrayList<>();
             for (Object[] o : l) picked.add(track("tr:" + p[1] + ":" + o[0], (Plex.Item) o[1], plex, true));
-            List<Plex.Item> whole = Offline.list(this, p[1]);
-            List<String> all = new ArrayList<>();
-            if (whole != null) for (Plex.Item t : whole) all.add(t.key);
-            picked = inRound(p[1], picked, all);
-            out.addAll(lessSkipped(picked.subList(0, Math.min(picked.size(), QUEUE_MAX))));
+            picked = mixed(picked);
+            out.addAll(picked.subList(0, Math.min(picked.size(), QUEUE_MAX)));
         } else {
             int at = id.startsWith("tr:") && p.length > 2 ? Integer.parseInt(p[2]) : 0;
             /* ganz hinein, wenn sie passt; sonst ab dem angetippten Titel */

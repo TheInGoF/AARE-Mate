@@ -370,8 +370,8 @@ final class MusicCallback implements MediaLibrarySession.Callback {
                     for (int i = 0; i < tracks.size(); i++) picked.add(s.track("ak:" + key + ":" + (at + i), tracks.get(i), plex, true));
                     if (tracks.size() < MusicService.CHUNK) break;
                 }
-                java.util.Collections.shuffle(picked, new java.security.SecureRandom());
-                out.addAll(s.lessSkipped(picked.subList(0, Math.min(picked.size(), MusicService.QUEUE_MAX))));
+                picked = s.mixed(picked);
+                out.addAll(picked.subList(0, Math.min(picked.size(), MusicService.QUEUE_MAX)));
             } else if (id.startsWith("an:")) {
                 /* aus "Alle Titel" eines Kuenstlers: ab dem angetippten weiter nach dem Alphabet */
                 String[] p = id.split(":");
@@ -384,7 +384,7 @@ final class MusicCallback implements MediaLibrarySession.Callback {
                 List<Plex.Item> tracks = plex.genreShuffle(key, MusicService.QUEUE_MAX);
                 List<MediaItem> picked = new ArrayList<>();
                 for (int i = 0; i < tracks.size(); i++) picked.add(s.track("gk:" + tracks.get(i).key, tracks.get(i), plex, true));
-                out.addAll(s.lessSkipped(picked));
+                out.addAll(s.mixed(picked));
             } else if (id.startsWith("ak:")) {
                 /* ein Titel aus der Mischung eines Kuenstlers (nach einem Neustart): ab dort durch seine Titel */
                 String[] p = id.split(":");
@@ -392,8 +392,8 @@ final class MusicCallback implements MediaLibrarySession.Callback {
                 List<Plex.Item> tracks = plex.artistTracks(p[1], at, MusicService.QUEUE_MAX);
                 for (int i = 0; i < tracks.size(); i++) out.add(s.track("ak:" + p[1] + ":" + (at + i), tracks.get(i), plex, true));
             } else if (id.startsWith("sh:")) {
-                /* Echter Zufall, jedes Mal neu (Zufallsgenerator des Systems), ueber die GANZE Liste:
-                   - bis SHUFFLE_ALL Titel: alle laden und gleichverteilt mischen (Fisher-Yates);
+                /* Jedes Mal neu gezogen (Zufallsgenerator des Systems), ueber die GANZE Liste:
+                   - bis SHUFFLE_ALL Titel: alle laden und nach dem Gehoerten mischen (MusicMix);
                    - darueber: zufaellig gewaehlte Stuecke aus der ganzen Liste, zusammen QUEUE_MAX Titel, gemischt.
                      Die ganze Sammlung wird nie geladen. */
                 String key = id.substring(3);
@@ -416,11 +416,8 @@ final class MusicCallback implements MediaLibrarySession.Callback {
                         for (int i = 0; i < tracks.size(); i++) picked.add(s.track("tr:" + key + ":" + (at + i), tracks.get(i), plex, true));
                     }
                 }
-                /* System I-145: a whole list in the order of its round (each song once before any again, kept over
-                   trips); a list too long to load whole stays a random sample as before */
-                if (n <= MusicService.SHUFFLE_ALL) picked = s.inRound(key, picked);
-                else java.util.Collections.shuffle(picked, rnd);
-                out.addAll(s.lessSkipped(picked));
+                /* System L-133: drawn anew by what was heard (MusicMix); of a list too long to load whole, the sample */
+                out.addAll(s.mixed(picked));
             } else if (id.startsWith("sk:")) {
                 /* eine Statistik-Liste ab dem angetippten Titel */
                 String[] p = id.split(":");
@@ -428,15 +425,14 @@ final class MusicCallback implements MediaLibrarySession.Callback {
                 for (int i = 0; i < l.size(); i++) out.add(s.track("sk:" + p[1] + ":" + i, l.get(i), plex, true));
                 start = Math.max(0, Math.min(l.size() - 1, Integer.parseInt(p[2])));
             } else if (id.startsWith("ss:")) {
-                List<Plex.Item> l = new ArrayList<>(s.stat(plex, id.substring(3), true));
-                java.util.Collections.shuffle(l, new java.security.SecureRandom());
+                List<Plex.Item> l = s.stat(plex, id.substring(3), true);
                 List<MediaItem> picked = new ArrayList<>();
                 for (Plex.Item t : l) picked.add(s.track("rk:" + t.key, t, plex, true));
-                out.addAll(s.lessSkipped(picked));
+                out.addAll(s.mixed(picked));
             } else if (id.startsWith("sm:")) {
                 List<MediaItem> picked = new ArrayList<>();
                 for (Plex.Item t : plex.moodTracks(id.substring(3), MusicService.QUEUE_MAX)) picked.add(s.track("rk:" + t.key, t, plex, true));
-                out.addAll(s.lessSkipped(picked));
+                out.addAll(s.mixed(picked));
             } else if (id.startsWith("rd:")) {
                 /* Radio zum laufenden Titel (oder zum zuletzt gespielten) */
                 String[] k = new String[1];
