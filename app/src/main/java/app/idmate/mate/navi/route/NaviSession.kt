@@ -101,20 +101,34 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         // only the guidance's own new route after a deviation: the planning puts its closures in itself (and leaves out
         // those near a charging stop on purpose)
         val deviating = offRoute.value || (core.state.value.tripState as? uniffi.ferrostar.TripState.Navigating)?.deviation is uniffi.ferrostar.RouteDeviation.Deviation
-        if (!deviating || !req.url.encodedPath.endsWith("/route") || body == null || (closures.isEmpty() && closureAreas.isEmpty())) return@Interceptor chain.proceed(req)
+        if (!deviating || !req.url.encodedPath.endsWith("/route") || body == null) return@Interceptor chain.proceed(req)
         val text = runCatching { okio.Buffer().also { body.writeTo(it) }.readUtf8() }.getOrNull() ?: return@Interceptor chain.proceed(req)
         val json = runCatching { org.json.JSONObject(text) }.getOrNull()
         if (json == null || json.has("exclude_locations") || json.has("exclude_polygons")) return@Interceptor chain.proceed(req)
         val from = json.optJSONArray("locations")?.optJSONObject(0)?.let { Position(longitude = it.optDouble("lon"), latitude = it.optDouble("lat")) }
-        val points = closures.filter { from == null || GeoMath.metres(it, from) > NEAR_CAR_M }
+        // Navi I-098: the new route before this one was left again soon after it came - the driver goes another way
+        // (round a jam the route server does not know); the stretch of it he did not drive stays out for a while
+        val now = android.os.SystemClock.elapsedRealtime()
+        val left = _route.value
+        if (left != null && left !== refusedRoute && from != null) {
+            refusedRoute = left
+            if (lastRerouteAt > 0 && now - lastRerouteAt < NaviRefused.REFUSE_MS) {
+                val fresh = NaviRefused.points(line(left), from)
+                refused = (refused.filter { it.second > now } + fresh.map { it to now + NaviRefused.KEEP_MS }).takeLast(NaviRefused.MAX)
+                net.prototux.aare.DiagLog.add("reroute: the new route was left again after %d s - the driver goes another way, %d point(s) of the way back kept out for %d min"
+                    .format(java.util.Locale.ROOT, (now - lastRerouteAt) / 1000, fresh.size, NaviRefused.KEEP_MS / 60_000), area = "NAVI")
+            }
+        }
+        val away = refused.filter { it.second > now }.map { it.first }
+        val points = (away + closures.filter { from == null || GeoMath.metres(it, from) > NEAR_CAR_M }).take(NaviTraffic.MAX_POINTS)
         if (points.isNotEmpty()) json.put("exclude_locations", org.json.JSONArray(points.map { org.json.JSONObject().put("lat", it.latitude).put("lon", it.longitude) }))
         val areas = closureAreas.filter { ring -> from == null || ring.none { GeoMath.metres(it, from) < NEAR_CAR_M } }
         if (areas.isNotEmpty()) json.put("exclude_polygons", org.json.JSONArray(areas.map { ring -> org.json.JSONArray(ring.map { org.json.JSONArray().put(it.longitude).put(it.latitude) }) }))
         if (points.isEmpty() && areas.isEmpty()) return@Interceptor chain.proceed(req)
-        android.util.Log.i(TAG, "route request: the trip's ${points.size} closure point(s), ${areas.size} area(s) put in")
+        android.util.Log.i(TAG, "route request: the trip's ${points.size - away.size} closure point(s), ${away.size} of a way back not taken, ${areas.size} area(s) put in")
         val first = chain.proceed(req.newBuilder().method(req.method, json.toString().toRequestBody(body.contentType())).build())
         // refused with them (a point Valhalla cannot place): once more as it was
-        if (first.code == 400) { first.close(); net.prototux.aare.DiagLog.add("reroute: refused with the trip's closures - asked without them"); chain.proceed(req) } else first
+        if (first.code == 400) { first.close(); net.prototux.aare.DiagLog.add("reroute: refused with the trip's closures - asked without them"); refused = emptyList(); chain.proceed(req) } else first
     }
 
     private val core = FerrostarCore(
@@ -149,6 +163,11 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
     @Volatile var direction: List<Position>? = null
     /** Jams met on this trip with their place and direction (NaviKeep), for choosing a new route (I-080). */
     @Volatile var knownJams: List<NaviTraffic.KnownJam> = emptyList()
+
+    // Navi I-098: points of new routes the driver did not follow (with the time they stay out until)
+    @Volatile private var refused: List<Pair<Position, Long>> = emptyList()
+    @Volatile private var refusedRoute: Route? = null
+    @Volatile private var lastRerouteAt = 0L
 
     /** Off the route and no new one yet (Google's "Route wird neu berechnet"): the hint over the map. */
     val offRoute = kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -185,6 +204,7 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
             c.replaceRoute(r, config)
             if (simulating) simulated.setRoute(r, LocationBias.None)
             reroutes++
+            lastRerouteAt = android.os.SystemClock.elapsedRealtime()
             pace()
             val ms = if (offSince > 0) android.os.SystemClock.elapsedRealtime() - offSince else -1
             offSince = 0
@@ -621,14 +641,14 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         if (simulating) { provider?.enableSimulationOn(route, LocationBias.None) ?: simulated.setRoute(route, LocationBias.None) }
         else provider?.disableSimulation()
         core.startNavigation(route, config)
-        reroutes = 0; offSince = 0
+        reroutes = 0; offSince = 0; lastRerouteAt = 0L; refusedRoute = null
         goneAt = android.os.SystemClock.elapsedRealtime()
         // Navi L-068: a trip without a road chosen yet (going on after a restart) keeps to the one it goes on with
         if (direction == null) direction = line(route)
         _route.value = route
     }
 
-    fun stop() { core.stopNavigation(); _route.value = null; direction = null }
+    fun stop() { core.stopNavigation(); _route.value = null; direction = null; refused = emptyList(); refusedRoute = null; lastRerouteAt = 0L }
 
     /** The session is done with (made anew): the guidance stopped, its collectors ended, the planning cores let go. */
     fun close() {
