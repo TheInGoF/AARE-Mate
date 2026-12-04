@@ -314,7 +314,7 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                     // a preview is planned again with what is avoided now, keeping the own stops it had (Navi I-052b)
                     if (back is NaviStep.Preview) choose(back.place, if (purpose == Purpose.STOP) null else pendingOwn) else panel = back
                 }, onClose = { panel = NaviStep.None; dropPreview() }) }
-            is NaviStep.Preview -> NaviPanel(panelMod) { NaviPreview(preview, planError, st.place.name, routeOptions.map { it.kind to it.preview }, chosen, countdown, note = detourNote,
+            is NaviStep.Preview -> NaviPanel(panelMod) { NaviPreview(preview, planError, st.place.name, routeOptions.map { it.kind to it.preview }, chosen, countdown, note = detourNote, delays = routeDelays,
                 alternatives = { ch ->
                     val o = routeOptions.getOrNull(chosen); val car = CarDataService.car(context)
                     val stop = o?.preview?.stops?.firstOrNull { it.charger === ch }

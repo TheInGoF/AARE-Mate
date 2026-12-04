@@ -64,4 +64,13 @@ class NaviJamTimeTest {
         // half way: half of (80 s free + 240 s)
         assertEquals(160.0, j.leftS(2_000.0, 25.0)!!, 1e-9)
     }
+
+    /** Navi L-068 (a): a route's traffic for the choice - the reports' own delays or the jams of reports and flow, the larger. */
+    @Test fun aRoutesTrafficForTheChoice() {
+        assertEquals(0.0, NaviTraffic.routeDelayS(emptyList(), emptyList(), free), 1e-9)
+        assertEquals(540.0, NaviTraffic.routeDelayS(listOf(incident(5_000.0, 7_000.0, 240), incident(50_000.0, 52_000.0, 300)), emptyList(), free), 1e-9)
+        // a slow stretch without a report counts too
+        val slow = listOf(NaviFlowTiles.Slow(1_000.0, 3_000.0, 2, 0.15, NaviFlowTiles.FAST))
+        org.junit.Assert.assertTrue(NaviTraffic.routeDelayS(emptyList(), slow, free) > 400.0)
+    }
 }

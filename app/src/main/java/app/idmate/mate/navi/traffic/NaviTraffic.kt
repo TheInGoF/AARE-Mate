@@ -645,6 +645,13 @@ internal object NaviTraffic {
         }
         return merged.filter { it.toM > drivenM && it.delayS >= MIN_JAM_S }
     }
+    /**
+     * Navi L-068 (a): what the traffic costs on a whole route now, in seconds - the larger of TomTom's own delays for the
+     * reports on its way and the jams of reports and flow ([jams]), as the look for a faster route counts it.
+     */
+    fun routeDelayS(reports: List<Ahead>, flow: List<NaviFlowTiles.Slow>, freeMs: (Double) -> Double): Double =
+        maxOf(reports.filter { it.along && onOurWay(it) }.sumOf { (it.incident.delayS ?: 0).toDouble() }, delayAheadS(jams(reports, flow, 0.0, freeMs), 0.0))
+
     /** What the [jams] cost from [drivenM] on: those ahead whole, the one the car is in by its part still ahead. */
     fun delayAheadS(jams: List<Jam>, drivenM: Double): Double = jams.sumOf { j ->
         when {

@@ -123,6 +123,8 @@ internal class NaviScreenState(
     // Navi L-056: the speeds of a trip going on after a stop (NaviResume), taken by start()
     var resumedSpeeds by mutableStateOf<ChargeSpeed.Legs?>(null)
     var routeOptions by mutableStateOf<List<RouteOption>>(emptyList())
+    /** Navi L-068 (a): the traffic's delay now on each route to choose, in minutes; a route not in it is not looked at yet. */
+    val routeDelays = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, Int>()
     // F5: the fast chargers along the shown route, the planned stops apart (GeoJSON: stops, others)
     var chargerJson by mutableStateOf<Pair<String, String>?>(null)
     // System L-099: the other chargers on the map, each with its network's logo (the shown ones are what a tap picks from)

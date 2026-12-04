@@ -273,7 +273,7 @@ internal fun NaviScreenState.chargePlanned(kind: NaviSession.Kind, out: NaviSess
 internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Position, String>>? = null) {
     // Navi I-086: an own stop being replaced (held in the trip plan) - the place picked takes its place
     val replacing = replacingStop; replacingStop = null
-    panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList()
+    panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList(); routeDelays.clear()
     detourNote = null; detourSay = null; NaviKeep.closureNotice.value = null
     // from where the car is now; a stop goes before the destination that is guided to
     val from = if (testDrive) (if (guiding) carAt ?: testFrom() else testFrom()) else carAt ?: run {
@@ -395,6 +395,22 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
         pick(if (shownFirst) keep.coerceIn(0, routeOptions.size - 1) else 0)
         net.prototux.aare.DiagLog.add("route: routes final after %.1f s (closures looked at)".format(java.util.Locale.ROOT,
             (android.os.SystemClock.elapsedRealtime() - askedAt) / 1000.0), area = "NAVI")
+        // Navi L-068 (a) (04.12.2026: "Er soll die Route berechnen, er soll danach die Route berechnen mit Stau, diese beiden
+        // Alternativrouten quasi vergleichen, damit ich wählen kann, welche von diesen Routen ist jetzt die schnellere"):
+        // each route with the traffic's delay on it now - the reports along the whole way, the flow on the first km - as
+        // the arrival counts it while driving; shown in the choice and counted into its time
+        if (trafficShown && offlineMap == null) for (o in routeOptions) scope.launch {
+            if (app.idmate.mate.navi.traffic.TomTomBudget.exhausted(context)) return@launch
+            val line = raw(o.route)
+            val inc = runCatching { NaviTraffic.incidentsAlong(context, line) }.getOrNull() ?: return@launch
+            val flow = runCatching { NaviTraffic.flowAlong(context, line) }.getOrNull().orEmpty()
+            val delayS = NaviTraffic.routeDelayS(inc, flow) { m -> freeMs(o.route, m) }
+            if (planGen == gen) {
+                routeDelays[o.kind] = Math.round(delayS / 60).toInt()
+                net.prototux.aare.DiagLog.add("route %s: %.0f min of traffic now (%d report(s), %d slow stretch(es) on the first km)".format(java.util.Locale.ROOT,
+                    o.kind, delayS / 60, inc.size, flow.size), area = "NAVI")
+            }
+        }
         Log.i(TAG, "routes to choose: " + routeOptions.joinToString { "%s %.1f km %.0f min".format(it.kind, it.preview.km, it.preview.minutes) } +
             (if (car != null) " - charging stops planned behind them" else ""))
         // all routes in the picture beside the panel

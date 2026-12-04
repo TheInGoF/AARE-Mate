@@ -204,7 +204,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                          /** Navi L-059: the travel style for today (null: one speed chosen), picked here before the start */
                          style: TravelSpeed.Style? = null, onStyle: ((TravelSpeed.Style) -> Unit)? = null,
                          /** Navi L-069: why the route goes another way than expected (a closed road, how much longer) */
-                         note: String? = null) {
+                         note: String? = null,
+                         /** Navi L-068 (a): the traffic's delay now per route, minutes - counted into the times shown */
+                         delays: Map<NaviSession.Kind, Int> = emptyMap()) {
     PanelHeader(p?.name ?: if (error != null) placeName else stringResource(R.string.mate_navi_planning), onBack, onClose)
     Spacer(Modifier.size(20.dp))
     if (p == null) {
@@ -235,23 +237,33 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                         .clickable { onPick(i) }.padding(horizontal = 12.dp, vertical = 10.dp)) {
                         Text(stringResource(when (kind) { NaviSession.Kind.FAST -> R.string.mate_navi_route_fast; NaviSession.Kind.ECO -> R.string.mate_navi_route_eco
                             NaviSession.Kind.ALT -> R.string.mate_navi_route_alt }), style = MaterialTheme.typography.labelLarge, color = if (sel) Mate.accent else Mate.textDim)
-                        val m = o.minutes.roundToInt().coerceAtLeast(1)
+                        val jam = delays[kind]
+                        val m = (o.minutes + (jam ?: 0)).roundToInt().coerceAtLeast(1)
                         Text(if (m < 60) "$m min" else String.format(Locale.getDefault(), "%d h %02d", m / 60, m % 60),
                             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Mate.text)
                         Text(String.format(Locale.getDefault(), "%.0f km", o.km) + (o.arrivalPercent?.let { " · ${it.coerceAtLeast(0.0).roundToInt()} %" } ?: ""),
                             style = MaterialTheme.typography.bodySmall, color = Mate.textDim)
+                        // with the traffic on it now: what it costs, or that the road is free
+                        if (jam != null) Text(if (jam >= 1) stringResource(R.string.mate_navi_route_jam, jam) else stringResource(R.string.mate_navi_route_free),
+                            style = MaterialTheme.typography.bodySmall, color = if (jam >= 1) Mate.warn else Mate.textDim, maxLines = 1)
                     }
                 }
             }
             Spacer(Modifier.size(16.dp))
         }
         val l = Locale.getDefault()
-        val arrival = Clock.format(System.currentTimeMillis() + (p.minutes * 60_000).toLong())
-        val min = p.minutes.roundToInt().coerceAtLeast(1)
+        // the chosen route's traffic in its time and arrival (one route alone has no choice above: said below the figures)
+        val jamNow = options.getOrNull(chosen)?.let { delays[it.first] }
+        val arrival = Clock.format(System.currentTimeMillis() + ((p.minutes + (jamNow ?: 0)) * 60_000).toLong())
+        val min = (p.minutes + (jamNow ?: 0)).roundToInt().coerceAtLeast(1)
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Figure(String.format(l, "%.1f km", p.km), stringResource(R.string.mate_navi_eta_distance), Mate.text)
             Figure(if (min < 60) "$min min" else String.format(l, "%d h %02d", min / 60, min % 60), stringResource(R.string.mate_navi_eta_time), Mate.text)
             Figure(arrival, stringResource(R.string.mate_navi_eta_arrival), Mate.accent)
+        }
+        if (jamNow != null && jamNow >= 1 && options.size <= 1) {
+            Spacer(Modifier.size(6.dp))
+            Text(stringResource(R.string.mate_navi_route_jam, jamNow), style = MaterialTheme.typography.bodyMedium, color = Mate.warn)
         }
         Spacer(Modifier.size(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {

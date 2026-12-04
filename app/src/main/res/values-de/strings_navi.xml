@@ -175,6 +175,8 @@
     <string name="mate_navi_cancel">Abbrechen</string>
     <string name="mate_navi_route_fast">Schnell</string>
     <string name="mate_navi_route_eco">Sparsam</string>
+    <string name="mate_navi_route_jam">davon %1$d min Stau</string>
+    <string name="mate_navi_route_free">frei</string>
     <string name="mate_navi_route_alt">Alternative</string>
     <string name="regions_waiting">Wartet – lädt nach den Regionen davor</string>
     <string name="regions_whole">Gesamtpaket (%1$d Regionen)</string>
