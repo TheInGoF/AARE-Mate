@@ -86,7 +86,7 @@ internal object VehicleModels {
 
     /** kW into the battery at [pct] at a charger of [kw], the battery at [batteryC] - as the planning counts it. */
     fun chargeKw(car: EnergyModel.Car, kw: Int, pct: Double, batteryC: Double): Double =
-        minOf(kw * 1000.0, EnergyModel.dcCurveW(pct / 100.0 * car.capacityWh, car) * NaviPreheat.powerShare(batteryC)) / 1000.0
+        minOf(kw * 1000.0, EnergyModel.dcCurveW(pct / 100.0 * car.capacityWh, car) * NaviPreheat.powerShare(batteryC, car.shareTable)) / 1000.0
 
     /** Minutes from [from] to [to] percent, the battery at [batteryC] at the start and warming as it charges. */
     fun chargeMinutes(car: EnergyModel.Car, batteryC: Double, from: Double = FROM_PCT, to: Double = TO_PCT, kw: Int = CHARGER_KW): Double =

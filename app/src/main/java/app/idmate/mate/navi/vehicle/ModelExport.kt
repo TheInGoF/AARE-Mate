@@ -195,7 +195,7 @@ internal object ModelExport {
         val charging = table(listOf("level_pct") + BATTERY_C.map { "kw_battery_${it.toInt()}c" },
             VehicleModels.LEVELS.map { p -> listOf<Any?>(p) + BATTERY_C.map { r(VehicleModels.chargeKw(car, VehicleModels.CHARGER_KW, p, it), 1) } })
         val minutes = table(listOf("battery_c", "minutes_${VehicleModels.FROM_PCT.toInt()}_to_${VehicleModels.TO_PCT.toInt()}_pct", "power_share"),
-            BATTERY_C.map { listOf(it, r(VehicleModels.chargeMinutes(car, it), 1), r(NaviPreheat.powerShare(it), 3)) })
+            BATTERY_C.map { listOf(it, r(VehicleModels.chargeMinutes(car, it), 1), r(NaviPreheat.powerShare(it, car.shareTable), 3)) })
         val preheating = JSONArray()
         for (b in BATTERY_C.filter { it < NaviPreheat.TARGET_C }) {
             val rate = i.rates.at(now)

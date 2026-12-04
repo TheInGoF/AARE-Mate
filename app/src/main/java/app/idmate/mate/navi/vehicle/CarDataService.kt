@@ -312,6 +312,8 @@ class CarDataService : Service() {
                 outsideCelsius = (idmate?.tExt ?: DashData.outsideCelsius(context))?.toFloat() ?: 15f,
                 curve = curve,
                 recentFactor = recent,
+                dcCurve = DashData.learnedDcCurve(context)?.let { (l, kw) -> l.indices.map { l[it] to kw[it] * 1000.0 } },
+                tempShare = DashData.learnedTempShare(context)?.let { (c, s) -> c.indices.map { c[it] to s[it] } },
             )
             return if (debugSoc != null) car else car.copy(socPercent = sinceReading(context, car))
         }
@@ -363,7 +365,9 @@ class CarDataService : Service() {
             return "battery ${"%.1f".format(java.util.Locale.ROOT, car.capacityWh / 1000.0)} kWh at ${"%.0f".format(java.util.Locale.ROOT, car.socPercent)} %, " +
                 "${"%.0f".format(java.util.Locale.ROOT, car.outsideCelsius)} °C outside, $use, " +
                 (if (knownChargeTimes(context) != null) "charging times of a known car (file)"
-                else "10 to 80 % in ${EnergyModel.chargeTimes(150_000, car).let { t -> Math.round(EnergyModel.stopSeconds(t, car, 10.0, 80.0) / 60.0) }} min at 150 kW")
+                else "10 to 80 % in ${EnergyModel.chargeTimes(150_000, car).let { t -> Math.round(EnergyModel.stopSeconds(t, car, 10.0, 80.0) / 60.0) }} min at 150 kW") +
+                // Navi L-072: what of the charging is learned from the car's own charges
+                ", charging curve: ${car.dcCurve?.size ?: 0} learned level(s), share by battery temperature: ${car.tempShare?.size ?: 0} measured"
         }
     }
 }

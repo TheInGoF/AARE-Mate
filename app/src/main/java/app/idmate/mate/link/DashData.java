@@ -152,6 +152,21 @@ public final class DashData {
      */
     public static void energyModelFetched(Context c, String json) { VehicleHub.get(c).telemetry.acceptEnergyModel(json); }
 
+    /**
+     * Navi L-072: what IDmate learned from the car's own fast charges, as the server last served it (it changes with
+     * each charge only, so no age counts): {levels in percent, kW} of the curve, null when none.
+     */
+    public static double[][] learnedDcCurve(Context c) {
+        Telemetry.EnergyModel m = VehicleHub.get(c).telemetry.energyModel();
+        return m == null || m.dcLevel.length == 0 ? null : new double[][] { m.dcLevel, m.dcKw };
+    }
+
+    /** Navi L-072: {battery °C, share of the warm curve} as measured on the car's charges, null when none. */
+    public static double[][] learnedTempShare(Context c) {
+        Telemetry.EnergyModel m = VehicleHub.get(c).telemetry.energyModel();
+        return m == null || m.shareC.length == 0 ? null : new double[][] { m.shareC, m.share };
+    }
+
     /** The model, when the server served one with a consumption curve within the last hour; null otherwise. */
     public static Energy energy(Context c) {
         Telemetry.EnergyModel m = VehicleHub.get(c).telemetry.energyModel();

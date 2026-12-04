@@ -60,4 +60,33 @@ class ChargeCurveTest {
         val w = NaviPreheat.weigh(big, 300, 20.0, 80.0, 5.0, 0.4, 5.0)
         assertTrue(w.isNotEmpty() && NaviPreheat.best(w) != null)
     }
+
+    /** Navi L-072 (04.12.2026: "Natürlich soll er die Ladeleistung anhand der Ladungen lernen"). */
+    @Test fun learnedLevelsTakeThePlaceOfTheBuiltInOnes() {
+        val car = big.copy(dcCurve = listOf(50.0 to 140_000.0, 55.0 to 133_000.0, 60.0 to 20_000.0, 52.0 to 100_000.0))
+        assertEquals(140_000.0, EnergyModel.dcCurveW(0.5 * 86_000, car), 1e-6)            // learned
+        assertEquals(136_500.0, EnergyModel.dcCurveW(0.525 * 86_000, car), 1e-6)          // between two learned levels
+        assertEquals(130_000.0, EnergyModel.dcCurveW(0.6 * 86_000, car), 1e-6)            // far off the built-in figure: not taken
+        assertEquals(92_000.0, EnergyModel.dcCurveW(0.8 * 86_000, car), 1e-6)             // not learned: built in
+        assertEquals(149_000.0, EnergyModel.dcCurveW(0.5 * 86_000, big), 1e-6)            // nothing learned: as before
+        assertTrue(ChargePlanner.chargeMinutes(10.0, 80.0, 400, car) > ChargePlanner.chargeMinutes(10.0, 80.0, 400, big))
+    }
+
+    @Test fun theMeasuredShareByTemperatureCountsAndColderIsNoBetter() {
+        assertEquals(0.68, NaviPreheat.powerShare(12.0), 1e-9)                              // built in
+        // measured: at 13 °C the battery took half of its curve (the driver's doubt of 04.12.: 100 of 200 kW)
+        val t = NaviPreheat.shareTable(listOf(13.0 to 0.5, 17.0 to 0.83, 30.0 to 0.4))
+        assertEquals(0.5, NaviPreheat.powerShare(13.0, t), 1e-9)
+        assertTrue(NaviPreheat.powerShare(10.0, t) <= 0.5)                                 // colder: no more than measured there
+        assertEquals(0.83, NaviPreheat.powerShare(17.0, t), 1e-9)
+        assertEquals(1.0, NaviPreheat.powerShare(30.0, t), 1e-9)                           // warm: all of it, whatever a reading says
+        assertEquals(0.3, NaviPreheat.powerShare(0.0, t), 1e-9)                            // the assumed cold side stays below it
+        // and the warming is worth more with it: the hint held back by "saves 2.7 min" comes
+        val cold = big.copy(tempShare = listOf(13.0 to 0.5, 17.0 to 0.83))
+        val stop = NaviPreheat.Stop(cold, 20.0, 60.0, 10.0)
+        println("measured share: " + NaviPreheat.why(12.0, 5.0, 250, 34.0, NaviPreheat.Rates(), stop))
+        val before = NaviPreheat.best(NaviPreheat.weigh(big, 250, 20.0, 60.0, 12.0, 0.25, 10.0))
+        val after = NaviPreheat.best(NaviPreheat.weigh(cold, 250, 20.0, 60.0, 12.0, 0.25, 10.0))
+        assertTrue(after != null && after.saves > (before?.saves ?: 0.0) + 1.0)
+    }
 }

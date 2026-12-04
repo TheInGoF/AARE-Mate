@@ -210,6 +210,11 @@ public final class Telemetry {
         long receivedMs;
         /** Extra kWh/100 km in rain by grade 1-3 (index 1-3), learned by IDmate (1.2.345); 0 = none learned. */
         double[] rain = new double[4];
+        /**
+         * Navi L-072: the fast-charging curve (level in percent, kW) and the share of it by battery temperature (°C,
+         * share) as IDmate learned them from the car's own charges (1.2.370); empty where nothing is measured yet.
+         */
+        double[] dcLevel = new double[0], dcKw = new double[0], shareC = new double[0], share = new double[0];
     }
 
     private DashData.Rain mRain;
@@ -285,6 +290,18 @@ public final class Telemetry {
                 JSONObject g = rain.getJSONObject(i);
                 int level = g.optInt("level");
                 if (level >= 1 && level <= 3) m.rain[level] = g.optDouble("kwh100", 0);
+            }
+            JSONObject ch = d.optJSONObject("charging");
+            if (ch != null) {
+                org.json.JSONArray cv = ch.optJSONArray("curve"), sh = ch.optJSONArray("share");
+                if (cv != null) {
+                    m.dcLevel = new double[cv.length()]; m.dcKw = new double[cv.length()];
+                    for (int i = 0; i < cv.length(); i++) { m.dcLevel[i] = cv.getJSONArray(i).getDouble(0); m.dcKw[i] = cv.getJSONArray(i).getDouble(1); }
+                }
+                if (sh != null) {
+                    m.shareC = new double[sh.length()]; m.share = new double[sh.length()];
+                    for (int i = 0; i < sh.length(); i++) { m.shareC[i] = sh.getJSONArray(i).getDouble(0); m.share[i] = sh.getJSONArray(i).getDouble(1); }
+                }
             }
             m.receivedMs = System.currentTimeMillis();
             mEnergy = m;

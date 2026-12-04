@@ -36,7 +36,19 @@ internal object EnergyModel {
         val curve: List<Pair<Double, Double>>? = null,
         /** What the last hours really took against [curve] at the speed driven then (1 = as the model says). */
         val recentFactor: Double = 1.0,
+        /**
+         * Navi L-072 (04.12.2026: "Natürlich soll er die Ladeleistung anhand der Ladungen lernen"): the fast-charging
+         * curve of this car as IDmate learned it from its own charges - level in percent to W, only the levels seen
+         * on enough charges; null or the levels missing: the built-in curve there.
+         */
+        val dcCurve: List<Pair<Double, Double>>? = null,
+        /** The share of the curve the battery takes by its temperature (°C to 0..1), as measured on the car's charges. */
+        val tempShare: List<Pair<Double, Double>>? = null,
     ) {
+        /** The curve the planning charges by: the built-in one with the learned levels in their place. */
+        val dcTable: List<Pair<Double, Double>> by lazy { EnergyModel.dcTable(capacityWh, dcCurve) }
+        /** The share by battery temperature: the built-in table with the measured temperatures in their place. */
+        val shareTable: List<Pair<Double, Double>> by lazy { NaviPreheat.shareTable(tempShare) }
         val massKg get() = if (gtx) 2450.0 else 2300.0
         val efficiency get() = if (gtx) 0.85 else 0.88
     }
@@ -166,14 +178,29 @@ internal object EnergyModel {
      * Below 10 % and above 80 % one or two charges only; the smaller battery scaled as before (not measured).
      */
     fun dcCurveW(levelWh: Double, car: Car): Double {
-        val scale = if (car.capacityWh > 80_000) 1.0 else 0.875
+        val t = car.dcTable
         val x = (100.0 * levelWh / car.capacityWh).coerceIn(0.0, 100.0)
-        if (x <= DC_CURVE.first().first) return DC_CURVE.first().second * scale
-        val i = DC_CURVE.indexOfLast { it.first <= x }.coerceIn(0, DC_CURVE.size - 2)
-        val (x0, y0) = DC_CURVE[i]
-        val (x1, y1) = DC_CURVE[i + 1]
-        return scale * (y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+        if (x <= t.first().first) return t.first().second
+        val i = t.indexOfLast { it.first <= x }.coerceIn(0, t.size - 2)
+        val (x0, y0) = t[i]
+        val (x1, y1) = t[i + 1]
+        return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
     }
+
+    /**
+     * The built-in curve for a battery of [capacityWh] with the [learned] levels in their place (Navi L-072). A learned
+     * level counts when it lies on the curve's own steps and within [LEARN_BAND] of the built-in figure - a charger
+     * that held every charge back, or a reading gone wrong, does not bend the plan.
+     */
+    fun dcTable(capacityWh: Int, learned: List<Pair<Double, Double>>?): List<Pair<Double, Double>> {
+        val scale = if (capacityWh > 80_000) 1.0 else 0.875
+        val own = learned.orEmpty().associate { Math.round(it.first).toInt() to it.second }
+        return DC_CURVE.map { (level, w) ->
+            val built = w * scale
+            level to (own[level.toInt()]?.takeIf { it in built * (1 - LEARN_BAND)..built * (1 + LEARN_BAND) } ?: built)
+        }
+    }
+    const val LEARN_BAND = 0.4
 
     /** Level in percent to W. */
     private val DC_CURVE = listOf(

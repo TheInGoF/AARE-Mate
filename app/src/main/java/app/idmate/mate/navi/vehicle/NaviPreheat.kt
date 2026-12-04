@@ -66,8 +66,7 @@ internal object NaviPreheat {
      * 25 °C and up all of it). A first guess: to be learned from the charges themselves (IDmate's power and battery
      * temperature per charge) once they are there.
      */
-    fun powerShare(c: Double): Double {
-        val t = SHARE
+    fun powerShare(c: Double, t: List<Pair<Double, Double>> = SHARE): Double {
         if (c <= t.first().first) return t.first().second
         if (c >= t.last().first) return t.last().second
         val i = t.indexOfLast { it.first <= c }
@@ -82,13 +81,30 @@ internal object NaviPreheat {
     // minutes reckoned here fit - to be parted once more cold charges are there.
     private val SHARE = listOf(-5.0 to 0.22, 0.0 to 0.3, 5.0 to 0.42, 10.0 to 0.6, 15.0 to 0.8, FULL_POWER_C to 1.0)
 
+    /**
+     * The built-in table with the temperatures [learned] on the car's own charges in their place (Navi L-072): a
+     * measured temperature replaces the built-in points within [NEAR_C] of it; colder than a measured temperature the
+     * battery takes no more than there (the built-in cold side is only assumed, N-025); from [WARM_C] on all of it.
+     */
+    fun shareTable(learned: List<Pair<Double, Double>>?): List<Pair<Double, Double>> {
+        val own = learned.orEmpty().filter { it.first in -25.0..WARM_C - 1 && it.second in 0.1..1.0 }
+        if (own.isEmpty()) return SHARE
+        val merged = (SHARE.filter { b -> own.none { Math.abs(it.first - b.first) < NEAR_C } } + own + (WARM_C to 1.0)).sortedBy { it.first }
+        val out = ArrayList<Pair<Double, Double>>(merged.size)
+        var cap = 1.0
+        for ((c, s) in merged.asReversed()) { cap = minOf(cap, s); out += c to cap }
+        return out.asReversed()
+    }
+    private const val NEAR_C = 2.5
+    private const val WARM_C = 24.0
+
     /** Minutes to charge [car] from [fromPct] to [toPct] at a charger of [kw], the battery at [startC] and warming as it charges. */
     fun chargeMinutes(car: EnergyModel.Car, kw: Int, fromPct: Double, toPct: Double, startC: Double): Double {
         val stepWh = car.capacityWh / 100.0
         var t = 0.0; var c = startC; var pct = fromPct
         while (pct < toPct - 1e-9) {
             val part = minOf(1.0, toPct - pct)
-            val w = minOf(kw * 1000.0, EnergyModel.dcCurveW((pct + part / 2) * stepWh, car) * powerShare(c)).coerceAtLeast(1_000.0)
+            val w = minOf(kw * 1000.0, EnergyModel.dcCurveW((pct + part / 2) * stepWh, car) * powerShare(c, car.shareTable)).coerceAtLeast(1_000.0)
             val dt = stepWh * part / w * 60.0
             t += dt; c = minOf(c + SELF_K_MIN * dt, 30.0); pct += part
         }
