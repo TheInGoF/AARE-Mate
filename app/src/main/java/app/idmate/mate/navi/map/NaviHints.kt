@@ -111,6 +111,11 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
         else if (fasterNow != null) NaviFasterHint(fasterNow.second, hintMod,
             onSwitch = { takeFaster(fasterNow.first, "faster route") },
             onDismiss = { NaviKeep.faster.value = null; NaviKeep.aroundClosure.value = false }, closure = NaviKeep.aroundClosure.value)
+        // Navi L-070: a closed road the route goes round, over all other hints until tapped away
+        NaviKeep.closureNotice.value?.let { n ->
+            LaunchedEffect(n) { kotlinx.coroutines.delay(NaviKeep.CLOSURE_NOTICE_MS); if (NaviKeep.closureNotice.value === n) NaviKeep.closureNotice.value = null }
+            app.idmate.mate.navi.charge.NaviClosureCard(n.title, n.detail, hintMod) { NaviKeep.closureNotice.value = null }
+        }
         // off the route, no new one yet: first of all hints, top right (as Google)
         val offRoute by session.offRoute.collectAsState()
         var rerouteFailing by remember { mutableStateOf(false) }

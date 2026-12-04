@@ -3,6 +3,7 @@
 package app.idmate.mate.navi.guide
 
 import app.idmate.mate.navi.map.freeMs
+import app.idmate.mate.navi.route.NaviDetour
 import android.content.Context
 import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.route.NaviSession
@@ -98,7 +99,13 @@ internal suspend fun NaviKeep.checkClosure(app: Context, session: NaviSession, s
     closuresHandled[key] = Long.MAX_VALUE
     val more = free.steps.sumOf { it.duration } - t.progress.durationRemaining
     aroundClosure.value = true
-    faster.value = free to Math.round(more / 60).toInt()
+    // Navi L-070: what is closed and what the way round costs, as a card over the map
+    val moreMin = Math.round(more / 60).toInt()
+    closureNotice.value = NaviKeep.ClosureNotice(
+        if (c.incident.road.isEmpty()) app.getString(net.prototux.aare.R.string.detour_popup_title) else app.getString(net.prototux.aare.R.string.detour_popup_title_road, c.incident.road),
+        listOfNotNull(NaviDetour.cause(listOf(c.incident.text)).ifEmpty { null }, app.getString(net.prototux.aare.R.string.detour_around),
+            if (moreMin >= NaviDetour.MORE_MIN) app.getString(net.prototux.aare.R.string.detour_more, moreMin) else null).joinToString(" · "))
+    faster.value = free to moreMin
     speaker.warn(app.getString(net.prototux.aare.R.string.traffic_closure_route_say))
 }
 

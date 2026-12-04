@@ -327,4 +327,7 @@
     <string name="detour_say">Eine Straße auf deinem Weg ist gesperrt.</string>
     <string name="detour_say_around">Ich führe dich darum herum.</string>
     <string name="detour_say_more">Das dauert etwa %1$d Minuten länger.</string>
+    <string name="detour_popup_title_road">Achtung: Sperrung %1$s</string>
+    <string name="detour_popup_title">Achtung: Straßensperrung</string>
+    <string name="detour_ok">OK</string>
 </resources>

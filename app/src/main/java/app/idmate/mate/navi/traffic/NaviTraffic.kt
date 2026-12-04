@@ -391,7 +391,9 @@ internal object NaviTraffic {
     /** One of TomTom's incidents: [kind] its icon category, [delayS] what it costs (null: unknown), [text] its words. */
     class Incident(val kind: Int, val start: org.maplibre.spatialk.geojson.Position, val delayS: Int?, val text: String,
                    /** TomTom's magnitudeOfDelay: 0 unknown, 1 minor, 2 moderate, 3 major, 4 undefined (closures) */
-                   val magnitude: Int = 0)
+                   val magnitude: Int = 0,
+                   /** the road it is on, as TomTom numbers it ("A9"); "" when it names none (Navi L-070) */
+                   val road: String = "")
     /** An incident on the guided route, [alongM] metres from the route's start, reaching to [endM] along it. */
     class Ahead(val incident: Incident, val alongM: Double, val endM: Double = alongM,
                 /** its end lies further on along the route too - only then is it coloured on the line (a jam the other way
@@ -458,7 +460,7 @@ internal object NaviTraffic {
             for (chunk in chunks(line)) {
                 val box = "%.5f,%.5f,%.5f,%.5f".format(java.util.Locale.ROOT, chunk.minOf { it.longitude } - 0.01, chunk.minOf { it.latitude } - 0.01,
                     chunk.maxOf { it.longitude } + 0.01, chunk.maxOf { it.latitude } + 0.01)
-                val fields = java.net.URLEncoder.encode("{incidents{geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,delay,events{description}}}}", "UTF-8")
+                val fields = java.net.URLEncoder.encode("{incidents{geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,delay,roadNumbers,events{description}}}}", "UTF-8")
                 val url = "$base/verkehr/traffic/services/5/incidentDetails?bbox=$box&fields=$fields&categoryFilter=$KINDS&timeValidityFilter=present&language=${Language.tag()}"
                 val body = client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body.string() else null } ?: continue
                 val list = org.json.JSONObject(body).optJSONArray("incidents") ?: continue
@@ -487,7 +489,8 @@ internal object NaviTraffic {
                     for (k in best until line.size) { val d = GeoMath.metres(line[k], last); if (d < endD) { endD = d; endIdx = k } }
                     val endM = if (endIdx > best) cum[endIdx] else cum[best] + own.coerceAtLeast(100.0)
                     out += Ahead(Incident(pr.optInt("iconCategory"), start, if (pr.isNull("delay")) null else pr.optInt("delay"), text,
-                        pr.optInt("magnitudeOfDelay")), cum[best], endM, along = endIdx > best && cum[endIdx] - cum[best] >= 0.5 * own)
+                        pr.optInt("magnitudeOfDelay"),
+                        app.idmate.mate.navi.route.NaviDetour.road(pr.optJSONArray("roadNumbers")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty())), cum[best], endM, along = endIdx > best && cum[endIdx] - cum[best] >= 0.5 * own)
                 }
             }
             out.distinctBy { "%.4f,%.4f".format(java.util.Locale.ROOT, it.incident.start.latitude, it.incident.start.longitude) }.sortedBy { it.alongM }

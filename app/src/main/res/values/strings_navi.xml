@@ -327,4 +327,7 @@
     <string name="detour_say">A road on your way is closed.</string>
     <string name="detour_say_around">I am taking you round it.</string>
     <string name="detour_say_more">That takes about %1$d minutes longer.</string>
+    <string name="detour_popup_title_road">Caution: %1$s closed</string>
+    <string name="detour_popup_title">Caution: road closed</string>
+    <string name="detour_ok">OK</string>
 </resources>

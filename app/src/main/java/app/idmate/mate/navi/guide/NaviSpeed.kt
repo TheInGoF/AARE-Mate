@@ -218,7 +218,9 @@ internal fun NaviTravelSpeedCard(current: Int?, modifier: Modifier, onPick: (Int
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_travel_speed), style = MaterialTheme.typography.titleLarge,
                 color = Mate.text, modifier = Modifier.weight(1f))
-            Text("✕", color = Mate.textDim, fontSize = 26.sp, modifier = Modifier.clickable(onClick = onClose).padding(8.dp))
+            // Navi L-071: a key of the size of the panels' own (the bare cross was 48 px to hit)
+            Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Mate.plate).clickable(onClick = onClose),
+                contentAlignment = Alignment.Center) { Text("✕", color = Mate.text, fontSize = 22.sp) }
         }
         @Composable
         fun key(label: String, on: Boolean, pick: () -> Unit) = Box(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(16.dp))

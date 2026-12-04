@@ -252,6 +252,15 @@ internal object NaviKeep {
         NaviTraffic.delayAheadS(NaviTraffic.jams(trafficAhead.value, flowAhead.value, drivenM) { m -> app.idmate.mate.navi.map.freeMs(r, m) }, drivenM) +
             (NaviDebug.fakeDelayS ?: 0)
 
+    /**
+     * Navi L-070 (04.12.2026: "Für mich wäre ein Pop-up-Feld wichtig, das dann auftaucht, so: Achtung, Straßensperrung da
+     * und da, muss umgeplant werden"): a closed road the route goes round - shown as a card over the map until tapped
+     * away or [CLOSURE_NOTICE_MS] are over.
+     */
+    class ClosureNotice(val title: String, val detail: String)
+    val closureNotice = mutableStateOf<ClosureNotice?>(null)
+    internal const val CLOSURE_NOTICE_MS = 30_000L
+
     /** F2: a faster route found while guiding (the route, minutes saved), until taken or left. */
     val faster = mutableStateOf<Pair<uniffi.ferrostar.Route, Int>?>(null)
     internal var fasterCheckedAt = 0L

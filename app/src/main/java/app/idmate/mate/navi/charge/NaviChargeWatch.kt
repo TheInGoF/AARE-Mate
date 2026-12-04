@@ -4,6 +4,7 @@ package app.idmate.mate.navi.charge
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,7 +55,7 @@ internal fun NaviChargeHint(result: NaviChargeWatch.Result, modifier: androidx.c
         androidx.compose.material3.Text(result.text ?: androidx.compose.ui.res.stringResource(
             net.prototux.aare.R.string.mate_navi_charge_low, result.arrivePercent.roundToInt().coerceAtLeast(0)),
             style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = Mate.text,
-            modifier = androidx.compose.ui.Modifier.weight(1f, fill = false))
+            modifier = androidx.compose.ui.Modifier.weight(1f))
         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(12.dp))
         if (result.verdict != NaviChargeWatch.Verdict.MOVED) androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_replan),
             style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = Mate.onAccent,
@@ -88,7 +89,7 @@ internal fun NaviPreheatHint(advice: NaviPreheat.Advice?, modifier: androidx.com
         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Thermostat, null,
             tint = Mate.accent, modifier = androidx.compose.ui.Modifier.size(28.dp))
         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(12.dp))
-        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.weight(1f, fill = false)) {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.weight(1f)) {
             androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(if (heating != null) net.prototux.aare.R.string.mate_navi_preheating_title
                 else net.prototux.aare.R.string.mate_navi_preheat_title),
                 style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = Mate.text)
@@ -126,7 +127,7 @@ internal fun NaviAtCharger(stop: ChargePlanner.Stop, after: String?, modifier: a
         .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         NetworkLogo(stop.charger.network, 36.dp)
         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(14.dp))
-        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.weight(1f, fill = false)) {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.weight(1f)) {
             androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_at_charger,
                 stop.leavePercent.roundToInt(), stop.chargeMinutes.roundToInt().coerceAtLeast(1)),
                 style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = Mate.text)
@@ -169,6 +170,30 @@ internal fun NaviTrafficHint(a: NaviTraffic.Ahead, metres: Double, modifier: and
             if (extra != null) androidx.compose.material3.Text(extra, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                 color = Mate.textDim, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
+    }
+}
+
+/**
+ * Navi L-070: a closed road the route goes round - what is closed in large, why and what it costs below, one key to
+ * put it away. Larger than the other hints: it explains a way the driver did not expect.
+ */
+@androidx.compose.runtime.Composable
+internal fun NaviClosureCard(title: String, detail: String, modifier: androidx.compose.ui.Modifier, onDismiss: () -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+    androidx.compose.foundation.layout.Row(modifier.floatEdge(shape).clip(shape).background(Mate.cardSolid)
+        .padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Warning, null, tint = Mate.warn, modifier = androidx.compose.ui.Modifier.size(44.dp))
+        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(16.dp))
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.weight(1f)) {
+            androidx.compose.material3.Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleLarge, color = Mate.text)
+            androidx.compose.material3.Text(detail, style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = Mate.textDim)
+        }
+        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(12.dp))
+        androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.detour_ok),
+            style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = Mate.onAccent,
+            modifier = androidx.compose.ui.Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(Mate.accent)
+                .clickable(onClick = onDismiss).defaultMinSize(minWidth = 96.dp, minHeight = 72.dp).padding(horizontal = 22.dp, vertical = 20.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

@@ -274,7 +274,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
     // Navi I-086: an own stop being replaced (held in the trip plan) - the place picked takes its place
     val replacing = replacingStop; replacingStop = null
     panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList()
-    detourNote = null; detourSay = null
+    detourNote = null; detourSay = null; NaviKeep.closureNotice.value = null
     // from where the car is now; a stop goes before the destination that is guided to
     val from = if (testDrive) (if (guiding) carAt ?: testFrom() else testFrom()) else carAt ?: run {
         // no position yet (no GPS fix from the car nor the phone): said, not planned from somewhere
@@ -347,6 +347,11 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
                 context.getString(net.prototux.aare.R.string.detour_around), if (more) context.getString(net.prototux.aare.R.string.detour_more, d.moreMin) else null).joinToString(" · ")
             val say = listOfNotNull(if (d.road.isEmpty()) context.getString(net.prototux.aare.R.string.detour_say) else context.getString(net.prototux.aare.R.string.detour_say_road, d.road),
                 context.getString(net.prototux.aare.R.string.detour_say_around), if (more) context.getString(net.prototux.aare.R.string.detour_say_more, d.moreMin) else null).joinToString(" ")
+            // Navi L-070: and as a card over the map
+            NaviKeep.closureNotice.value = NaviKeep.ClosureNotice(
+                if (d.road.isEmpty()) context.getString(net.prototux.aare.R.string.detour_popup_title) else context.getString(net.prototux.aare.R.string.detour_popup_title_road, d.road),
+                listOfNotNull(d.cause.ifEmpty { null }, context.getString(net.prototux.aare.R.string.detour_around),
+                    if (more) context.getString(net.prototux.aare.R.string.detour_more, d.moreMin) else null).joinToString(" · "))
             // the trip already runs (started before the closures were known): said now, else with the start
             if (panel !is NaviStep.Preview && guiding) speaker.warn(say) else detourSay = say
         }

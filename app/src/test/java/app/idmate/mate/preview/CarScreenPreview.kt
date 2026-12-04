@@ -495,6 +495,36 @@ class CarScreenPreview {
         }
     }
 
+    /** Navi L-070: the card for a closed road the route goes round, and the note with the routes (L-069). */
+    @Test fun naviClosure() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val p = Preview("Musterstadt", 301.0, 215.0, 52.3, 24.0, false)
+        shoot("navi-sperrung") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Box(Modifier.fillMaxSize().padding(top = 130.dp, bottom = 130.dp)) {
+                    NaviPanel(Modifier.padding(start = 16.dp).size(560.dp, 830.dp)) {
+                        NaviPreview(p, null, "Musterstadt", emptyList(), 0, 0, onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
+                            note = "Sperrung A9 (Unfall) · Route führt darum herum · etwa 38 min länger")
+                    }
+                    app.idmate.mate.navi.charge.NaviClosureCard("Achtung: Sperrung A9", "Unfall · Route führt darum herum · etwa 38 min länger",
+                        Modifier.align(Alignment.TopEnd).padding(16.dp).widthIn(max = 620.dp)) {}
+                }
+            }
+        }
+    }
+
+    /** Navi L-071: the route options as the car shows them. */
+    @Test fun naviOptions() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        shoot("navi-routenoptionen") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Box(Modifier.fillMaxSize().padding(top = 130.dp, bottom = 130.dp)) {
+                    NaviPanel(Modifier.padding(start = 16.dp).size(560.dp, 830.dp)) { app.idmate.mate.navi.route.NaviRouteOptions(onBack = {}, onClose = {}) }
+                }
+            }
+        }
+    }
+
     /** System L-060: the debug app in the car, its audio tests. */
     @Test fun debugApp() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
