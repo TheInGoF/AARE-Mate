@@ -23,7 +23,6 @@ import app.idmate.mate.core.GeoMath
 import app.idmate.mate.link.DashData
 import app.idmate.mate.navi.charge.ChargeSpeed
 import app.idmate.mate.navi.charge.NaviCharge
-import app.idmate.mate.navi.charge.NaviChargeTile
 import app.idmate.mate.navi.guide.CarFixes
 import app.idmate.mate.navi.guide.NaviEta
 import app.idmate.mate.navi.guide.NaviKeep
@@ -194,10 +193,11 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
                         // Fahrer"; Navi L-033, 19.11.2026: "schieben wir den Balken mit den 3 Angaben unter die anderen beiden
                         // Felder. Dann sieht das aufgeräumter aus"); a tap on the bar opens the guidance menu as before
                         // a combustion car: no battery tile (18.11.2026)
-                        if (!net.prototux.aare.Settings(context).combustion) NaviChargeTile(tileArrival, Modifier)
                         NaviSpeed(kmh, limit, Modifier, speedFrom, adviseKmh, onAdviceHold = { speedChooser = true }) { beat }
                         NaviEta(trip.progress.distanceRemaining, NaviWayTime.leftS(trip) + chargingAheadS, Modifier,
-                            ahead, aheadCharger, jamLeft) { panel = NaviStep.Plan }
+                            ahead, aheadCharger, jamLeft,
+                            // Navi L-073: the level on arrival in this tile, not in one of its own; a combustion car has none
+                            charge = tileArrival.takeIf { !net.prototux.aare.Settings(context).combustion }) { panel = NaviStep.Plan }
                     }
                 }
                 // O193/O194: the tone over the limit comes from NaviKeep, shown or not

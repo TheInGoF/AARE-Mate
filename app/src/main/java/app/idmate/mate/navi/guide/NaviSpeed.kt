@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.SatelliteAlt
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -146,7 +147,13 @@ private fun EndOfLimits() {
 @Composable
 internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier, next: NaviStops.Ahead? = null, nextCharger: Boolean = false,
                      /** O237: inside a jam, the seconds to its end and the metres it still goes */
-                     jamLeft: Pair<Double, Double>? = null, onClick: () -> Unit = {}) {
+                     jamLeft: Pair<Double, Double>? = null,
+                     /** Navi L-073: the battery's level on arrival, in the line of the stop it is counted for (was a tile of its own) */
+                     charge: app.idmate.mate.navi.charge.NaviCharge.Arrival? = null, onClick: () -> Unit = {}) {
+    val spreadText = charge?.spread?.let { androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_charge_spread, maxOf(1, it.roundToInt())) }
+    val levelText = charge?.let { "${it.percent.coerceAtLeast(0.0).roundToInt()} %" }
+    // at the next charger: in the charger's line; at the destination (or with no line for the stop): with the destination's figures
+    val inStopLine = charge != null && charge.atCharger && next != null
     // a tap opens the guidance menu (end, change, a stop): the small arrow says so
     // as wide as its widest row (the line between them must not stretch the tile over the screen)
     Column(modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).floatEdge(RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Mate.cardSolid)
@@ -173,6 +180,12 @@ internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier
                 androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
                 Text(clock(next.secondsLeft), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Mate.accent)
                 Text(" · " + duration(next.secondsLeft) + " · " + NaviSearch.distanceText(next.metresLeft, 10, rounded = true), style = MaterialTheme.typography.titleSmall, color = Mate.text)
+                if (inStopLine && levelText != null) {
+                    Text(" · ", style = MaterialTheme.typography.titleSmall, color = Mate.text)
+                    androidx.compose.material3.Icon(Icons.Rounded.BatteryStd, null, tint = if (charge!!.needsCharge) Mate.warn else Mate.textSoft, modifier = Modifier.size(18.dp))
+                    Text(" $levelText", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = if (charge.needsCharge) Mate.warn else Mate.text)
+                    spreadText?.let { Text(" $it", style = MaterialTheme.typography.labelSmall, color = Mate.textDim) }
+                }
             }
             androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Mate.textFaint.copy(alpha = 0.4f)))
@@ -182,6 +195,20 @@ internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier
             EtaValue(clock(secondsLeft), androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_eta_arrival), Mate.accent)
             EtaValue(duration(secondsLeft), androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_eta_time), Mate.text)
             EtaValue(NaviSearch.distanceText(metersLeft, 10, rounded = true), androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_eta_distance), Mate.text)
+            if (charge != null && !inStopLine && levelText != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(levelText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = if (charge.needsCharge) Mate.warn else Mate.text)
+                            spreadText?.let { Text(" $it", style = MaterialTheme.typography.labelSmall, color = Mate.textDim, modifier = Modifier.padding(bottom = 3.dp)) }
+                        }
+                        Text(androidx.compose.ui.res.stringResource(if (charge.atCharger) net.prototux.aare.R.string.mate_navi_charge_at_charger else net.prototux.aare.R.string.mate_navi_charge_at_destination),
+                            style = MaterialTheme.typography.labelSmall, color = Mate.textDim)
+                    }
+                    // the plus pole: a charge needed that is not planned
+                    if (charge.needsCharge && !charge.atCharger) app.idmate.mate.navi.charge.PlusPole(Modifier.padding(start = 8.dp).size(26.dp))
+                }
+            }
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.KeyboardArrowUp, null, tint = Mate.textDim)
         }
     }

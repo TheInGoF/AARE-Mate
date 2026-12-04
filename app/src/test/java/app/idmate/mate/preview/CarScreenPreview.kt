@@ -63,7 +63,6 @@ import app.idmate.mate.navi.charge.ChargeTargetCard
 import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.charge.NaviCharge
 import app.idmate.mate.navi.charge.NaviChargeHint
-import app.idmate.mate.navi.charge.NaviChargeTile
 import app.idmate.mate.navi.charge.NaviChargeWatch
 import app.idmate.mate.navi.charge.NaviPreheatHint
 import app.idmate.mate.navi.charge.TravelSpeed
@@ -727,16 +726,37 @@ class CarScreenPreview {
     }
 
     /** Navi N-019 step 1: the tile above the speed with how sure it is ("11 % ± 2"), at a charger and at the destination. */
+    /** Navi L-074: the turn card with the distance above the arrow in a pillar that bulges below the card. */
+    @Test fun turnCard() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        fun step(name: String, type: Int) = androidx.car.app.navigation.model.Step.Builder(name)
+            .setManeuver(androidx.car.app.navigation.model.Maneuver.Builder(type).setIcon(icon).build()).setRoad(name).build()
+        fun info(m: Double, unit: Int, a: androidx.car.app.navigation.model.Step, b: androidx.car.app.navigation.model.Step?) =
+            androidx.car.app.navigation.model.RoutingInfo.Builder().setCurrentStep(a, androidx.car.app.model.Distance.create(m, unit)).apply { b?.let { setNextStep(it) } }.build()
+        val left = androidx.car.app.navigation.model.Maneuver.TYPE_TURN_NORMAL_LEFT
+        val right = androidx.car.app.navigation.model.Maneuver.TYPE_TURN_NORMAL_RIGHT
+        shoot("abbiegefeld") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Row(Modifier.fillMaxSize().padding(top = 140.dp, start = 20.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    app.idmate.mate.navi.guide.NaviTurnCard(info(350.0, androidx.car.app.model.Distance.UNIT_METERS, step("Dr.-Friedrichs-Ring", left), null), null, Modifier.widthIn(min = 560.dp, max = 560.dp))
+                    app.idmate.mate.navi.guide.NaviTurnCard(info(12.4, androidx.car.app.model.Distance.UNIT_KILOMETERS, step("A 9 Richtung Berlin, Leipzig", right),
+                        step("Musterstraße", left)), androidx.car.app.model.Distance.create(800.0, androidx.car.app.model.Distance.UNIT_METERS), Modifier.widthIn(min = 560.dp, max = 560.dp), exit = "14")
+                }
+            }
+        }
+    }
+
     @Test fun arrivalSpread() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         shoot("ankunft-spanne") {
             CompositionLocalProvider(LocalDensity provides car(1f)) {
                 Box(Modifier.fillMaxSize()) {
                     Row(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 40.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        NaviChargeTile(NaviCharge.Arrival(11.0, false, spread = 2.3), Modifier)
-                        NaviChargeTile(NaviCharge.Arrival(14.0, false, atCharger = true, spread = 0.7), Modifier)
-                        NaviChargeTile(NaviCharge.Arrival(4.0, true, spread = 3.4), Modifier)
-                        NaviChargeTile(NaviCharge.Arrival(23.0, false), Modifier)
+                        // Navi L-073: the level in the tile of what is left - at the destination, at the next charger, short of it
+                        val stop = app.idmate.mate.navi.route.NaviStops.Ahead(app.idmate.mate.navi.route.NaviStops.Mark(org.maplibre.spatialk.geojson.Position(longitude = 12.9, latitude = 50.8), 41_000.0, 1_560.0), 41_000.0, 1_560.0)
+                        app.idmate.mate.navi.guide.NaviEta(182_000.0, 7_300.0, Modifier, charge = NaviCharge.Arrival(11.0, false, spread = 2.3))
+                        app.idmate.mate.navi.guide.NaviEta(182_000.0, 7_300.0, Modifier, stop, true, charge = NaviCharge.Arrival(29.0, false, atCharger = true, spread = 2.0))
+                        app.idmate.mate.navi.guide.NaviEta(182_000.0, 7_300.0, Modifier, charge = NaviCharge.Arrival(4.0, true, spread = 3.4))
                     }
                 }
             }
