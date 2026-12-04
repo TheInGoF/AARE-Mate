@@ -340,6 +340,8 @@ internal class NaviScreenState(
         ownStops = pendingOwn
         panel = NaviStep.None
         target = pending
+        // Navi L-068: this is the road the driver chose - every later route of the trip keeps to it
+        session.direction = raw(route)
         session.go(route, simulate = testDrive)
         startRolling(route)
         // kept for "Fortsetzen" over a lost connection - a real trip only; with its charging stops and its line (L-055)

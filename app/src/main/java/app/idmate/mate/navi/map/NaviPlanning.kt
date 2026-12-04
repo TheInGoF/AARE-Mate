@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.core.GeoMath
+import app.idmate.mate.navi.route.NaviDirection
 import app.idmate.mate.navi.charge.ChargeChain
 import app.idmate.mate.navi.charge.ChargeCorridor
 import app.idmate.mate.navi.charge.ChargeMatrix
@@ -109,7 +110,7 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
     // Navi L-029 step E: the chain on the device, one request for the route over its chargers, at most three in all
     val routing = ChargeRouting<uniffi.ferrostar.Route>(
         route = { chargers -> (chargers + targeted).distinct().let { all -> session.planOne(c.kind, from, to, NaviStops.inOrder(raw(c.route), waypointsOver(via, all.map { it.at })), options,
-            all.map { it.at }) } },
+            all.map { it.at }, like = raw(c.route)) } },
         trackOf = ::tr,
         matrix = { cands, track -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             ChargeMatrix.fetch(NaviServer.client(context), NaviServer.valhalla(context), cands, track) } })
@@ -200,6 +201,7 @@ internal fun NaviScreenState.roundClosuresNow(choices: List<NaviSession.Choice>)
         if (now != null && chargeStops.isNotEmpty()) chargeStops = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             ChargePlanner.replay(guidedTrack(free, now), now, now.socPercent, chargeStops.map { it.charger }, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)))
         }.stops
+        session.direction = raw(free)   // Navi L-068: round the closed road is the road kept from now on
         session.go(free, simulate = testDrive)
         startRolling(free)
         show(free); drawRoute(free); limits = null
@@ -350,7 +352,12 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
             val pendingKind = startedPending
             if (pendingKind != null && guiding && car != null) {
                 startedPending = null
-                val c = choices.firstOrNull { it.kind == pendingKind } ?: choices.first()
+                // Navi L-068/I-095: planned on the route being driven - the choice most like it, not just one of the same kind
+                // (the final list may hold another road under that kind, or lack the kind)
+                val drivenLine = session.route.value?.let { raw(it) }
+                val c = (if (drivenLine == null) null else choices.maxByOrNull { NaviDirection.share(drivenLine, raw(it.route)) }
+                    ?.takeIf { NaviDirection.share(drivenLine, raw(it.route)) >= 0.7 })
+                    ?: choices.firstOrNull { it.kind == pendingKind } ?: choices.first()
                 val out = runCatching { charged(c, car, from, toPos, via, onlyOne = true) }
                     .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; chargeLog("charging: plan failed for ${c.kind}, without charging stops: ${e.message ?: e}") }
                     .getOrNull()
@@ -407,7 +414,7 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
     val line = raw(o.route)
     val chargers = NaviStops.inOrder(line, chargers0.map { it.at }).map { p -> chargers0.first { it.at == p } }
     scope.launch {
-        val r = runCatching { session.planOne(o.kind, from, to, NaviStops.inOrder(line, waypointsOver(via, chargers.map { it.at })), RouteOptions.of(net.prototux.aare.Settings(context))) }
+        val r = runCatching { session.planOne(o.kind, from, to, NaviStops.inOrder(line, waypointsOver(via, chargers.map { it.at })), RouteOptions.of(net.prototux.aare.Settings(context)), like = line) }
             .onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.w(TAG, "charging: $what: $e")
@@ -526,7 +533,8 @@ internal fun NaviScreenState.continueTrip(r: NaviResume.Saved) {
         val kept = way?.let { w -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { session.routeOf(w.bytes, w.vias) } }
         if (kept != null) net.prototux.aare.DiagLog.add("navigation: going on over the way kept at the charging stop (%d min old) - no request".format(
             java.util.Locale.ROOT, (System.currentTimeMillis() - way.atMillis) / 60_000), area = "NAVI")
-        val route = kept ?: runCatching { session.planOne(kind, from, to, via, RouteOptions.of(net.prototux.aare.Settings(context)), stops.map { it.charger.at }) }
+        val route = kept ?: runCatching { session.planOne(kind, from, to, via, RouteOptions.of(net.prototux.aare.Settings(context)), stops.map { it.charger.at },
+            like = r.line.takeIf { it.size > 2 }) }
             .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
         if (guiding) return@launch
         if (route == null) {

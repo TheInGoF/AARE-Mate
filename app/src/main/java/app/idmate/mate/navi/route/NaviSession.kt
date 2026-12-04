@@ -139,6 +139,12 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
     /** Whether Mate Navi's position comes from the simulation (tests) rather than the car or the phone. */
     var simulating = live == null; private set
     private var wasOff = false
+    /**
+     * Navi L-068: the line of the route the driver chose - the road every later route of this trip keeps to ([planOne],
+     * [wayOn], a new route after leaving it). Set when the trip starts and when the driver takes another route himself;
+     * null: free (no trip, or the car left that road for good).
+     */
+    @Volatile var direction: List<Position>? = null
     /** Jams met on this trip with their place and direction (NaviKeep), for choosing a new route (I-080). */
     @Volatile var knownJams: List<NaviTraffic.KnownJam> = emptyList()
 
@@ -163,7 +169,13 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
                 android.util.Log.i(TAG, "reroute: ${routes.size} routes, ${jams.size} known jam(s): ${desc.joinToString("; ")}")
                 if (pick != 0) net.prototux.aare.DiagLog.add("reroute: not Valhalla's first route but number ${pick + 1}, round a known jam (${desc.joinToString("; ")})")
             }
-            val r = routes.getOrNull(pick) ?: return@AlternativeRouteProcessor
+            // Navi L-068: of several new routes the one along the road the driver chose, not Valhalla's fastest
+            val here = (core.state.value.tripState as? uniffi.ferrostar.TripState.Navigating)?.userLocation?.coordinates?.let { Position(longitude = it.lng, latitude = it.lat) }
+            val like = direction?.let { d -> if (here == null) d else NaviDirection.ahead(d, here) }
+            if (direction != null && like == null) { direction = null; net.prototux.aare.DiagLog.add("reroute: the car left the chosen road for good - the new route is free to take another", area = "NAVI") }
+            val kept = NaviDirection.pick(like, routes.map { r -> r.geometry.map { Position(longitude = it.lng, latitude = it.lat) } }, pick)
+            if (kept != pick) net.prototux.aare.DiagLog.add("reroute: not Valhalla's first route but number ${kept + 1} - it stays on the road chosen", area = "NAVI")
+            val r = routes.getOrNull(kept) ?: return@AlternativeRouteProcessor
             // Navi I-090: the guidance was stopped while this new route was asked for - it would start it again
             if (_route.value == null) { android.util.Log.i(TAG, "reroute: answered after the stop - dropped"); return@AlternativeRouteProcessor }
             // I-081: the new route's waypoints are those still ahead on the one before - their meaning goes with them
@@ -430,19 +442,29 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
      * asked once more without the closures.
      */
     suspend fun planOne(kind: Kind, from: Position, to: Position, via: List<Position>, o: RouteOptions,
-                        chargers: List<Position> = emptyList()): Route = withContext(Dispatchers.IO) {
+                        chargers: List<Position> = emptyList(), like: List<Position>? = direction): Route = withContext(Dispatchers.IO) {
         val here = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
-        val points = (via + listOf(to)).map { p ->
+        val stops = (via + listOf(to)).map { p ->
             val at = GeographicCoordinate(p.latitude, p.longitude)
             // a charger of the plan (Navi I-066): only a road right by it - one reached only from far off (a site behind a
             // fence, the village road behind a service area) is refused, and the plan takes another charger, not a way round
             if (chargers.any { GeoMath.metres(it, p) < 1.0 } || ownChargerAt(p)) chargerWaypoint(at)
             else Waypoint(at, WaypointKind.BREAK, null)
         }
+        val points = stops
         val places = listOf(from) + via + listOf(to)
         val (keptPoints, keptAreas) = awayFrom(places, closures, closureAreas, NEAR_STOP_M)
         if (keptPoints.size < closures.size || keptAreas.size < closureAreas.size)
             net.prototux.aare.DiagLog.add("route over the stops: ${closures.size - keptPoints.size} closure point(s) and ${closureAreas.size - keptAreas.size} area(s) near a stop left out")
+        // Navi L-068: along the road chosen - its points to drive through between the stops
+        val anchors = anchorsFor(like, from, via + listOf(to))
+        if (anchors.isNotEmpty()) {
+            val kept = runCatching { planner(options(kind == Kind.ECO, 0, o, keptPoints, keptAreas)).getRoutes(here, through(stops, anchors)).first() }
+                .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e
+                    net.prototux.aare.DiagLog.add("route over the stops: refused along the road chosen (${anchors.size} point(s) to drive through) - asked without them", area = "NAVI") }
+                .getOrNull()?.let { plain(it, anchors) }?.takeIf { it.waypoints.size == stops.size + 1 }
+            if (kept != null) { keepVias(kept, viasFrom(via, chargers)); return@withContext kept }
+        }
         val json = options(kind == Kind.ECO, 0, o, keptPoints, keptAreas)
         val r = try { planner(json).getRoutes(here, points).first() }
         catch (e: Exception) {
@@ -469,14 +491,20 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
             if (chargers.any { GeoMath.metres(it, p) < 1.0 } || ownChargerAt(p)) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null)
         }
         val (keptPoints, keptAreas) = awayFrom(listOf(from) + via + listOf(to), closures, closureAreas, NEAR_STOP_M)
-        fun ask(json: String): Pair<Route, ByteArray> {
+        // Navi L-068: the way on along the road chosen - its points to drive through between the stops
+        val anchors = anchorsFor(direction, from, via + listOf(to))
+        fun ask(json: String, over: List<Waypoint>? = null): Pair<Route, ByteArray> {
             val a = uniffi.ferrostar.RouteAdapter.fromWellKnownRouteProvider(WellKnownRouteProvider.Valhalla("$valhalla/route", "auto", json))
-            val q = a.generateRequest(here, points) as? uniffi.ferrostar.RouteRequest.HttpPost ?: error("no request")
+            val q = a.generateRequest(here, over ?: points) as? uniffi.ferrostar.RouteRequest.HttpPost ?: error("no request")
             val b = okhttp3.Request.Builder().url(q.url).post(q.body.toRequestBody((q.headers["Content-Type"] ?: "application/json").toMediaTypeOrNull()))
             q.headers.forEach { (k, v) -> b.header(k, v) }
             val bytes = routeHttp.newCall(b.build()).execute().use { r -> if (!r.isSuccessful) error("status ${r.code}"); r.body.bytes() }
             return a.parseResponse(bytes).first() to bytes
         }
+        if (anchors.isNotEmpty()) runCatching { ask(options(kind == Kind.ECO, 0, routeOptions, keptPoints, keptAreas), through(points, anchors)) }
+            .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
+            ?.let { (r, bytes) -> plain(r, anchors).takeIf { it.waypoints.size == points.size + 1 }?.let { it to bytes } }
+            ?.let { kept -> keepVias(kept.first, viasFrom(via, chargers)); return@withContext kept }
         val out = runCatching { ask(options(kind == Kind.ECO, 0, routeOptions, keptPoints, keptAreas)) }
             .recoverCatching { e -> if (e is kotlinx.coroutines.CancellationException || (keptPoints.isEmpty() && keptAreas.isEmpty())) throw e
                 ask(options(kind == Kind.ECO, 0, routeOptions, emptyList(), emptyList())) }.getOrThrow()
@@ -487,7 +515,8 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
     /** Navi I-082: a route from Valhalla's answer kept by [wayOn] - no request; its waypoints' meaning from [vias]. */
     fun routeOf(bytes: ByteArray, vias: List<Via>): Route? = runCatching {
         val a = uniffi.ferrostar.RouteAdapter.fromWellKnownRouteProvider(WellKnownRouteProvider.Valhalla("$valhalla/route", "auto", "{}"))
-        a.parseResponse(bytes).first().also { r -> if (vias.size == r.waypoints.size - 2) keepVias(r, vias) }
+        // Navi L-068: an answer along the chosen road holds its points driven through - not stops of the trip
+        a.parseResponse(bytes).first().let { r -> plain(r, emptyList()) }.also { r -> if (vias.size == r.waypoints.size - 2) keepVias(r, vias) }
     }.getOrNull()
 
     /** Valhalla's own words for a refused request (Ferrostar keeps only the status), into the diagnosis log - no places. */
@@ -516,6 +545,25 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
      * without the start and the destination. Kept with the route when it is asked for (Mate knows then what each one is),
      * handed on to Ferrostar's new routes (the waypoints still ahead); no guessing by distance afterwards.
      */
+    /** Navi L-068: the points of the chosen road [like] to drive through on the way from [from] over [stops] (the last the destination). */
+    private fun anchorsFor(like: List<Position>?, from: Position, stops: List<Position>): List<Pair<Int, Position>> {
+        val ahead = like?.let { NaviDirection.ahead(it, from) } ?: return emptyList()
+        return NaviDirection.anchors(ahead, listOf(from) + stops)
+    }
+
+    /** [stops] with the points to drive through put in before the stop each belongs to (index 1 = the first stop). */
+    private fun through(stops: List<Waypoint>, anchors: List<Pair<Int, Position>>): List<Waypoint> = stops.flatMapIndexed { i, w ->
+        anchors.filter { it.first == i + 1 }.map { Waypoint(GeographicCoordinate(it.second.latitude, it.second.longitude), WaypointKind.VIA, null) } + w
+    }
+
+    /** [r] without the points driven through among its waypoints: the trip's stops are what the rest of Mate counts. */
+    private fun plain(r: Route, anchors: List<Pair<Int, Position>>): Route {
+        val last = r.waypoints.lastIndex
+        val kept = r.waypoints.filterIndexed { i, w -> i == 0 || i == last || (w.kind != WaypointKind.VIA &&
+            anchors.none { a -> GeoMath.metres(a.second, Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat)) < 30.0 }) }
+        return if (kept.size == r.waypoints.size) r else r.copy(waypoints = kept)
+    }
+
     class Via(val at: Position, val charger: Boolean)
     private val vias = ArrayDeque<Pair<Route, List<Via>>>()
     private fun keepVias(r: Route, v: List<Via>) = synchronized(vias) {
@@ -562,10 +610,12 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         core.startNavigation(route, config)
         reroutes = 0; offSince = 0
         goneAt = android.os.SystemClock.elapsedRealtime()
+        // Navi L-068: a trip without a road chosen yet (going on after a restart) keeps to the one it goes on with
+        if (direction == null) direction = line(route)
         _route.value = route
     }
 
-    fun stop() { core.stopNavigation(); _route.value = null }
+    fun stop() { core.stopNavigation(); _route.value = null; direction = null }
 
     /** The session is done with (made anew): the guidance stopped, its collectors ended, the planning cores let go. */
     fun close() {

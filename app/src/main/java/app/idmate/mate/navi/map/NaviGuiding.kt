@@ -225,6 +225,8 @@ internal fun NaviScreenState.pickStyle(st: TravelSpeed.Style) {
 
 internal fun NaviScreenState.takeFaster(r: uniffi.ferrostar.Route, why: String) {
     NaviKeep.faster.value = null; NaviKeep.aroundClosure.value = false
+    // Navi L-068: the driver's own choice (or the way round a closed road) is the road kept from now on
+    session.direction = raw(r)
     session.go(r, simulate = testDrive)
     show(r); drawRoute(r); limits = null
     scope.launch { limits = NaviLimits.load(context, raw(r), r) }
