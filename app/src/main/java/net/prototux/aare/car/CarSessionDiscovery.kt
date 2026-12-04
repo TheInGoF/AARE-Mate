@@ -27,6 +27,7 @@ import net.prototux.aare.aap.channels.SensorChannel
 import net.prototux.aare.aap.channels.VideoChannel
 import net.prototux.aare.car.CarSession.Companion.TAG
 import net.prototux.aare.car.CarSession.Companion.videoType
+import net.prototux.aare.rememberCar
 
 internal fun CarSession.discoverServices(response: ServiceDiscoveryResponse): List<ServiceChannel> {
     headUnitName = AapSession.describe(response).substringBefore(" [").ifBlank { response.displayName }

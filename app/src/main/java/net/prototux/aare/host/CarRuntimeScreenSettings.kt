@@ -7,6 +7,8 @@ import app.idmate.mate.sound.CarSound
 import app.idmate.mate.theme.Mate
 import net.prototux.aare.DiagLog
 import net.prototux.aare.Settings
+import net.prototux.aare.appTrim
+import net.prototux.aare.size
 
 /** Night by the sun at the car's place; without a position yet, at the place the clock's time zone suggests. */
 internal fun CarRuntime.sunNight(): Boolean {

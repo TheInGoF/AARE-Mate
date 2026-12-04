@@ -59,6 +59,8 @@ import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.car.PhoneLocationFeed
 import net.prototux.aare.cert.CertificateDownload
 import net.prototux.aare.cert.CertificateStore
+import net.prototux.aare.forgetCar
+import net.prototux.aare.knownCars
 import net.prototux.aare.service.ProjectionService
 
 // Tablet app: the connection to the car, the head unit server, certificates, the map server, battery optimisation.

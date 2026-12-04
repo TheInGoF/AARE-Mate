@@ -66,9 +66,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.prototux.aare.R
 import net.prototux.aare.Settings
+import net.prototux.aare.appTrim
 import net.prototux.aare.car.CarData
 import net.prototux.aare.host.CarAppCatalog
+import net.prototux.aare.knownCars
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.setAppTrim
+import net.prototux.aare.setSize
+import net.prototux.aare.size
 
 // Tablet app: the car (kind, data, overrides), the car screen, saved views, the dashboard, the navigation and music apps.
 

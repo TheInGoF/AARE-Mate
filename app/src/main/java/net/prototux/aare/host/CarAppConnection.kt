@@ -1,6 +1,5 @@
 package net.prototux.aare.host
 
-import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -13,7 +12,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.IInterface
 import android.os.Looper
-import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.Surface
 import androidx.car.app.AppInfo
@@ -29,11 +27,7 @@ import androidx.car.app.SessionInfo
 import androidx.car.app.SessionInfoIntentEncoder
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.constraints.IConstraintHost
-import androidx.car.app.hardware.ICarHardwareHost
 import androidx.car.app.hardware.ICarHardwareResult
-import androidx.car.app.media.CarAudioCallback
-import androidx.car.app.media.OpenMicrophoneRequest
-import androidx.car.app.media.OpenMicrophoneResponse
 import androidx.car.app.model.Alert
 import androidx.car.app.model.Template
 import androidx.car.app.model.TemplateInfo
@@ -47,10 +41,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
-import java.io.IOException
-import java.io.OutputStream
-import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.atomic.AtomicBoolean
 import net.prototux.aare.R
 import net.prototux.aare.car.CarData
 
@@ -65,9 +55,9 @@ import net.prototux.aare.car.CarData
  * binder threads and are posted to the main thread.
  */
 class CarAppConnection(
-    private val context: Context,
+    internal val context: Context,
     val info: CarAppInfo,
-    private val env: HostEnvironment,
+    internal val env: HostEnvironment,
     /** The instrument cluster's session of a navigation app (FEATURE_CLUSTER), not its main one. */
     val cluster: Boolean = false,
 ) {
@@ -98,14 +88,14 @@ class CarAppConnection(
     var libraryVersion: String = ""
         private set
 
-    private val main = Handler(Looper.getMainLooper())
+    internal val main = Handler(Looper.getMainLooper())
     private var carApp: ICarApp? = null
     private var appManager: IAppManager? = null
     private var navManager: INavigationManager? = null
     @Volatile private var surfaceCallback: ISurfaceCallback? = null
     private var bound = false
     /** Set once [cleanup] has run, so a subscribeCarHardwareResult racing in on a binder thread doesn't re-add a listener nothing will remove. */
-    @Volatile private var cleanedUp = false
+    @Volatile internal var cleanedUp = false
     @Volatile private var visible = false
     /** On screen, the dashboard's map card or the assistant bar ([setVisible]). Any thread. */
     val shown: Boolean get() = visible
@@ -123,9 +113,9 @@ class CarAppConnection(
     private var visibleArea: Rect? = null
     private var stableArea: Rect? = null
 
-    private val hardwareSubscriptions = HashMap<Int, ICarHardwareResult>()
+    internal val hardwareSubscriptions = HashMap<Int, ICarHardwareResult>()
     /** The microphone the app has open, closed by [cleanup] so a released app doesn't keep the car's. */
-    @Volatile private var mic: MicPipe? = null
+    @Volatile internal var mic: MicPipe? = null
 
     // ------------------------------------------------------------------ public API (main thread)
 
@@ -522,187 +512,25 @@ class CarAppConnection(
         override fun isAppDrivenRefreshEnabled(): Boolean = false
     }
 
-    /**
-     * Car hardware for apps: CarInfo (model, energy, speed, mileage, toll card) and CarSensors
-     * (compass, GPS, accelerometer, gyroscope) from what the head unit reports (see
-     * CarHardwareResults). CoMaps and Organic Maps subscribe to the compass and the car's GPS and
-     * crash if there is no hardware host at all.
-     */
-    private val hardwareHost = object : ICarHardwareHost.Stub() {
-        override fun getInterfaceVersion(): Int = ICarHardwareHost.VERSION
-
-        override fun getCarHardwareResult(resultType: Int, params: Bundleable?, callback: ICarHardwareResult) {
-            deliverHardware(resultType, callback)
-        }
-
-        override fun subscribeCarHardwareResult(resultType: Int, params: Bundleable?, callback: ICarHardwareResult) {
-            // Refuse an unpermitted location subscription up front instead of failing on every GPS fix.
-            if (resultType == CarHardwareResults.CAR_LOCATION && !hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {
-                deliverHardware(resultType, callback)
-                return
-            }
-            // Binder thread: cleanup() may already have torn this connection down.
-            synchronized(hardwareSubscriptions) {
-                if (cleanedUp) return
-                hardwareSubscriptions[resultType] = callback
-                CarData.addListener(carDataListener)
-            }
-            // Outside the lock: a call back into the app.
-            deliverHardware(resultType, callback)
-        }
-
-        override fun unsubscribeCarHardwareResult(resultType: Int, params: Bundleable?) {
-            synchronized(hardwareSubscriptions) {
-                hardwareSubscriptions.remove(resultType)
-                if (hardwareSubscriptions.isEmpty()) CarData.removeListener(carDataListener)
-            }
-        }
-    }
+    private val hardwareHost = newHardwareHost()
 
     /** Result types waiting to be pushed: bursts of sensor batches (accelerometer...) collapse into one push. */
-    private val pendingHardware = HashSet<Int>()
+    internal val pendingHardware = HashSet<Int>()
 
-    /**
-     * New car data (reader thread). GPS and compass keep their own path ([carSensorsChanged], after
-     * the runtime has stored them); everything else is pushed from here.
-     */
-    private val carDataListener = CarData.Listener { _, changed ->
-        val types = CarHardwareResults.typesFor(changed) - CarHardwareResults.COMPASS - CarHardwareResults.CAR_LOCATION
-        if (types.isEmpty()) return@Listener
-        val wanted = synchronized(hardwareSubscriptions) { types.filter { it in hardwareSubscriptions } }
-        if (wanted.isEmpty()) return@Listener
-        val first = synchronized(pendingHardware) { pendingHardware.isEmpty().also { pendingHardware += wanted } }
-        if (first) main.post {
-            val due = synchronized(pendingHardware) { pendingHardware.toList().also { pendingHardware.clear() } }
-            val subs = synchronized(hardwareSubscriptions) { hardwareSubscriptions.toMap() }
-            for (type in due) subs[type]?.let { deliverHardware(type, it) }
-        }
-    }
+    internal val carDataListener = newCarDataListener()
+    internal var socLookedAt = 0L
+    internal var socPushedAt = 0L
+    internal val SOC_LOOK_MS = 10_000L
 
-    /** Pushes fresh car GPS/compass values to subscribed apps (called by the runtime on sensor updates). */
-    fun carSensorsChanged() {
-        val subs = synchronized(hardwareSubscriptions) { hardwareSubscriptions.toMap() }
-        for ((type, cb) in subs) if (type == CarHardwareResults.COMPASS || type == CarHardwareResults.CAR_LOCATION) deliverHardware(type, cb)
-        // System L-001: IDmate's new battery level to the apps that asked for it (ABRP) - it is no car data, so the car's
-        // own changes never pushed it; looked at with the GPS, at most every 10 s
-        if (CarHardwareResults.ENERGY_LEVEL in subs || CarHardwareResults.ENERGY_PROFILE in subs) {
-            val t = android.os.SystemClock.uptimeMillis()
-            if (t - socLookedAt < SOC_LOOK_MS) return
-            socLookedAt = t
-            val at = CarHardwareResults.idmateSocAt()
-            if (at != 0L && at != socPushedAt) {
-                socPushedAt = at
-                subs[CarHardwareResults.ENERGY_LEVEL]?.let { deliverHardware(CarHardwareResults.ENERGY_LEVEL, it) }
-                subs[CarHardwareResults.ENERGY_PROFILE]?.let { deliverHardware(CarHardwareResults.ENERGY_PROFILE, it) }
-            }
-        }
-    }
-    private var socLookedAt = 0L
-    private var socPushedAt = 0L
-    private val SOC_LOOK_MS = 10_000L
-
-    private fun deliverHardware(type: Int, cb: ICarHardwareResult) {
-        // The car's position is location data: like Android Auto, only hand it to an app that holds the permission itself.
-        val result = if (type == CarHardwareResults.CAR_LOCATION && !hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {
-            log("car location refused: ACCESS_FINE_LOCATION not granted")
-            null
-        } else runCatching { CarHardwareResults.build(type, CarData.state.value, env.carLocation, env.carHeading) }
-            .onFailure { Log.w(TAG, "hardware result $type: $it") }.getOrNull()
-        runCatching {
-            if (result != null) cb.onCarHardwareResult(type, true, Bundleable.create(result), LoggingDone.asBinder())
-            else cb.onCarHardwareResult(type, false, null, LoggingDone.asBinder())
-        }.onFailure { Log.w(TAG, "hardware result $type to ${info.packageName} failed: $it") }
-    }
-
-    // ------------------------------------------------------------------ microphone
-
-    /**
-     * IAppHost.openMicrophone is synchronous: we return a pipe whose read end the app reads
-     * 16 kHz mono PCM from, and keep the write end fed with the car's microphone.
-     */
-    private fun openMic(requestBundle: Bundleable): Bundleable? {
-        // The car's microphone is the cabin audio: only an app that holds RECORD_AUDIO itself may open it (null = refused, as when no mic is available).
-        if (!hasPermission(Manifest.permission.RECORD_AUDIO)) {
-            log("microphone refused: RECORD_AUDIO not granted")
-            return null
-        }
-        val request = runCatching { requestBundle.get() as OpenMicrophoneRequest }.getOrNull()
-        val pipe = ParcelFileDescriptor.createReliablePipe()
-        val p = MicPipe(ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]))
-        val handle = env.openMicrophone(this, sink = p::write, onStopped = {
-            runCatching { request?.carAudioCallbackDelegate?.onStopRecording() }
-            p.stop()
-        })
-        if (handle == null) {
-            runCatching { pipe[0].close() }; p.stop()
-            return null
-        }
-        mic = p
-        p.attach(handle)
-        // cleanup() ran meanwhile (binder thread): it couldn't see this one.
-        if (cleanedUp) p.stop()
-        val response = OpenMicrophoneResponse.Builder(object : CarAudioCallback {
-            override fun onStopRecording() { main.post { p.stop() } }
-        }).setCarMicrophoneDescriptor(pipe[0]).build()
-        return Bundleable.create(response)
-    }
-
-    /**
-     * One opened microphone: the PCM goes through a bounded queue to a thread of its own that writes the app's
-     * pipe. The sink runs on the AAP reader thread, which must never block, and a pipe the app stops reading
-     * fills up in about 2 s: when the app falls that far behind, chunks are dropped (whole, so samples stay aligned).
-     */
-    private inner class MicPipe(private val out: OutputStream) {
-        private val queue = ArrayBlockingQueue<ByteArray>(MIC_QUEUE_CHUNKS)
-        private val stopped = AtomicBoolean()
-        @Volatile private var handle: MicHandle? = null
-        private val writer = Thread({
-            try {
-                while (true) out.write(queue.take())
-            } catch (_: InterruptedException) {
-            } catch (_: IOException) {
-                main.post { stop() } // the app closed its end
-            }
-        }, "aare-mic-pipe").apply { isDaemon = true; start() }
-
-        /** Any thread, never blocks. The caller may reuse [data]: it is copied. */
-        fun write(data: ByteArray, off: Int, len: Int) {
-            if (!stopped.get()) queue.offer(data.copyOfRange(off, off + len))
-        }
-
-        fun attach(h: MicHandle) {
-            handle = h
-            if (stopped.get()) h.close() // stopped before the runtime answered
-        }
-
-        /** Idempotent, any thread: the app, the router (another listener took over) or [cleanup]. */
-        fun stop() {
-            if (!stopped.compareAndSet(false, true)) return
-            if (mic === this) mic = null
-            handle?.close()
-            writer.interrupt()
-            runCatching { out.close() }
-        }
-    }
-
-    private fun hasPermission(permission: String): Boolean =
+    internal fun hasPermission(permission: String): Boolean =
         context.packageManager.checkPermission(permission, info.packageName) == PackageManager.PERMISSION_GRANTED
 
-    private fun log(msg: String, t: Throwable? = null) = Log.w(TAG, "${info.packageName}: $msg", t)
-
-    private object LoggingDone : IOnDoneCallback.Stub() {
-        override fun getInterfaceVersion(): Int = IOnDoneCallback.VERSION
-
-        override fun onSuccess(response: Bundleable?) = Unit
-        override fun onFailure(response: Bundleable) {
-            Log.w(TAG, "callback failed: ${runCatching { (response.get() as FailureResponse).stackTrace.lineSequence().first() }.getOrNull()}")
-        }
-    }
+    internal fun log(msg: String, t: Throwable? = null) = Log.w(TAG, "${info.packageName}: $msg", t)
 
     companion object {
-        private const val TAG = "AareCarApp"
+        internal const val TAG = "AareCarApp"
         /** Microphone chunks queued for an app that reads slowly: about a second of 20 ms chunks. */
-        private const val MIC_QUEUE_CHUNKS = 50
+        internal const val MIC_QUEUE_CHUNKS = 50
 
         /** The OnDoneCallback handed to template delegates: logs failures. */
         val templateDone = object : androidx.car.app.OnDoneCallback {
@@ -712,32 +540,4 @@ class CarAppConnection(
             }
         }
     }
-}
-
-/**
- * The apps that refused this host (they accept Google's Android Auto only). [packages]: those of this run, observable,
- * so a shell can step over them when it picks the app of an area. [remember]/[refused]: kept across runs for the phone
- * app. An app that completes the handshake later (a later system lets us through) is taken off both ([forget]).
- */
-object HostRejections {
-    val packages = androidx.compose.runtime.mutableStateListOf<String>()
-
-    /**
-     * System I-013: the apps that refused Mate as their host (they let only Google's Android Auto in), kept, so the
-     * phone app can say so beside them in the app list - before, they just did not open in the car.
-     */
-    fun remember(context: android.content.Context, pkg: String) {
-        val p = context.getSharedPreferences("mate_apps", android.content.Context.MODE_PRIVATE)
-        p.edit().putStringSet("refused", (p.getStringSet("refused", emptySet()).orEmpty() + pkg)).apply()
-    }
-    /** The app accepted this host: off the list of this run and the kept one. */
-    fun forget(context: android.content.Context, pkg: String) {
-        packages.remove(pkg)
-        val p = context.getSharedPreferences("mate_apps", android.content.Context.MODE_PRIVATE)
-        val kept = p.getStringSet("refused", emptySet()).orEmpty()
-        if (pkg in kept) p.edit().putStringSet("refused", kept - pkg).apply()
-    }
-    fun refused(context: android.content.Context): Set<String> =
-        context.getSharedPreferences("mate_apps", android.content.Context.MODE_PRIVATE).getStringSet("refused", emptySet()).orEmpty()
-
 }

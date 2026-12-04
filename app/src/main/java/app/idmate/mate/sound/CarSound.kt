@@ -4,6 +4,10 @@ package app.idmate.mate.sound
 
 import android.content.Context
 import android.content.SharedPreferences
+import net.prototux.aare.eqGains
+import net.prototux.aare.eqOn
+import net.prototux.aare.knownCars
+import net.prototux.aare.setEq
 import org.json.JSONArray
 import org.json.JSONObject
 

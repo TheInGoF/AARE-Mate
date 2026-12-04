@@ -68,9 +68,13 @@ import net.prototux.aare.Settings
 import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.car.DrivingMode
+import net.prototux.aare.eqGains
+import net.prototux.aare.eqOn
 import net.prototux.aare.host.AndroidAutoApps
 import net.prototux.aare.host.PhoneApp
+import net.prototux.aare.knownCars
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.setEq
 import rikka.shizuku.Shizuku
 
 // Tablet app: Mate's sound for the car (equaliser, measuring, levels, prompts, ringtone).

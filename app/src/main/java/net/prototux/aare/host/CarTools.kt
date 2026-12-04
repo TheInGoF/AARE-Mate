@@ -25,6 +25,8 @@ import app.idmate.mate.speech.SpeechBench
 import net.prototux.aare.Settings
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.Conversation
+import net.prototux.aare.setAppTrim
+import net.prototux.aare.setSize
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.PhoneStatusInfo

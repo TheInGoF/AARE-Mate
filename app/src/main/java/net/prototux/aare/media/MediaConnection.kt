@@ -7,14 +7,11 @@ import android.media.browse.MediaBrowser as FwBrowser
 import android.media.session.MediaController as FwController
 import android.os.Bundle
 import android.os.Looper
-import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
-import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.session.CommandButton
@@ -62,10 +59,10 @@ import net.prototux.aare.R
  */
 @OptIn(UnstableApi::class)
 internal class MediaConnection(
-    private val context: Context,
+    internal val context: Context,
     parent: CoroutineScope,
     val app: MediaApp,
-    private val art: ArtLoader,
+    internal val art: ArtLoader,
 ) : PlaybackSource {
 
     sealed interface Status {
@@ -78,27 +75,27 @@ internal class MediaConnection(
     override val packageName: String = app.packageName
     override val isConnection = true
 
-    private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]) + Dispatchers.Main.immediate)
+    internal val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]) + Dispatchers.Main.immediate)
     private val _status = MutableStateFlow<Status>(Status.Connecting)
     val status: StateFlow<Status> = _status.asStateFlow()
-    private val _state = MutableStateFlow(SourceState())
+    internal val _state = MutableStateFlow(SourceState())
     override val state: StateFlow<SourceState> = _state.asStateFlow()
 
-    private var browser: MediaBrowser? = null
+    internal var browser: MediaBrowser? = null
 
     /** Our browser is connected; [status] may still be [Status.Connecting] (root loading) or [Status.Failed] (root failed). */
     val connected: Boolean get() = browser?.isConnected == true
 
     /** The app is a media3 MediaLibraryService, from its manifest (not [MediaBrowser.getConnectedToken]). */
-    private var library = false
+    internal var library = false
 
     /**
      * Legacy apps: connected with [rootHints] for the root and its extras, which media3 cannot give
      * (its getLibraryRoot makes its own connection, with hints of its own); its session token is
      * for [play]. Lives as long as [browser]; null when it could not connect.
      */
-    private var legacyBrowser: FwBrowser? = null
-    private var legacyController: FwController? = null
+    internal var legacyBrowser: FwBrowser? = null
+    internal var legacyController: FwController? = null
 
     /** Parent ids subscribed to (see [watch]); [pendingSubscriptions] are not acknowledged yet. */
     private var watched = emptySet<String>()
@@ -112,10 +109,10 @@ internal class MediaConnection(
     private var released = false
     private val searchDone = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
-    private var artKey: String? = null
-    private var artBitmap: Bitmap? = null
-    private var artJob: Job? = null
-    private var notice: MediaError? = null
+    internal var artKey: String? = null
+    internal var artBitmap: Bitmap? = null
+    internal var artJob: Job? = null
+    internal var notice: MediaError? = null
     private var noticeJob: Job? = null
 
     /** Connects if not connected or connecting; safe to call often. */
@@ -332,104 +329,10 @@ internal class MediaConnection(
         result.value.orEmpty()
     }
 
-    /**
-     * Plays a browse item the way Android Auto does: we hand the app only the chosen item and it
-     * builds the queue itself (rest of the album, playlist...). Passing our own list as the queue
-     * would bypass the app's logic and make it resolve every item.
-     *
-     * Legacy apps get playFromMediaId, like from Android Auto (search results too): media3 would
-     * turn an item with a media URI into playFromUri/prepareFromUri, which many apps ignore.
-     * media3 apps resolve the item in onAddMediaItems/onSetMediaItems.
-     */
-    /** Whether [item] is the track playing (or paused) right now: the same entry, or the same track of our own collection. */
-    fun isCurrent(item: MediaItem): Boolean {
-        val b = browser ?: return false
-        val now = b.currentMediaItem ?: return false
-        if (b.playbackState == Player.STATE_IDLE || b.playbackState == Player.STATE_ENDED) return false
-        if (now.mediaId.isNotEmpty() && now.mediaId == item.mediaId) return true
-        val key = now.mediaMetadata.extras?.getString("plex_key") ?: return false
-        return key == item.mediaMetadata.extras?.getString("plex_key")
-    }
-
-    /** Goes on with what is there, from where it stands. */
-    fun resume() {
-        val b = browser ?: return
-        if (!b.isPlaying) b.play()
-    }
-
-    /** Whether a track can be put behind what plays: our own music area resolves it; other apps build their queues themselves. */
-    val canEnqueue: Boolean get() = app.packageName == context.packageName
-
-    /** Rates what plays: [halfStars] of five stars in halves, 0 takes the rating away. The app stores it. */
-    fun rate(halfStars: Int) {
-        val b = browser ?: return
-        b.setRating(if (halfStars > 0) androidx.media3.common.StarRating(5, halfStars / 2f) else androidx.media3.common.StarRating(5))
-    }
-
     // Where the last track was put in: several in a row keep the order they were chosen in.
-    private var enqueuedAt = -1
+    internal var enqueuedAt = -1
     // ... and which it was: a new queue since (an album started, a voice wish, a mix) no longer has it there
-    private var enqueuedId: String? = null
-
-    /**
-     * Puts [item] right behind what plays (behind the ones put in before it); starts it when nothing plays.
-     * True when the track was handed over (I-118d: the list's tick shows only then); false without a connection (one is
-     * made for the next time) or when the player refused it.
-     */
-    fun enqueue(item: MediaItem): Boolean {
-        val b = browser ?: run { connect(); return false }
-        if (b.mediaItemCount == 0) { play(item); return true }
-        return try {
-            val now = b.currentMediaItemIndex
-            val follow = enqueuedAt in (now + 1) until b.mediaItemCount && b.getMediaItemAt(enqueuedAt).mediaId == enqueuedId
-            val at = (if (follow) enqueuedAt + 1 else now + 1).coerceAtMost(b.mediaItemCount)
-            b.addMediaItem(at, item)
-            enqueuedAt = at
-            enqueuedId = item.mediaId
-            true
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "enqueue ${item.mediaId} in ${app.packageName} failed: $e")
-            false
-        }
-    }
-
-    fun play(item: MediaItem) {
-        val b = browser ?: return connect()
-        enqueuedAt = -1
-        enqueuedId = null
-        val legacy = legacyController()
-        if (legacy != null) {
-            // The app sees this command under Mate's own name (the system checks it), so one that lets only
-            // Android Auto play drops it without a word - the ROM's matter (Podimo, O120).
-            legacy.transportControls.playFromMediaId(item.mediaId, null)
-            return
-        }
-        // Through the old interface media3 turns a media URI into playFromUri, and an empty one (Podimo's
-        // episodes carry it) throws there: such an app gets the item by its id alone.
-        val one = if (library) item else item.buildUpon().setRequestMetadata(MediaItem.RequestMetadata.EMPTY).build()
-        try {
-            b.setMediaItem(one)
-            // playWhenReady before prepare, so the app starts as soon as it is ready
-            b.play()
-            b.prepare()
-        } catch (e: RuntimeException) {
-            // a foreign app's item must never take Mate down
-            Log.w(TAG, "play ${item.mediaId} in ${app.packageName} failed: $e")
-        }
-    }
-
-    /** A framework controller of the legacy app's session, from [legacyBrowser]'s token. */
-    private fun legacyController(): FwController? {
-        if (library) return null
-        val fw = legacyBrowser?.takeIf { it.isConnected } ?: return null
-        legacyController?.let { return it }
-        return try {
-            FwController(context, fw.sessionToken).also { legacyController = it }
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "no session controller for ${app.packageName}: $e")
-            null
-        }
-    }
+    internal var enqueuedId: String? = null
 
     /**
      * Subscribes to exactly [ids] (the levels on screen), so the app can tell us when their children
@@ -548,109 +451,6 @@ internal class MediaConnection(
         }
     }
 
-    private fun updateState() {
-        val b = browser
-        if (b == null || !b.isConnected) {
-            _state.value = SourceState(error = notice)
-            return
-        }
-        val md = b.mediaMetadata
-        val hasMedia = b.currentMediaItem != null || md.title != null
-        val info = if (!hasMedia) null else PlaybackInfo(
-            packageName = packageName,
-            title = (md.title ?: md.displayTitle ?: "").toString(),
-            artist = (md.artist ?: md.albumArtist ?: md.subtitle ?: "").toString(),
-            album = (md.albumTitle ?: "").toString(),
-            art = artFor(md),
-            playing = b.isPlaying,
-            positionMs = b.currentPosition.coerceAtLeast(0),
-            durationMs = b.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0) ?: 0,
-            sampledAtMs = SystemClock.elapsedRealtime(),
-        )
-        val error = b.playerError?.let { e ->
-            val (label, intent) = errorAction(e.extras)
-            MediaError(e.message?.takeIf { it.isNotBlank() } ?: errorText(context, e.errorCode, app.label), label, intent)
-        } ?: notice
-        _state.value = SourceState(
-            info = info,
-            showPause = !Util.shouldShowPlayButton(b),
-            canPrevious = b.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS),
-            canNext = b.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT),
-            canSeek = b.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) && b.isCurrentMediaItemSeekable,
-            actions = actionsOf(b),
-            queue = queueOf(b),
-            error = error,
-            currentId = b.currentMediaItem?.mediaId?.takeIf { it.isNotEmpty() && b.playbackState != Player.STATE_IDLE },
-            currentKey = b.currentMediaItem?.mediaMetadata?.extras?.getString("plex_key")?.takeIf { b.playbackState != Player.STATE_IDLE },
-            halfStars = (b.mediaMetadata.userRating as? androidx.media3.common.StarRating)?.takeIf { it.maxStars == 5 }
-                ?.let { if (it.isRated) Math.round(it.starRating * 2) else 0 },
-        )
-    }
-
-    /** Current art, loading it in the background when the metadata points at new art. */
-    private fun artFor(md: MediaMetadata): Bitmap? {
-        val key = ArtLoader.artKey(md.artworkUri, md.artworkData, packageName, MediaKeys.ART_SIZE_PX)
-        if (key == artKey) return artBitmap
-        artKey = key
-        artBitmap = art.cached(key)
-        artJob?.cancel()
-        if (key != null && artBitmap == null) {
-            val uri = md.artworkUri
-            val data = md.artworkData
-            artJob = scope.launch {
-                val bmp = art.art(uri, data, packageName)
-                if (artKey == key && bmp != null) {
-                    artBitmap = bmp
-                    updateState()
-                }
-            }
-        }
-        return artBitmap
-    }
-
-    /** App buttons beyond play/pause/previous/next (like, shuffle, speed...). */
-    private fun actionsOf(b: MediaBrowser): List<CustomAction> =
-        b.mediaButtonPreferences
-            .filter { it.isEnabled && (it.sessionCommand != null || it.playerCommand !in TRANSPORT_COMMANDS) }
-            .take(MAX_ACTIONS)
-            .mapIndexed { i, button ->
-                val own = CommandButton.getIconResIdForIconConstant(button.icon)
-                val icon = when {
-                    own != 0 -> IconRef(null, own)
-                    button.iconResId != 0 -> IconRef(packageName, button.iconResId)
-                    button.iconUri != null -> IconRef(packageName, 0, button.iconUri)
-                    else -> null
-                }
-                CustomAction(
-                    id = button.sessionCommand?.customAction ?: "player:${button.playerCommand}:$i",
-                    label = button.displayName.toString(),
-                    icon = icon,
-                    run = { browser?.let(button::executeAction) },
-                )
-            }
-
-    /** The play queue around the current item (huge playlists are cut). */
-    private fun queueOf(b: MediaBrowser): List<QueueEntry> {
-        if (!b.isCommandAvailable(Player.COMMAND_GET_TIMELINE)) return emptyList()
-        val timeline = b.currentTimeline
-        if (timeline.isEmpty || timeline.windowCount < 2) return emptyList()
-        val current = b.currentMediaItemIndex
-        val start = (current - QUEUE_BEFORE).coerceAtLeast(0)
-        val end = (start + MAX_QUEUE).coerceAtMost(timeline.windowCount)
-        val window = Timeline.Window()
-        return (start until end).map { i ->
-            val item = timeline.getWindow(i, window).mediaItem
-            QueueEntry(i.toLong(), item.titleText, item.subtitleText, i == current)
-        }
-    }
-
-    private fun errorOf(result: LibraryResult<*>): MediaError {
-        val se = result.sessionError
-        val message = se?.message?.takeIf { it.isNotBlank() && it != DEFAULT_SESSION_MESSAGE } ?: errorText(context, result.resultCode, app.label)
-        val (label, intent) = errorAction(se?.extras)
-        return MediaError(message, label, intent)
-    }
-
     /** Disconnects for good. */
     fun release() {
         released = true
@@ -662,19 +462,19 @@ internal class MediaConnection(
     }
 
     companion object {
-        private const val TAG = "AareMedia"
+        internal const val TAG = "AareMedia"
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val SEARCH_NOTIFY_TIMEOUT_MS = 3_000L
         private const val NOTICE_MS = 10_000L
         private const val MAX_RECONNECTS = 5
-        private const val MAX_ACTIONS = 4
-        private const val MAX_QUEUE = 200
-        private const val QUEUE_BEFORE = 20
+        internal const val MAX_ACTIONS = 4
+        internal const val MAX_QUEUE = 200
+        internal const val QUEUE_BEFORE = 20
 
         /** media3's placeholder message when a session sends an error without one. */
-        private const val DEFAULT_SESSION_MESSAGE = "no error message provided"
+        internal const val DEFAULT_SESSION_MESSAGE = "no error message provided"
 
-        private val TRANSPORT_COMMANDS = setOf(
+        internal val TRANSPORT_COMMANDS = setOf(
             Player.COMMAND_PLAY_PAUSE,
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,

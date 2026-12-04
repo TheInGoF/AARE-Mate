@@ -8,7 +8,6 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import app.idmate.mate.core.TokenVault
 import app.idmate.mate.language.Language
-import app.idmate.mate.sound.CarEq
 import app.idmate.mate.sound.CarSound
 import app.idmate.mate.speech.GoogleAsr
 import java.util.UUID
@@ -17,7 +16,7 @@ import java.util.UUID
 class Settings(context: Context) {
     /** Not the Activity [Settings] may be made with, so an instance kept around does not leak it. */
     internal val appContext: Context = context.applicationContext
-    private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    internal val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     /** Serve the developer "head unit server" like Android Auto does, through adb (for DHU/openauto/headunit-revived). */
     var headUnitServer: Boolean
@@ -497,55 +496,6 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("read_messages", false)
         set(v) = prefs.edit { putBoolean("read_messages", v) }
 
-    /** Cars AARE connected to: name to the last connection time (ms). */
-    val knownCars: Map<String, Long>
-        get() = prefs.getStringSet("known_cars", emptySet()).orEmpty().mapNotNull { e ->
-            val i = e.lastIndexOf('\t')
-            if (i <= 0) null else e.substring(0, i) to (e.substring(i + 1).toLongOrNull() ?: 0L)
-        }.toMap()
-
-    fun rememberCar(name: String) {
-        if (name.isBlank()) return
-        val cars = knownCars + (name to System.currentTimeMillis())
-        prefs.edit { putStringSet("known_cars", cars.map { (n, t) -> "$n\t$t" }.toSet()) }
-    }
-
-    /**
-     * The one size of the car screen for a car, in percent (O134): Mate's own screen, the cards and lists Mate
-     * draws for other apps, their maps and apps that draw themselves all follow it. Kept for each car, since
-     * screens differ; a car not set yet takes the value set last. A car set with the two earlier sizes
-     * ("Mate" and "foreign apps") keeps how it looked: its size comes from Mate's, see [SHELL_BASE].
-     */
-    fun size(car: String): Int {
-        val stored = prefs.getInt("size:$car", prefs.getInt("size", 0))
-        if (stored > 0) return stored.coerceIn(APP_SCALES.first(), APP_SCALES.last())
-        val mate = prefs.getInt("mate_scale:$car", prefs.getInt("mate_scale", (100 * SHELL_BASE).toInt()))
-        return APP_SCALES.minBy { kotlin.math.abs(it - mate / SHELL_BASE) }
-    }
-
-    fun setSize(car: String, percent: Int) = prefs.edit {
-        // the trim is fixed first, or it would be worked out anew from the earlier sizes against the new size
-        val trim = appTrim(car)
-        if (car.isNotBlank()) { putInt("size:$car", percent); putInt("app_trim:$car", trim) }
-        putInt("size", percent); putInt("app_trim", trim)
-    }
-
-    /**
-     * Foreign apps against Mate, in steps from -2 (smaller) to 2 (larger), per car: the fine tuning beside
-     * the one size, for an app that comes out too large or too small in this car ([TRIMS]).
-     */
-    fun appTrim(car: String): Int {
-        // A car set with the earlier "size of foreign apps" starts at "same": that size was lowered against cards
-        // drawn too large, which are in the common measure now (O151).
-        return prefs.getInt("app_trim:$car", prefs.getInt("app_trim", 0)).coerceIn(-2, 2)
-    }
-
-    fun setAppTrim(car: String, steps: Int) = prefs.edit {
-        val size = size(car)
-        if (car.isNotBlank()) { putInt("app_trim:$car", steps); putInt("size:$car", size) }
-        putInt("app_trim", steps); putInt("size", size)
-    }
-
     /**
      * System L-104 (24.11.2026: "So ein Musik-Bass-Analyzer, dass man ungefähr gleichmäßige Auslastung der Anlage hat"):
      * music with little bass gets some more, so the system is driven about evenly from song to song. Off until chosen.
@@ -553,26 +503,6 @@ class Settings(context: Context) {
     var bassLevel: Boolean
         get() = prefs.getBoolean("bass_level", false)
         set(v) = prefs.edit { putBoolean("bass_level", v) }
-
-    /** Mate's sound filter (O50) for this car: on or off, and the gain of each band in dB; per car like [size]. */
-    fun eqOn(car: String): Boolean = prefs.getBoolean("eq_on:$car", prefs.getBoolean("eq_on", false))
-
-    fun eqGains(car: String): FloatArray {
-        val v = prefs.getString("eq_gains:$car", null) ?: prefs.getString("eq_gains", null).orEmpty()
-        val parts = v.split(',').mapNotNull { it.trim().toFloatOrNull() }
-        return FloatArray(CarEq.BANDS.size) { parts.getOrElse(it) { 0f } }
-    }
-
-    fun setEq(car: String, on: Boolean, gains: FloatArray) = prefs.edit {
-        val v = gains.joinToString(",") { if (it % 1f == 0f) it.toInt().toString() else it.toString() }
-        if (car.isNotBlank()) { putBoolean("eq_on:$car", on); putString("eq_gains:$car", v) }
-        putBoolean("eq_on", on)
-        putString("eq_gains", v)
-    }
-
-    fun forgetCar(name: String) {
-        prefs.edit { putStringSet("known_cars", (knownCars - name).map { (n, t) -> "$n\t$t" }.toSet()) }
-    }
 
     /** Last navigation and media apps used, restored on the next connection. */
     var lastNavApp: String?
