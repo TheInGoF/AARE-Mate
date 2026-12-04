@@ -112,7 +112,7 @@ internal fun NaviRouteStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Doub
         rows.filter { it.kind != NaviTripPlan.Kind.DESTINATION }.forEach { r ->
             val y = yOf(r.metresLeft)
             Box(Modifier.offset(cx - 20.dp, y - 20.dp).size(40.dp).clip(CircleShape)
-                .background(if (r.kind == NaviTripPlan.Kind.CHARGE) Color(0xFF0E3B36) else Mate.cardSolid), contentAlignment = Alignment.Center) {
+                .background(if (r.kind == NaviTripPlan.Kind.CHARGE) Mate.accentContainer else Mate.cardSolid), contentAlignment = Alignment.Center) {
                 Icon(when (r.kind) { NaviTripPlan.Kind.CHARGE -> Icons.Rounded.EvStation; NaviTripPlan.Kind.FERRY -> Icons.Rounded.DirectionsBoat; else -> Icons.Rounded.Place }, null,
                     tint = if (r.kind == NaviTripPlan.Kind.CHARGE) teal else Color.White, modifier = Modifier.size(24.dp))
             }
@@ -181,7 +181,7 @@ private fun SlimStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Double, Do
             val charge = r.kind == NaviTripPlan.Kind.CHARGE
             val icon = when (r.kind) { NaviTripPlan.Kind.CHARGE -> Icons.Rounded.EvStation; NaviTripPlan.Kind.OWN -> Icons.Rounded.Place
                 NaviTripPlan.Kind.FERRY -> Icons.Rounded.DirectionsBoat; else -> Icons.Rounded.Flag }
-            Box(Modifier.offset(cx - 14.dp, y - 14.dp).size(28.dp).clip(CircleShape).background(if (charge) Color(0xFF0E3B36) else Mate.cardSolid),
+            Box(Modifier.offset(cx - 14.dp, y - 14.dp).size(28.dp).clip(CircleShape).background(if (charge) Mate.accentContainer else Mate.cardSolid),
                 contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = if (charge) teal else Color.White, modifier = Modifier.size(18.dp))
             }

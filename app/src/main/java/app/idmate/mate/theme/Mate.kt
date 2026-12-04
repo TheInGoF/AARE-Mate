@@ -66,6 +66,12 @@ object Mate {
         return android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888)
     }
 
+    /**
+     * The contrast colour on a map (System I-166): the picked one - by day its dark step, so it shows on the light
+     * map - or [own], the tone the map had before, when nothing is picked.
+     */
+    fun onMap(night: Boolean, own: Color): Color = picked?.let { rgb(if (night) it else MateAccent.deep(it)) } ?: own
+
     /** True while the driver's own colour replaces the resources'. */
     val accentPicked: Boolean get() = picked != null
 
@@ -104,7 +110,7 @@ object Mate {
     val camera: Color get() = c(R.color.mate_camera)
     val mapLand: Color get() = c(R.color.mate_map_land)
     val routeEdge: Color get() = c(R.color.mate_route_edge)
-    val routeHalo: Color get() = c(R.color.mate_route_halo)
+    val routeHalo: Color get() = picked?.let { rgb(it).copy(alpha = 0x55 / 255f) } ?: c(R.color.mate_route_halo)
     val route: Color get() = picked?.let { rgb(it) } ?: c(R.color.mate_route)
     val routeAlt: Color get() = c(R.color.mate_route_alt)
     val floatEdge: Color get() = c(R.color.mate_float_edge)

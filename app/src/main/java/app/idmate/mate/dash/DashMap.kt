@@ -64,6 +64,7 @@ import app.idmate.mate.navi.map.OSM_CREDIT
 import app.idmate.mate.navi.map.RegionPacks
 import app.idmate.mate.navi.map.mapStyle
 import app.idmate.mate.theme.Mate
+import androidx.compose.ui.graphics.toArgb
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -340,7 +341,9 @@ private fun DashMap(go: (String) -> Unit) {
 
     var picked by remember { mutableStateOf<Position?>(null) }
     val windImages = remember(density) { List(4) { arrow(it, density) } }
-    val carImage = remember(density) { carMark(density) }
+    // the way driven and the car in the driver's contrast colour (System I-166)
+    val carCol = Mate.onMap(night, CAR_TEAL)
+    val carImage = remember(density, carCol) { carMark(density, carCol.toArgb()) }
     val options = remember { MapOptions(ornamentOptions = OrnamentOptions.AllDisabled) }
 
     Box(Modifier.fillMaxSize()) {
@@ -399,13 +402,13 @@ private fun DashMap(go: (String) -> Unit) {
             CircleLayer(id = "dash-ferry-to", source = rememberGeoJsonSource(remember(fe?.portsTo) { GeoJsonData.JsonString(fe?.portsTo ?: DashMapGeo.EMPTY) }),
                 color = const(ferryCol), radius = const(3.5.dp), strokeColor = const(ferryHalo), strokeWidth = const(1.5.dp))
             LineLayer(id = "dash-trail", source = rememberGeoJsonSource(remember(trail) { GeoJsonData.JsonString(trail) }),
-                color = const(CAR_TEAL), width = const(4.dp), opacity = const(0.8f), cap = const(LineCap.Round), join = const(LineJoin.Round))
+                color = const(carCol), width = const(4.dp), opacity = const(0.8f), cap = const(LineCap.Round), join = const(LineJoin.Round))
             // System L-117: the way driven as it is driven (the car's GPS), over IDmate's trail - and the last bit to the car
             val ownSettled by DashTrail.settled.collectAsState()
             val ownRecent by DashTrail.recent.collectAsState()
             for ((id, line) in listOf("dash-own-trail" to ownSettled, "dash-own-trail-recent" to ownRecent))
                 LineLayer(id = id, source = rememberGeoJsonSource(remember(line) { GeoJsonData.JsonString(line) }),
-                    color = const(CAR_TEAL), width = const(4.dp), opacity = const(0.8f), cap = const(LineCap.Round), join = const(LineJoin.Round))
+                    color = const(carCol), width = const(4.dp), opacity = const(0.8f), cap = const(LineCap.Round), join = const(LineJoin.Round))
             for (k in 0 until 4) {
                 SymbolLayer(id = "dash-wind-$k", source = rememberGeoJsonSource(remember(wind[k], windOn) { GeoJsonData.JsonString(if (windOn) wind[k] else DashMapGeo.EMPTY) }), minZoom = 5f,
                     iconImage = image(windImages[k]), iconSize = const(ICON_SCALE), iconRotate = feature.get("rot").asNumber(),
@@ -413,7 +416,7 @@ private fun DashMap(go: (String) -> Unit) {
             }
             // System I-153: what moves 25 times a second in a part of its own - read here, the whole map with its thirty
             // layers was made anew with every frame and held up the screen's thread (taps that did nothing)
-            DashCarLayers({ shown ?: car }, { shownHeading ?: heading }, carImage)
+            DashCarLayers({ shown ?: car }, { shownHeading ?: heading }, carImage, carCol)
         }
         // the own controls at the driver's side, with the signs they had (CarStage.MapButton): crosshair, range, wind,
         // rain - as large as the car bar's microphone; zoom with two fingers (21.11.2026: "braucht kein Plus und Minus")
@@ -538,12 +541,11 @@ private fun arrow(cls: Int, density: Float): ImageBitmap {
     return b.asImageBitmap()
 }
 
-/** The car: a teal dot with a white edge and a point towards its heading. */
-private fun carMark(density: Float): ImageBitmap {
+/** The car: a dot in the contrast colour ([teal], ARGB) with a white edge and a point towards its heading. */
+private fun carMark(density: Float, teal: Int): ImageBitmap {
     val sz = (34 * density).toInt()
     val b = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
     val c = Canvas(b); val m = sz / 2f; val r = sz * 0.30f
-    val teal = android.graphics.Color.rgb(0x00, 0xB3, 0xA4)
     c.drawPath(Path().apply { moveTo(m, 0f); lineTo(m + r * 0.7f, m - r * 0.55f); lineTo(m - r * 0.7f, m - r * 0.55f); close() },
         Paint(Paint.ANTI_ALIAS_FLAG).apply { color = teal })
     c.drawCircle(m, m, r + 3 * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
@@ -554,7 +556,7 @@ private fun carMark(density: Float): ImageBitmap {
 /** System L-117, I-150, I-153: the car and the last bit of the way driven to it - the only layers redrawn every frame. */
 @Composable
 @org.maplibre.compose.util.MaplibreComposable
-private fun DashCarLayers(at: () -> Position?, heading: () -> Double?, carImage: androidx.compose.ui.graphics.ImageBitmap) {
+private fun DashCarLayers(at: () -> Position?, heading: () -> Double?, carImage: androidx.compose.ui.graphics.ImageBitmap, carCol: Color) {
     val c = at()
     val ch = heading()
     val tail = DashTrail.last()
@@ -563,7 +565,7 @@ private fun DashCarLayers(at: () -> Position?, heading: () -> Double?, carImage:
         else DashMapGeo.lineCollection(listOf(listOf(doubleArrayOf(tail.longitude, tail.latitude), doubleArrayOf(c.longitude, c.latitude))))
     }
     LineLayer(id = "dash-own-trail-head", source = rememberGeoJsonSource(GeoJsonData.JsonString(head)),
-        color = const(CAR_TEAL), width = const(4.dp), opacity = const(0.8f), cap = const(LineCap.Round), join = const(LineJoin.Round))
+        color = const(carCol), width = const(4.dp), opacity = const(0.8f), cap = const(LineCap.Round), join = const(LineJoin.Round))
     SymbolLayer(id = "dash-car", source = rememberGeoJsonSource(remember(c, ch) { GeoJsonData.JsonString(c?.let { DashMapGeo.car(it.latitude, it.longitude, ch) } ?: DashMapGeo.EMPTY) }),
         iconImage = image(carImage), iconSize = const(ICON_SCALE), iconRotate = feature.get("head").asNumber(),
         iconRotationAlignment = const(IconRotationAlignment.Map), iconAllowOverlap = const(true))
