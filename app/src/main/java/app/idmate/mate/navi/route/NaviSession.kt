@@ -64,6 +64,8 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
      * Declared first: the core below is made from options() when the session is (it read null - the crash of 17.11. 05:12).
      */
     @Volatile var closures: List<Position> = emptyList()
+    /** Navi L-069: the closed road the planned routes go round and how much longer that takes; null when none. */
+    @Volatile var detour: NaviDetour.Found? = null; private set
     /** The closed stretches the last planning found on its routes (shown on the map, O220) and the areas kept from. */
     var closureLines: List<List<Position>> = emptyList(); private set
     @Volatile private var closureAreas: List<List<Position>> = emptyList()
@@ -313,9 +315,12 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
                             closuresAlong: (suspend (List<Position>) -> List<List<Position>>)? = null,
                             /** Valhalla's routes before the closures are looked for (System L-095): to be shown at once */
                             onFirst: (suspend (List<Choice>) -> Unit)? = null): List<Choice> {
-        closures = emptyList(); closureAreas = emptyList(); closureLines = emptyList()
+        closures = emptyList(); closureAreas = emptyList(); closureLines = emptyList(); detour = null
         var choices = planChoicesOnce(from, to, via, o)
         if (closuresAlong == null) return choices
+        // Navi L-069: the routes as they were before any closure was looked at - what the way round is measured against
+        val firstLines = choices.map { line(it.route) }
+        val firstS = choices.minOf { it.route.steps.sumOf { s -> s.duration } }
         fun key(l: List<Position>) = l.first().let { p -> "%.5f,%.5f".format(java.util.Locale.ROOT, p.latitude, p.longitude) }
         val lines = LinkedHashMap<String, List<Position>>()
         // Navi I-068 (27.11.2026: "Zwei Straßen weiter, wo ich losfahre, ist die Hauptstraße gesperrt. Er lädt die Sperrung erst
@@ -375,7 +380,15 @@ internal class NaviSession(parent: CoroutineScope, private val valhalla: String,
         // round a closed street was thrown away; now the share or a fixed allowance (5 km, 10 min), whichever is more
         val fair = free.filter { it.route.steps.sumOf { s -> s.duration } <= maxOf(fastest * 1.1 + 300, fastest + 600) &&
             it.route.distance <= maxOf(shortest * 1.15, shortest + 5_000) }
-        return if (fair.isNotEmpty() && fair.size < choices.size) fair else choices
+        val out = if (fair.isNotEmpty() && fair.size < choices.size) fair else choices
+        // Navi L-069: the first routes ran over a closed road and the route now goes round it - said to the driver
+        val hit = all.filter { l -> firstLines.any { NaviTraffic.onClosures(it, listOf(l)) > 0 } }
+        if (hit.isNotEmpty() && NaviTraffic.onClosures(line(out.first().route), all) == 0.0) {
+            detour = NaviDetour.of(hit.mapNotNull { NaviTraffic.closedWords[NaviTraffic.closedKey(it)] }, firstS,
+                out.minOf { it.route.steps.sumOf { s -> s.duration } })
+            net.prototux.aare.DiagLog.add("closures: the route goes round ${hit.size} closed stretch(es) - road '${detour?.road}', cause '${detour?.cause}', ${detour?.moreMin} min longer")
+        }
+        return out
     }
 
     private fun line(r: Route) = r.geometry.map { Position(longitude = it.lng, latitude = it.lat) }

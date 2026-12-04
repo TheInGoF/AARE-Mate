@@ -318,4 +318,13 @@
     <string name="mate_navi_plan_remove_own">Zwischenziel entfernen</string>
     <string name="mate_navi_plan_level">Laden bis</string>
     <string name="mate_navi_plan_level_planned">Wie geplant · %1$s</string>
+    <!-- Navi L-069: why the route goes round -->
+    <string name="detour_closed_road">Sperrung %1$s</string>
+    <string name="detour_closed">Straßensperrung</string>
+    <string name="detour_around">Route führt darum herum</string>
+    <string name="detour_more">etwa %1$d min länger</string>
+    <string name="detour_say_road">Die %1$s ist gesperrt.</string>
+    <string name="detour_say">Eine Straße auf deinem Weg ist gesperrt.</string>
+    <string name="detour_say_around">Ich führe dich darum herum.</string>
+    <string name="detour_say_more">Das dauert etwa %1$d Minuten länger.</string>
 </resources>

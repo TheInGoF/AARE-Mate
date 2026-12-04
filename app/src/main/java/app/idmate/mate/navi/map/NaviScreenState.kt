@@ -95,6 +95,9 @@ internal class NaviScreenState(
     var pins by mutableStateOf(NaviPins.load(context))
     var recentPins by mutableStateOf(NaviPins.loadPins(context))
     var planError by mutableStateOf<String?>(null)
+    /** Navi L-069: why the route goes another way (a closed road, how much longer) - shown with the routes, said at the start */
+    var detourNote by mutableStateOf<String?>(null)
+    var detourSay: String? = null
     var limits by NaviKeep.limits
     var destination by NaviKeep.destination
     // Choosing the destination (O169): no trip starts by itself; "Ziel" opens the lists, a place gives the preview, from
@@ -335,6 +338,8 @@ internal class NaviScreenState(
         // started before the charging plan was done: the trip goes on over its stops once it is (switchToPlan)
         startedPending = if (preview?.pending == true) routeOptions.getOrNull(chosen)?.kind else null
         startedBeforeClosures = closuresPending
+        // Navi L-069: said once as the trip starts, so the way round a closed road is no riddle
+        detourSay?.let { speaker.warn(it); detourSay = null }
         if (closuresPending) net.prototux.aare.DiagLog.add("route: started before the closures were looked at - checked once they are", area = "NAVI")
         if (startedPending != null) chargeLog("charging: started before the charging plan was done - it follows")
         ownStops = pendingOwn

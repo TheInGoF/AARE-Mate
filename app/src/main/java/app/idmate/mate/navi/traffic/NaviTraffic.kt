@@ -119,6 +119,14 @@ internal object NaviTraffic {
                     }
                     // the part of the closed stretch the route runs on (19.11.2026: see onRoute); on a motorway weighed below
                     val on = onRoute(pts, chunk)
+                    // Navi L-069: what is said of the closed stretch, for the words to the driver
+                    if (on.isNotEmpty()) {
+                        val words = app.idmate.mate.navi.route.NaviDetour.Words(
+                            props?.optJSONArray("roadNumbers")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
+                            props?.optJSONArray("events")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optString("description").orEmpty() } }.orEmpty())
+                        if (closedWords.size > 2_000) closedWords.clear()
+                        on.forEach { closedWords[closedKey(it)] = words }
+                    }
                     if (motorway) on.forEach { motorwayClosed += it to worksWords(props) } else out += on
                 }
             }
@@ -151,6 +159,11 @@ internal object NaviTraffic {
             android.util.Log.i("MateNavi", "closures along: ${out.size - fromFlow} from incidents, $fromFlow from ${flow.size} closed flow lines")
             out.distinctBy { it.first().let { p -> "%.5f,%.5f".format(java.util.Locale.ROOT, p.latitude, p.longitude) } }
         }
+
+    /** Navi L-069: the road numbers and words of the closed stretches found by [closuresAlong], by [closedKey]. */
+    val closedWords = java.util.concurrent.ConcurrentHashMap<String, app.idmate.mate.navi.route.NaviDetour.Words>()
+    fun closedKey(l: List<org.maplibre.spatialk.geojson.Position>): String =
+        l.first().let { p -> "%.5f,%.5f".format(java.util.Locale.ROOT, p.latitude, p.longitude) }
 
     /** E-035: works or narrowed lanes this near a motorway closure make it the works'. */
     const val WORKS_NEAR_M = 1_500.0

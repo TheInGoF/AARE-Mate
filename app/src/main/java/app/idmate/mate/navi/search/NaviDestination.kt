@@ -202,7 +202,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                          /** Navi L-058: the travel speed for today, chosen from the advice */
                          onSpeed: (() -> Unit)? = null,
                          /** Navi L-059: the travel style for today (null: one speed chosen), picked here before the start */
-                         style: TravelSpeed.Style? = null, onStyle: ((TravelSpeed.Style) -> Unit)? = null) {
+                         style: TravelSpeed.Style? = null, onStyle: ((TravelSpeed.Style) -> Unit)? = null,
+                         /** Navi L-069: why the route goes another way than expected (a closed road, how much longer) */
+                         note: String? = null) {
     PanelHeader(p?.name ?: if (error != null) placeName else stringResource(R.string.mate_navi_planning), onBack, onClose)
     Spacer(Modifier.size(20.dp))
     if (p == null) {
@@ -211,6 +213,10 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
         Spacer(Modifier.size(20.dp))
         CancelButton(Modifier.heightIn(min = 72.dp), onClick = onCancel)
         return
+    }
+    if (note != null) {
+        Text(note, style = MaterialTheme.typography.titleMedium, color = Mate.warn)
+        Spacer(Modifier.size(12.dp))
     }
     // a change of the stops that could not be planned (Navi I-052f): said above the plan, which stays as it was
     if (error != null) {

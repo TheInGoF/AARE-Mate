@@ -318,4 +318,13 @@
     <string name="mate_navi_plan_remove_own">Remove stop</string>
     <string name="mate_navi_plan_level">Charge to</string>
     <string name="mate_navi_plan_level_planned">As planned · %1$s</string>
+    <!-- Navi L-069: why the route goes round -->
+    <string name="detour_closed_road">%1$s closed</string>
+    <string name="detour_closed">Road closed</string>
+    <string name="detour_around">route goes round it</string>
+    <string name="detour_more">about %1$d min longer</string>
+    <string name="detour_say_road">The %1$s is closed.</string>
+    <string name="detour_say">A road on your way is closed.</string>
+    <string name="detour_say_around">I am taking you round it.</string>
+    <string name="detour_say_more">That takes about %1$d minutes longer.</string>
 </resources>
