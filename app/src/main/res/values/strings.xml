@@ -180,6 +180,8 @@
     <string name="setup_ev_switch_off">Switched off: turn on “Elektroauto” in the tablet\'s settings under “Android Auto”.</string>
     <string name="setup_ev_hint">Mate\'s model: the state of charge comes from the dashboard, the consumption from your trips. Mate computes the charging times from the VW ID.7\'s charging curve with a warm battery (10 → 80 %% in just under 30 min at a fast charger); with a cold battery it takes longer than Maps says.</string>
     <string name="setup_choice_app_scale_hint_any">One value for everything: bar, music, dashboard, navigation cards and foreign apps. Each car keeps its own size.</string>
+    <string name="car_settings_tablet_night_title">Tablet follows day/night</string>
+    <string name="car_settings_tablet_night_subtitle">The tablet\'s own dark or light design changes with the car screen. Needs Mate paired with wireless debugging.</string>
     <string name="car_settings_group_look">Look</string>
     <string name="car_settings_group_drive">Driving</string>
     <string name="car_settings_group_messages">Messages</string>

@@ -254,6 +254,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("combustion", false)
         set(v) = prefs.edit { putBoolean("combustion", v) }
 
+    /** System L-140: the tablet's own dark or light design follows the car screen's day/night. */
+    var tabletFollowsNight: Boolean
+        get() = prefs.getBoolean("tablet_follows_night", false)
+        set(v) = prefs.edit().putBoolean("tablet_follows_night", v).apply()
+
     /** Car screen colors: follow the car's day/night signal ([THEME_AUTO]), the sun ([THEME_SUN]), or always [THEME_DARK] / [THEME_LIGHT]. */
     var carTheme: String
         get() = prefs.getString("car_theme", THEME_AUTO) ?: THEME_AUTO

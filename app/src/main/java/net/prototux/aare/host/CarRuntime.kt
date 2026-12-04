@@ -285,6 +285,8 @@ class CarRuntime(
 
     /** The car's own day/night signal, if it sent one. */
     private var carNight: Boolean? = null
+    /** What the tablet's own design was last set to (System L-140); null: not yet in this run. */
+    private var tabletNight: Boolean? = null
     /** The head unit's driver position. */
     var rightHandDrive = false
         set(v) { field = v; applyScreenSettings() }
@@ -366,6 +368,8 @@ class CarRuntime(
             DiagLog.add("day/night: ${if (night) "night" else "day"} ($why${if (theme == Settings.THEME_AUTO && carNight == null) ", no signal from the car" else ""})")
             nightWhy = why
         }
+        // System L-140: the tablet's own design with it, where wanted - once per change
+        if (settings.tabletFollowsNight && tabletNight != night) { tabletNight = night; app.idmate.mate.carlink.SelfAdb.tabletNight(context, night) }
         if (ui.night != night) {
             ui.night = night
             configurationChanged()
@@ -383,7 +387,7 @@ class CarRuntime(
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            "car_theme", "ignore_driving" -> main.post { applyScreenSettings() }
+            "car_theme", "ignore_driving", "tablet_follows_night" -> main.post { applyScreenSettings() }
             "size", "app_trim", "eq_on", "eq_gains" -> main.post { applyScreenSettings() }
             // Apps shown or hidden from the phone: update the car's app list now - from the last scan where nothing new is to be read.
             "hidden_apps", "phone_screen", "assistant_pkg", "app_order",

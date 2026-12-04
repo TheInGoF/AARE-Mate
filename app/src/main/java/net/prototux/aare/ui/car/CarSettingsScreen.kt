@@ -59,6 +59,7 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier, onAccent:
     var audio by remember { mutableStateOf(settings.carAudio) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var accent by remember { mutableStateOf(settings.mateAccent) }
+    var tabletNight by remember { mutableStateOf(settings.tabletFollowsNight) }
     LazyColumn(
         modifier.background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
@@ -72,6 +73,7 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier, onAccent:
                 theme = it; settings.carTheme = it
             }
         }
+        item { SwitchRow(stringResource(R.string.car_settings_tablet_night_title), stringResource(R.string.car_settings_tablet_night_subtitle), tabletNight) { tabletNight = it; settings.tabletFollowsNight = it } }
         item { AccentChoice(accent, onLive = { Mate.pick(it) }) { accent = it; settings.mateAccent = it; Mate.pick(it); onAccent() } }
         item { Group(stringResource(R.string.car_settings_group_drive)) }
         // the same words as the phone app's settings (System N-039), not wordings of the car's own

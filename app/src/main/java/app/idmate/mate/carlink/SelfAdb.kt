@@ -206,6 +206,24 @@ object SelfAdb {
         }.onFailure { DiagLog.add("shizuku by Mate ($why): failed - ${it.javaClass.simpleName}: ${it.message}") }.getOrDefault(false)
     }
 
+    /**
+     * System L-140 (04.12.2026: "Er sollte die Option bieten, Tag/Nacht vom Auto zu nehmen. Wäre passender, als wenn das
+     * Tablet immer Nacht an hat"): the tablet's own design switched to dark or light. The system takes that from a shell
+     * only, so it goes over Mate's adb connection; without it the setting is written (it holds from the next restart).
+     */
+    fun tabletNight(context: Context, night: Boolean) {
+        val app = context.applicationContext
+        work.execute {
+            val done = paired(app) && Settings.Global.getInt(app.contentResolver, ADB_WIFI, 0) == 1 && runCatching {
+                Manager(app).use { m -> m.connectTls(app, 10_000) && shell(m, nightCommand(night)).let { true } }
+            }.getOrDefault(false)
+            if (!done && maySwitch(app)) runCatching { Settings.Secure.putInt(app.contentResolver, "ui_night_mode", if (night) 2 else 1) }
+            DiagLog.add("tablet design: ${if (night) "dark" else "light"} (${if (done) "switched" else if (maySwitch(app)) "written, from the next restart" else "not possible - Mate is not paired with wireless debugging"})")
+        }
+    }
+
+    internal fun nightCommand(night: Boolean) = "cmd uimode night ${if (night) "yes" else "no"}"
+
     private fun shell(m: Manager, cmd: String): String =
         m.openStream("shell:$cmd").use { s -> s.openInputStream().bufferedReader().readText() }
 

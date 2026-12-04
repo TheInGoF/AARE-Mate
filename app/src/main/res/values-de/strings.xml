@@ -106,6 +106,8 @@
     <string name="setup_ev_switch_off">Ausgeschaltet: In den Einstellungen des Tablets unter „Android Auto“ den Schalter „Elektroauto“ einschalten.</string>
     <string name="setup_ev_hint">Mates Modell: Der Ladestand kommt aus dem Dashboard, der Verbrauch aus deinen Fahrten. Die Ladezeiten rechnet Mate aus der Ladekurve des VW ID.7 bei warmer Batterie (10 → 80 %% in knapp 30 min am Schnelllader); bei kalter Batterie dauert es länger, als Maps anzeigt.</string>
     <string name="setup_choice_app_scale_hint_any">Ein Wert für alles: Leiste, Musik, Dashboard, Navi-Karten und fremde Apps. Jedes Auto behält seine eigene Größe.</string>
+    <string name="car_settings_tablet_night_title">Tablet folgt Tag/Nacht</string>
+    <string name="car_settings_tablet_night_subtitle">Das dunkle oder helle Design des Tablets wechselt mit der Ansicht im Auto. Braucht die Kopplung von Mate mit dem kabellosen Debugging.</string>
     <string name="car_settings_group_look">Darstellung</string>
     <string name="car_settings_group_drive">Fahren</string>
     <string name="car_settings_group_messages">Nachrichten</string>
