@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import app.idmate.mate.theme.MateAccent
@@ -101,7 +102,6 @@ private fun Group(title: String) {
 private fun AccentChoice(selected: String, onLive: (String) -> Unit, onSelect: (String) -> Unit) {
     val touch = LocalCarDimens.current.touchTarget
     var key by remember { mutableStateOf(selected) }
-    if (selected == MateAccent.DEFAULT && key != selected) key = selected
     fun rgb(c: Int) = Color(0xFF000000.toInt() or c)
     val line = remember { androidx.compose.ui.graphics.Brush.horizontalGradient((0..72).map { rgb(MateAccent.at(it / 72.0)) }) }
     val own = Mate.accent
@@ -113,7 +113,7 @@ private fun AccentChoice(selected: String, onLive: (String) -> Unit, onSelect: (
             }
             Pill(stringResource(R.string.car_settings_accent_own), selected = selected == MateAccent.DEFAULT, onClick = { key = MateAccent.DEFAULT; onSelect(MateAccent.DEFAULT) })
         }
-        Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(touch).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(touch).testTag("accent-slider").clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
             .pointerInput(Unit) {
                 val pad = 44.dp.toPx()

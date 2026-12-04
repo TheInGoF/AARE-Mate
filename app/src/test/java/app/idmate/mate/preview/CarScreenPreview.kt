@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -496,6 +498,39 @@ class CarScreenPreview {
     }
 
     /** Navi L-070: the card for a closed road the route goes round, and the note with the routes (L-069). */
+    /** System I-165: dragging the colour slider moves its choice along and keeps the colour where the finger left. */
+    @Test fun theColourSliderFollowsTheFingerAndKeepsTheColour() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        Mate.init(ctx)
+        Mate.pick(null)
+        val settings = net.prototux.aare.Settings(ctx).apply { mateAccent = app.idmate.mate.theme.MateAccent.DEFAULT }
+        rule.setContent {
+            CarTheme(night = true) {
+                CompositionLocalProvider(LocalDensity provides car(1f)) {
+                    net.prototux.aare.ui.car.CarSettingsScreen(settings, Modifier.size(1920.dp, 837.dp))
+                }
+            }
+        }
+        val slider = rule.onNode(androidx.compose.ui.test.hasTestTag("accent-slider"))
+        slider.performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(width * 0.5f, height / 2f))
+            moveTo(androidx.compose.ui.geometry.Offset(width * 0.7f, height / 2f))
+            moveTo(androidx.compose.ui.geometry.Offset(width * 0.85f, height / 2f))
+            up()
+        }
+        rule.waitForIdle()
+        val key = settings.mateAccent
+        org.junit.Assert.assertTrue("kept: $key", key.startsWith("hue:"))
+        val deg = key.substring(4).toInt()
+        org.junit.Assert.assertTrue("where the finger left, not where it began: $deg", deg in 280..330)
+        org.junit.Assert.assertEquals(app.idmate.mate.theme.MateAccent.of(key), Mate.accent.toArgb() and 0xFFFFFF)
+        // a tap alone picks too
+        slider.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.25f, height / 2f)) }
+        rule.waitForIdle()
+        org.junit.Assert.assertTrue("tap: ${settings.mateAccent}", settings.mateAccent.substring(4).toInt() in 40..90)
+        Mate.pick(null)
+    }
+
     @Test fun carSettings() { if (System.getProperty("preview") == null) return
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         Mate.init(ctx)
