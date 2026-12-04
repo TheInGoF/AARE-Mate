@@ -176,9 +176,9 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
                                     Column(Modifier.weight(1f).fillMaxHeight().background(if (part.selected) PanelHigh else Color.Transparent)
                                         .clickable(onClick = part.open).padding(top = 10.dp, bottom = 18.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
-                                        Icon(part.icon, null, tint = if (part.selected) Teal else Color.White, modifier = Modifier.size(34.dp))
+                                        Icon(part.icon, null, tint = if (part.selected) Teal else Mate.text, modifier = Modifier.size(34.dp))
                                         Spacer(Modifier.height(10.dp))
-                                        Text(part.label, color = Color.White, fontSize = Mate.body, fontWeight = if (part.selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        Text(part.label, color = Mate.text, fontSize = Mate.body, fontWeight = if (part.selected) FontWeight.SemiBold else FontWeight.Normal,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
                                     }
                                 }
@@ -205,9 +205,9 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
                             Spacer(Modifier.height(10.dp))
                             val logo = tile.logo
                             if (logo != null) Image(logo.asImageBitmap(), null, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
-                            else Icon(tile.icon, null, tint = if (tile.selected) Teal else Color.White, modifier = Modifier.size(34.dp))
+                            else Icon(tile.icon, null, tint = if (tile.selected) Teal else Mate.text, modifier = Modifier.size(34.dp))
                             Spacer(Modifier.height(10.dp))
-                            Text(tile.label, color = Color.White, fontSize = Mate.body, fontWeight = if (tile.selected) FontWeight.SemiBold else FontWeight.Normal,
+                            Text(tile.label, color = Mate.text, fontSize = Mate.body, fontWeight = if (tile.selected) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
                         }
                     }
@@ -222,9 +222,9 @@ private fun PersonChip(name: String, call: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Row(Modifier.fillMaxWidth().height(52.dp).clip(shape).background(Panel).clickable(onClick = call).padding(start = 14.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(name, color = Color.White, fontSize = Mate.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(name, color = Mate.text, fontSize = Mate.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Box(Modifier.size(40.dp).clip(CircleShape).background(CallGreen), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Call, stringResource(R.string.idmate_call), tint = Color.White, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.Call, stringResource(R.string.idmate_call), tint = Mate.text, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -241,11 +241,11 @@ private fun ChoiceChip(c: Choice, drag: AppDrag? = null) {
         val icon = c.app.icon
         if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
         else Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Line), contentAlignment = Alignment.Center) {
-            Text(c.app.label.take(1), color = Color.White, fontSize = Mate.body, fontWeight = FontWeight.SemiBold)
+            Text(c.app.label.take(1), color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.width(8.dp))
         // an app that refused this host stays in the list, dimmed: it may work on another system
-        Text(c.app.label, color = if (c.app.packageName in net.prototux.aare.host.HostRejections.packages) TextDim else Color.White,
+        Text(c.app.label, color = if (c.app.packageName in net.prototux.aare.host.HostRejections.packages) TextDim else Mate.text,
             fontSize = Mate.body, maxLines = 1, overflow = TextOverflow.Ellipsis,
             fontWeight = if (c.selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
         if (c.pinned != null) Box(Modifier.size(52.dp).clickable(onClick = c.togglePin), contentAlignment = Alignment.Center) {
@@ -263,7 +263,7 @@ internal fun Time() {
         }
     }
     // the one rule for clock times (ui/Clock): 24 hours unless the device is set to 12
-    Text(CoreClock.short(now), color = Color.White, fontSize = Mate.body, fontWeight = FontWeight.Medium)
+    Text(CoreClock.short(now), color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.Medium)
 }
 /** The colour of a tile: the app icon's own colour, darkened so that white text stays readable. */
 private fun tileColor(icon: Bitmap?): Color {
@@ -350,10 +350,10 @@ private fun Tile(app: CarAppEntry, modifier: Modifier, onClick: () -> Unit) {
     ) {
         if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)))
         else Box(Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)).background(PanelHigh), contentAlignment = Alignment.Center) {
-            Text(app.label.take(1), color = Color.White, fontSize = Mate.display, fontWeight = FontWeight.SemiBold)
+            Text(app.label.take(1), color = Mate.text, fontSize = Mate.display, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(8.dp))
-        Text(app.label, color = Color.White, fontSize = Mate.body, fontWeight = FontWeight.Medium, maxLines = 1,
+        Text(app.label, color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.Medium, maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
@@ -415,10 +415,10 @@ internal fun Partners(state: CarUiState) {
                         val icon = n.icon
                         if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(56.dp).clip(CircleShape))
                         else Box(Modifier.size(56.dp).clip(CircleShape).background(PanelHigh), contentAlignment = Alignment.Center) {
-                            Text(n.name.take(1).uppercase(), color = Color.White, fontSize = Mate.title, fontWeight = FontWeight.SemiBold)
+                            Text(n.name.take(1).uppercase(), color = Mate.text, fontSize = Mate.title, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(n.name, color = if (on) Teal else Color.White, fontSize = Mate.body, fontWeight = FontWeight.Medium,
+                        Text(n.name, color = if (on) Teal else Mate.text, fontSize = Mate.body, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         // from which app and when - never what was written
                         val ago = android.text.format.DateUtils.getRelativeTimeSpanString(n.timeMs, System.currentTimeMillis(),
@@ -448,7 +448,7 @@ internal fun Partners(state: CarUiState) {
                 actions.forEach { (label, act) ->
                     Box(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(18.dp)).background(PanelHigh).clickable(onClick = act),
                         contentAlignment = Alignment.Center) {
-                        Text(label, color = Color.White, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(label, color = Mate.text, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }

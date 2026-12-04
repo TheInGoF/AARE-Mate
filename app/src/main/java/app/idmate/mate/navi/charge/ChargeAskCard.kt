@@ -69,12 +69,12 @@ internal fun ChargeAskCard(ask: ChargeAsk.Ask, modifier: Modifier, close: () -> 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(if (given > 0) R.string.charge_ask_thanks else R.string.charge_ask_title), color = Mate.textDim, fontSize = Mate.body)
-                Text(NaviTripPlan.chargerName(charger), color = Color.White, fontSize = Mate.title, fontWeight = FontWeight.SemiBold,
+                Text(NaviTripPlan.chargerName(charger), color = Mate.text, fontSize = Mate.title, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(12.dp))
             Box(Modifier.size(72.dp).clip(CircleShape).background(Mate.plate).clickable { close() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.idmate_dictate_cancel), tint = Color.White, modifier = Modifier.size(34.dp))
+                Icon(Icons.Rounded.Close, stringResource(R.string.idmate_dictate_cancel), tint = Mate.text, modifier = Modifier.size(34.dp))
             }
         }
         if (ask.candidates.size > 1 && given == 0) {
@@ -84,7 +84,7 @@ internal fun ChargeAskCard(ask: ChargeAsk.Ask, modifier: Modifier, close: () -> 
                     val on = i == chosen
                     Box(Modifier.height(64.dp).weight(1f, fill = false).clip(RoundedCornerShape(16.dp)).background(if (on) Mate.accent else Mate.plate)
                         .clickable { chosen = i; touched++ }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                        Text((ChargeNetworks.name(c.network) ?: c.operator).ifBlank { "${c.kw} kW" }, color = if (on) Mate.bg else Color.White,
+                        Text((ChargeNetworks.name(c.network) ?: c.operator).ifBlank { "${c.kw} kW" }, color = if (on) Mate.bg else Mate.text,
                             fontSize = Mate.heading, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -99,7 +99,7 @@ internal fun ChargeAskCard(ask: ChargeAsk.Ask, modifier: Modifier, close: () -> 
                     ChargeAsk.rate(ctx.applicationContext, charger, n)
                 }, contentAlignment = Alignment.Center) {
                     Icon(if (n <= given) Icons.Rounded.Star else Icons.Rounded.StarBorder, stringResource(R.string.media_rating_stars, n),
-                        tint = if (n <= given) Mate.accent else Color.White, modifier = Modifier.size(56.dp))
+                        tint = if (n <= given) Mate.accent else Mate.text, modifier = Modifier.size(56.dp))
                 }
             }
         }

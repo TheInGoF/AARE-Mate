@@ -34,9 +34,26 @@ object Mate {
     fun init(context: Context) {
         res = context.applicationContext.resources
         cache.clear()
+        dayCache.clear()
     }
 
-    private fun c(id: Int): Color = cache.getOrPut(id) { Color(res!!.getColor(id, null)) }
+    /**
+     * Night on the car's screen (System L-139): Mate's own surfaces are dark; by day they are light - each colour then
+     * read from its twin mate_day_<name>, where there is one. A state: what is drawn follows the change at once.
+     */
+    var night: Boolean by mutableStateOf(true)
+
+    private val dayCache = HashMap<Int, Color>()
+
+    private fun c(id: Int): Color {
+        if (night) return cache.getOrPut(id) { Color(res!!.getColor(id, null)) }
+        return dayCache.getOrPut(id) {
+            val r = res!!
+            @Suppress("DiscouragedApi")
+            val twin = r.getIdentifier(r.getResourceEntryName(id).replaceFirst("mate_", "mate_day_"), "color", r.getResourcePackageName(id))
+            Color(r.getColor(if (twin != 0) twin else id, null))
+        }
+    }
 
     /**
      * The contrast colour the driver picked (System L-137), 0xRRGGBB already lifted by [MateAccent.fit]; null = the
@@ -95,9 +112,9 @@ object Mate {
     val textDim: Color get() = c(R.color.mate_text_dim)
     val textSoft: Color get() = c(R.color.mate_text_soft)
     val textFaint: Color get() = c(R.color.mate_text_faint)
-    val accent: Color get() = picked?.let { rgb(it) } ?: c(R.color.mate_accent)
-    val onAccent: Color get() = picked?.let { rgb(MateAccent.on(it)) } ?: c(R.color.mate_on_accent)
-    val accentContainer: Color get() = picked?.let { rgb(MateAccent.container(it, res!!.getColor(R.color.mate_bg, null) and 0xFFFFFF)) } ?: c(R.color.mate_accent_container)
+    val accent: Color get() = picked?.let { rgb(if (night) it else MateAccent.deep(it)) } ?: c(R.color.mate_accent)
+    val onAccent: Color get() = picked?.let { if (night) rgb(MateAccent.on(it)) else Color.White } ?: c(R.color.mate_on_accent)
+    val accentContainer: Color get() = picked?.let { rgb(if (night) MateAccent.container(it, res!!.getColor(R.color.mate_bg, null) and 0xFFFFFF) else MateAccent.container(it, 0xFFFFFF)) } ?: c(R.color.mate_accent_container)
     val plate: Color get() = c(R.color.mate_plate)
     val scrim: Color get() = c(R.color.mate_scrim)
     val scrimSwitcher: Color get() = c(R.color.mate_scrim_switcher)

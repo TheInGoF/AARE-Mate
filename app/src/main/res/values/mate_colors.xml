@@ -73,6 +73,29 @@
     <color name="mate_sign_face">#FFFFFF</color>
     <color name="mate_sign_ring">#E1251B</color>
     <color name="mate_sign_text">#111111</color>
+    <!-- Tag (System L-139): dieselben Namen mit mate_day_ - Mates eigene Flaechen am Tag hell. Was hier fehlt, gilt Tag und Nacht. -->
+    <color name="mate_day_bg">#F1F3F6</color>
+    <color name="mate_day_bg_low">#E3E7EC</color>
+    <color name="mate_day_surface">#FFFFFF</color>
+    <color name="mate_day_surface_high">#E6EAEF</color>
+    <color name="mate_day_line">#C9D0D8</color>
+    <color name="mate_day_text">#0E1B2C</color>
+    <color name="mate_day_text_dim">#57606A</color>
+    <color name="mate_day_text_soft">#3D4753</color>
+    <color name="mate_day_text_faint">#99000000</color>
+    <!-- die Kontrastfarbe am Tag: dunkel genug fuer hellen Grund (5,3:1 auf Weiss) -->
+    <color name="mate_day_accent">#00796B</color>
+    <color name="mate_day_on_accent">#FFFFFF</color>
+    <color name="mate_day_accent_container">#CDEFE8</color>
+    <color name="mate_day_plate">#1F0E1B2C</color>
+    <color name="mate_day_scrim">#CCF1F3F6</color>
+    <color name="mate_day_scrim_switcher">#E6E3E7EC</color>
+    <color name="mate_day_card_solid">#F7FFFFFF</color>
+    <color name="mate_day_handle">#8C959F</color>
+    <color name="mate_day_danger">#CF222E</color>
+    <color name="mate_day_map_land">#E8ECEF</color>
+    <color name="mate_day_warn">#B45309</color>
+    <color name="mate_day_float_edge">#B9C2CC</color>
     <!-- Karte (erzeugt): Anfang -->
     <!-- Mate Navi: Farben der IDmate-Karte (mapstyle.js/maprules.js), erzeugt von projekt/werkzeuge/navi-stil.mjs – dort ändern -->
     <!-- F2: the traffic on the roads (TomTom's flow), as Google shows it - slow orange, jam red, standing dark red -->

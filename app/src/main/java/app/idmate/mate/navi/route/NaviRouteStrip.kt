@@ -102,7 +102,7 @@ internal fun NaviRouteStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Doub
             val p = Path().apply {
                 moveTo(x, y0 - a); lineTo(x + a * 0.8f, y0 + a * 0.9f); lineTo(x, y0 + a * 0.45f); lineTo(x - a * 0.8f, y0 + a * 0.9f); close()
             }
-            drawPath(p, Color.White)
+            drawPath(p, Mate.text)
         }
         // road works and the like on the line, their sign beside it (18.11.2026: "Baustelle in 3,1 Kilometern ... wird das
         // nicht auf dem Routenfortschritt dargestellt")
@@ -114,7 +114,7 @@ internal fun NaviRouteStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Doub
             Box(Modifier.offset(cx - 20.dp, y - 20.dp).size(40.dp).clip(CircleShape)
                 .background(if (r.kind == NaviTripPlan.Kind.CHARGE) Mate.accentContainer else Mate.cardSolid), contentAlignment = Alignment.Center) {
                 Icon(when (r.kind) { NaviTripPlan.Kind.CHARGE -> Icons.Rounded.EvStation; NaviTripPlan.Kind.FERRY -> Icons.Rounded.DirectionsBoat; else -> Icons.Rounded.Place }, null,
-                    tint = if (r.kind == NaviTripPlan.Kind.CHARGE) teal else Color.White, modifier = Modifier.size(24.dp))
+                    tint = if (r.kind == NaviTripPlan.Kind.CHARGE) teal else Mate.text, modifier = Modifier.size(24.dp))
             }
             Side(Modifier.offset(0.dp, y - 22.dp).width(cx - 28.dp), TextAlign.End,
                 duration((r.arriveAtMillis - now) / 1000.0), Clock.format(r.arriveAtMillis))
@@ -124,12 +124,12 @@ internal fun NaviRouteStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Doub
         }
         // the destination: a flag at the top end, its level, the clock time and how long until then
         Box(Modifier.offset(cx - 22.dp, yOf(leftM) - 22.dp).size(44.dp).clip(CircleShape).background(Mate.cardSolid), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Flag, null, tint = Color.White, modifier = Modifier.size(28.dp))
+            Icon(Icons.Rounded.Flag, null, tint = Mate.text, modifier = Modifier.size(28.dp))
         }
         Column(Modifier.align(Alignment.TopCenter).padding(top = 12.dp, start = 8.dp, end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val at = dest?.arriveAtMillis ?: (now + (leftS * 1000).toLong())
             Text(Clock.format(at), color = teal, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(duration(leftS) + " · " + km(leftM), color = Color.White, fontSize = 20.sp, maxLines = 1)
+            Text(duration(leftS) + " · " + km(leftM), color = Mate.text, fontSize = 20.sp, maxLines = 1)
             dest?.arrivePercent?.let { Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_plan_destination, "${it.roundToInt()} %"), color = Mate.textDim, fontSize = 18.sp, maxLines = 1) }
         }
     }
@@ -160,7 +160,7 @@ private fun SlimStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Double, Do
             val w = 6.dp.toPx()
             drawLine(Color(0xCC0B2E2A), Offset(x, yStart), Offset(x, y1), w + 5.dp.toPx(), StrokeCap.Round)
             // the way driven, faint; the way ahead in the route's colour
-            if (done > 0) drawLine(Color.White.copy(alpha = 0.35f), Offset(x, yStart), Offset(x, y0), w, StrokeCap.Round)
+            if (done > 0) drawLine(Mate.text.copy(alpha = 0.35f), Offset(x, yStart), Offset(x, y0), w, StrokeCap.Round)
             drawLine(teal, Offset(x, y0), Offset(x, y1), w, StrokeCap.Round)
             for ((from, to, level) in jams) {
                 if (to <= 0 || from >= leftM) continue
@@ -173,7 +173,7 @@ private fun SlimStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Double, Do
                 worksEdge(x, yOf(from.coerceAtLeast(0.0)).toPx(), yOf(to.coerceAtMost(leftM)).toPx(), w)
             }
             val a = 9.dp.toPx()
-            drawPath(Path().apply { moveTo(x, y0 - a); lineTo(x + a * 0.8f, y0 + a * 0.9f); lineTo(x, y0 + a * 0.45f); lineTo(x - a * 0.8f, y0 + a * 0.9f); close() }, Color.White)
+            drawPath(Path().apply { moveTo(x, y0 - a); lineTo(x + a * 0.8f, y0 + a * 0.9f); lineTo(x, y0 + a * 0.45f); lineTo(x - a * 0.8f, y0 + a * 0.9f); close() }, Mate.text)
         }
         incidents.filter { it.second > 0 && it.first <= leftM }.forEach { (m, _, kind) -> IncidentMark(kind, 24.dp, Modifier.offset(cx - 12.dp, yOf(m.coerceAtLeast(0.0)) - 12.dp)) }
         rows.forEach { r ->
@@ -183,7 +183,7 @@ private fun SlimStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Double, Do
                 NaviTripPlan.Kind.FERRY -> Icons.Rounded.DirectionsBoat; else -> Icons.Rounded.Flag }
             Box(Modifier.offset(cx - 14.dp, y - 14.dp).size(28.dp).clip(CircleShape).background(if (charge) Mate.accentContainer else Mate.cardSolid),
                 contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = if (charge) teal else Color.White, modifier = Modifier.size(18.dp))
+                Icon(icon, null, tint = if (charge) teal else Mate.text, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -197,7 +197,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.worksEdge(x: Float,
     var y = a; var orange = true
     while (y > b) {
         val y2 = maxOf(b, y - dash)
-        val c = if (orange) Color(0xFFFF8F00) else Color.White
+        val c = if (orange) Color(0xFFFF8F00) else Mate.text
         drawLine(c, Offset(x - off, y), Offset(x - off, y2), sw, StrokeCap.Butt)
         drawLine(c, Offset(x + off, y), Offset(x + off, y2), sw, StrokeCap.Butt)
         y = y2; orange = !orange
@@ -207,7 +207,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.worksEdge(x: Float,
 @Composable
 private fun Side(modifier: Modifier, align: TextAlign, first: String, second: String?) {
     Column(modifier, horizontalAlignment = if (align == TextAlign.End) Alignment.End else Alignment.Start) {
-        Text(first, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = align)
+        Text(first, color = Mate.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = align)
         if (second != null) Text(second, color = Mate.textDim, fontSize = 16.sp, maxLines = 1, textAlign = align)
     }
 }

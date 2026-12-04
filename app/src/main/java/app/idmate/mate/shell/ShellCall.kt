@@ -65,7 +65,7 @@ internal fun CallCorner(state: CarUiState, actions: CarActions, open: Boolean, m
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(44.dp).clip(CircleShape).background(if (call.ringing) PanelHigh else CallGreen), contentAlignment = Alignment.Center) {
-            Text(call.name.take(1).uppercase(), color = Color.White, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold)
+            Text(call.name.take(1).uppercase(), color = Mate.text, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold)
         }
         Column(Modifier.weight(1f)) {
             if (call.ringing) Text(stringResource(R.string.phone_incoming_call), color = TextDim, fontSize = Mate.caption, maxLines = 1)
@@ -75,7 +75,7 @@ internal fun CallCorner(state: CarUiState, actions: CarActions, open: Boolean, m
                 }
                 Text("%d:%02d".format(elapsed / 60, elapsed % 60), color = CallGreen, fontSize = Mate.caption, maxLines = 1)
             }
-            Text(call.name, color = Color.White, fontSize = Mate.heading, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(call.name, color = Mate.text, fontSize = Mate.heading, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (net.prototux.aare.car.Calls.canEnd) CallButton(Icons.Rounded.CallEnd, stringResource(if (call.ringing) R.string.phone_action_decline else R.string.idmate_call_end), CallRed) { actions.endCall() }
         if (call.ringing) CallButton(Icons.Rounded.Call, stringResource(R.string.phone_action_answer), CallGreen) { actions.answerCall() }

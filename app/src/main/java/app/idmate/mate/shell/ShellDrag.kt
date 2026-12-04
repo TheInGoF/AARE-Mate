@@ -67,7 +67,7 @@ internal fun BoxWithConstraintsScope.DragLayer(app: CarAppEntry, at: Offset, fit
                 .border((2 + 2 * glow).dp, Teal.copy(alpha = 0.35f + 0.65f * glow), RoundedCornerShape(24.dp)),
                 contentAlignment = Alignment.Center) {
                 Text(stringResource(when { !fits -> R.string.idmate_drop_no; splitOn -> R.string.idmate_drop_replace; else -> R.string.idmate_drop_split }),
-                    color = Color.White.copy(alpha = 0.55f + 0.45f * glow), fontSize = Mate.heading, fontWeight = FontWeight.SemiBold)
+                    color = Mate.text.copy(alpha = 0.55f + 0.45f * glow), fontSize = Mate.heading, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -81,7 +81,7 @@ internal fun BoxWithConstraintsScope.DragLayer(app: CarAppEntry, at: Offset, fit
         if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)))
         else Icon(Icons.Rounded.Apps, null, tint = Teal, modifier = Modifier.size(36.dp))
         Spacer(Modifier.width(10.dp))
-        Text(app.label, color = Color.White, fontSize = Mate.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(app.label, color = Mate.text, fontSize = Mate.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 /** The least share of the width a navigation app that is not Mate's own gets in a split. */

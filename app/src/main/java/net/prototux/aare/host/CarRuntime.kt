@@ -370,6 +370,7 @@ class CarRuntime(
             ui.night = night
             configurationChanged()
         }
+        Mate.night = night       // System L-139: Mate's own surfaces light by day
         net.prototux.aare.host.projected.ProjectedHost.night = night
         size = settings.size(ui.headUnitName)
         appTrim = settings.appTrim(ui.headUnitName)

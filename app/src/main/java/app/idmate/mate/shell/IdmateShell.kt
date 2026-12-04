@@ -120,7 +120,7 @@ internal val Line get() = Mate.line
 internal val TextDim get() = Mate.textDim
 internal val Teal get() = Mate.accent
 
-private fun idmateColors() = darkColorScheme(
+private fun idmateColors() = (if (Mate.night) darkColorScheme() else androidx.compose.material3.lightColorScheme()).copy(
     background = Ink,
     surface = Panel,
     surfaceContainer = Panel,
@@ -238,7 +238,7 @@ internal fun IdmateShell(
         inner = null
         actions.openApp(app)
     }
-    MaterialTheme(colorScheme = remember(Mate.accent) { idmateColors() }, typography = MaterialTheme.typography) {
+    MaterialTheme(colorScheme = remember(Mate.accent, Mate.night) { idmateColors() }, typography = MaterialTheme.typography) {
         // Text without a colour of its own takes the content colour: light, as everything here is on dark.
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Mate.text) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Ink).then(modifier).onGloballyPositioned { shellOrigin = it.positionInRoot() }
@@ -399,7 +399,7 @@ internal fun IdmateShell(
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Rounded.Movie, null, tint = Teal, modifier = Modifier.size(48.dp))
                             Spacer(Modifier.height(16.dp))
-                            Text(stringResource(R.string.cinema_title), color = Color.White, fontSize = Mate.title, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.cinema_title), color = Mate.text, fontSize = Mate.title, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(8.dp))
                             Text(state.cinemaMissing ?: "", color = TextDim, fontSize = Mate.body, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
@@ -564,19 +564,19 @@ internal fun IdmateShell(
                     }
                     if (vp == VoiceAssistant.Phase.CONFIRM) {
                         // a call waits: the contact's own name, the seconds left, X and "Jetzt anrufen" (18.11.2026)
-                        Text(stringResource(R.string.voice_call_confirm, va.answer), color = Color.White, fontSize = Mate.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.voice_call_confirm, va.answer), color = Mate.text, fontSize = Mate.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(if (va.secondsLeft > 0) stringResource(R.string.voice_call_in, va.secondsLeft) else stringResource(R.string.voice_call_cancel_hint),
                             color = TextDim, fontSize = Mate.body, modifier = Modifier.padding(top = 4.dp))
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.size(72.dp).clip(CircleShape).background(Mate.callEnd).clickable { va.cancel() }, contentAlignment = Alignment.Center) {
-                                Icon(androidx.compose.material.icons.Icons.Rounded.Close, stringResource(R.string.idmate_dictate_cancel), tint = Color.White, modifier = Modifier.size(36.dp))
+                                Icon(androidx.compose.material.icons.Icons.Rounded.Close, stringResource(R.string.idmate_dictate_cancel), tint = Mate.text, modifier = Modifier.size(36.dp))
                             }
                             Box(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(16.dp)).background(Teal).clickable { va.now() }, contentAlignment = Alignment.Center) {
                                 Text(stringResource(R.string.voice_call_now), color = Ink, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                    } else if (head.isNotBlank()) Text(head, color = Color.White, fontSize = Mate.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    } else if (head.isNotBlank()) Text(head, color = Mate.text, fontSize = Mate.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if ((vp == VoiceAssistant.Phase.DONE || vp == VoiceAssistant.Phase.FAILED) && va.answer.isNotBlank())
                         Text(va.answer, color = if (vp == VoiceAssistant.Phase.DONE) Teal else TextDim, fontSize = Mate.body, maxLines = 2,
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))

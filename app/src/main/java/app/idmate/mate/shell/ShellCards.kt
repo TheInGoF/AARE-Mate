@@ -114,7 +114,7 @@ internal fun DictateCard(modifier: Modifier, title: String, send: (String) -> Un
     Column(modifier.widthIn(max = 760.dp).clip(RoundedCornerShape(18.dp)).background(Mate.cardSolid)
         .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp)) {
         Text(title, color = TextDim, fontSize = Mate.body)
-        if (text.isNotBlank()) Text(stringResource(R.string.quoted, text), color = Color.White, fontSize = Mate.title, maxLines = 5, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        if (text.isNotBlank()) Text(stringResource(R.string.quoted, text), color = Mate.text, fontSize = Mate.title, maxLines = 5, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         val now = when {
             sending -> stringResource(R.string.fault_note_sending)
             listening -> stringResource(if (waiting > 0) R.string.fault_note_listening_working else R.string.fault_note_listening)
@@ -127,7 +127,7 @@ internal fun DictateCard(modifier: Modifier, title: String, send: (String) -> Un
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(72.dp).clip(CircleShape).background(Mate.plate).clickable { if (!sending) dismissed.set(true); close() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.idmate_dictate_cancel), tint = Color.White, modifier = Modifier.size(34.dp))
+                Icon(Icons.Rounded.Close, stringResource(R.string.idmate_dictate_cancel), tint = Mate.text, modifier = Modifier.size(34.dp))
             }
             // the microphone: on while Mate listens - tapped, the listening ends (what was said is still worked out);
             // tapped again, it goes on and adds to the words
@@ -138,7 +138,7 @@ internal fun DictateCard(modifier: Modifier, title: String, send: (String) -> Un
             val clearable = (text.isNotBlank() || waiting > 0) && !sending
             Box(Modifier.height(72.dp).clip(RoundedCornerShape(16.dp)).background(Mate.plate)
                 .clickable(enabled = clearable) { text = ""; words.set(""); listen() }.padding(horizontal = 26.dp), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.fault_note_clear), color = if (clearable) Color.White else TextDim, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.fault_note_clear), color = if (clearable) Mate.text else TextDim, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold)
             }
             // "Senden" ends the listening too and takes along what is still being worked out
             val sendable = (text.isNotBlank() || waiting > 0 || listening) && !sending

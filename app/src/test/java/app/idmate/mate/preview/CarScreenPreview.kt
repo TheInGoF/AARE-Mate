@@ -123,8 +123,8 @@ class CarScreenPreview {
 
     private fun shoot(name: String, content: @Composable () -> Unit) {
         rule.setContent {
-            CarTheme(night = true) {
-                Box(Modifier.size(1920.dp, 1080.dp).background(Color(0xFF101418))) {
+            CarTheme(night = Mate.night) {
+                Box(Modifier.size(1920.dp, 1080.dp).background(if (Mate.night) Color(0xFF101418) else Color(0xFFDDE6DA))) {
                     content()
                     // the car's own bars over the picture
                     Box(Modifier.fillMaxWidth().size(1920.dp, 122.dp).background(Color(0x99606870)).align(Alignment.TopStart))
@@ -235,8 +235,8 @@ class CarScreenPreview {
             setup()
         }
         rule.setContent {
-            CarTheme(night = true) {
-                Box(Modifier.size(1920.dp, 1080.dp).background(Color(0xFF101418))) {
+            CarTheme(night = Mate.night) {
+                Box(Modifier.size(1920.dp, 1080.dp).background(if (Mate.night) Color(0xFF101418) else Color(0xFFDDE6DA))) {
                     CompositionLocalProvider(LocalDensity provides car(1.3f)) {
                         Box(Modifier.fillMaxSize().padding(top = 122.dp / (183f / 160f * 1.3f), bottom = 121.dp / (183f / 160f * 1.3f))) {
                             IdmateShell(state, noActions,
@@ -260,6 +260,46 @@ class CarScreenPreview {
 
     private val guidance = net.prototux.aare.notify.PhoneGuidance("k", "com.google.android.apps.maps", "Maps", "300 m", "Baumstraße", "",
         null, net.prototux.aare.notify.PhoneGuidance.Distance(300, "300", net.prototux.aare.notify.PhoneGuidance.DistanceUnit.METERS), "Baumstraße")
+
+    /** System L-139: Mate's own surfaces by day - the bar, the switcher, the tiles of the guidance. */
+    @Test fun dayLook() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        Mate.night = false
+        try {
+            shoot("tag-navi") {
+                CompositionLocalProvider(LocalDensity provides car(1f)) {
+                    Box(Modifier.fillMaxSize().padding(top = 140.dp, start = 20.dp, bottom = 140.dp)) {
+                        val st = androidx.car.app.navigation.model.Step.Builder("A 9 Richtung Berlin")
+                            .setManeuver(androidx.car.app.navigation.model.Maneuver.Builder(androidx.car.app.navigation.model.Maneuver.TYPE_TURN_NORMAL_RIGHT).setIcon(icon).build()).build()
+                        val nx = androidx.car.app.navigation.model.Step.Builder("Musterstraße")
+                            .setManeuver(androidx.car.app.navigation.model.Maneuver.Builder(androidx.car.app.navigation.model.Maneuver.TYPE_TURN_NORMAL_LEFT).setIcon(icon).build()).build()
+                        val info = androidx.car.app.navigation.model.RoutingInfo.Builder()
+                            .setCurrentStep(st, androidx.car.app.model.Distance.create(1.2, androidx.car.app.model.Distance.UNIT_KILOMETERS)).setNextStep(nx).build()
+                        app.idmate.mate.navi.guide.NaviTurnCard(info, null, Modifier.widthIn(min = 560.dp, max = 560.dp), exit = "14")
+                        val stop = app.idmate.mate.navi.route.NaviStops.Ahead(app.idmate.mate.navi.route.NaviStops.Mark(org.maplibre.spatialk.geojson.Position(longitude = 12.9, latitude = 50.8), 41_000.0, 1_560.0), 41_000.0, 1_560.0)
+                        app.idmate.mate.navi.guide.NaviEta(182_000.0, 7_300.0, Modifier.align(Alignment.BottomStart), stop, true, charge = NaviCharge.Arrival(29.0, false, atCharger = true, spread = 2.0))
+                        app.idmate.mate.navi.charge.NaviClosureCard("Achtung: Sperrung A9", "Unfall · Route führt darum herum · etwa 38 min länger",
+                            Modifier.align(Alignment.TopEnd).padding(16.dp).widthIn(max = 620.dp)) {}
+                    }
+                }
+            }
+        } finally { Mate.night = true }
+    }
+
+    @Test fun dayBar() { if (System.getProperty("preview") == null) return
+        Mate.night = false
+        try { bar("tag-leiste") } finally { Mate.night = true }
+    }
+
+    @Test fun daySwitcher() { if (System.getProperty("preview") == null) return
+        Mate.night = false
+        try {
+            scene("tag-bereiche", { screen = net.prototux.aare.ui.car.CarScreen.App("navi")
+                apps.add(net.prototux.aare.ui.car.CarAppEntry("phone", "net.prototux.aare.phone", "Telefon", null, net.prototux.aare.ui.car.CarAppKind.PHONE)) }) {
+                rule.onNodeWithText("Maps").performClick()
+            }
+        } finally { Mate.night = true }
+    }
 
     @Test fun naviFull() { if (System.getProperty("preview") == null) return
         scene("navi-voll", { screen = net.prototux.aare.ui.car.CarScreen.App("navi") }) }
@@ -608,9 +648,9 @@ class CarScreenPreview {
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         rule.mainClock.autoAdvance = false
         rule.setContent {
-            CarTheme(night = true) {
+            CarTheme(night = Mate.night) {
                 CompositionLocalProvider(LocalDensity provides car(1f)) {
-                    Box(Modifier.size(1920.dp, 1080.dp).background(Color(0xFF101418))) {
+                    Box(Modifier.size(1920.dp, 1080.dp).background(if (Mate.night) Color(0xFF101418) else Color(0xFFDDE6DA))) {
                         NaviPanel(Modifier.padding(16.dp).fillMaxHeight().fillMaxWidth(0.62f)) {
                             NaviSearchPanelPreview()
                         }
@@ -924,8 +964,8 @@ class CarScreenPreview {
         val hub = net.prototux.aare.media.DefaultMediaHub(ctx, scope)
         val template = navTemplate()
         rule.setContent {
-            CarTheme(night = true) {
-                Box(Modifier.size(1920.dp, 1080.dp).background(Color(0xFF101418))) {
+            CarTheme(night = Mate.night) {
+                Box(Modifier.size(1920.dp, 1080.dp).background(if (Mate.night) Color(0xFF101418) else Color(0xFFDDE6DA))) {
                     CompositionLocalProvider(LocalDensity provides car(1.3f)) {
                         Box(Modifier.fillMaxSize().padding(top = 122.dp / (183f / 160f * 1.3f), bottom = 121.dp / (183f / 160f * 1.3f))) {
                             IdmateShell(state, noActions,

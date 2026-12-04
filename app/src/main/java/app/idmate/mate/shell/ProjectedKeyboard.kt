@@ -53,10 +53,10 @@ internal fun ProjectedKeyboard(driving: Boolean, modifier: Modifier) {
     Column(modifier.fillMaxHeight(0.88f).padding(16.dp).clip(RoundedCornerShape(22.dp)).background(Ink).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(Mate.plate).clickable { input.close() }, contentAlignment = Alignment.Center) {
-                Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.idmate_dictate_cancel), tint = Color.White, modifier = Modifier.size(28.dp))
+                Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.idmate_dictate_cancel), tint = Mate.text, modifier = Modifier.size(28.dp))
             }
             Spacer(Modifier.width(16.dp))
-            Text(input.text.ifEmpty { input.hint.orEmpty() }, color = if (input.text.isEmpty()) TextDim else Color.White, fontSize = Mate.display, maxLines = 1,
+            Text(input.text.ifEmpty { input.hint.orEmpty() }, color = if (input.text.isEmpty()) TextDim else Mate.text, fontSize = Mate.display, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Mate.plate).padding(horizontal = 20.dp, vertical = 12.dp))
         }
         Spacer(Modifier.height(12.dp))

@@ -70,7 +70,7 @@ internal fun CinemaRail(state: CarUiState, actions: CarActions, modifier: Modifi
                 onTap = { VoiceAssistant.tap(ctx, VoiceAssistant.Hint.NONE) },
                 onLongPress = { actions.assistant() }) }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(44.dp).clip(CircleShape).background(if (listening) Teal else PanelHigh), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Mic, stringResource(R.string.idmate_voice), tint = if (listening) Ink else Color.White, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Rounded.Mic, stringResource(R.string.idmate_voice), tint = if (listening) Ink else Mate.text, modifier = Modifier.size(22.dp))
                 }
             }
             CinemaBarKey(Icons.Rounded.Apps, stringResource(R.string.idmate_areas)) { toggleAreas() }

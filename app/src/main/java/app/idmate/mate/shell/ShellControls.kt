@@ -102,7 +102,7 @@ internal fun Controls(
             }, contentAlignment = Alignment.Center) {
           Box(Modifier.size(40.dp).clip(CircleShape).background(if (on) Teal else PanelHigh), contentAlignment = Alignment.Center) {
             if (thinking) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Ink, strokeWidth = 2.5.dp)
-            else Icon(Icons.Rounded.Mic, stringResource(R.string.idmate_voice), tint = if (on) Ink else Color.White, modifier = Modifier.size(20.dp))
+            else Icon(Icons.Rounded.Mic, stringResource(R.string.idmate_voice), tint = if (on) Ink else Mate.text, modifier = Modifier.size(20.dp))
           }
         }
     }
@@ -120,7 +120,7 @@ internal fun Controls(
             val logo = front?.icon ?: current?.logo
             if (logo != null) Image(logo.asImageBitmap(), null, Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
             else Icon(current?.icon ?: if (overview) Icons.Rounded.Apps else Icons.Rounded.SpaceDashboard, null, tint = Teal, modifier = Modifier.size(20.dp))
-            Text(front?.label ?: current?.label ?: stringResource(if (overview) R.string.idmate_apps else R.string.idmate_areas), color = Color.White, fontSize = Mate.body, fontWeight = FontWeight.Medium, maxLines = 1,
+            Text(front?.label ?: current?.label ?: stringResource(if (overview) R.string.idmate_apps else R.string.idmate_areas), color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.Medium, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
             Icon(Icons.Rounded.ExpandLess, null, tint = Mate.textSoft, modifier = Modifier.size(18.dp))
         } }
@@ -140,7 +140,7 @@ internal fun Controls(
     val onCall: @Composable () -> Unit = {
         BarHit(call ?: {}) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(CallGreen).clickable(onClick = call ?: {}), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Call, stringResource(R.string.idmate_call_on), tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.Call, stringResource(R.string.idmate_call_on), tint = Mate.text, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -169,7 +169,7 @@ internal fun Controls(
     val next: @Composable () -> Unit = {
         BarHit({ actions.mediaNext() }) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(Mate.plate).clickable { actions.mediaNext() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), tint = Mate.text, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -179,14 +179,14 @@ internal fun Controls(
     val back10: @Composable () -> Unit = {
         BarHit({ actions.mediaSeekBy(-10_000) }) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(Mate.plate).clickable { actions.mediaSeekBy(-10_000) }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Replay10, stringResource(R.string.media_action_back10), tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.Replay10, stringResource(R.string.media_action_back10), tint = Mate.text, modifier = Modifier.size(22.dp))
             }
         }
     }
     val fwd30: @Composable () -> Unit = {
         BarHit({ actions.mediaSeekBy(30_000) }) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(Mate.plate).clickable { actions.mediaSeekBy(30_000) }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Forward30, stringResource(R.string.media_action_forward30), tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.Forward30, stringResource(R.string.media_action_forward30), tint = Mate.text, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -240,12 +240,12 @@ internal fun Controls(
                 if (hostedTurn != null) {
                     net.prototux.aare.host.templates.TurnGlyph(hostedTurn.type, hostedTurn.angle, 24.dp, Teal)
                     Text(net.prototux.aare.host.templates.CarFormat.distance(hostedTurn.distance.displayDistance, hostedTurn.distance.displayUnit),
-                        color = Color.White, fontSize = Mate.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 } else phoneTurn?.let { g ->
                     g.arrow?.let { a -> androidx.compose.foundation.Image(remember(a) { a.asImageBitmap() }, null, Modifier.size(24.dp),
                         colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Teal)) }
                     Text(g.distance?.let { d -> d.shown + " " + d.unit.short } ?: g.primary.take(24),
-                        color = Color.White, fontSize = Mate.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
           }
@@ -261,7 +261,7 @@ internal fun Controls(
                 // with a roundabout's exit angle, as the map and the head-up display show it
                 net.prototux.aare.host.templates.TurnGlyph(turn.type, turn.angle, 24.dp, Teal)
                 Text(net.prototux.aare.host.templates.CarFormat.distance(turn.distance.displayDistance, turn.distance.displayUnit),
-                    color = Color.White, fontSize = Mate.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
           }
         }
