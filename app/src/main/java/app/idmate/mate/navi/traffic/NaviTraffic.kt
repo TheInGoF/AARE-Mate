@@ -400,8 +400,27 @@ internal object NaviTraffic {
                  *  starts at our road as well, 17.11.2026: "ein Ampelstau in die andere Richtung wurde rot angezeigt") */
                 val along: Boolean = false,
                 /** about an exit, an entry or a service area the route drives past without taking it ([besideRamps]) */
-                val passedRamp: Boolean = false) {
-        fun shifted(by: Double) = Ahead(incident, alongM + by, endM + by, along, passedRamp)
+                val passedRamp: Boolean = false,
+                /** a road closed on the route that is no road works' own ([markClosed]): shown and said as closed, kept from */
+                val closed: Boolean = false) {
+        fun shifted(by: Double) = Ahead(incident, alongM + by, endM + by, along, passedRamp, closed)
+    }
+
+    /**
+     * Navi I-097 (04.12.2026, the A9 closed after an accident: "Zu einem hat er ja die Vollsperrung nicht erkannt. Oder
+     * erkannt, aber nicht davor gewarnt"): every closed stretch the route ran through was shown and said as road works
+     * ([shownKind], from the motorway works whose carriageway TomTom marks closed) - a road closed for an accident too.
+     * Now the closures on the route are told apart as when planning (Navi E-035): on a motorway a closure is the works'
+     * when its words say so or works or narrowed lanes lie within [WORKS_NEAR_M] of it; every other one is closed
+     * ([Ahead.closed]) - one whose words speak of an accident always, and one off the motorways always.
+     */
+    fun markClosed(found: List<Ahead>): List<Ahead> = found.map { a ->
+        if (a.incident.kind != 8 || !a.along || a.passedRamp) return@map a
+        val works = MOTORWAY.matches(a.incident.road.trim()) && !MISHAP.containsMatchIn(a.incident.text) &&
+            (WORKS.containsMatchIn(a.incident.text) || found.any { w -> w !== a && w.along &&
+                (w.incident.kind == 9 || (w.incident.kind == 7 && !MISHAP.containsMatchIn(w.incident.text))) &&
+                w.alongM <= a.endM + WORKS_NEAR_M && w.endM >= a.alongM - WORKS_NEAR_M })
+        if (works == !a.closed) a else Ahead(a.incident, a.alongM, a.endM, a.along, a.passedRamp, closed = !works)
     }
 
     /**
@@ -418,7 +437,7 @@ internal object NaviTraffic {
      * route runs through is too (works with the traffic switched over); the others as they are.
      */
     fun shownKind(a: Ahead): Int = when {
-        a.incident.kind == 8 && a.along -> 9
+        a.incident.kind == 8 && a.along && !a.closed -> 9
         a.incident.kind == 7 && !MISHAP.containsMatchIn(a.incident.text) -> 9
         else -> a.incident.kind
     }
@@ -516,6 +535,42 @@ internal object NaviTraffic {
                 android.util.Log.i("MateNavi", "flow along: ${flows.size} slow roads near ($roadsSeen), ${it.size} slow stretches on the route: " +
                     it.take(8).joinToString { s -> "%.0f-%.0f m L%d %.2f".format(java.util.Locale.ROOT, s.fromM, s.toM, s.grade, s.level) }) }
         }
+
+    /**
+     * Navi I-097: the roads the flow tiles mark closed on the first [maxM] metres of [line], placed along it as closures
+     * (they mark a whole closed road where the incidents name a piece or nothing) - they were only looked at when
+     * planning, never on the way. Through the gate, the same tiles as [flowAlong].
+     */
+    suspend fun closedFlowAlong(context: android.content.Context, line: List<org.maplibre.spatialk.geojson.Position>, maxM: Double = 30_000.0): List<Ahead> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val base = net.prototux.aare.Settings(context).mapServer.trimEnd('/')
+            if (base.isBlank() || line.size < 2 || TomTomBudget.exhausted(context)) return@withContext emptyList()
+            val part = ArrayList<org.maplibre.spatialk.geojson.Position>(); var m = 0.0
+            for (k in line.indices) { if (k > 0) m += GeoMath.metres(line[k - 1], line[k]); part += line[k]; if (m > maxM) break }
+            val client = NaviServer.client(context)
+            val fetch: (String) -> ByteArray? = { u -> runCatching { client.newCall(okhttp3.Request.Builder().url(u).build()).execute()
+                .use { if (it.isSuccessful) it.body.bytes() else null } }.getOrNull() }
+            placeClosed(part, NaviFlowTiles.closedLines(fetch, base, part))
+        }
+
+    /** The closed [lines] where the route [line] runs on them ([onRoute]), as closures along it; "" for their words. */
+    fun placeClosed(line: List<org.maplibre.spatialk.geojson.Position>, lines: List<List<org.maplibre.spatialk.geojson.Position>>): List<Ahead> {
+        if (line.size < 2) return emptyList()
+        val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + GeoMath.metres(line[i - 1], line[i])
+        fun at(p: org.maplibre.spatialk.geojson.Position) = cum[line.indices.minByOrNull { GeoMath.metres(line[it], p) } ?: 0]
+        return lines.flatMap { onRoute(it, line) }.filter { it.size >= 2 }.map { on ->
+            val a = at(on.first()); val b = at(on.last())
+            Ahead(Incident(8, if (a <= b) on.first() else on.last(), null, ""), minOf(a, b), maxOf(a, b), along = true)
+        }.sortedBy { it.alongM }
+    }
+
+    /**
+     * The closures of the flow tiles ([flow]) beside the reported ones ([reported]): one that a reported closure covers
+     * already is left out (within [SAME_M] along the route).
+     */
+    fun withClosedFlow(reported: List<Ahead>, flow: List<Ahead>): List<Ahead> =
+        (reported + flow.filter { f -> reported.none { r -> r.incident.kind == 8 && r.alongM <= f.endM + SAME_M && r.endM >= f.alongM - SAME_M } }).sortedBy { it.alongM }
+    private const val SAME_M = 500.0
 
     /** The slow roads of the last look at the flow by the tile's word for them ("Motorway 3, Major road 12"), for the log. */
     @Volatile var roadsSeen = ""

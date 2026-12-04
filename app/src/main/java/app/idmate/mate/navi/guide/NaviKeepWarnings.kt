@@ -24,6 +24,7 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
     var trafficAt = 0L
     var trafficFullAt = 0L
     val saidTraffic = HashSet<String>()
+    var lastClosedSaid = ""
     var alert: NaviSpeedAlert? = null
     var tone = NaviSpeedAlert.tone(""); var volume = 1f
     var standing = 0
@@ -96,7 +97,13 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
                 if (found != null && session.route.value === r) {
                     // placed along the part asked: shifted to the whole route's measure
                     // what is about a ramp the route drives past is no matter for it (NaviTraffic.besideRamps)
-                    val placed = NaviTraffic.besideRamps(found.map { it.shifted(startM(all, start)) }, rampsAt(r))
+                    // Navi I-097: with the roads the flow tiles mark closed on the next km, and each closure told apart -
+                    // the works' own (driven through) or closed
+                    val closedFlow = runCatching { NaviTraffic.closedFlowAlong(app, line) }.onFailure { android.util.Log.w("MateNavi", "closed flow: $it") }.getOrNull().orEmpty()
+                    val placed = NaviTraffic.markClosed(NaviTraffic.besideRamps(NaviTraffic.withClosedFlow(found, closedFlow).map { it.shifted(startM(all, start)) }, rampsAt(r)))
+                    val closedNow = placed.filter { it.closed }.joinToString { "%.1f km".format(java.util.Locale.ROOT, (it.alongM - driven) / 1000) }
+                    if (closedNow != lastClosedSaid) { lastClosedSaid = closedNow
+                        net.prototux.aare.DiagLog.add("closed road on the route ahead: ${closedNow.ifEmpty { "none" }} (${closedFlow.size} from the flow tiles)", area = "NAVI") }
                     // a near look keeps what the last whole look found further on
                     trafficAhead.value = if (full) placed else (placed + trafficAhead.value.filter { it.alongM > nearEnd }).sortedBy { it.alongM }
                     // the jams with their direction, kept for the trip: a new route after leaving this one is chosen

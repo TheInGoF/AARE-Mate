@@ -75,7 +75,8 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
  */
 internal suspend fun NaviKeep.checkClosure(app: Context, session: NaviSession, speaker: NaviSpeaker, t: TripState.Navigating, r: uniffi.ferrostar.Route, driven: Double) {
     if (faster.value != null) return
-    val c = trafficAhead.value.firstOrNull { it.incident.kind == 8 && it.along && it.alongM > driven && it.alongM - driven < CLOSURE_AHEAD_M } ?: return
+    // only what is closed (Navi I-097, E-035): the motorway works' own closed carriageway is driven through
+    val c = trafficAhead.value.firstOrNull { it.closed && it.alongM > driven && it.alongM - driven < CLOSURE_AHEAD_M } ?: return
     val key = "%.4f,%.4f".format(java.util.Locale.ROOT, c.incident.start.latitude, c.incident.start.longitude)
     val nowMs = android.os.SystemClock.uptimeMillis()
     val tried = closuresHandled[key]
@@ -95,7 +96,16 @@ internal suspend fun NaviKeep.checkClosure(app: Context, session: NaviSession, s
     // into the kept log (24.11.2026: whether a way round a closure was offered could not be seen)
     net.prototux.aare.DiagLog.add("closure %.0f m ahead: %d routes from here, %s".format(java.util.Locale.ROOT, c.alongM - driven, alts.size,
         if (free != null) "one free of it - offered" else "none free of it - looked at again in 2 min"), area = "NAVI")
-    if (free == null) return
+    if (free == null) {
+        // Navi I-097: said and shown all the same, once - before, a closure without a way round was kept silent
+        if (tried == null) {
+            closureNotice.value = NaviKeep.ClosureNotice(
+                if (c.incident.road.isEmpty()) app.getString(net.prototux.aare.R.string.detour_popup_title) else app.getString(net.prototux.aare.R.string.detour_popup_title_road, c.incident.road),
+                listOfNotNull(NaviDetour.cause(listOf(c.incident.text)).ifEmpty { null }, app.getString(net.prototux.aare.R.string.detour_none)).joinToString(" · "))
+            speaker.warn(NaviTraffic.spoken(app, c.incident, c.alongM - driven, 8) + ". " + app.getString(net.prototux.aare.R.string.detour_none))
+        }
+        return
+    }
     closuresHandled[key] = Long.MAX_VALUE
     val more = free.steps.sumOf { it.duration } - t.progress.durationRemaining
     aroundClosure.value = true

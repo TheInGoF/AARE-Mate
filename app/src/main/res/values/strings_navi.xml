@@ -321,6 +321,7 @@
     <!-- Navi L-069: why the route goes round -->
     <string name="detour_closed_road">%1$s closed</string>
     <string name="detour_closed">Road closed</string>
+    <string name="detour_none">no way round found yet</string>
     <string name="detour_around">route goes round it</string>
     <string name="detour_more">about %1$d min longer</string>
     <string name="detour_say_road">The %1$s is closed.</string>
