@@ -324,18 +324,47 @@ class CarRuntime(
         applyScreenSettings()
     }
 
+    private var nightWhy: String? = null
+    private var sunCheckedAt = 0L
+
+    /** Night by the sun at the car's place; without a position yet, at the place the clock's time zone suggests. */
+    private fun sunNight(): Boolean {
+        val now = System.currentTimeMillis()
+        val at = carLocation
+        return if (at != null) app.idmate.mate.core.SunNight.isNight(at.latitude, at.longitude, now)
+        else app.idmate.mate.core.SunNight.isNightByClock(now, java.util.TimeZone.getDefault().getOffset(now))
+    }
+
+    /** The sun moves: looked at again once a minute, with the car's positions. Main thread. */
+    private fun sunTick() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - sunCheckedAt < 60_000L) return
+        sunCheckedAt = now
+        if (settings.carTheme == Settings.THEME_SUN || (settings.carTheme == Settings.THEME_AUTO && carNight == null)) applyScreenSettings()
+    }
+
     /** The car's day/night signal changed. */
     fun carNightMode(night: Boolean) {
+        if (carNight != night) DiagLog.add("car day/night signal: ${if (night) "night" else "day"}")
         carNight = night
         applyScreenSettings()
     }
 
     /** Applies the theme and size settings (also when they change during a drive). */
     private fun applyScreenSettings() {
-        val night = when (settings.carTheme) {
+        // System I-168: a car that sends no day/night signal is not night all day - the sun decides then; and the
+        // driver can pick the sun over a signal that only repeats the look set on the car's own screen
+        val theme = settings.carTheme
+        val night = when (theme) {
             Settings.THEME_DARK -> true
             Settings.THEME_LIGHT -> false
-            else -> carNight ?: true
+            Settings.THEME_SUN -> sunNight()
+            else -> carNight ?: sunNight()
+        }
+        val why = when { theme == Settings.THEME_DARK || theme == Settings.THEME_LIGHT -> "set"; theme == Settings.THEME_AUTO && carNight != null -> "car signal"; else -> "sun" }
+        if (ui.night != night || why != nightWhy) {
+            DiagLog.add("day/night: ${if (night) "night" else "day"} ($why${if (theme == Settings.THEME_AUTO && carNight == null) ", no signal from the car" else ""})")
+            nightWhy = why
         }
         if (ui.night != night) {
             ui.night = night
@@ -883,7 +912,7 @@ class CarRuntime(
     }
 
     /** Pushes car GPS/compass to subscribed apps. Any thread. */
-    fun carSensorsChanged() = main.post { connections.values.forEach { it.carSensorsChanged() } }
+    fun carSensorsChanged() = main.post { sunTick(); connections.values.forEach { it.carSensorsChanged() } }
 
     /** Night mode or screen size changed: tell running apps. */
     fun configurationChanged() {

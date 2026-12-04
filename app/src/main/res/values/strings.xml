@@ -189,6 +189,7 @@
     <string name="car_settings_accent_own">Mate teal</string>
     <string name="setup_choice_colors">Colors</string>
     <string name="setup_choice_colors_auto">Car\'s day/night</string>
+    <string name="setup_choice_colors_sun">By the sun</string>
     <string name="setup_choice_dark">Dark</string>
     <string name="setup_choice_light">Light</string>
     <string name="setup_toggle_calendar_title">Next calendar event</string>

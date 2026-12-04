@@ -68,7 +68,7 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier, onAccent:
         // in groups, what is looked at first (System L-137): the look, the drive, messages, sound
         item { Group(stringResource(R.string.car_settings_group_look)) }
         item {
-            Choice(stringResource(R.string.setup_choice_colors), listOf(Settings.THEME_AUTO to stringResource(R.string.setup_choice_colors_auto), Settings.THEME_DARK to stringResource(R.string.setup_choice_dark), Settings.THEME_LIGHT to stringResource(R.string.setup_choice_light)), theme) {
+            Choice(stringResource(R.string.setup_choice_colors), listOf(Settings.THEME_AUTO to stringResource(R.string.setup_choice_colors_auto), Settings.THEME_SUN to stringResource(R.string.setup_choice_colors_sun), Settings.THEME_DARK to stringResource(R.string.setup_choice_dark), Settings.THEME_LIGHT to stringResource(R.string.setup_choice_light)), theme) {
                 theme = it; settings.carTheme = it
             }
         }

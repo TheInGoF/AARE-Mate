@@ -254,7 +254,7 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("combustion", false)
         set(v) = prefs.edit { putBoolean("combustion", v) }
 
-    /** Car screen colors: follow the car's day/night signal ([THEME_AUTO]), or always [THEME_DARK] / [THEME_LIGHT]. */
+    /** Car screen colors: follow the car's day/night signal ([THEME_AUTO]), the sun ([THEME_SUN]), or always [THEME_DARK] / [THEME_LIGHT]. */
     var carTheme: String
         get() = prefs.getString("car_theme", THEME_AUTO) ?: THEME_AUTO
         set(v) = prefs.edit { putString("car_theme", v) }
@@ -626,6 +626,8 @@ class Settings(context: Context) {
         const val THEME_AUTO = "auto"
         const val THEME_DARK = "dark"
         const val THEME_LIGHT = "light"
+        /** Day and night by the sun at the car's place, whatever the car signals (System I-168). */
+        const val THEME_SUN = "sun"
     }
 
     fun registerListener(l: SharedPreferences.OnSharedPreferenceChangeListener) = prefs.registerOnSharedPreferenceChangeListener(l)

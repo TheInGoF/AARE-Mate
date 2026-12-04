@@ -115,6 +115,7 @@
     <string name="car_settings_accent_own">Mate-Türkis</string>
     <string name="setup_choice_colors">Farben</string>
     <string name="setup_choice_colors_auto">Tag/Nacht des Autos</string>
+    <string name="setup_choice_colors_sun">Nach Sonnenstand</string>
     <string name="setup_choice_dark">Dunkel</string>
     <string name="setup_choice_light">Hell</string>
     <string name="setup_toggle_calendar_title">Nächster Kalendertermin</string>
