@@ -30,13 +30,13 @@ internal fun CarAppConnection.openMic(requestBundle: Bundleable): Bundleable? {
     }
     val request = runCatching { requestBundle.get() as OpenMicrophoneRequest }.getOrNull()
     val pipe = ParcelFileDescriptor.createReliablePipe()
-    val p = MicPipe(this, ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]))
+    val p = MicPipe(this, ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]), pipe[0])
     val handle = env.openMicrophone(this, sink = p::write, onStopped = {
         runCatching { request?.carAudioCallbackDelegate?.onStopRecording() }
         p.stop()
     })
     if (handle == null) {
-        runCatching { pipe[0].close() }; p.stop()
+        p.stop()
         return null
     }
     mic = p
@@ -54,7 +54,7 @@ internal fun CarAppConnection.openMic(requestBundle: Bundleable): Bundleable? {
  * pipe. The sink runs on the AAP reader thread, which must never block, and a pipe the app stops reading
  * fills up in about 2 s: when the app falls that far behind, chunks are dropped (whole, so samples stay aligned).
  */
-internal class MicPipe(private val owner: CarAppConnection, private val out: OutputStream) {
+internal class MicPipe(private val owner: CarAppConnection, private val out: OutputStream, private val readEnd: ParcelFileDescriptor) {
     private val queue = ArrayBlockingQueue<ByteArray>(MIC_QUEUE_CHUNKS)
     private val stopped = AtomicBoolean()
     @Volatile private var handle: MicHandle? = null
@@ -84,5 +84,7 @@ internal class MicPipe(private val owner: CarAppConnection, private val out: Out
         handle?.close()
         writer.interrupt()
         runCatching { out.close() }
+        // System I-172: our copy of the read end too (the app holds its own), or it stays open until the collector runs
+        runCatching { readEnd.close() }
     }
 }

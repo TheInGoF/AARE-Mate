@@ -287,14 +287,14 @@ class ProjectionService : Service() {
                 usbAccessory = null
                 usbRetries = 0
                 log("USB: no answer on the cable - going wireless")
-                main.postDelayed({ if (session == null) probeConnectedWireless() }, 1_000)
+                main.postDelayed({ if (this@ProjectionService.session == null) probeConnectedWireless() }, 1_000)
             } else if (acc != null && pinRefusal == null && usbRetries++ < 3) {
                 awaitUsbHeadUnit(UsbReattach.id(acc))
             } else {
                 usbAccessory = null
                 usbRetries = 0
                 // no USB retry left: wireless, where the car offers it (probeConnectedWireless stops the service otherwise)
-                if (settings.wireless && pinRefusal == null) main.postDelayed({ if (session == null) probeConnectedWireless() }, WIRELESS_AFTER_UNPLUG_MS)
+                if (settings.wireless && pinRefusal == null) main.postDelayed({ if (this@ProjectionService.session == null) probeConnectedWireless() }, WIRELESS_AFTER_UNPLUG_MS)
                 else main.postDelayed({ if (idle()) stopEverything() }, 3_000)
             }
         }

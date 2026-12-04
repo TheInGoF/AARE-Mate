@@ -34,15 +34,35 @@ class MusicDownload : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val why = intent?.getStringExtra(EXTRA_WHY) ?: "?"
         // already loading: Android still wants to hear "foreground" for this start, or it ends Mate
-        if (running) { goForeground(progress ?: getString(R.string.music_download_starting)); return START_NOT_STICKY }
-        running = true
+        // System I-172: a start while a run ends is kept for one more run ([again]), under the lock the run ends with
+        synchronized(LOCK) {
+            if (running) { again = true; goForeground(progress ?: getString(R.string.music_download_starting)); return START_NOT_STICKY }
+            running = true
+        }
         goForeground(getString(R.string.music_download_starting))
         wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mate:music-download")
             .apply { setReferenceCounted(false); acquire(MAX_MS) }
         @Suppress("DEPRECATION")
         wifi = runCatching { getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "mate:music-download")
             .apply { setReferenceCounted(false); acquire() } }.getOrNull()
-        Thread({ work(why) }, "music-download").start()
+        Thread({
+            var reason = why
+            while (true) {
+                work(reason)
+                val more = synchronized(LOCK) {
+                    if (again) { again = false; true } else {
+                        running = false
+                        runCatching { wifi?.release() }
+                        runCatching { wake?.release() }
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                        false
+                    }
+                }
+                if (!more) break
+                reason = "asked again while loading"
+            }
+        }, "music-download").start()
         return START_NOT_STICKY
     }
 
@@ -71,11 +91,6 @@ class MusicDownload : Service() {
         DiagLog.add("music offline: " + (if (n < 0) "not possible - " + Offline.whyNot(this) else "$n songs loaded in $min min") +
             ", ${after.second} of ${after.first} still to load" + (if (after.second > 0 && n >= 0) " - " + Offline.whyNot(this) else ""), area = "AUDIO")
         progress = null
-        running = false
-        runCatching { wifi?.release() }
-        runCatching { wake?.release() }
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
     }
 
     private fun goForeground(text: String) {
@@ -103,6 +118,8 @@ class MusicDownload : Service() {
         @Volatile @JvmStatic var lastResult: String? = null
             private set
         @Volatile @JvmStatic var running = false
+        private val LOCK = Any()
+        private var again = false
             private set
 
         /** Starts the loading ([why] for the log); where Android refuses the service, the songs load on a thread as before. */

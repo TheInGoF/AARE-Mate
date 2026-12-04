@@ -123,6 +123,9 @@ object CarData {
         }
     }
 
+    /** Whether another session than [who] owns the car by now (it reconnected while [who] still tears down). */
+    fun ownedByOther(who: Any): Boolean = synchronized(this) { owner != null && owner !== who }
+
     /** The car is gone, but only if [owner] still owns it: a session tearing down after a new one already reconnected must not wipe its data. */
     fun reset(owner: Any? = null) {
         synchronized(lock) {

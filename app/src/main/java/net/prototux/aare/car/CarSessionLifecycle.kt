@@ -99,20 +99,24 @@ internal fun CarSession.teardown() {
     // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
     pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA))
     main.removeCallbacks(focusCheck)
-    net.prototux.aare.notify.CarNotificationListener.sink = null
-    net.prototux.aare.notify.CarNotificationListener.waitingSink = null
-    net.prototux.aare.notify.CarNotificationListener.onSpeech = null
+    // System I-172: a new session that already has the car set these for itself - not wiped by the old one ending late
+    val replaced = CarData.ownedByOther(this)
+    if (!replaced) {
+        net.prototux.aare.notify.CarNotificationListener.sink = null
+        net.prototux.aare.notify.CarNotificationListener.waitingSink = null
+        net.prototux.aare.notify.CarNotificationListener.onSpeech = null
+    }
     audioOuts.values.forEach { it.stop() }; audioOuts.clear()
     phoneBridge?.stop(); phoneBridge = null
     carPairing?.stop(); carPairing = null
     internetWatch?.stop(); internetWatch = null
     locationFeed.stop()
     // the car is gone: Mate Navi's trip waits up to 10 min for it, then ends (kept for "Fortsetzen") - System I-082
-    NaviHeadUp.sink = null
+    if (!replaced) NaviHeadUp.sink = null
     NaviKeep.carGone()
     drivingMode.stop()
     cluster?.stop()
-    Dictation.carMic = null
+    if (!replaced) Dictation.carMic = null
     micRouter.shutdown()
     teardownVideo()
     runtime.stop()

@@ -12,8 +12,8 @@ import android.content.Context
 object MusicStats {
     private fun prefs(c: Context) = c.getSharedPreferences("music_stats", Context.MODE_PRIVATE)
 
-    fun played(c: Context, key: String) { val p = prefs(c); p.edit().putInt("p:$key", p.getInt("p:$key", 0) + 1).apply() }
-    fun skipped(c: Context, key: String) { val p = prefs(c); p.edit().putInt("s:$key", p.getInt("s:$key", 0) + 1).apply() }
+    fun played(c: Context, key: String) = synchronized(this) { val p = prefs(c); p.edit().putInt("p:$key", p.getInt("p:$key", 0) + 1).apply() }
+    fun skipped(c: Context, key: String) = synchronized(this) { val p = prefs(c); p.edit().putInt("s:$key", p.getInt("s:$key", 0) + 1).apply() }
 
     /** How often [key] was skipped of all its starts, 0..1; 0 while it was started fewer than three times. */
     fun skipRate(c: Context, key: String): Double {
@@ -23,7 +23,7 @@ object MusicStats {
     }
 
     /** A title played to its end without the server reachable: told later. */
-    fun pending(c: Context, key: String) {
+    fun pending(c: Context, key: String) = synchronized(this) {
         val p = prefs(c)
         val set = p.getStringSet("pending", emptySet())!!.toMutableSet()
         if (set.size < 500) set += key + "|" + System.currentTimeMillis()
@@ -36,13 +36,18 @@ object MusicStats {
         val p = prefs(c)
         val set = p.getStringSet("pending", emptySet())!!
         if (set.isEmpty()) return true
-        val left = set.toMutableSet()
+        val told = HashSet<String>()
         for (e in set) {
             if (runCatching { scrobble(e.substringBefore('|')) }.isFailure) break
-            left -= e
+            told += e
         }
-        p.edit().putStringSet("pending", left).apply()
-        if (left.size < set.size) net.prototux.aare.DiagLog.add("music: ${set.size - left.size} titles played offline told to Plex", area = "AUDIO")
+        // System I-172: taken from what is stored now - a title played meanwhile ([pending]) stays in
+        val left = synchronized(this) {
+            val now = p.getStringSet("pending", emptySet())!! - told
+            p.edit().putStringSet("pending", now).apply()
+            now
+        }
+        if (told.isNotEmpty()) net.prototux.aare.DiagLog.add("music: ${told.size} titles played offline told to Plex", area = "AUDIO")
         return left.isEmpty()
     }
 

@@ -220,7 +220,7 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
                 val plateCol = Mate.logoPlate.toArgb(); val edgeCol = Mate.text.copy(alpha = 0.6f).toArgb()
                 val byNet = remember(chargerOthers) { chargerOthers.groupBy { it.network?.takeIf { n -> NetworkLogos.of(n) != null } ?: "" } }
                 byNet.forEach { (net, list) ->
-                    val img = remember(net, logoPx) { NetworkLogos.bitmap(ctxLogo, net, logoPx, plateCol, edgeCol) ?: NaviChargers.image(CHARGER_PX, stop = false) }
+                    val img = remember(net, logoPx, plateCol, edgeCol) { NetworkLogos.bitmap(ctxLogo, net, logoPx, plateCol, edgeCol) ?: NaviChargers.image(CHARGER_PX, stop = false) }
                     val json = remember(list) { NaviChargers.geoJson(list.map { it.at }) }
                     org.maplibre.compose.layers.SymbolLayer(id = "chargers-${net.ifEmpty { "other" }}", source = rememberGeoJsonSource(remember(json) { GeoJsonData.JsonString(json) }),
                         minZoom = if (planningMap) 7f else 10f,
@@ -242,7 +242,7 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
                 val plate = Mate.logoPlate.toArgb(); val edge = Mate.text.copy(alpha = 0.85f).toArgb()
                 val groups = remember(altMarks) { altMarks.groupBy { it.charger.network?.takeIf { n -> NetworkLogos.of(n) != null } ?: "" } }
                 groups.forEach { (net, list) ->
-                    val img = remember(net, logoPx) { NetworkLogos.bitmap(ctxMap, net, logoPx, plate, edge) ?: NaviChargers.image(STOP_PX, stop = false) }
+                    val img = remember(net, logoPx, plate, edge) { NetworkLogos.bitmap(ctxMap, net, logoPx, plate, edge) ?: NaviChargers.image(STOP_PX, stop = false) }
                     val json = remember(list) { NaviPins.geoJson(list.map { it.charger.at }) }
                     org.maplibre.compose.layers.SymbolLayer(id = "alt-chargers-${net.ifEmpty { "other" }}", source = rememberGeoJsonSource(remember(json) { GeoJsonData.JsonString(json) }),
                         iconImage = org.maplibre.compose.expressions.dsl.image(img),
@@ -251,7 +251,8 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
                 }
                 altPicked?.let { o ->
                     val net = o.charger.network?.takeIf { n -> NetworkLogos.of(n) != null } ?: ""
-                    val img = remember(net, logoPx) { NetworkLogos.bitmap(ctxMap, net, (logoPx * 1.5f).toInt(), plate, Mate.accent.toArgb()) ?: NaviChargers.image(STOP_PX, stop = true) }
+                    val pickedEdge = Mate.accent.toArgb()
+                    val img = remember(net, logoPx, plate, pickedEdge) { NetworkLogos.bitmap(ctxMap, net, (logoPx * 1.5f).toInt(), plate, pickedEdge) ?: NaviChargers.image(STOP_PX, stop = true) }
                     val one = remember(o) { GeoJsonData.JsonString(NaviPins.geoJson(listOf(o.charger.at))) }
                     org.maplibre.compose.layers.SymbolLayer(id = "alt-picked", source = rememberGeoJsonSource(one),
                         iconImage = org.maplibre.compose.expressions.dsl.image(img),

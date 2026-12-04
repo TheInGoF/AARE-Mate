@@ -241,7 +241,7 @@ internal fun ConnectionSettings(settings: Settings, refresh: Int) {
                         Text(stringResource(R.string.setup_car_last_connected, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(time)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick = { settings.forgetCar(name); cars = settings.knownCars }) { Text(stringResource(R.string.setup_action_forget)) }
+                    TextButton(onClick = { settings.forgetCar(name); app.idmate.mate.sound.CarSound.forget(ctx, name); cars = settings.knownCars }) { Text(stringResource(R.string.setup_action_forget)) }
                 }
             }
         }

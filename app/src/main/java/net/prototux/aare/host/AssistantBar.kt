@@ -68,9 +68,11 @@ internal fun AssistantBar(entry: CarAppEntry, conn: CarAppConnection, runtime: C
         return
     }
     val message = template as MessageTemplate?
-    val busy = message == null || message.isLoading
+    // System I-172: a connection that failed is not "working" - the bar says why and closes like after an answer
+    val failed = conn.status == CarAppConnection.Status.FAILED
+    val busy = !failed && (message == null || message.isLoading)
     // Close once the assistant is done: not listening, not working, the answer left up a while.
-    LaunchedEffect(conn.template, listening) {
+    LaunchedEffect(conn.template, listening, failed) {
         if (!listening && !busy) {
             delay(if ((message?.message?.text()?.length ?: 0) > 160) 15_000 else 9_000)
             onClose()
@@ -94,7 +96,7 @@ internal fun AssistantBar(entry: CarAppEntry, conn: CarAppConnection, runtime: C
                 Column(Modifier.weight(1f)) {
                     val title = message?.header?.title?.text() ?: message?.title?.text() ?: entry.label
                     Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val text = message?.message?.text().orEmpty()
+                    val text = if (failed) conn.error.orEmpty() else message?.message?.text().orEmpty()
                     if (text.isNotBlank()) {
                         Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     } else if (listening) {

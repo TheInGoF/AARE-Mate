@@ -73,6 +73,13 @@ fun Settings.setEq(car: String, on: Boolean, gains: FloatArray) = prefs.edit {
     putString("eq_gains", v)
 }
 
+/** The settings kept per car, as "<key>:<car>". */
+internal val PER_CAR_KEYS = listOf("size", "app_trim", "mate_scale", "eq_on", "eq_gains")
+
 fun Settings.forgetCar(name: String) {
-    prefs.edit { putStringSet("known_cars", (knownCars - name).map { (n, t) -> "$n\t$t" }.toSet()) }
+    prefs.edit {
+        putStringSet("known_cars", (knownCars - name).map { (n, t) -> "$n\t$t" }.toSet())
+        // System I-172: forgotten means its own values too, or the same car connected again has them back
+        if (name.isNotBlank()) PER_CAR_KEYS.forEach { remove("$it:$name") }
+    }
 }

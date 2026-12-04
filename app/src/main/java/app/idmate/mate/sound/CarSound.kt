@@ -56,6 +56,12 @@ object CarSound {
 
     private fun prefs(c: Context): SharedPreferences = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun carKey(car: String) = car.ifBlank { "-" }
+
+    /** The car was forgotten in the settings: its measured curves go too (System I-172). */
+    fun forget(c: Context, car: String) {
+        if (car.isBlank()) return
+        prefs(c).edit().remove("measures:$car").remove("measure_on:$car").remove("migrated:$car").apply()
+    }
     private fun parse(s: String?): FloatArray? = s?.split(',')?.mapNotNull { it.trim().toFloatOrNull() }?.takeIf { it.size == 10 }?.toFloatArray()
     private fun text(g: FloatArray) = g.joinToString(",") { if (it % 1f == 0f) it.toInt().toString() else it.toString() }
     private fun json(g: FloatArray) = JSONArray().apply { g.forEach { put(it.toDouble()) } }
