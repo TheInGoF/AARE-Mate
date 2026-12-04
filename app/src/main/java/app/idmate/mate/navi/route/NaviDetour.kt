@@ -34,6 +34,16 @@ internal object NaviDetour {
         return Found(road, cause(named.flatMap { it.texts }), Math.round((afterS - beforeS) / 60).toInt().coerceAtLeast(0))
     }
 
+    /**
+     * Whether a closed road still lies ahead: one of its [points] is nearer to the destination [dest] than the car [car]
+     * is, and not behind the car's back by more than the way to the destination (a rough look, no route needed).
+     */
+    fun stillAhead(car: org.maplibre.spatialk.geojson.Position, dest: org.maplibre.spatialk.geojson.Position,
+                   points: List<org.maplibre.spatialk.geojson.Position>): Boolean {
+        val left = app.idmate.mate.core.GeoMath.metres(car, dest)
+        return points.any { p -> app.idmate.mate.core.GeoMath.metres(p, dest) < left && app.idmate.mate.core.GeoMath.metres(p, car) < left }
+    }
+
     /** From this many minutes on the longer time is named. */
     const val MORE_MIN = 3
 

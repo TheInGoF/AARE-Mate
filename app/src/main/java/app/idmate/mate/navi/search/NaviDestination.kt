@@ -206,7 +206,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                          /** Navi L-069: why the route goes another way than expected (a closed road, how much longer) */
                          note: String? = null,
                          /** Navi L-068 (a): the traffic's delay now per route, minutes - counted into the times shown */
-                         delays: Map<NaviSession.Kind, Int> = emptyMap()) {
+                         delays: Map<NaviSession.Kind, Int> = emptyMap(),
+                         /** Navi L-069 (b): a choice below the note (its label, what it does) */
+                         noteAction: Pair<Int, () -> Unit>? = null) {
     PanelHeader(p?.name ?: if (error != null) placeName else stringResource(R.string.mate_navi_planning), onBack, onClose)
     Spacer(Modifier.size(20.dp))
     if (p == null) {
@@ -218,6 +220,13 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
     }
     if (note != null) {
         Text(note, style = MaterialTheme.typography.titleMedium, color = Mate.warn)
+        if (noteAction != null) {
+            Spacer(Modifier.size(8.dp))
+            Box(Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(Mate.surface).clickable(onClick = noteAction.second)
+                .padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(noteAction.first), style = MaterialTheme.typography.titleSmall, color = Mate.text, fontWeight = FontWeight.SemiBold)
+            }
+        }
         Spacer(Modifier.size(12.dp))
     }
     // a change of the stops that could not be planned (Navi I-052f): said above the plan, which stays as it was

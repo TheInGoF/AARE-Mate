@@ -324,6 +324,10 @@
     <string name="detour_closed_road">Sperrung %1$s</string>
     <string name="detour_closed">Straßensperrung</string>
     <string name="detour_none">noch keine Umfahrung gefunden</string>
+    <string name="detour_through">Route führt hindurch</string>
+    <string name="detour_stay">Auf der Strecke bleiben</string>
+    <string name="detour_take_round">Umfahrung nehmen</string>
+    <string name="mate_navi_route_jam_say">Auf deiner Route sind gerade etwa %1$d Minuten Stau.</string>
     <string name="detour_around">Route führt darum herum</string>
     <string name="detour_more">etwa %1$d min länger</string>
     <string name="detour_say_road">Die %1$s ist gesperrt.</string>

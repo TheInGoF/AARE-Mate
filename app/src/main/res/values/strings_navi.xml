@@ -324,6 +324,10 @@
     <string name="detour_closed_road">%1$s closed</string>
     <string name="detour_closed">Road closed</string>
     <string name="detour_none">no way round found yet</string>
+    <string name="detour_through">route goes through it</string>
+    <string name="detour_stay">Stay on this road</string>
+    <string name="detour_take_round">Take the way round</string>
+    <string name="mate_navi_route_jam_say">There are about %1$d minutes of traffic on your route.</string>
     <string name="detour_around">route goes round it</string>
     <string name="detour_more">about %1$d min longer</string>
     <string name="detour_say_road">The %1$s is closed.</string>

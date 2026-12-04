@@ -98,6 +98,12 @@ internal class NaviScreenState(
     /** Navi L-069: why the route goes another way (a closed road, how much longer) - shown with the routes, said at the start */
     var detourNote by mutableStateOf<String?>(null)
     var detourSay: String? = null
+    /** Navi L-069 (b): the driver stays on the closed road's route - the closures are not planned round ([choose]). */
+    var throughClosure by mutableStateOf(false)
+    /** The closure note of the plan round the closure, kept while the driver's own choice runs through it. */
+    var detourKept: String? = null
+    /** Navi L-069: the words of the way round, said again after a charging stop while the closure still lies ahead. */
+    var detourAgain: String? = null
     var limits by NaviKeep.limits
     var destination by NaviKeep.destination
     // Choosing the destination (O169): no trip starts by itself; "Ziel" opens the lists, a place gives the preview, from
@@ -342,6 +348,10 @@ internal class NaviScreenState(
         startedBeforeClosures = closuresPending
         // Navi L-069: said once as the trip starts, so the way round a closed road is no riddle
         detourSay?.let { speaker.warn(it); detourSay = null }
+        // Navi L-069: jams on the chosen route said at the start too, not only shown ("Hey, fahr mal bitte nicht da lang,
+        // weil dort erwartest du einfach mal eine Stunde Stau")
+        routeOptions.getOrNull(chosen)?.let { routeDelays[it.kind] }?.takeIf { it >= JAM_SAY_MIN }?.let {
+            speaker.warn(context.getString(net.prototux.aare.R.string.mate_navi_route_jam_say, it)) }
         if (closuresPending) net.prototux.aare.DiagLog.add("route: started before the closures were looked at - checked once they are", area = "NAVI")
         if (startedPending != null) chargeLog("charging: started before the charging plan was done - it follows")
         ownStops = pendingOwn

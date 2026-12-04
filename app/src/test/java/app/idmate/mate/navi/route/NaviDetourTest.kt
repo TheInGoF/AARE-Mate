@@ -28,4 +28,13 @@ class NaviDetourTest {
     @Test fun withoutWordsOnlyTheTimeAndNeverLess() {
         assertEquals(NaviDetour.Found("", "", 0), NaviDetour.of(emptyList(), 3600.0, 3500.0))
     }
+
+    /** Navi L-069: the way round is said again after a charging stop only while the closed road still lies ahead. */
+    @Test fun closedRoadStillAhead() {
+        fun at(km: Double) = org.maplibre.spatialk.geojson.Position(longitude = 12.0, latitude = 51.0 + km / 111.2)
+        val dest = at(300.0)
+        org.junit.Assert.assertTrue(NaviDetour.stillAhead(at(100.0), dest, listOf(at(150.0))))
+        org.junit.Assert.assertFalse("passed", NaviDetour.stillAhead(at(200.0), dest, listOf(at(150.0))))
+        org.junit.Assert.assertFalse(NaviDetour.stillAhead(at(100.0), dest, emptyList()))
+    }
 }

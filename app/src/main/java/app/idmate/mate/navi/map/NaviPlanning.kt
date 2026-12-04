@@ -270,11 +270,20 @@ internal fun NaviScreenState.chargePlanned(kind: NaviSession.Kind, out: NaviSess
     if (wasChosen) pick(i) else pick(chosen)
 }
 
-internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Position, String>>? = null) {
+/** From this many minutes of jam on the chosen route it is said at the start (Navi L-069). */
+internal const val JAM_SAY_MIN = 5
+
+internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Position, String>>? = null,
+                                    /** Navi L-069 (b): the driver's choice to stay on the route through a closed road */
+                                    through: Boolean = false) {
+    throughClosure = through
+    if (!through) detourKept = null
+    detourAgain = null
     // Navi I-086: an own stop being replaced (held in the trip plan) - the place picked takes its place
     val replacing = replacingStop; replacingStop = null
     panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList(); routeDelays.clear()
-    detourNote = null; detourSay = null; NaviKeep.closureNotice.value = null
+    detourNote = if (through) detourKept?.let { "$it · " + context.getString(net.prototux.aare.R.string.detour_through) } else null
+    detourSay = null; NaviKeep.closureNotice.value = null
     // from where the car is now; a stop goes before the destination that is guided to
     val from = if (testDrive) (if (guiding) carAt ?: testFrom() else testFrom()) else carAt ?: run {
         // no position yet (no GPS fix from the car nor the phone): said, not planned from somewhere
@@ -309,7 +318,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
         val choices = runCatching {
             session.planChoices(from, Position(longitude = to.lon, latitude = to.lat), via, RouteOptions.of(net.prototux.aare.Settings(context)),
                 // F2: around the closed roads (with the traffic shown and the net)
-                closuresAlong = if (trafficShown && offlineMap == null) ({ line -> NaviTraffic.closuresAlong(context, line) }) else null,
+                closuresAlong = if (trafficShown && offlineMap == null && !through) ({ line -> NaviTraffic.closuresAlong(context, line) }) else null,
                 // System L-095 (22.11.2026: "dass ich die Route sage und er dann locker 30 Sekunden braucht … dass er die
                 // Route so schnell wie möglich anzeigt, damit man losfahren kann. Und dass man sieht, es tut sich was"):
                 // Valhalla's routes on the map and in the panel at once; the closures and then the charging stops follow
@@ -347,6 +356,10 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
                 context.getString(net.prototux.aare.R.string.detour_around), if (more) context.getString(net.prototux.aare.R.string.detour_more, d.moreMin) else null).joinToString(" · ")
             val say = listOfNotNull(if (d.road.isEmpty()) context.getString(net.prototux.aare.R.string.detour_say) else context.getString(net.prototux.aare.R.string.detour_say_road, d.road),
                 context.getString(net.prototux.aare.R.string.detour_say_around), if (more) context.getString(net.prototux.aare.R.string.detour_say_more, d.moreMin) else null).joinToString(" ")
+            // (b): the closure's own words kept for the note of a route chosen through it; said again after a charging stop
+            detourKept = (if (d.road.isEmpty()) context.getString(net.prototux.aare.R.string.detour_closed) else context.getString(net.prototux.aare.R.string.detour_closed_road, d.road)) +
+                (if (d.cause.isEmpty()) "" else " (${d.cause})")
+            detourAgain = say
             // Navi L-070: and as a card over the map
             NaviKeep.closureNotice.value = NaviKeep.ClosureNotice(
                 if (d.road.isEmpty()) context.getString(net.prototux.aare.R.string.detour_popup_title) else context.getString(net.prototux.aare.R.string.detour_popup_title_road, d.road),

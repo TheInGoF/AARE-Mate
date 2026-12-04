@@ -142,6 +142,14 @@ internal fun NaviScreenState.GuideEffects(guided: uniffi.ferrostar.Route?, trip:
         // once per stop left (the screen shown anew runs this again; the key is not reset, that would end this run)
         val left = leftNow?.takeIf { it !== NaviKeep.leftWeighed } ?: return@LaunchedEffect
         NaviKeep.leftWeighed = left
+        // Navi L-069 (04.12.2026: "nach dem Ladestopp hat er mich dann schon wieder über Braunschweig umgeleitet, was ich
+        // überhaupt nicht verstanden habe"): the way round a closed road said again on leaving a charging stop, while
+        // the closed road still lies between the car and the destination
+        detourAgain?.let { say ->
+            val car = carAt; val dest = target?.let { Position(longitude = it.lon, latitude = it.lat) }
+            if (car != null && dest != null && app.idmate.mate.navi.route.NaviDetour.stillAhead(car, dest, session.closureLines.flatten())) speaker.warn(say)
+            else detourAgain = null
+        }
         // Navi L-058, L-059: a travel speed chosen for today, or a style of one speed, stays as it is
         if (NaviKeep.speedLegs.value == null || TravelSpeed.speeds(context).first.size < 2) return@LaunchedEffect
         reweighAhead(left.charger, "left the charging stop")

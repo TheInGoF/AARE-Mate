@@ -315,6 +315,11 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                     if (back is NaviStep.Preview) choose(back.place, if (purpose == Purpose.STOP) null else pendingOwn) else panel = back
                 }, onClose = { panel = NaviStep.None; dropPreview() }) }
             is NaviStep.Preview -> NaviPanel(panelMod) { NaviPreview(preview, planError, st.place.name, routeOptions.map { it.kind to it.preview }, chosen, countdown, note = detourNote, delays = routeDelays,
+                // Navi L-069 (b): the driver's choice - stay on the route through the closed road, or the way round again
+                noteAction = if (detourKept == null) null else (if (throughClosure) net.prototux.aare.R.string.detour_take_round else net.prototux.aare.R.string.detour_stay) to {
+                    val go = !throughClosure
+                    net.prototux.aare.DiagLog.add("closure: the driver chose ${if (go) "the route through it" else "the way round again"}", area = "NAVI")
+                    choose(st.place, if (purpose == Purpose.STOP) null else pendingOwn, through = go) },
                 alternatives = { ch ->
                     val o = routeOptions.getOrNull(chosen); val car = CarDataService.car(context)
                     val stop = o?.preview?.stops?.firstOrNull { it.charger === ch }
