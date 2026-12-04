@@ -56,4 +56,18 @@ class ClosedOnTheWayTest {
         val flow = listOf(a(8, "", 5_200.0, 7_900.0, road = ""), a(8, "", 15_000.0, 16_000.0, road = ""))
         assertEquals(2, NaviTraffic.withClosedFlow(reported, flow).size)
     }
+
+    /** Navi I-101: a closed road of the flow tiles beside motorway works is the works' own, as when planning. */
+    @Test fun theFlowTilesClosureAtWorksIsDrivenThrough() {
+        val found = NaviTraffic.markClosed(listOf(a(8, "", 10_000.0, 14_000.0, road = ""), a(9, "Bauarbeiten", 9_000.0, 15_000.0)))
+        assertFalse(found.first { it.incident.kind == 8 }.closed)
+    }
+
+    /** Navi I-101: a road closed across tiles comes in pieces - one closure. */
+    @Test fun piecesOfOneClosedRoadAreOne() {
+        val line = (0..100).map { north(it * 200.0) }
+        val placed = NaviTraffic.placeClosed(line, listOf((25..32).map { north(it * 200.0) }, (33..40).map { north(it * 200.0) }))
+        assertEquals(1, placed.size)
+        assertEquals(8_000.0, placed.single().endM, 250.0)
+    }
 }

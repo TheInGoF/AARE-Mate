@@ -74,7 +74,7 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
  * Each closure offered once; one without a free route is looked at again after [CLOSURE_RETRY_MS].
  */
 internal suspend fun NaviKeep.checkClosure(app: Context, session: NaviSession, speaker: NaviSpeaker, t: TripState.Navigating, r: uniffi.ferrostar.Route, driven: Double) {
-    if (faster.value != null) return
+    if (faster.value != null || throughClosure) return
     // only what is closed (Navi I-097, E-035): the motorway works' own closed carriageway is driven through
     val c = trafficAhead.value.firstOrNull { it.closed && it.alongM > driven && it.alongM - driven < CLOSURE_AHEAD_M } ?: return
     val key = "%.4f,%.4f".format(java.util.Locale.ROOT, c.incident.start.latitude, c.incident.start.longitude)

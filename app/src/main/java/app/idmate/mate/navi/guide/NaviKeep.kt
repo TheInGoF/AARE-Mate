@@ -269,6 +269,11 @@ internal object NaviKeep {
     val aroundClosure = mutableStateOf(false)
     /** The closures looked at on this trip: when a way round each was last looked for ([Long.MAX_VALUE]: offered). */
     internal val closuresHandled = HashMap<String, Long>()
+    /**
+     * Navi L-069 (b), I-101: the driver chose the route through a closed road for this trip - no way round is offered
+     * on the way and the closed stretch is not kept out of new routes; the closure is still said and shown.
+     */
+    @Volatile var throughClosure = false
 
     internal const val CLOSURE_AHEAD_M = 20_000.0
     internal const val CLOSURE_RETRY_MS = 2 * 60_000L

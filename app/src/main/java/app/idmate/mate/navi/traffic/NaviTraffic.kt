@@ -416,7 +416,10 @@ internal object NaviTraffic {
      */
     fun markClosed(found: List<Ahead>): List<Ahead> = found.map { a ->
         if (a.incident.kind != 8 || !a.along || a.passedRamp) return@map a
-        val works = MOTORWAY.matches(a.incident.road.trim()) && !MISHAP.containsMatchIn(a.incident.text) &&
+        // a closed road of the flow tiles has neither road number nor words ([placeClosed]): weighed as a motorway's, so
+        // the closed carriageway of motorway works is driven through as when planning (Navi I-101)
+        val fromFlow = a.incident.road.isEmpty() && a.incident.text.isEmpty()
+        val works = (fromFlow || MOTORWAY.matches(a.incident.road.trim())) && !MISHAP.containsMatchIn(a.incident.text) &&
             (WORKS.containsMatchIn(a.incident.text) || found.any { w -> w !== a && w.along &&
                 (w.incident.kind == 9 || (w.incident.kind == 7 && !MISHAP.containsMatchIn(w.incident.text))) &&
                 w.alongM <= a.endM + WORKS_NEAR_M && w.endM >= a.alongM - WORKS_NEAR_M })
@@ -558,11 +561,20 @@ internal object NaviTraffic {
         if (line.size < 2) return emptyList()
         val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + GeoMath.metres(line[i - 1], line[i])
         fun at(p: org.maplibre.spatialk.geojson.Position) = cum[line.indices.minByOrNull { GeoMath.metres(line[it], p) } ?: 0]
-        return lines.flatMap { onRoute(it, line) }.filter { it.size >= 2 }.map { on ->
+        val pieces = lines.flatMap { onRoute(it, line) }.filter { it.size >= 2 }.map { on ->
             val a = at(on.first()); val b = at(on.last())
             Ahead(Incident(8, if (a <= b) on.first() else on.last(), null, ""), minOf(a, b), maxOf(a, b), along = true)
         }.sortedBy { it.alongM }
+        // a road closed across tiles comes in pieces: one closure, said and handled once (Navi I-101)
+        val out = ArrayList<Ahead>()
+        for (p in pieces) {
+            val last = out.lastOrNull()
+            if (last != null && p.alongM <= last.endM + PIECE_JOIN_M) out[out.lastIndex] = Ahead(last.incident, last.alongM, maxOf(last.endM, p.endM), along = true)
+            else out += p
+        }
+        return out
     }
+    private const val PIECE_JOIN_M = 300.0
 
     /**
      * The closures of the flow tiles ([flow]) beside the reported ones ([reported]): one that a reported closure covers

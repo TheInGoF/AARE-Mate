@@ -266,8 +266,33 @@ internal fun NaviScreenState.chargePlanned(kind: NaviSession.Kind, out: NaviSess
         pick(if (wasChosen) 0 else if (chosen > i) chosen - 1 else chosen)
         return
     }
+    val was = routeOptions[i].route
     routeOptions = routeOptions.toMutableList().also { it[i] = optionOf(out, car, name, own, destination) }
+    // the route through the chargers is another one: its traffic asked anew
+    if (routeOptions[i].route !== was) askDelay(routeOptions[i])
     if (wasChosen) pick(i) else pick(chosen)
+}
+
+/**
+ * The traffic's delay on the route [o] asked and kept for its kind ([NaviScreenState.routeDelays]); asked again when the
+ * route of that kind is replaced (its charging stops planned, a stop changed - Navi I-101: the minutes of the route
+ * before stayed, or none came). An answer for a destination planned before is not taken.
+ */
+internal fun NaviScreenState.askDelay(o: RouteOption) {
+    if (!trafficShown || offlineMap != null) return
+    val gen = delayGen
+    scope.launch {
+        if (app.idmate.mate.navi.traffic.TomTomBudget.exhausted(context)) return@launch
+        val line = raw(o.route)
+        val inc = runCatching { NaviTraffic.incidentsAlong(context, line) }.getOrNull() ?: return@launch
+        val flow = runCatching { NaviTraffic.flowAlong(context, line) }.getOrNull().orEmpty()
+        val delayS = NaviTraffic.routeDelayS(inc, flow) { m -> freeMs(o.route, m) }
+        // only for the route still shown for its kind
+        if (delayGen != gen || routeOptions.none { it.route === o.route }) return@launch
+        routeDelays[o.kind] = Math.round(delayS / 60).toInt()
+        net.prototux.aare.DiagLog.add("route %s: %.0f min of traffic now (%d report(s), %d slow stretch(es) on the first km)".format(java.util.Locale.ROOT,
+            o.kind, delayS / 60, inc.size, flow.size), area = "NAVI")
+    }
 }
 
 /** From this many minutes of jam on the chosen route it is said at the start (Navi L-069). */
@@ -281,7 +306,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
     detourAgain = null
     // Navi I-086: an own stop being replaced (held in the trip plan) - the place picked takes its place
     val replacing = replacingStop; replacingStop = null
-    panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList(); routeDelays.clear()
+    panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList(); routeDelays.clear(); delayGen++
     detourNote = if (through) detourKept?.let { "$it · " + context.getString(net.prototux.aare.R.string.detour_through) } else null
     detourSay = null; NaviKeep.closureNotice.value = null
     // from where the car is now; a stop goes before the destination that is guided to
@@ -412,18 +437,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
         // Alternativrouten quasi vergleichen, damit ich wählen kann, welche von diesen Routen ist jetzt die schnellere"):
         // each route with the traffic's delay on it now - the reports along the whole way, the flow on the first km - as
         // the arrival counts it while driving; shown in the choice and counted into its time
-        if (trafficShown && offlineMap == null) for (o in routeOptions) scope.launch {
-            if (app.idmate.mate.navi.traffic.TomTomBudget.exhausted(context)) return@launch
-            val line = raw(o.route)
-            val inc = runCatching { NaviTraffic.incidentsAlong(context, line) }.getOrNull() ?: return@launch
-            val flow = runCatching { NaviTraffic.flowAlong(context, line) }.getOrNull().orEmpty()
-            val delayS = NaviTraffic.routeDelayS(inc, flow) { m -> freeMs(o.route, m) }
-            if (planGen == gen) {
-                routeDelays[o.kind] = Math.round(delayS / 60).toInt()
-                net.prototux.aare.DiagLog.add("route %s: %.0f min of traffic now (%d report(s), %d slow stretch(es) on the first km)".format(java.util.Locale.ROOT,
-                    o.kind, delayS / 60, inc.size, flow.size), area = "NAVI")
-            }
-        }
+        routeOptions.forEach { askDelay(it) }
         Log.i(TAG, "routes to choose: " + routeOptions.joinToString { "%s %.1f km %.0f min".format(it.kind, it.preview.km, it.preview.minutes) } +
             (if (car != null) " - charging stops planned behind them" else ""))
         // all routes in the picture beside the panel
@@ -481,6 +495,7 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
         if (panel !is NaviStep.Preview) return@launch
         planError = null
         routeOptions = routeOptions.toMutableList().also { it[chosen] = updated }
+        askDelay(updated)
         pick(chosen)
         chargeLog("charging: $what: " + plan.stops.joinToString { "%s %d kW %.0f%%->%.0f%% %.0f min".format(it.charger.network ?: "other", it.charger.kw, it.arrivePercent, it.leavePercent, it.chargeMinutes) }
             .ifEmpty { "no stops" } + ", %.0f %% at the destination".format(plan.arrivePercent))

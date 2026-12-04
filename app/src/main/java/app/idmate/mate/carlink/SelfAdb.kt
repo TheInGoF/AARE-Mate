@@ -214,11 +214,12 @@ object SelfAdb {
     fun tabletNight(context: Context, night: Boolean) {
         val app = context.applicationContext
         work.execute {
-            val done = paired(app) && Settings.Global.getInt(app.contentResolver, ADB_WIFI, 0) == 1 && runCatching {
+            val can = paired(app) && Settings.Global.getInt(app.contentResolver, ADB_WIFI, 0) == 1
+            val done = can && runCatching {
                 Manager(app).use { m -> m.connectTls(app, 10_000) && shell(m, nightCommand(night)).let { true } }
             }.getOrDefault(false)
             if (!done && maySwitch(app)) runCatching { Settings.Secure.putInt(app.contentResolver, "ui_night_mode", if (night) 2 else 1) }
-            DiagLog.add("tablet design: ${if (night) "dark" else "light"} (${if (done) "switched" else if (maySwitch(app)) "written, from the next restart" else "not possible - Mate is not paired with wireless debugging"})")
+            DiagLog.add("tablet design: ${if (night) "dark" else "light"} (${if (done) "switched" else if (maySwitch(app)) "written, from the next restart" else if (can) "not possible - no adb connection on the tablet" else "not possible - Mate is not paired or wireless debugging is off"})")
         }
     }
 

@@ -287,6 +287,12 @@ class CarRuntime(
     private var carNight: Boolean? = null
     /** What the tablet's own design was last set to (System L-140); null: not yet in this run. */
     private var tabletNight: Boolean? = null
+    private var tabletNightWanted = false
+    private val tabletNightRun = Runnable {
+        if (settings.tabletFollowsNight && tabletNight != tabletNightWanted) {
+            tabletNight = tabletNightWanted; app.idmate.mate.carlink.SelfAdb.tabletNight(context, tabletNightWanted) }
+    }
+    private val TABLET_NIGHT_MS = 60_000L
     /** The head unit's driver position. */
     var rightHandDrive = false
         set(v) { field = v; applyScreenSettings() }
@@ -369,7 +375,11 @@ class CarRuntime(
             nightWhy = why
         }
         // System L-140: the tablet's own design with it, where wanted - once per change
-        if (settings.tabletFollowsNight && tabletNight != night) { tabletNight = night; app.idmate.mate.carlink.SelfAdb.tabletNight(context, night) }
+        // not at once (System I-169): a tunnel's minute of night does not rebuild every app on the tablet - what the car
+        // screen shows must hold for [TABLET_NIGHT_MS]; switched off, the next switching on sets it again
+        main.removeCallbacks(tabletNightRun)
+        if (!settings.tabletFollowsNight) tabletNight = null
+        else if (tabletNight != night) { tabletNightWanted = night; main.postDelayed(tabletNightRun, if (tabletNight == null) 0L else TABLET_NIGHT_MS) }
         if (ui.night != night) {
             ui.night = night
             configurationChanged()

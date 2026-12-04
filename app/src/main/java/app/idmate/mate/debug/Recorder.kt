@@ -34,7 +34,8 @@ object Recorder {
     fun task(context: Context): String? = File(dir(context), "aufgabe.txt").takeIf { it.isFile }?.readText()?.trim()?.ifEmpty { null }
 
     @Synchronized fun start(context: Context) {
-        file = File(dir(context), "ereignisse.txt").apply { writeText("") }
+        // without the device's file store (System I-169) nothing is recorded - it crashed here
+        file = runCatching { File(dir(context), "ereignisse.txt").apply { writeText("") } }.getOrNull() ?: return
         t0 = SystemClock.elapsedRealtime()
         photos = 0
         on = true

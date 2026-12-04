@@ -131,6 +131,8 @@ internal class NaviScreenState(
     var routeOptions by mutableStateOf<List<RouteOption>>(emptyList())
     /** Navi L-068 (a): the traffic's delay now on each route to choose, in minutes; a route not in it is not looked at yet. */
     val routeDelays = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, Int>()
+    /** Counts the destinations planned: an answer for an older one is not taken ([askDelay]). */
+    var delayGen = 0
     // F5: the fast chargers along the shown route, the planned stops apart (GeoJSON: stops, others)
     var chargerJson by mutableStateOf<Pair<String, String>?>(null)
     // System L-099: the other chargers on the map, each with its network's logo (the shown ones are what a tap picks from)
@@ -348,6 +350,7 @@ internal class NaviScreenState(
         startedBeforeClosures = closuresPending
         // Navi L-069: said once as the trip starts, so the way round a closed road is no riddle
         detourSay?.let { speaker.warn(it); detourSay = null }
+        NaviKeep.throughClosure = throughClosure
         // Navi L-069: jams on the chosen route said at the start too, not only shown ("Hey, fahr mal bitte nicht da lang,
         // weil dort erwartest du einfach mal eine Stunde Stau")
         routeOptions.getOrNull(chosen)?.let { routeDelays[it.kind] }?.takeIf { it >= JAM_SAY_MIN }?.let {

@@ -31,9 +31,13 @@ object ReadApiCall {
             }
             if (c.responseCode == 404) return null
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
-            val bytes = c.inputStream.use { it.readBytes() }
-            if (bytes.size > maxBytes) throw IOException("answer too large")
-            return bytes.toString(Charsets.UTF_8)
+            // no more than the limit is read (System I-169: the whole answer was loaded before its size was looked at)
+            val out = java.io.ByteArrayOutputStream()
+            c.inputStream.use { s ->
+                val buf = ByteArray(16 * 1024)
+                while (true) { val n = s.read(buf); if (n < 0) break; out.write(buf, 0, n); if (out.size() > maxBytes) throw IOException("answer too large") }
+            }
+            return out.toString(Charsets.UTF_8.name())
         } finally {
             c.disconnect()
         }

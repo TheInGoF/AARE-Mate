@@ -109,7 +109,7 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
     LaunchedEffect(planned, guiding) {
         val r = planned ?: return@LaunchedEffect
         if (guiding) return@LaunchedEffect
-        speaker.prepare(r.steps.asSequence().flatMap { st -> st.spokenInstructions.asSequence().map { it.text } }.take(8).toList())
+        speaker.prepare(r.steps.asSequence().flatMap { st -> NaviKeep.spoken(st).asSequence().map { it.text } }.take(8).toList())
     }
     // the voice is NaviKeep's and lives on with the trip: not released here (it shut the speech down for the guidance
     // behind other areas, 16.11.2026); only quiet when nothing is guided
