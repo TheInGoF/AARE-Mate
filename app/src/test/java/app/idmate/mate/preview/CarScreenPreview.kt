@@ -122,6 +122,13 @@ class CarScreenPreview {
     private fun car(factor: Float) = Density(183f / 160f * factor, 1f)
 
     private fun shoot(name: String, content: @Composable () -> Unit) {
+        // -PpreviewDay: every picture in the day look, as <name>-tag.png
+        val day = System.getProperty("previewDay") != null
+        if (day) Mate.night = false
+        try { shootNow(if (day && !name.startsWith("tag-")) "$name-tag" else name, content) } finally { if (day) Mate.night = true }
+    }
+
+    private fun shootNow(name: String, content: @Composable () -> Unit) {
         rule.setContent {
             CarTheme(night = Mate.night) {
                 Box(Modifier.size(1920.dp, 1080.dp).background(if (Mate.night) Color(0xFF101418) else Color(0xFFDDE6DA))) {
@@ -570,6 +577,31 @@ class CarScreenPreview {
                     }
                     app.idmate.mate.navi.charge.NaviClosureCard("Achtung: Sperrung A9", "Unfall · Route führt darum herum · etwa 38 min länger",
                         Modifier.align(Alignment.TopEnd).padding(16.dp).widthIn(max = 620.dp)) {}
+                }
+            }
+        }
+    }
+
+    /** Navi L-068 (a), L-069 (b): the routes to choose with the traffic on each, and the choice at a closed road. */
+    @Test fun naviRouteChoice() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val fast = Preview("Musterstadt", 301.0, 215.0, 52.3, 24.0, false)
+        val eco = Preview("Musterstadt", 296.0, 228.0, 48.9, 29.0, false)
+        val alt = Preview("Musterstadt", 322.0, 231.0, 55.0, 19.0, false)
+        val opts = listOf(app.idmate.mate.navi.route.NaviSession.Kind.FAST to fast, app.idmate.mate.navi.route.NaviSession.Kind.ECO to eco, app.idmate.mate.navi.route.NaviSession.Kind.ALT to alt)
+        val delays = mapOf(app.idmate.mate.navi.route.NaviSession.Kind.FAST to 38, app.idmate.mate.navi.route.NaviSession.Kind.ECO to 12, app.idmate.mate.navi.route.NaviSession.Kind.ALT to 0)
+        shoot("navi-routenwahl") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Row(Modifier.padding(start = 16.dp, top = 130.dp, bottom = 130.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    NaviPanel(Modifier.size(560.dp, 830.dp)) {
+                        NaviPreview(fast, null, "Musterstadt", opts, 0, 0, onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
+                            note = "Sperrung A9 (Unfall) · Route führt darum herum · etwa 38 min länger", delays = delays,
+                            noteAction = net.prototux.aare.R.string.detour_stay to {})
+                    }
+                    NaviPanel(Modifier.size(560.dp, 830.dp)) {
+                        NaviPreview(fast, null, "Musterstadt", opts.take(1), 0, 0, onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
+                            note = "Sperrung A9 (Unfall) · Route führt hindurch", delays = delays, noteAction = net.prototux.aare.R.string.detour_take_round to {})
+                    }
                 }
             }
         }

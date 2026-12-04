@@ -118,6 +118,8 @@ android {
             // conscrypt-android (System L-063) has no native part for the build machine: Robolectric keeps its own TLS
             t.systemProperty("robolectric.conscryptMode", "OFF")
             if (project.hasProperty("preview")) t.systemProperty("preview", "1") else t.exclude("**/preview/**")
+            // the same pictures in the day look (System L-139), written beside the others as <name>-tag.png
+            if (project.hasProperty("previewDay")) t.systemProperty("previewDay", "1")
         }
     }
     packaging {
