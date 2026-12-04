@@ -315,9 +315,26 @@ internal object NaviKeep {
      */
     internal fun dueInstruction(t: TripState.Navigating, speedMs: Double?): uniffi.ferrostar.SpokenInstruction? {
         val step = t.remainingSteps.firstOrNull() ?: return null
+        if (insideRoundabout(step)) return null
         val i = dueIndex(t.progress.distanceToNextManeuver, speedMs, step.spokenInstructions.map { it.triggerDistanceBeforeManeuver }) ?: return null
         return step.spokenInstructions[i]
     }
+
+    /**
+     * The step inside a roundabout: it ends where the roundabout is left. Navi I-100 (04.12.2026: "in 300 Meter ... im
+     * Kreisverkehr die zweite Ausfahrt rausnehmen. Und dann sagt er danach in 50 Metern Kreisverkehr ... die zweite Ansage
+     * hinter der ersten Kreisverkehransage ist aktuell komplett unnütz"): the exit was said before the roundabout; the
+     * step in it has words of its own, said on driving in. They are not said - the distance still counts down.
+     */
+    internal fun insideRoundabout(step: uniffi.ferrostar.RouteStep): Boolean =
+        leavesRoundabout(step.visualInstructions.firstOrNull()?.primaryContent?.maneuverType)
+
+    internal fun leavesRoundabout(type: uniffi.ferrostar.ManeuverType?): Boolean =
+        type == uniffi.ferrostar.ManeuverType.EXIT_ROUNDABOUT || type == uniffi.ferrostar.ManeuverType.EXIT_ROTARY
+
+    /** What is said of [step]: nothing inside a roundabout. */
+    internal fun spoken(step: uniffi.ferrostar.RouteStep): List<uniffi.ferrostar.SpokenInstruction> =
+        if (insideRoundabout(step)) emptyList() else step.spokenInstructions
 
     /** Of the announcements' [triggers] (metres before the turn), the one due [leftM] before it at [speedMs]; null for none. */
     internal fun dueIndex(leftM: Double, speedMs: Double?, triggers: List<Double>): Int? {

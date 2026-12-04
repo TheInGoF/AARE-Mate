@@ -201,12 +201,14 @@ internal fun NaviKeep.watch(app: Context, session: NaviSession, speaker: NaviSpe
             // ziemlich unperformant"): a long trip has a few hundred, more than the voice keeps (NaviKokoro.KEEP) -
             // computing them all threw the nearest ones away again and began anew with every step, so the voice
             // computed without end on two cores beside the map. The next ones are ready long before they are due.
-            val ahead = t.remainingSteps.asSequence().flatMap { st -> st.spokenInstructions.asSequence().map { it.text } }.take(NaviKokoro.AHEAD).toList()
+            val ahead = t.remainingSteps.asSequence().flatMap { st -> NaviKeep.spoken(st).asSequence().map { it.text } }.take(NaviKokoro.AHEAD).toList()
             if (ahead != preparedFor) { preparedFor = ahead; speaker.prepare(ahead) }
             // F4: each instruction once at its distance - early by the way the car goes while Mate's chain takes to
             // the car's speakers (21.11.2026: "vor berechnen und zum richtigen Zeitpunkt ausgeben"), so it is heard at
             // its distance, not one or two seconds (20 to 55 m) after it
-            val due = dueInstruction(t, leadSpeedMs(t, session)) ?: t.spokenInstruction
+            // nothing inside a roundabout (Navi I-100): its exit was said before it
+            val inRound = t.remainingSteps.firstOrNull()?.let { NaviKeep.insideRoundabout(it) } == true
+            val due = if (inRound) null else dueInstruction(t, leadSpeedMs(t, session)) ?: t.spokenInstruction
             due?.let { if (said.add(it.utteranceId)) { if (said.size > 500) said.remove(said.first()); speaker.say(it.utteranceId, it.text, t.remainingSteps.size, it.triggerDistanceBeforeManeuver) } }
             // step 8: once per 10 m and each new step
             // at most once a second (as Android Auto's own rate), a new step at once - every 10 m was three times a
