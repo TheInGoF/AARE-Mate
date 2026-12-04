@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import app.idmate.mate.theme.Mate
+import kotlinx.coroutines.flow.first
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.carFocusHighlight
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -88,6 +89,9 @@ internal class PlayingNow(val id: String?, val key: String?, val playing: Boolea
 }
 
 internal val LocalPlayingNow = androidx.compose.runtime.compositionLocalOf { PlayingNow(null, null, false) }
+
+/** How long after a media app is first shown the title playing may still bring the player to the front (System I-164). */
+private const val OPEN_LOOK_MS = 20_000L
 
 /** How many pictures of a tab not yet shown are fetched ahead: about what its first screen holds. */
 private const val WARM_PICTURES = 18
@@ -177,11 +181,15 @@ internal fun MediaAppScreen(hub: DefaultMediaHub, app: MediaApp, driving: Boolea
     // subscribe to the levels the user can see, so lists refresh when the app changes them
     val watched = ui.watched
     LaunchedEffect(connection, watched) { connection.watch(watched) }
+    // System I-164 (04.12.2026: "Beim Starten ... zeigt den aktuellen Liedtitel nicht an, die aktuelle Live-Ansicht ... was
+    // gerade spielt. Die wird nicht angezeigt, sondern einfach nur leere Kacheln"): the app was looked at once, the moment it
+    // connected - what plays is known a little later (the title resumed at the car's start), so the lists stayed, still
+    // empty. Now the first title that comes within [OPEN_LOOK_MS] brings the player, while the lists were not touched.
     LaunchedEffect(ui) {
-        if (!ui.opened) {
-            ui.opened = true
-            if (connection.state.value.info?.playing == true) ui.view = MediaView.NOW_PLAYING
-        }
+        if (ui.opened) return@LaunchedEffect
+        ui.opened = true
+        kotlinx.coroutines.withTimeoutOrNull(OPEN_LOOK_MS) { connection.state.first { it.info != null } } ?: return@LaunchedEffect
+        if (ui.view == MediaView.BROWSE && !ui.canGoBack) ui.view = MediaView.NOW_PLAYING
     }
     // a shell asked for what is playing (see NowPlayingRequest)
     val wanted = NowPlayingRequest.count

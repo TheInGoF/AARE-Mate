@@ -318,6 +318,7 @@ class CarRuntime(
     /** The car says it's moving (true) or parked. */
     fun carDriving(driving: Boolean) {
         carDriving = driving
+        main.post { ui.carDriving = driving }
         CarEq.carDriving = driving
         applyScreenSettings()
     }

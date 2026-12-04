@@ -103,6 +103,8 @@ class CarUiState {
     var activeMediaAppId by mutableStateOf<String?>(null)
     val notices = mutableStateListOf<CarNotice>()
     var drivingRestricted by mutableStateOf(false)
+    /** The car's own driving signal (moving or parked), whatever the passenger switch says (System L-136). */
+    var carDriving by mutableStateOf(false)
     /** The car stands parked for sure (ParkedGate): phone apps such as videos may show; the passenger switch does not lift it. */
     var parkedForFilms by mutableStateOf(false)
     /** Why not, in the car's words for the screen (null while open). */

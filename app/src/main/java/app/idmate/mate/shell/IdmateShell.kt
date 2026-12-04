@@ -180,7 +180,13 @@ internal fun IdmateShell(
     // einstellen braucht"): whether it is on and which app lies beside are kept too - another app opened for a while (Claude)
     // hides it, going back to the navigation brings it back; only switching it off ends it
     val splitKept = remember { context.getSharedPreferences("mate_split", android.content.Context.MODE_PRIVATE) }
-    var split by remember { mutableStateOf(splitKept.getBoolean("split_on", false)) }
+    // System L-136 (04.12.2026: "Wenn Mate startet, steht das Bedienfeld auf Dashboard. Stimmt allerdings gar nicht, weil er
+    // startet mit Navigation im Splitscreen-Modus mit Audio"): the split kept from the last drive was drawn from the first
+    // moment while the dashboard was the app in front. Now the start is the dashboard for real; the kept split comes with
+    // the first drive (below), or with the navigation opened by hand.
+    var split by remember { mutableStateOf(false) }
+    // the driver chose a screen himself since the car connected: the start is over, nothing changes it by itself
+    var touched by remember { mutableStateOf(false) }
     var naviRightState by remember { mutableStateOf<Boolean?>(null) }
     // the navigation's share of the width (18.11.2026: "Die Splitansicht sollte auch 1/3, 1/4 beherrschen"), kept on the device
     val splitPrefs = remember { context.getSharedPreferences("mate_split", android.content.Context.MODE_PRIVATE) }
@@ -219,6 +225,10 @@ internal fun IdmateShell(
     }
     val open: (CarAppEntry) -> Unit = { app ->
         usage.count(app.id)
+        touched = true
+        // L-136: the area in front, kept for the next start while driving
+        (if (naviList.any { it.id == app.id }) "navi" else if (musicList.any { it.id == app.id }) "music" else if (isDash(app)) "dash" else null)
+            ?.let { splitKept.edit().putString("front", it).apply() }
         switcher = false
         // L-115: back to the navigation with the split kept on: the split again; any other app hides it for now.
         // System I-154 (29.11.2026: "beim Drücken des Dashboards komme ich nicht auf das Dashboard. Er öffnet es einfach
@@ -254,7 +264,7 @@ internal fun IdmateShell(
             val instead = if (inner == null && front != null && front.packageName in refused && naviList.any { it.id == front.id })
                 naviApp(naviList, choice)?.takeIf { it.packageName !in refused } else null
             LaunchedEffect(instead?.id) { instead?.let { actions.openApp(it) } }
-            val areas = areas(state, actions, open, inner, naviList, musicList, choice) { inner = it; switcher = false; split = false }
+            val areas = areas(state, actions, open, inner, naviList, musicList, choice) { inner = it; switcher = false; split = false; touched = true }
                 .let { all -> if (combustion) all.filter { it.icon != Icons.Rounded.SpaceDashboard } else all }
             val player = splitMusic?.let { id -> musicList.firstOrNull { it.id == id } }
                 ?: state.app(state.activeMediaAppId)?.takeIf { it.packageName != GOOGLE_AUTO_PACKAGE }
@@ -262,8 +272,15 @@ internal fun IdmateShell(
             val splitOn = split && player != null
             val overview = inner == null && state.screen == CarScreen.Launcher
             // Saved view (O6): once per connection, the area it names comes to the front, after the dashboard has started.
+            // System L-136 ("im Stand, wenn das Auto im Park ist, dass wir dann im Dashboard sind und in der Fahrt, dass wir
+            // dann auf unseren Standard-Screen wechseln"): parked, the start stays the dashboard; with the first drive - or at
+            // once when the car connects while driving - the screen of the saved view comes, without one the screen of the
+            // last drive (the split kept, else the area last in front). Not once the driver chose a screen himself.
             val startView = remember { MateViews(context).active }
-            var started by remember { mutableStateOf(startView == null || startView.start == MateViews.START_DASHBOARD) }
+            val startKept = remember { if (splitKept.getBoolean("split_on", false)) MateViews.START_SPLIT else when (splitKept.getString("front", null)) {
+                "navi" -> MateViews.START_NAVI; "music" -> MateViews.START_MUSIC; else -> MateViews.START_DASHBOARD } }
+            val startWith = startView?.start ?: startKept
+            var started by remember { mutableStateOf(startWith == MateViews.START_DASHBOARD) }
             val startNavi = naviApp(naviList, choice)
             val startMusic = musicList.firstOrNull { it.packageName == choice.music } ?: musicList.firstOrNull()
             applyView = { v ->
@@ -285,25 +302,25 @@ internal fun IdmateShell(
                     else -> { inner = null; split = false; idmate?.let { actions.openApp(it) } ?: actions.goHome() }
                 }
             }
-            val startReady = when (startView?.start) {
+            val startReady = when (startWith) {
                 MateViews.START_NAVI -> startNavi != null
                 MateViews.START_MUSIC -> startMusic != null
                 MateViews.START_SPLIT -> startNavi != null && player != null
                 else -> true
             }
-            LaunchedEffect(Unit) { kotlinx.coroutines.delay(10_000); started = true } // its apps never came: the drive goes on as it is
-            LaunchedEffect(startReady, started) {
-                if (started || !startReady) return@LaunchedEffect
+            LaunchedEffect(startReady, started, state.carDriving, touched) {
+                if (started || touched || !startReady || !state.carDriving) return@LaunchedEffect
                 kotlinx.coroutines.delay(1200)
-                if (started) return@LaunchedEffect
+                if (started || touched) return@LaunchedEffect
                 started = true
-                when (startView?.start) {
+                when (startWith) {
                     MateViews.START_NAVI -> startNavi?.let(open)
                     MateViews.START_MUSIC -> startMusic?.let(open)
                     MateViews.START_MESSAGES -> { inner = Inner.MESSAGES }
-                    MateViews.START_SPLIT -> { startMusic?.let { actions.openApp(it) }; startNavi?.let(open); keepSplit(true) }
+                    // a saved view names its music app; the split of the last drive keeps its own (splitMusic)
+                    MateViews.START_SPLIT -> { if (startView != null) startMusic?.let { actions.openApp(it) }; startNavi?.let(open); keepSplit(true) }
                 }
-                android.util.Log.i("IdmateShell", "start view: ${startView?.name} -> ${startView?.start}")
+                net.prototux.aare.DiagLog.add("start screen: driving - ${startView?.name ?: "the screen of the last drive"} -> $startWith")
             }
             val side = if (state.driverOnRight) Alignment.BottomEnd else Alignment.BottomStart
             // The content has the whole display; nothing is reserved for a bar.
@@ -399,7 +416,15 @@ internal fun IdmateShell(
                     }
                     null -> when (val screen = state.screen) {
                         // With the IDmate app installed its dashboard is the start view; it opens by itself (below).
-                        CarScreen.Dashboard -> if (idmate == null) Dashboard(state, actions, navMap, Modifier.fillMaxSize().padding(10.dp))
+                        // System L-135 (04.12.2026: "Wenn Mate startet, dann öffnet zuerst immer die AARE-Standardoberfläche ...
+                        // Und dann lädt erst die Mate-Oberfläche"): AARE's own start view showed for the moment the list of
+                        // apps took to fill. Mate's dashboard is part of Mate itself and always comes: the screen stays Mate's
+                        // dark ground until then; AARE's view only where it really never came
+                        CarScreen.Dashboard -> if (idmate == null) {
+                            var never by remember { mutableStateOf(false) }
+                            LaunchedEffect(Unit) { kotlinx.coroutines.delay(8_000); never = true }
+                            if (never) Dashboard(state, actions, navMap, Modifier.fillMaxSize().padding(10.dp))
+                        }
                         CarScreen.Launcher -> Drawer(state, usage, open)
                         is CarScreen.App -> state.app(screen.appId)?.let { app ->
                             // Screens AARE draws for a media app (lists, now playing) keep clear of the controls:
