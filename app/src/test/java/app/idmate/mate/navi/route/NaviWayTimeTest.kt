@@ -4,6 +4,7 @@ package app.idmate.mate.navi.route
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.idmate.mate.navi.traffic.NaviJams
 import app.idmate.mate.navi.traffic.NaviTraffic
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -105,11 +106,11 @@ class NaviWayTimeTest {
 
     @Test fun insideAJamItsRestStillCounts() {
         val jams = listOf(NaviTraffic.Jam(1_000.0, 3_000.0, 240.0), NaviTraffic.Jam(8_000.0, 9_000.0, 120.0))
-        assertEquals(360.0, NaviTraffic.delayAheadS(jams, 0.0), 1e-9)
-        assertEquals(360.0, NaviTraffic.delayAheadS(jams, 1_000.0), 1e-9)
+        assertEquals(360.0, NaviJams.delayAheadS(jams, 0.0), 1e-9)
+        assertEquals(360.0, NaviJams.delayAheadS(jams, 1_000.0), 1e-9)
         // half way through the first: half of it and the whole second (the arrival jumped 4 min early at its start before)
-        assertEquals(240.0, NaviTraffic.delayAheadS(jams, 2_000.0), 1e-9)
-        assertEquals(120.0, NaviTraffic.delayAheadS(jams, 3_000.0), 1e-9)
-        assertEquals(0.0, NaviTraffic.delayAheadS(jams, 9_500.0), 1e-9)
+        assertEquals(240.0, NaviJams.delayAheadS(jams, 2_000.0), 1e-9)
+        assertEquals(120.0, NaviJams.delayAheadS(jams, 3_000.0), 1e-9)
+        assertEquals(0.0, NaviJams.delayAheadS(jams, 9_500.0), 1e-9)
     }
 }

@@ -24,11 +24,13 @@ import app.idmate.mate.navi.guide.NaviSpeedAlert
 import app.idmate.mate.navi.guide.TripDone
 import app.idmate.mate.navi.route.NaviResume
 import app.idmate.mate.navi.route.NaviSession
+import app.idmate.mate.navi.route.planOne
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.navi.traffic.NaviTrafficSigns
 import app.idmate.mate.navi.vehicle.CarDataService
 import app.idmate.mate.navi.vehicle.EnergyModel
 import app.idmate.mate.navi.vehicle.ModelRecords
@@ -309,14 +311,14 @@ internal fun NaviScreenState.GuideEffects(guided: uniffi.ferrostar.Route?, trip:
         // every closure (lane or road) TomTom reports on or beside the route, once: its words, whether it runs along our way
         for (a in aheadNow) if ((a.incident.kind == 7 || a.incident.kind == 8 || a.incident.kind == 9) &&
             signsLogged.add("c${a.incident.kind}@${a.incident.start.latitude},${a.incident.start.longitude}"))
-            chargeLog("strip: %s (TomTom kind %d) at %.1f km of the route, %s - \"%s\"".format(java.util.Locale.ROOT, NaviTraffic.word(context, a.incident.kind),
+            chargeLog("strip: %s (TomTom kind %d) at %.1f km of the route, %s - \"%s\"".format(java.util.Locale.ROOT, NaviTrafficSigns.word(context, a.incident.kind),
                 a.incident.kind, a.alongM / 1000, if (!NaviTraffic.onOurWay(a)) "beside it (a ramp, a service area), not shown"
                     else if (NaviTraffic.shownKind(a) == 9 && a.incident.kind != 9) "on our way, shown as road works" else "on our way, shown", a.incident.text.take(120)))
         for (a in aheadNow) for (st in chargeStops) {
             val d = GeoMath.metres(a.incident.start, st.charger.at)
             if (d < 500 && signsLogged.add("${a.incident.kind}@${a.incident.start.latitude},${a.incident.start.longitude}"))
                 chargeLog("strip: %s (TomTom kind %d) %.0f m from the charging stop %s".format(java.util.Locale.ROOT,
-                    NaviTraffic.word(context, a.incident.kind), a.incident.kind, d, NaviTripPlan.chargerName(st.charger)))
+                    NaviTrafficSigns.word(context, a.incident.kind), a.incident.kind, d, NaviTripPlan.chargerName(st.charger)))
         }
     }
 }

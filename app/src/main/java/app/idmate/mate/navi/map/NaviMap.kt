@@ -22,7 +22,9 @@ import app.idmate.mate.navi.charge.NaviChargers
 import app.idmate.mate.navi.charge.NetworkLogos
 import app.idmate.mate.navi.guide.NaviRest
 import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.traffic.NaviClosures
 import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.navi.traffic.NaviTrafficSigns
 import app.idmate.mate.theme.Mate
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.value.LineCap
@@ -168,7 +170,7 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
             // goes on narrowed or switched over: drawn with the road works sign; closed stretches beside the route keep the X
             val routeNow = remember(drawnLine, routeJson) { drawnLine.ifEmpty { planned?.let { raw(it) }.orEmpty() } }
             val (worksLines, closedOnly) = remember(closedLines, routeNow) {
-                closedLines.partition { l -> routeNow.size > 1 && NaviTraffic.onClosures(routeNow, listOf(l)) > 0 } }
+                closedLines.partition { l -> routeNow.size > 1 && NaviClosures.onClosures(routeNow, listOf(l)) > 0 } }
             fun lineJson(ls: List<List<Position>>) = ls.takeIf { it.isNotEmpty() }?.let {
                 org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray(it.map { l ->
                     org.json.JSONObject().put("type", "Feature").put("properties", org.json.JSONObject()).put("geometry",
@@ -178,7 +180,7 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
             val worksJson = remember(worksLines) { lineJson(worksLines) }
             if (trafficShown && closedJson != null) {
                 val closedData = remember(closedJson) { GeoJsonData.JsonString(closedJson) }
-                val closedImage = remember(night) { NaviTraffic.closedImage(CLOSED_PX, night) }
+                val closedImage = remember(night) { NaviTrafficSigns.closedImage(CLOSED_PX, night) }
                 org.maplibre.compose.layers.SymbolLayer(id = "verkehr-gesperrt", source = rememberGeoJsonSource(closedData), minZoom = 10f,
                     placement = const(org.maplibre.compose.expressions.value.SymbolPlacement.Line), spacing = const(120.dp),
                     iconImage = org.maplibre.compose.expressions.dsl.image(closedImage),
@@ -196,14 +198,14 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
             }
             if (trafficShown && worksAheadJson != null) {
                 val aheadData = remember(worksAheadJson) { GeoJsonData.JsonString(worksAheadJson) }
-                val signImage = NaviTraffic.rememberSignImage(9, WORKS_PX)
+                val signImage = NaviTrafficSigns.rememberSignImage(9, WORKS_PX)
                 org.maplibre.compose.layers.SymbolLayer(id = "verkehr-baustelle-voraus", source = rememberGeoJsonSource(aheadData), minZoom = 9f,
                     iconImage = org.maplibre.compose.expressions.dsl.image(signImage), iconAllowOverlap = const(true),
                     iconPitchAlignment = const(org.maplibre.compose.expressions.value.IconPitchAlignment.Viewport))
             }
             if (trafficShown && worksJson != null) {
                 val worksData = remember(worksJson) { GeoJsonData.JsonString(worksJson) }
-                val worksImage = NaviTraffic.rememberSignImage(9, WORKS_PX)
+                val worksImage = NaviTrafficSigns.rememberSignImage(9, WORKS_PX)
                 org.maplibre.compose.layers.SymbolLayer(id = "verkehr-baustelle", source = rememberGeoJsonSource(worksData), minZoom = 10f,
                     placement = const(org.maplibre.compose.expressions.value.SymbolPlacement.Line), spacing = const(260.dp),
                     iconImage = org.maplibre.compose.expressions.dsl.image(worksImage),

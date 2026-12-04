@@ -28,6 +28,7 @@ import app.idmate.mate.navi.route.IdmatePlan
 import app.idmate.mate.navi.route.NaviRequests
 import app.idmate.mate.navi.route.NaviResume
 import app.idmate.mate.navi.route.NaviSession
+import app.idmate.mate.navi.route.planOne
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.RouteOptions

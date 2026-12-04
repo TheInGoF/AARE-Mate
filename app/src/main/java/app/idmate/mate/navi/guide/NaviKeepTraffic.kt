@@ -7,7 +7,10 @@ import app.idmate.mate.navi.route.NaviDetour
 import android.content.Context
 import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.route.NaviSession
+import app.idmate.mate.navi.traffic.NaviClosures
+import app.idmate.mate.navi.traffic.NaviJams
 import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.navi.traffic.NaviTrafficSigns
 import app.idmate.mate.navi.traffic.TomTomBudget
 import org.maplibre.spatialk.geojson.Position
 import uniffi.ferrostar.TripState
@@ -47,9 +50,9 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
         // a road full of diverted traffic looked free)
         val own = if (TomTomBudget.exhausted(app)) 0.0 else {
             val inc = runCatching { NaviTraffic.incidentsAlong(app, near) }.getOrNull().orEmpty()
-            val flow = runCatching { NaviTraffic.flowAlong(app, near) }.getOrNull().orEmpty()
+            val flow = runCatching { NaviJams.flowAlong(app, near) }.getOrNull().orEmpty()
             maxOf(inc.sumOf { (it.incident.delayS ?: 0).toDouble() },
-                NaviTraffic.delayAheadS(NaviTraffic.jams(inc, flow, 0.0) { m -> freeMs(a, m) }, 0.0))
+                NaviJams.delayAheadS(NaviJams.jams(inc, flow, 0.0) { m -> freeMs(a, m) }, 0.0))
         }
         val total = a.steps.sumOf { it.duration } + own
         if (best == null || total < best.second) best = a to total
@@ -90,9 +93,9 @@ internal suspend fun NaviKeep.checkClosure(app: Context, session: NaviSession, s
     val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
     val waypoints = t.remainingWaypoints.map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }
     if (waypoints.isEmpty()) return
-    session.closures = (session.closures + NaviTraffic.excludePoints(listOf(closed))).distinct()
+    session.closures = (session.closures + NaviClosures.excludePoints(listOf(closed))).distinct()
     val alts = runCatching { session.routesFrom(here, waypoints, chargeStops.value.map { it.charger.at }) }.onFailure { android.util.Log.w("MateNavi", "around the closure: $it") }.getOrNull().orEmpty()
-    val free = alts.firstOrNull { a -> NaviTraffic.onClosures(a.geometry.map { Position(longitude = it.lng, latitude = it.lat) }, listOf(closed)) == 0.0 }
+    val free = alts.firstOrNull { a -> NaviClosures.onClosures(a.geometry.map { Position(longitude = it.lng, latitude = it.lat) }, listOf(closed)) == 0.0 }
     // into the kept log (24.11.2026: whether a way round a closure was offered could not be seen)
     net.prototux.aare.DiagLog.add("closure %.0f m ahead: %d routes from here, %s".format(java.util.Locale.ROOT, c.alongM - driven, alts.size,
         if (free != null) "one free of it - offered" else "none free of it - looked at again in 2 min"), area = "NAVI")
@@ -102,7 +105,7 @@ internal suspend fun NaviKeep.checkClosure(app: Context, session: NaviSession, s
             closureNotice.value = NaviKeep.ClosureNotice(
                 if (c.incident.road.isEmpty()) app.getString(net.prototux.aare.R.string.detour_popup_title) else app.getString(net.prototux.aare.R.string.detour_popup_title_road, c.incident.road),
                 listOfNotNull(NaviDetour.cause(listOf(c.incident.text)).ifEmpty { null }, app.getString(net.prototux.aare.R.string.detour_none)).joinToString(" · "))
-            speaker.warn(NaviTraffic.spoken(app, c.incident, c.alongM - driven, 8) + ". " + app.getString(net.prototux.aare.R.string.detour_none))
+            speaker.warn(NaviTrafficSigns.spoken(app, c.incident, c.alongM - driven, 8) + ". " + app.getString(net.prototux.aare.R.string.detour_none))
         }
         return
     }

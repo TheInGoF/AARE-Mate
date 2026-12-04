@@ -85,7 +85,7 @@ import app.idmate.mate.navi.search.NaviSearchPanelPreview
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.search.PlacesPage
 import app.idmate.mate.navi.search.Preview
-import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.navi.traffic.NaviTrafficSigns
 import app.idmate.mate.navi.traffic.TrafficSign
 import app.idmate.mate.navi.vehicle.NaviPreheat
 import app.idmate.mate.shell.DebugScreen
@@ -461,8 +461,8 @@ class CarScreenPreview {
                     }
                     // the map's bitmaps: road works on the route (40 px) beside a closure's X (30 px), at their size and enlarged
                     Row(horizontalArrangement = Arrangement.spacedBy(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val works = NaviTraffic.rememberSignImage(9, 40)
-                        val closed = androidx.compose.runtime.remember { NaviTraffic.closedImage(30, false) }
+                        val works = NaviTrafficSigns.rememberSignImage(9, 40)
+                        val closed = androidx.compose.runtime.remember { NaviTrafficSigns.closedImage(30, false) }
                         androidx.compose.foundation.Image(works, null)
                         androidx.compose.foundation.Image(closed, null)
                         androidx.compose.foundation.Image(works, null, Modifier.size(160.dp))

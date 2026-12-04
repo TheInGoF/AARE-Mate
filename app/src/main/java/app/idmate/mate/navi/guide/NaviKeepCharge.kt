@@ -7,6 +7,7 @@ import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.route.NaviResume
 import app.idmate.mate.navi.route.NaviSession
+import app.idmate.mate.navi.route.wayOn
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.vehicle.CarDataService

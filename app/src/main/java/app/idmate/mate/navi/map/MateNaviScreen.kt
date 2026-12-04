@@ -29,6 +29,7 @@ import app.idmate.mate.navi.route.NaviTrack
 import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.traffic.NaviJams
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.theme.Mate
 import org.maplibre.compose.camera.CameraPosition
@@ -118,7 +119,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 val drawn = NaviRoute.smooth(raw)
                 fun len(l: List<Position>) = (1 until l.size).sumOf { GeoMath.metres(l[it - 1], l[it]) }
                 val scale = len(raw).let { r -> if (r > 0) len(drawn) / r else 1.0 }
-                NaviTraffic.stretches(drawn, aheadNow, drivenStep * 200.0, flowNow, scale)
+                NaviJams.stretches(drawn, aheadNow, drivenStep * 200.0, flowNow, scale)
             }.also { (a, b, c) ->
                 Log.i(TAG, "route traffic: slow ${a.split("\"Feature\"").size - 1}, jam ${b.split("\"Feature\"").size - 1}, standing ${c.split("\"Feature\"").size - 1} stretches") }
         }
@@ -130,7 +131,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 val drawn = NaviRoute.smooth(raw)
                 fun len(l: List<Position>) = (1 until l.size).sumOf { GeoMath.metres(l[it - 1], l[it]) }
                 val scale = len(raw).let { r -> if (r > 0) len(drawn) / r else 1.0 }
-                NaviTraffic.worksStretches(drawn, aheadNow, drivenStep * 200.0, scale)
+                NaviJams.worksStretches(drawn, aheadNow, drivenStep * 200.0, scale)
             }
         }
         // O237 ("im Stau die Zeit im Stau anzeigen"): what each jam ahead costs ("+4 min" at it, as Google) and, inside one,
@@ -138,7 +139,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         val jams = remember(guided, aheadNow, flowNow, drivenStep, guiding) {
             val g = guided
             if (!guiding || g == null || (aheadNow.isEmpty() && flowNow.isEmpty())) emptyList()
-            else NaviTraffic.jams(aheadNow, flowNow, drivenStep * 200.0) { m -> freeMs(g, m) }
+            else NaviJams.jams(aheadNow, flowNow, drivenStep * 200.0) { m -> freeMs(g, m) }
         }
         val jamLabels = remember(jams, guided) {
             val g = guided ?: return@remember emptyList()

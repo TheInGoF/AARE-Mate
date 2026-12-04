@@ -6,7 +6,10 @@ import android.content.Context
 import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.map.freeMs
 import app.idmate.mate.navi.route.NaviSession
+import app.idmate.mate.navi.traffic.NaviClosures
+import app.idmate.mate.navi.traffic.NaviJams
 import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.navi.traffic.NaviTrafficSigns
 import app.idmate.mate.navi.traffic.TomTomBudget
 import kotlinx.coroutines.launch
 import org.maplibre.spatialk.geojson.Position
@@ -99,8 +102,8 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
                     // what is about a ramp the route drives past is no matter for it (NaviTraffic.besideRamps)
                     // Navi I-097: with the roads the flow tiles mark closed on the next km, and each closure told apart -
                     // the works' own (driven through) or closed
-                    val closedFlow = runCatching { NaviTraffic.closedFlowAlong(app, line) }.onFailure { android.util.Log.w("MateNavi", "closed flow: $it") }.getOrNull().orEmpty()
-                    val placed = NaviTraffic.markClosed(NaviTraffic.besideRamps(NaviTraffic.withClosedFlow(found, closedFlow).map { it.shifted(startM(all, start)) }, rampsAt(r)))
+                    val closedFlow = runCatching { NaviClosures.closedFlowAlong(app, line) }.onFailure { android.util.Log.w("MateNavi", "closed flow: $it") }.getOrNull().orEmpty()
+                    val placed = NaviClosures.markClosed(NaviTraffic.besideRamps(NaviClosures.withClosedFlow(found, closedFlow).map { it.shifted(startM(all, start)) }, rampsAt(r)))
                     val closedNow = placed.filter { it.closed }.joinToString { "%.1f km".format(java.util.Locale.ROOT, (it.alongM - driven) / 1000) }
                     if (closedNow != lastClosedSaid) { lastClosedSaid = closedNow
                         net.prototux.aare.DiagLog.add("closed road on the route ahead: ${closedNow.ifEmpty { "none" }} (${closedFlow.size} from the flow tiles)", area = "NAVI") }
@@ -112,19 +115,19 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
                     android.util.Log.i("MateNavi", "incidents on the route: ${found.size}, delay ahead %.0f s".format(incidentDelayS(driven)))
                     // Navi I-070: what TomTom gave, by kind, into the diagnosis log when it changes (roadworks missing on the
                     // strip could not be told from the log: only closures were in it, once each)
-                    val kinds = placed.groupingBy { it.incident.kind }.eachCount().toSortedMap().entries.joinToString { (k, n) -> "${NaviTraffic.word(app, k)} $n" }
+                    val kinds = placed.groupingBy { it.incident.kind }.eachCount().toSortedMap().entries.joinToString { (k, n) -> "${NaviTrafficSigns.word(app, k)} $n" }
                     val said = "%s%s".format(if (full) "whole route" else "next km", if (kinds.isEmpty()) ": none" else ": $kinds")
                     if (said != lastTrafficSaid) { lastTrafficSaid = said; net.prototux.aare.DiagLog.add("traffic on the route ($said)", area = "NAVI") }
                 }
                 // the flow on the next 30 km: the route coloured as the roads (17.11.2026)
-                val flow = runCatching { NaviTraffic.flowAlong(app, line) }.onFailure { android.util.Log.w("MateNavi", "flow: $it") }.getOrNull()
+                val flow = runCatching { NaviJams.flowAlong(app, line) }.onFailure { android.util.Log.w("MateNavi", "flow: $it") }.getOrNull()
                 if (flow != null && session.route.value === r) {
                     val off = startM(all, start)
                     val along = flow.map { it.copy(fromM = it.fromM + off, toM = it.toM + off) }
                     flowAhead.value = along
                     // Navi I-092: what the flow says, into the diagnosis log when it changes - the steps for slow / jam /
                     // standing and what a jam costs are to be set from real drives (said, stood and flow side by side)
-                    val said = NaviTraffic.flowSaid(along) { at -> freeMs(r, at) } + NaviTraffic.roadsSeen.let { if (it.isEmpty()) "" else "; slow roads near: $it" }
+                    val said = NaviJams.flowSaid(along) { at -> freeMs(r, at) } + NaviJams.roadsSeen.let { if (it.isEmpty()) "" else "; slow roads near: $it" }
                     if (said != lastFlowSaid) { lastFlowSaid = said; net.prototux.aare.DiagLog.add("traffic flow on the next km ($said)", area = "NAVI") }
                 }
             }
@@ -138,7 +141,7 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
             val key = "%.4f,%.4f".format(java.util.Locale.ROOT, a.incident.start.latitude, a.incident.start.longitude)
             if (saidTraffic.add(key)) {
                 // said as the sign shows it: a lane narrowed for works is "Baustelle" (I-070)
-                val text = NaviTraffic.spoken(app, a.incident, a.alongM - driven, NaviTraffic.shownKind(a))
+                val text = NaviTrafficSigns.spoken(app, a.incident, a.alongM - driven, NaviTraffic.shownKind(a))
                 speaker.warn(text)
                 android.util.Log.i("MateNavi", "incident warning: $text")
             }

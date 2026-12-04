@@ -22,6 +22,7 @@ import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.traffic.NaviFlowTiles
+import app.idmate.mate.navi.traffic.NaviJams
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.traffic.TomTomBudget
 import app.idmate.mate.navi.vehicle.CarDataService
@@ -249,7 +250,7 @@ internal object NaviKeep {
      * signs say; inside a jam the part of it still ahead counts (it fell out of the arrival at the jam's start before).
      */
     fun trafficDelayS(r: uniffi.ferrostar.Route, drivenM: Double): Double =
-        NaviTraffic.delayAheadS(NaviTraffic.jams(trafficAhead.value, flowAhead.value, drivenM) { m -> app.idmate.mate.navi.map.freeMs(r, m) }, drivenM) +
+        NaviJams.delayAheadS(NaviJams.jams(trafficAhead.value, flowAhead.value, drivenM) { m -> app.idmate.mate.navi.map.freeMs(r, m) }, drivenM) +
             (NaviDebug.fakeDelayS ?: 0)
 
     /**

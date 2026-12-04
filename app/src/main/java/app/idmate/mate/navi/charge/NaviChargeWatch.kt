@@ -21,6 +21,7 @@ import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.map.floatEdge
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.traffic.NaviTraffic
+import app.idmate.mate.navi.traffic.NaviTrafficSigns
 import app.idmate.mate.navi.traffic.TrafficSign
 import app.idmate.mate.navi.vehicle.NaviPreheat
 import app.idmate.mate.theme.Mate
@@ -156,7 +157,7 @@ internal fun NaviTrafficHint(a: NaviTraffic.Ahead, metres: Double, modifier: and
         androidx.compose.foundation.layout.Column {
             val where = if (metres >= 1000) "%.1f km".format(metres / 1000) else "${(Math.round(metres / 50.0) * 50).coerceAtLeast(50)} m"
             androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_hint, NaviTraffic.word(ctx, NaviTraffic.shownKind(a)), where),
+                androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_hint, NaviTrafficSigns.word(ctx, NaviTraffic.shownKind(a)), where),
                     style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = Mate.text)
                 a.incident.delayS?.takeIf { it >= 60 }?.let { d ->
                     androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(10.dp))
@@ -165,7 +166,7 @@ internal fun NaviTrafficHint(a: NaviTraffic.Ahead, metres: Double, modifier: and
                 }
             }
             // TomTom's words only where they add something ("Gesperrt" under "Straße gesperrt" said it twice)
-            val word = NaviTraffic.word(ctx, a.incident.kind).lowercase()
+            val word = NaviTrafficSigns.word(ctx, a.incident.kind).lowercase()
             val extra = a.incident.text.takeIf { t -> t.isNotBlank() && !word.contains(t.lowercase()) && !t.lowercase().contains(word) }
             if (extra != null) androidx.compose.material3.Text(extra, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                 color = Mate.textDim, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

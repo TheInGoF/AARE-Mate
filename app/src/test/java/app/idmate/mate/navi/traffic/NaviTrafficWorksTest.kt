@@ -23,18 +23,18 @@ class NaviTrafficWorksTest {
     private fun north(m: Double) = Position(longitude = 11.9, latitude = 51.0 + m / 111_320.0)
 
     @Test fun motorwaysByTheirNumber() {
-        assertTrue(NaviTraffic.onMotorway(props(listOf("A9"))))
-        assertTrue(NaviTraffic.onMotorway(props(listOf("B180", "A 9"))))
-        assertTrue(NaviTraffic.onMotorway(props(listOf("E51"))))
-        assertFalse(NaviTraffic.onMotorway(props(listOf("B180"))))
-        assertFalse(NaviTraffic.onMotorway(props(emptyList())))
-        assertFalse(NaviTraffic.onMotorway(null))
+        assertTrue(NaviClosures.onMotorway(props(listOf("A9"))))
+        assertTrue(NaviClosures.onMotorway(props(listOf("B180", "A 9"))))
+        assertTrue(NaviClosures.onMotorway(props(listOf("E51"))))
+        assertFalse(NaviClosures.onMotorway(props(listOf("B180"))))
+        assertFalse(NaviClosures.onMotorway(props(emptyList())))
+        assertFalse(NaviClosures.onMotorway(null))
     }
 
     @Test fun theWordsOfWorks() {
-        assertTrue(NaviTraffic.worksWords(props(listOf("A9"), "Gesperrt", "Baustelle")))
-        assertTrue(NaviTraffic.worksWords(props(listOf("A9"), "Verkehrsführung geändert")))
-        assertFalse("a plain closure is one", NaviTraffic.worksWords(props(listOf("A9"), "Gesperrt")))
+        assertTrue(NaviClosures.worksWords(props(listOf("A9"), "Gesperrt", "Baustelle")))
+        assertTrue(NaviClosures.worksWords(props(listOf("A9"), "Verkehrsführung geändert")))
+        assertFalse("a plain closure is one", NaviClosures.worksWords(props(listOf("A9"), "Gesperrt")))
     }
 
     /** Navi I-070: "er hat die Baustelle nicht als Baustelle gekennzeichnet" - the A9's works as TomTom gave them on 27.11. */
@@ -52,7 +52,7 @@ class NaviTrafficWorksTest {
     @Test fun longWorksFromTheCarToTheirEnd() {
         val line = (0..100).map { north(it * 200.0) }                       // 20 km north
         val works = NaviTraffic.Ahead(NaviTraffic.Incident(9, north(2_000.0), null, "Bauarbeiten"), 2_000.0, 14_000.0, along = true)
-        val json = org.json.JSONObject(NaviTraffic.worksStretches(line, listOf(works), drivenM = 5_000.0))
+        val json = org.json.JSONObject(NaviJams.worksStretches(line, listOf(works), drivenM = 5_000.0))
         val f = json.getJSONArray("features")
         assertTrue(f.length() == 1)
         val c = f.getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates")
@@ -60,13 +60,13 @@ class NaviTrafficWorksTest {
         assertTrue("begins at the car", Math.abs(first - north(5_000.0).latitude) < 1e-4)
         assertTrue("ends with the works", Math.abs(last - north(14_000.0).latitude) < 1e-4)
         // passed: nothing
-        assertTrue(org.json.JSONObject(NaviTraffic.worksStretches(line, listOf(works), drivenM = 15_000.0)).getJSONArray("features").length() == 0)
+        assertTrue(org.json.JSONObject(NaviJams.worksStretches(line, listOf(works), drivenM = 15_000.0)).getJSONArray("features").length() == 0)
     }
 
     @Test fun worksNearTheClosure() {
         val closure = (0..10).map { north(it * 100.0) }
         val lanes = (0..5).map { north(1_800.0 + it * 100.0) }        // narrowed lanes starting 800 m after it
-        assertTrue(NaviTraffic.near(lanes, closure, NaviTraffic.WORKS_NEAR_M))
-        assertFalse(NaviTraffic.near((0..5).map { north(5_000.0 + it * 100.0) }, closure, NaviTraffic.WORKS_NEAR_M))
+        assertTrue(NaviClosures.near(lanes, closure, NaviClosures.WORKS_NEAR_M))
+        assertFalse(NaviClosures.near((0..5).map { north(5_000.0 + it * 100.0) }, closure, NaviClosures.WORKS_NEAR_M))
     }
 }
