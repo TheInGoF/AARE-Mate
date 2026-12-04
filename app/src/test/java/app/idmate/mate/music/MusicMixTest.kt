@@ -28,7 +28,8 @@ class MusicMixTest {
         for (n in listOf("music_mix", "music_shuffle", "music_stats")) ctx.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    private fun mix(seed: Long, list: List<MusicMix.Song> = songs) = MusicMix.order(ctx, list, { it.key }, { it.artist }, Random(seed))
+    private fun mix(seed: Long, list: List<MusicMix.Song> = songs, scope: String = "l:pl1") =
+        MusicMix.order(ctx, scope, list, { it.key }, { it.artist }, Random(seed))
 
     /** Trips of eight songs (half an hour), each a new mix as at every start of the car; the heard ones and each mix's opening. */
     private fun trips(n: Int): Pair<List<String>, List<List<String>>> {
@@ -38,7 +39,7 @@ class MusicMixTest {
             val q = mix(trip.toLong())
             assertEquals("the mix holds the whole list", songs.size, q.size)
             openings += q.take(8).map { it.key }
-            q.take(8).forEach { MusicMix.heard(ctx, it.key); heard += it.key }
+            q.take(8).forEach { MusicMix.heard(ctx, "l:pl1", it.key); heard += it.key }
         }
         return heard to openings
     }
@@ -60,10 +61,29 @@ class MusicMixTest {
 
     @Test fun theSongATripEndedInDoesNotOpenTheNext() {
         val q = mix(7)
-        MusicMix.heard(ctx, q[0].key)                        // half a minute in, the car is switched off
-        MusicMix.heard(ctx, q[0].key)                        // told again at the change of title: counted once
+        MusicMix.heard(ctx, "l:pl1", q[0].key)                        // half a minute in, the car is switched off
+        MusicMix.heard(ctx, "l:pl1", q[0].key)                        // told again at the change of title: counted once
         assertEquals(q[0].key, mix(8).last().key)
-        assertEquals(1L, ctx.getSharedPreferences("music_mix", Context.MODE_PRIVATE).getLong("seq", 0))
+        assertEquals(1L, ctx.getSharedPreferences("music_mix", Context.MODE_PRIVATE).getLong("seq:l:pl1", 0))
+    }
+
+    /** System L-134: two band lists heard, then the favourites - the bands' songs are not pushed back in them. */
+    @Test fun whatWasHeardElsewhereDoesNotCountHere() {
+        val band = songs.filter { it.artist == "band7" || it.artist == "band8" }.map { it.key }    // 14 songs
+        repeat(3) { band.forEach { k -> MusicMix.heard(ctx, "l:band", k) } }                       // each three times, in another list
+        (1..10).forEach { MusicMix.heard(ctx, null, "x$it") }                                      // then ten other songs, asked for
+        var early = 0
+        repeat(200) { seed -> early += mix(seed.toLong(), scope = "ss:favorites").take(42).count { it.key in band } }
+        // drawn evenly, 1.4 of each 42 are the bands' songs (280 of 200 mixes)
+        assertTrue("early $early", early in 230..330)
+        // in the band list itself they count
+        assertEquals(band.toSet(), mix(1, scope = "l:band").takeLast(14).map { it.key }.toSet())
+    }
+
+    @Test fun whatWasHeardJustNowAnywhereWaits() {
+        MusicMix.heard(ctx, null, "s5")
+        MusicMix.heard(ctx, "l:other", "s9")
+        assertEquals(listOf("s5", "s9"), mix(4).takeLast(2).map { it.key })
     }
 
     @Test fun oftenPlayedLatelyComesRarer() {
@@ -107,6 +127,7 @@ class MusicMixTest {
         old.edit().putString("h:pl1", """["s1","s2","s3","s4"]""").putString("recent", """["s4","s3"]""").putString("b:pl1", """["s5"]""").commit()
         val q = mix(3).map { it.key }
         assertEquals(listOf("s1", "s2", "s3", "s4"), q.takeLast(4))
+        assertTrue(mix(3, scope = "l:pl2").takeLast(4).map { it.key } != q.takeLast(4))
         assertTrue(old.all.isEmpty())
     }
 
@@ -115,7 +136,7 @@ class MusicMixTest {
         val two = listOf(MusicMix.Song("a", "x"), MusicMix.Song("b", "x"))
         assertEquals(setOf("a", "b"), MusicMix.order(two, mapOf("a" to MusicMix.Past(9, 1.0, 0)), 9, 0, { 0.0 }, Random(1)).toSet())
         val items = listOf("a", "?", "b", "a")
-        val out = MusicMix.order(ctx, items, { if (it == "?") null else it }, { null }, Random(1))
+        val out = MusicMix.order(ctx, "q", items, { if (it == "?") null else it }, { null }, Random(1))
         assertEquals(setOf("a", "b"), out.take(2).toSet())
         assertEquals(listOf("?", "a"), out.drop(2))
     }

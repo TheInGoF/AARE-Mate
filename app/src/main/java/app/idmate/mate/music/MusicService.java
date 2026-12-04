@@ -208,9 +208,9 @@ public final class MusicService extends MediaLibraryService {
                     @NonNull androidx.media3.common.Player.PositionInfo now, int reason) {
                 String key = keyOf(old.mediaItem);
                 if (key == null) return;
-                /* System L-133: a song that came (played or skipped) goes into the history the mixes are drawn by */
+                /* System L-133: a song that came (played or skipped) goes into the history its mix is drawn by */
                 if (reason == androidx.media3.common.Player.DISCONTINUITY_REASON_AUTO_TRANSITION
-                        || (now.mediaItem != null && !now.mediaItem.equals(old.mediaItem))) MusicMix.INSTANCE.heard(MusicService.this, key);
+                        || (now.mediaItem != null && !now.mediaItem.equals(old.mediaItem))) MusicMix.INSTANCE.heard(MusicService.this, scopeOf(old.mediaItem), key);
                 long dur = durationOf(old.mediaItem);
                 boolean silentEnd = mSilentSkip;
                 mSilentSkip = false;
@@ -354,7 +354,7 @@ public final class MusicService extends MediaLibraryService {
             String k = keyOf(cur);
             if (k != null && mPlayer.isPlaying()) report(k, "playing", mPlayer.getCurrentPosition(), durationOf(cur));
             /* System L-133: half a minute in, a song counts as heard - the one a trip ends in must not open the next mix */
-            if (k != null && mPlayer.getCurrentPosition() >= HEARD_MS) MusicMix.INSTANCE.heard(MusicService.this, k);
+            if (k != null && mPlayer.getCurrentPosition() >= HEARD_MS) MusicMix.INSTANCE.heard(MusicService.this, scopeOf(cur), k);
             mMain.postDelayed(this, KEEP_MS);
         }
     };
@@ -482,12 +482,43 @@ public final class MusicService extends MediaLibraryService {
     /** A song playing this long counts as heard, also when the trip ends in it. */
     private static final long HEARD_MS = 30_000;
 
+    private static final String EXTRA_SCOPE = "mate_mix";
+
     /**
-     * [items] as a mix drawn anew (MusicMix, System L-133): rarer what was heard lately, often, or is skipped often (L-105),
-     * one artist's songs apart.
+     * [items] as the mix [scope] drawn anew (MusicMix, System L-133): rarer what was heard in it lately, often, or is skipped
+     * often (L-105), one artist's songs apart. Each title carries its mix, so what is heard counts for this mix only (L-134).
      */
-    List<MediaItem> mixed(List<MediaItem> items) {
-        return MusicMix.INSTANCE.order(this, items, MusicService::keyOf, MusicService::artistOf);
+    List<MediaItem> mixed(String scope, List<MediaItem> items) {
+        List<MediaItem> out = new ArrayList<>();
+        for (MediaItem m : MusicMix.INSTANCE.order(this, scope, items, MusicService::keyOf, MusicService::artistOf)) {
+            Bundle x = m.mediaMetadata.extras == null ? new Bundle() : new Bundle(m.mediaMetadata.extras);
+            x.putString(EXTRA_SCOPE, scope);
+            out.add(m.buildUpon().setMediaMetadata(m.mediaMetadata.buildUpon().setExtras(x).build()).build());
+        }
+        return out;
+    }
+
+    /** The mix a "Mischen" entry stands for: a list's mix is the same one as the shuffle button on that list. */
+    static String scopeOfMix(String id) {
+        return id.startsWith("sh:") ? "l:" + id.substring(3) : id;
+    }
+
+    /** The mix [item] plays in: the one it was drawn for, with the shuffle button on the one of its queue; null - none. */
+    @Nullable
+    private String scopeOf(@Nullable MediaItem item) {
+        if (item == null) return null;
+        Bundle x = item.mediaMetadata.extras;
+        String scope = x == null ? null : x.getString(EXTRA_SCOPE);
+        if (scope != null || mPlayer == null || mRadio || !mPlayer.getShuffleModeEnabled()) return scope;
+        String[] p = item.mediaId.split(":");
+        if (p.length < 2) return "q";
+        switch (p[0]) {
+            case "tr": return "l:" + p[1];
+            case "at": return "at:" + p[1];
+            case "ak": case "an": return "sa:" + p[1];
+            case "sk": return "ss:" + p[1];
+            default: return "q";
+        }
     }
 
     @Nullable
@@ -511,7 +542,8 @@ public final class MusicService extends MediaLibraryService {
         int[] order = new int[n];
         int j = 0;
         order[j++] = now;
-        for (int i : MusicMix.INSTANCE.order(this, at, i -> keyOf(mPlayer.getMediaItemAt(i)), i -> artistOf(mPlayer.getMediaItemAt(i)))) order[j++] = i;
+        String scope = scopeOf(mPlayer.getCurrentMediaItem());
+        for (int i : MusicMix.INSTANCE.order(this, scope == null ? "q" : scope, at, i -> keyOf(mPlayer.getMediaItemAt(i)), i -> artistOf(mPlayer.getMediaItemAt(i)))) order[j++] = i;
         mPlayer.setShuffleOrder(new androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, System.nanoTime()));
     }
 
@@ -565,7 +597,7 @@ public final class MusicService extends MediaLibraryService {
             if (l.isEmpty()) return null;
             List<MediaItem> out = new ArrayList<>();
             for (int i = 0; i < l.size(); i++) out.add(track("rk:" + l.get(i).key, l.get(i), plex, true));
-            return new Object[] { mixed(out), getString(statTitle(kind)), false };
+            return new Object[] { mixed("ss:" + kind, out), getString(statTitle(kind)), false };
         }
         if (t.contains("ähnlich") || t.contains("aehnlich") || t.contains("mehr davon") || t.contains("so was") || t.contains("sowas") || t.contains("radio")) {
             String[] k = new String[1];
@@ -596,7 +628,7 @@ public final class MusicService extends MediaLibraryService {
         List<Plex.Item> l = new ArrayList<>(all.values());
         List<MediaItem> out = new ArrayList<>();
         for (Plex.Item x : l) out.add(track("rk:" + x.key, x, plex, true));
-        return new Object[] { mixed(out), getString(R.string.music_voice_mood), false };
+        return new Object[] { mixed("sm:voice", out), getString(R.string.music_voice_mood), false };
     }
 
     /** Titel und Stelle der Wiedergabe sichern. Treffer einer Suche ("sr:") gibt es nach einem Neustart nicht mehr. */
@@ -793,7 +825,7 @@ public final class MusicService extends MediaLibraryService {
             /* System L-133: without a net the songs on the tablet, mixed by the same history as online */
             List<MediaItem> picked = new ArrayList<>();
             for (Object[] o : l) picked.add(track("tr:" + p[1] + ":" + o[0], (Plex.Item) o[1], plex, true));
-            picked = mixed(picked);
+            picked = mixed(scopeOfMix(id.startsWith("sh:") ? "sh:" + p[1] : id), picked);
             out.addAll(picked.subList(0, Math.min(picked.size(), QUEUE_MAX)));
         } else {
             int at = id.startsWith("tr:") && p.length > 2 ? Integer.parseInt(p[2]) : 0;
