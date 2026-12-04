@@ -11,56 +11,41 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.PackageManager
-import android.content.pm.ServiceInfo
 import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
-import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
-import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
-import app.idmate.mate.carlink.CarInternet
 import app.idmate.mate.carlink.QuietWithoutCar
 import app.idmate.mate.carlink.UsbReattach
 import app.idmate.mate.debug.BatteryWatch
-import app.idmate.mate.debug.DiagAapLog
-import app.idmate.mate.debug.PowerState
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import net.prototux.aare.DiagLog
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.aap.PinRefusal
 import net.prototux.aare.aap.Transport
-import net.prototux.aare.aap.wireless.WirelessBootstrapException
 import net.prototux.aare.car.CarSession
+import net.prototux.aare.car.start
 import net.prototux.aare.car.DrivingMode
-import net.prototux.aare.cert.CertificateDownload
 import net.prototux.aare.cert.CertificateStore
 import net.prototux.aare.media.MediaHub
 import net.prototux.aare.transport.LocalSocketTransport
 import net.prototux.aare.transport.TcpServer
-import net.prototux.aare.transport.UsbAccessoryTransport
-import net.prototux.aare.transport.wireless.WirelessConnector
-import net.prototux.aare.ui.MainActivity
 
 /**
  * Keeps the car connection alive: owns at most one [CarSession], the transports that can start
@@ -82,39 +67,39 @@ class ProjectionService : Service() {
         val pendingTrust: PinRefusal? = null,
     )
 
-    private val main = Handler(Looper.getMainLooper())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private lateinit var settings: Settings
-    private lateinit var certs: CertificateStore
-    private lateinit var media: MediaHub
-    private var session: CarSession? = null
+    internal val main = Handler(Looper.getMainLooper())
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal lateinit var settings: Settings
+    internal lateinit var certs: CertificateStore
+    internal lateinit var media: MediaHub
+    internal var session: CarSession? = null
     private var tcpServer: TcpServer? = null
     private var tcpServerLan = false
     private var tcpServerLocalhost = false
     /** The running session came in over the head unit server's LAN listener, which turns off after it. */
     private var lanSession = false
-    private var projection: MediaProjection? = null
-    private var usbAccessory: UsbAccessory? = null
-    private var usbRetries = 0
+    internal var projection: MediaProjection? = null
+    internal var usbAccessory: UsbAccessory? = null
+    internal var usbRetries = 0
     /** Waiting for the head unit of a dropped USB link to come back ([awaitUsbHeadUnit]). */
-    private var usbWait: Runnable? = null
+    internal var usbWait: Runnable? = null
     /** The accessory whose USB permission dialog is showing; keeps the service alive until answered. */
-    private var usbPermissionPending: UsbAccessory? = null
-    private var usbPermissionReceiver: BroadcastReceiver? = null
+    internal var usbPermissionPending: UsbAccessory? = null
+    internal var usbPermissionReceiver: BroadcastReceiver? = null
     /** When the running session started, so a link that worked for a while gets a fresh retry budget. */
     private var sessionStart = 0L
-    private var wakeLock: PowerManager.WakeLock? = null
+    internal var wakeLock: PowerManager.WakeLock? = null
     /** Wi-Fi without its power saving while connected: a wireless session's sound came in bursts with the screen off. */
-    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
-    private var screenWatch: android.content.BroadcastReceiver? = null
-    private var wirelessJob: Job? = null
+    internal var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+    internal var screenWatch: android.content.BroadcastReceiver? = null
+    internal var wirelessJob: Job? = null
     /** onDestroy ran: a session closing late must not touch this instance any more. */
-    private var destroyed = false
+    internal var destroyed = false
     /** The download prompt is shown at most once per service lifetime, until a Google cert arrives. */
-    private var certDownloadPrompted = false
+    internal var certDownloadPrompted = false
     /** The last session's transport and wireless address, so a certificate download can reconnect wireless (not USB). */
-    private var lastSessionWireless = false
-    private var lastWirelessAddress: String? = null
+    internal var lastSessionWireless = false
+    internal var lastWirelessAddress: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -204,182 +189,16 @@ class ProjectionService : Service() {
         }
     }
 
-    /**
-     * Wireless: Bluetooth bootstrap, join the car's Wi-Fi, TCP to its AAP server. Runs in the
-     * foreground service because Android only lets foreground apps request Wi-Fi networks.
-     */
-    private fun connectWireless(address: String) {
-        // said, not silent (18.11.2026: the car offered wireless twice while the cable was in, and nothing showed why
-        // it did not go wireless): over the cable the car stays wired, as with Android Auto
-        if (session != null) { log("wireless: the car offers it, but the cable is in - unplug it to go wireless"); return }
-        if (wirelessJob?.isActive == true) return
-        val adapter = getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return
-        val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return
-        // Pass the phone's stable id as the WPP device serial and phone_info.instance_id: strict head
-        // units (#46) want the serial in the version response before they send the WifiStartRequest,
-        // and Google's receiver library ignores every phone message except pings and
-        // version responses until phone_info carries an instance id.
-        val connector = WirelessConnector(this, DiagAapLog,
-            WirelessConnector.Options(bootstrap = net.prototux.aare.aap.wireless.WirelessBootstrap.Options(
-                deviceSerial = settings.instanceId, instanceId = settings.instanceId, deviceName = runCatching { adapter.name }.getOrNull())))
-        val missing = connector.missingPermissions()
-        if (missing.isNotEmpty()) {
-            log("wireless: missing permissions ${missing.joinToString { it.substringAfterLast('.') }}")
-            return
-        }
-        lastWirelessAddress = address
-        log("wireless: connecting to ${runCatching { device.name }.getOrNull() ?: address}")
-        _state.update { it.copy(status = getString(R.string.notif_status_connecting_wirelessly)) }
-        wirelessJob = scope.launch {
-            // Right after the Bluetooth link comes up some cars accept the connection but don't
-            // start Android Auto yet (the Mach-E hangs up after a few silent seconds, #74); a
-            // little later they do. The retries run in this job, so the service stays up meanwhile.
-            var retries = 0
-            while (true) {
-                try {
-                    val transport = connector.connect(device)
-                    startSession(transport, wireless = true, peerKey = address, trustOnFirstUse = true)
-                    // what the tablet's internet goes over now (CarInternet)
-                    main.postDelayed({
-                        // the car's Wi-Fi with a login page: said on the car screen too, once per drive
-                        if (CarInternet.report(this@ProjectionService))
-                            session?.runtime?.notice(getString(R.string.car_internet_login_title), getString(R.string.car_internet_login_text), durationMs = 12_000)
-                    }, 15_000)
-                    return@launch
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    log("wireless: ${e.message}")
-                    val carNotReady = generateSequence<Throwable>(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating }
-                    if (carNotReady && retries < WIRELESS_RETRIES && session == null) {
-                        retries++
-                        val wait = WIRELESS_RETRY_DELAY_MS * retries
-                        log("wireless: the car didn't start Android Auto yet; trying again in ${wait / 1000} s ($retries/$WIRELESS_RETRIES)")
-                        delay(wait)
-                        if (session == null) continue
-                        return@launch
-                    }
-                    _state.update { it.copy(status = getString(R.string.notif_status_not_connected), lastError = getString(R.string.error_wireless_failed)) }
-                    return@launch
-                }
-            }
-        }
-    }
-
-    /**
-     * The car was already connected over Bluetooth when AARE opened, so the ACL-connect broadcast
-     * that normally starts wireless never fired (#56). Find a connected wireless head unit and
-     * start the flow. No-op (with a clear log) if a session is up or nothing is connected.
-     */
-    @android.annotation.SuppressLint("MissingPermission") // checked by missingPermissions() before
-    private fun probeConnectedWireless() {
-        if (!settings.wireless || wirelessJob?.isActive == true) { scheduleIdleStop(); return }
-        if (session != null) { log("wireless: already connected; unplug USB first to connect wirelessly"); scheduleIdleStop(); return }
-        val connector = WirelessConnector(this, DiagAapLog)
-        if (connector.missingPermissions().isNotEmpty()) { scheduleIdleStop(); return }
-        val device = runCatching { connector.findConnectedHeadUnits() }.getOrDefault(emptyList()).firstOrNull()
-        if (device == null) {
-            // a car connected for the calls whose Android Auto service Android does not know (yet): its services asked anew -
-            // the answer starts wireless by itself (WirelessReceiver), where it offers Android Auto wireless (18.11.2026: the
-            // log said "no Android Auto car connected" with the car connected for the phone)
-            val others = runCatching { connector.connectedDevices() }.getOrDefault(emptyList())
-            if (others.isEmpty()) log("wireless: no car connected over Bluetooth")
-            else {
-                val names = others.joinToString { runCatching { it.name }.getOrNull() ?: it.address }
-                log("wireless: connected over Bluetooth: $names - none known to offer Android Auto wireless yet, asking their services anew")
-                val asked = others.count { runCatching { it.fetchUuidsWithSdp() }.getOrDefault(false) }
-                if (asked == 0) log("wireless: the services could not be asked")
-            }
-            scheduleIdleStop()
-            return
-        }
-        log("wireless: ${runCatching { device.name }.getOrNull() ?: device.address} already connected over Bluetooth, connecting")
-        connectWireless(device.address)
-    }
-
-    private fun scheduleIdleStop() {
+    internal fun scheduleIdleStop() {
         main.postDelayed({ if (idle()) stopEverything() }, 3_000)
     }
-
-    private fun openUsb(accessory: UsbAccessory) {
-        // A head unit back after a drop is announced twice (its re-attach, and our wait for it).
-        if (session != null && UsbReattach.same(usbAccessory, accessory)) {
-            log("USB: already connected to this head unit")
-            return
-        }
-        usbAccessory = accessory
-        val usb = getSystemService(UsbManager::class.java)
-        // Some phones (Samsung) don't grant the permission with USB_ACCESSORY_ATTACHED: opening
-        // then fails with "User has not given permission to accessory". Ask, and open once granted.
-        if (!usb.hasPermission(accessory)) {
-            requestUsbPermission(usb, accessory)
-            return
-        }
-        val transport = runCatching { UsbAccessoryTransport(usb, accessory) }
-            .onFailure { log("USB: ${it.message}") }.getOrNull() ?: return
-        startSession(transport, wireless = false, peerKey = usbPeerKey(accessory), trustOnFirstUse = false)
-    }
-
-    /**
-     * Shows the system USB permission dialog for [accessory]; [openUsb] runs again when granted.
-     * The PendingIntent is explicit (our package) and mutable: the system adds
-     * EXTRA_PERMISSION_GRANTED and EXTRA_ACCESSORY to it.
-     */
-    private fun requestUsbPermission(usb: UsbManager, accessory: UsbAccessory) {
-        if (UsbReattach.same(usbPermissionPending, accessory)) return // dialog already showing
-        usbPermissionPending = accessory
-        if (usbPermissionReceiver == null) {
-            val receiver = object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.action != ACTION_USB_PERMISSION || destroyed) return
-                    val acc = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
-                        ?: usbPermissionPending
-                    usbPermissionPending = null
-                    val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) ||
-                        (acc != null && getSystemService(UsbManager::class.java).hasPermission(acc))
-                    if (granted && acc != null) {
-                        log("USB: permission granted")
-                        if (session == null) openUsb(acc)
-                    } else {
-                        log("USB: permission denied")
-                        usbAccessory = null
-                        usbRetries = 0
-                        scheduleIdleStop()
-                    }
-                }
-            }
-            ContextCompat.registerReceiver(this, receiver, IntentFilter(ACTION_USB_PERMISSION), ContextCompat.RECEIVER_NOT_EXPORTED)
-            usbPermissionReceiver = receiver
-        }
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-        val pi = PendingIntent.getBroadcast(this, 0, Intent(ACTION_USB_PERMISSION).setPackage(packageName), flags)
-        log("USB: asking for permission to use the accessory")
-        runCatching { usb.requestPermission(accessory, pi) }.onFailure {
-            log("USB: permission request failed: ${it.message}")
-            usbPermissionPending = null
-            scheduleIdleStop()
-            return
-        }
-        // Not answered (dialog dismissed without a broadcast): stop waiting after a while.
-        main.postDelayed({
-            if (UsbReattach.same(usbPermissionPending, accessory)) { usbPermissionPending = null; scheduleIdleStop() }
-        }, 120_000)
-    }
-
-    /**
-     * What a trusted certificate is keyed on for USB: the accessory strings the head unit reports.
-     * The head unit chooses them, so a new certificate under a known key still needs the user's Trust.
-     */
-    private fun usbPeerKey(accessory: UsbAccessory) =
-        "usb:${accessory.manufacturer}|${accessory.model}|${runCatching { accessory.serial }.getOrNull().orEmpty()}"
 
     /**
      * [trustOnFirstUse] only for wireless, where the head unit was bonded over Bluetooth by the user:
      * USB and developer server head units need a Trust tap for each new certificate.
      * [mirror]: whether the car may be offered the phone screen (the developer TCP server only if opted in).
      */
-    private fun startSession(transport: Transport, wireless: Boolean, peerKey: String, trustOnFirstUse: Boolean, mirror: Boolean = true) {
+    internal fun startSession(transport: Transport, wireless: Boolean, peerKey: String, trustOnFirstUse: Boolean, mirror: Boolean = true) {
         if (destroyed) { transport.close(); return }
         if (session != null) {
             log("already connected; refusing ${transport.name}")
@@ -481,50 +300,6 @@ class ProjectionService : Service() {
         }
     }
 
-    /** Waits for the head unit of a dropped USB link to come back, then reconnects (see [UsbReattach.next]). */
-    private fun awaitUsbHeadUnit(wanted: UsbReattach.Id) {
-        usbWait?.let(main::removeCallbacks)
-        val since = SystemClock.elapsedRealtime()
-        val look = object : Runnable {
-            override fun run() {
-                if (usbWait !== this) return
-                if (destroyed || session != null) { usbWait = null; return }
-                val usb = getSystemService(UsbManager::class.java)
-                val back = runCatching { usb.accessoryList?.firstOrNull { UsbReattach.id(it) == wanted } }.getOrNull()
-                val permitted = back != null && runCatching { usb.hasPermission(back) }.getOrDefault(false)
-                val waited = SystemClock.elapsedRealtime() - since
-                // the cable pulled, not a dropped link (18.11.2026: "Wenn ich jetzt das Kabel abziehe, erwarte ich nichts. Und
-                // das Gerät ist auch direkt offline"): the car stays connected over Bluetooth for the calls, so nothing else
-                // starts wireless - after a short look for the USB head unit Mate goes wireless itself
-                if (back == null && waited >= WIRELESS_AFTER_UNPLUG_MS && settings.wireless) {
-                    usbWait = null
-                    usbAccessory = null
-                    usbRetries = 0
-                    log("USB: the cable seems out - going wireless")
-                    probeConnectedWireless()
-                    return
-                }
-                when (UsbReattach.next(back != null, permitted, waited)) {
-                    UsbReattach.Step.WAIT -> main.postDelayed(this, UsbReattach.LOOK_EVERY_MS)
-                    UsbReattach.Step.OPEN, UsbReattach.Step.ASK -> {
-                        usbWait = null
-                        log("USB: head unit back after $waited ms${if (permitted) "" else ", without the USB permission"}")
-                        openUsb(back!!) // asks for the permission when it's missing
-                    }
-                    UsbReattach.Step.GIVE_UP -> {
-                        usbWait = null
-                        log("USB: head unit not back after $waited ms")
-                        usbAccessory = null
-                        usbRetries = 0
-                        if (settings.wireless) probeConnectedWireless() else scheduleIdleStop()
-                    }
-                }
-            }
-        }
-        usbWait = look
-        main.postDelayed(look, UsbReattach.FIRST_LOOK_MS)
-    }
-
     // ------------------------------------------------------------------ audio capture consent
 
     private fun acceptAudioConsent(intent: Intent) {
@@ -554,250 +329,13 @@ class ProjectionService : Service() {
     // ------------------------------------------------------------------ foreground, notification
 
     /** Whether the service runs with the microphone type (null: not known yet). */
-    private var micHeld: Boolean? = null
+    internal var micHeld: Boolean? = null
 
-    private fun goForeground(mediaProjection: Boolean = projection != null) {
-        var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-        if (mediaProjection) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-        fun start(t: Int) {
-            // Service types arrived in Android 10.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(NOTIFICATION_ID, notification(_state.value.status), t)
-            else startForeground(NOTIFICATION_ID, notification(_state.value.status))
-        }
-        // Car apps listen through the phone's mic (voice search) with the screen off: since
-        // Android 11 that needs the microphone type, which Android 14 refuses when we were
-        // started from the background (USB, Bluetooth); then run without it.
-        val mic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        // Navigation apps read location with the screen off the same way: they are bound with
-        // BIND_INCLUDE_CAPABILITIES, so they only get location while locked if this service has the
-        // location type (Android Auto's host has it). Without it their location requests go inactive
-        // once the phone locks: the map stops following the car, or stays black when the app was
-        // never opened on the phone. Needs AARE's own location permission (already used for car GPS).
-        val location = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
-        val micType = if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
-        val locationType = if (location) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
-        // Android 14 refuses either extra type when we were started from the background: try with
-        // both, then each, then neither.
-        val attempts = listOf(types or micType or locationType, types or micType, types or locationType, types).distinct()
-        runCatching {
-            var last: Throwable? = null
-            for (t in attempts) {
-                val ok = runCatching { start(t) }.onFailure { last = it }.isSuccess
-                if (ok) {
-                    if (location && t and locationType == 0) Log.i(TAG, "no location foreground type: ${last?.message}")
-                    if (mic && t and micType == 0) Log.i(TAG, "no microphone foreground type: ${last?.message}")
-                    // into the kept log when it changes (System I-134, 26.11.2026: Google heard nothing through the tablet's
-                    // microphone in the centre console - without this type Android hands Mate's recordings silence while the
-                    // tablet's screen is off, the recognizer's on Mate's behalf too)
-                    val held = mic && t and micType != 0
-                    if (held != micHeld) {
-                        micHeld = held
-                        log(if (held) "foreground: the microphone may be used with the screen off"
-                            else "foreground: no microphone with the screen off (Android refused it: ${last?.message ?: "no permission"}) - recordings get silence")
-                    }
-                    return@runCatching
-                }
-            }
-            throw last ?: IllegalStateException("startForeground failed")
-        }
-            .onFailure { Log.w(TAG, "startForeground", it); log("can't run in the foreground: ${it.message}") }
-    }
-
-    private fun createChannel() {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notif_channel_connection), NotificationManager.IMPORTANCE_LOW))
-    }
-
-    private fun notification(text: String): Notification {
-        // Screen-capture consent only lives as long as the service: say why it stays without a car.
-        val shown = if (session == null && projection != null) getString(R.string.notif_keeping_consent_suffix, text) else text
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val stop = PendingIntent.getService(this, 1, Intent(this, ProjectionService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(shown)
-            .setStyle(Notification.BigTextStyle().bigText(shown))
-            .setContentIntent(open)
-            .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, getString(R.string.notif_action_stop), stop).build())
-            .build()
-    }
-
-    /**
-     * Asks the user to trust a head unit certificate the phone refused; they reconnect after.
-     * Open-source and Google's desktop head units ship certificates whose private keys are
-     * public: once trusted, anyone holding that key can pose as that head unit (notif_trust_warning).
-     */
-    private fun notifyUntrusted(refusal: PinRefusal) {
-        val trust = PendingIntent.getBroadcast(this, TrustReceiver.NOTIFICATION_ID,
-            Intent(this, TrustReceiver::class.java)
-                .putExtra(TrustReceiver.EXTRA_PEER_KEY, refusal.peerKey)
-                .putExtra(TrustReceiver.EXTRA_SHA256, refusal.fingerprint),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = getString(R.string.notif_untrusted_message, refusal.fingerprint.take(16), getString(R.string.notif_trust_warning))
-        getSystemService(NotificationManager::class.java).notify(TrustReceiver.NOTIFICATION_ID, Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if (refusal.changed) getString(R.string.notif_cert_changed_title) else getString(R.string.notif_new_head_unit_title))
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
-            .setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, getString(R.string.notif_action_trust), trust).build())
-            .build())
-    }
-
-    private fun updateNotification(text: String) {
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
-    }
-
-    /**
-     * The certificate-download prompt and its progress/result. [retry] adds a Download action, for
-     * the first offer and after a failed attempt; the progress and success notices are plain.
-     */
-    private fun certNotice(title: String, text: String, retry: Boolean) {
-        val builder = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
-            .setAutoCancel(!retry)
-        if (retry) {
-            val download = PendingIntent.getService(this, CERT_DOWNLOAD_NOTIFICATION_ID,
-                Intent(this, ProjectionService::class.java).setAction(ACTION_DOWNLOAD_CERT),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            builder.addAction(Notification.Action.Builder(null, getString(R.string.notif_action_download_cert), download).build())
-        }
-        getSystemService(NotificationManager::class.java).notify(CERT_DOWNLOAD_NOTIFICATION_ID, builder.build())
-    }
-
-    /**
-     * Fetches Android Auto's certificate (the Advanced > Download certificate action, from a
-     * notification), adds it to the store and offers it on the next connection, so the user can
-     * just reconnect. Runs off the main thread; the notification tracks progress and the result.
-     */
-    private fun downloadCertificate() {
-        certNotice(getString(R.string.app_name), getString(R.string.notif_cert_download_progress), retry = false)
-        Thread {
-            val result = runCatching {
-                certs.importDownloaded(CertificateDownload.fetch())
-            }
-            main.post {
-                if (destroyed) return@post
-                result.onSuccess { entry ->
-                    // Offer the downloaded certificate first on the next connection.
-                    settings.certificateIndex = certs.entries().indexOfFirst { it.key == entry.key }.coerceAtLeast(0)
-                    certDownloadPrompted = false
-                    val address = lastWirelessAddress
-                    if (lastSessionWireless && address != null && session == null) {
-                        // Wireless can reconnect itself over the still-bonded Bluetooth link.
-                        certNotice(getString(R.string.notif_cert_download_ready_title),
-                            getString(R.string.notif_cert_download_reconnecting), retry = false)
-                        log("downloaded Android Auto's certificate \"${entry.name}\"; reconnecting wirelessly")
-                        connectWireless(address)
-                    } else {
-                        // USB (and anything else): the user reconnects, which re-triggers the flow.
-                        certNotice(getString(R.string.notif_cert_download_ready_title),
-                            getString(R.string.notif_cert_download_ready_message), retry = false)
-                        log("downloaded Android Auto's certificate \"${entry.name}\"; reconnect to use it")
-                    }
-                }.onFailure { e ->
-                    certNotice(getString(R.string.notif_cert_download_title),
-                        getString(R.string.notif_cert_download_failed, e.message ?: e.toString()), retry = true)
-                    log("certificate download failed: ${e.message}")
-                }
-            }
-        }.start()
-    }
-
-    /**
-     * While a car is connected: the processor awake (as before), Wi-Fi without its power saving, and what Android does to
-     * Mate with the screen off into the log (19.11.2026: "Es knarzen alle Töne, aber es knarzen noch alle Töne nicht. Der
-     * Unterschied ist eventuell, wenn das Tablet in Standby geht. Eventuell wird dann der Prozessortakt runtergeregelt ...
-     * dass wenn die Mate-App im Hintergrund läuft und das Gerät in Standby geht, dass das Telefon dann nicht einfach
-     * drosseln darf").
-     */
-    private fun acquireWakeLock(wireless: Boolean) {
-        if (wakeLock?.isHeld == true) return
-        wakeLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aare:projection").apply {
-            setReferenceCounted(false)
-            acquire(12 * 60 * 60 * 1000L)
-        }
-        // the Wi-Fi radio only for a wireless link: over the cable it kept the Wi-Fi awake for nothing (System I-135)
-        if (wireless) runCatching {
-            val wifi = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
-            @Suppress("DEPRECATION")
-            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-                else android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF
-            wifiLock = wifi.createWifiLock(mode, "aare:projection").apply { setReferenceCounted(false); acquire() }
-        }.onFailure { log("power: Wi-Fi kept awake - not possible: ${it.message}") }
-        PowerState.screenOn = getSystemService(PowerManager::class.java).isInteractive
-        log("power: " + PowerState.describe(this) + ", processor " + (if (wireless) "and Wi-Fi " else "") + "kept awake while connected")
-        if (screenWatch == null) {
-            screenWatch = object : android.content.BroadcastReceiver() {
-                override fun onReceive(c: android.content.Context, i: Intent) {
-                    PowerState.screenOn = i.action != Intent.ACTION_SCREEN_OFF
-                    log("power: screen ${if (i.action == Intent.ACTION_SCREEN_OFF) "off" else "on"} - " + PowerState.describe(c))
-                }
-            }.also { r -> runCatching { registerReceiver(r, android.content.IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) }) } }
-        }
-        watchCallChannel()
-    }
-
-    /**
-     * Who holds the call channel (19.11.2026: "Und jetzt geht das Telefonsymbol im Fahrzeug nicht mehr weg ... wenn ich
-     * die Tonausgabe abbreche, dann sagt er immer noch, ich würde telefonieren"): the audio mode, the Bluetooth voice
-     * link to the car and what plays as speech, into the log as they change. Mate itself never opens it; an app that
-     * plays voice messages in call mode and keeps it after does.
-     */
-    private fun watchCallChannel() {
-        val am = getSystemService(android.media.AudioManager::class.java) ?: return
-        fun mode(m: Int) = when (m) {
-            android.media.AudioManager.MODE_NORMAL -> "normal"; android.media.AudioManager.MODE_RINGTONE -> "ringing"
-            android.media.AudioManager.MODE_IN_CALL -> "phone call"; android.media.AudioManager.MODE_IN_COMMUNICATION -> "app call (voice chat)"
-            else -> "mode $m" }
-        fun state() = "audio mode ${mode(am.mode)}, phone ${when (net.prototux.aare.car.Calls.state(this)) {
-            android.telephony.TelephonyManager.CALL_STATE_IDLE -> "idle"; android.telephony.TelephonyManager.CALL_STATE_RINGING -> "ringing"; else -> "in a call" }}, " +
-            (if (Build.VERSION.SDK_INT >= 31) "call sound to ${am.communicationDevice?.let { "type ${it.type} ${it.productName}" } ?: "none"}, " else "") +
-            "speech playing: ${am.activePlaybackConfigurations.count { it.audioAttributes.usage == android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION }}"
-        if (callWatch != null) return
-        log("call channel: " + state())
-        val r = object : android.content.BroadcastReceiver() {
-            override fun onReceive(c: android.content.Context, i: Intent) {
-                val sco = i.getIntExtra(android.media.AudioManager.EXTRA_SCO_AUDIO_STATE, -1)
-                log("call channel: Bluetooth voice link to the car ${when (sco) { 1 -> "open"; 0 -> "closed"; 2 -> "opening"; else -> "error" }} - " + state())
-            }
-        }
-        callWatch = r
-        runCatching { registerReceiver(r, android.content.IntentFilter(android.media.AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED)) }
-        if (Build.VERSION.SDK_INT >= 31) {
-            val l = android.media.AudioManager.OnModeChangedListener { log("call channel: " + state()) }
-            modeWatch = l
-            runCatching { am.addOnModeChangedListener(mainExecutor, l) }
-        }
-    }
-
-    private var callWatch: android.content.BroadcastReceiver? = null
-    private var modeWatch: Any? = null
-
-    private fun releaseWakeLock() {
-        wakeLock?.takeIf { it.isHeld }?.release()
-        wifiLock?.takeIf { it.isHeld }?.let { runCatching { it.release() } }
-        wifiLock = null
-        screenWatch?.let { runCatching { unregisterReceiver(it) } }
-        screenWatch = null
-        callWatch?.let { runCatching { unregisterReceiver(it) } }
-        callWatch = null
-        if (Build.VERSION.SDK_INT >= 31) (modeWatch as? android.media.AudioManager.OnModeChangedListener)?.let { l ->
-            runCatching { getSystemService(android.media.AudioManager::class.java).removeOnModeChangedListener(l) } }
-        modeWatch = null
-    }
+    internal var callWatch: android.content.BroadcastReceiver? = null
+    internal var modeWatch: Any? = null
 
     /** Nothing to keep the service for. A held screen-capture consent counts: it can't be given again silently. */
-    private fun idle() = session == null && usbPermissionPending == null && usbWait == null && tcpServer == null && wirelessJob?.isActive != true && projection == null
+    internal fun idle() = session == null && usbPermissionPending == null && usbWait == null && tcpServer == null && wirelessJob?.isActive != true && projection == null
 
     private fun stopEverything() {
         // No USB reconnect after this: the session's onEnded may come after the stop.
@@ -810,23 +348,23 @@ class ProjectionService : Service() {
         stopSelf()
     }
 
-    private fun log(line: String) = DiagLog.add(line)
+    internal fun log(line: String) = DiagLog.add(line)
 
     companion object {
         /** After the cable is pulled: this long a look for the USB head unit coming back, then wireless (18.11.2026). */
-        private const val WIRELESS_AFTER_UNPLUG_MS = 3_000L
+        internal const val WIRELESS_AFTER_UNPLUG_MS = 3_000L
         /** After the car screen is up: the microphone type asked for once more. */
         private const val MIC_AGAIN_MS = 8_000L
-        private const val TAG = "AareService"
-        private const val CHANNEL = "connection"
-        private const val NOTIFICATION_ID = 1
+        internal const val TAG = "AareService"
+        internal const val CHANNEL = "connection"
+        internal const val NOTIFICATION_ID = 1
         // 2 = wireless re-connect, 3 = trust prompt (TrustReceiver); 4 = certificate download prompt.
-        private const val CERT_DOWNLOAD_NOTIFICATION_ID = 4
+        internal const val CERT_DOWNLOAD_NOTIFICATION_ID = 4
         /** A USB session that lasted this long had recovered: its drop starts a new retry budget. */
         private const val USB_RETRY_RESET_MS = 60_000L
         /** Wireless attempts after a car that wasn't ready yet, waiting this much longer each time. */
-        private const val WIRELESS_RETRIES = 2
-        private const val WIRELESS_RETRY_DELAY_MS = 10_000L
+        internal const val WIRELESS_RETRIES = 2
+        internal const val WIRELESS_RETRY_DELAY_MS = 10_000L
         const val ACTION_USB = "net.prototux.aare.USB"
         const val ACTION_USB_PERMISSION = "net.prototux.aare.USB_PERMISSION"
         const val ACTION_IDLE = "net.prototux.aare.IDLE"
@@ -839,7 +377,7 @@ class ProjectionService : Service() {
         const val EXTRA_RESULT_CODE = "code"
         const val EXTRA_RESULT_DATA = "data"
 
-        private val _state = MutableStateFlow(State())
+        internal val _state = MutableStateFlow(State())
         val state: StateFlow<State> = _state
 
         /**

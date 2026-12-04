@@ -32,6 +32,7 @@ import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
+import net.prototux.aare.host.navigateTo
 
 /**
  * Mate's own dashboard on the car screen (19.11.2026: "Also muss Mate auch selber das Dashboard zeichnen"): its views

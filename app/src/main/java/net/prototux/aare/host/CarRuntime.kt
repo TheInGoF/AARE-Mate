@@ -15,43 +15,20 @@ import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.Looper
 import android.telephony.PhoneNumberUtils
-import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.car.app.CarContext
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.navigation.model.Trip
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
-import app.idmate.mate.carlink.CarRingtone
 import app.idmate.mate.carlink.SelfAdb
-import app.idmate.mate.core.Memory
-import app.idmate.mate.dash.DashArea
 import app.idmate.mate.dash.DashView
-import app.idmate.mate.debug.FaultMark
-import app.idmate.mate.debug.FaultNote
-import app.idmate.mate.link.DashData
-import app.idmate.mate.navi.charge.ChargeAsk
-import app.idmate.mate.navi.guide.NaviKeep
-import app.idmate.mate.navi.map.MateNaviScreen
 import app.idmate.mate.navi.route.NaviRequests
 import app.idmate.mate.navi.route.NaviResume
-import app.idmate.mate.shell.DebugScreen
 import app.idmate.mate.shell.DrivingApps
-import app.idmate.mate.shell.IdmateShell
-import app.idmate.mate.shell.ParkedGate
-import app.idmate.mate.shell.isDash
 import app.idmate.mate.sound.CarEq
-import app.idmate.mate.sound.CarSound
-import app.idmate.mate.sound.MateEqScreen
 import app.idmate.mate.trips.TripWatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -60,29 +37,15 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.Calls
-import net.prototux.aare.car.DashboardInfo
-import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.media.MediaHub
-import net.prototux.aare.mirror.MirrorScreen
 import net.prototux.aare.notify.CarNotificationListener
-import net.prototux.aare.notify.MessagingScreen
 import net.prototux.aare.notify.PhoneGuidance
-import net.prototux.aare.ui.car.BrowserScreen
-import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.car.CarAppKind
-import net.prototux.aare.ui.car.CarCall
-import net.prototux.aare.ui.car.CarDataScreen
 import net.prototux.aare.ui.car.CarNotice
 import net.prototux.aare.ui.car.CarScreen
-import net.prototux.aare.ui.car.CarSettingsScreen
 import net.prototux.aare.ui.car.CarUiState
-import net.prototux.aare.ui.car.NotificationsScreen
 import net.prototux.aare.ui.car.NowPlaying
-import net.prototux.aare.ui.car.PhoneScreen
-import net.prototux.aare.ui.car.StandaloneAppScreen
-import net.prototux.aare.ui.theme.CarTheme
-import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
  * Everything on the car screen that doesn't depend on how it reaches the car: the app list,
@@ -93,7 +56,7 @@ import net.prototux.aare.ui.theme.LocalCarDimens
  */
 class CarRuntime(
     val context: Context,
-    private val scope: CoroutineScope,
+    internal val scope: CoroutineScope,
     val settings: Settings,
     val media: MediaHub,
     /** Release [media] in [stop]: true when this runtime created it (the preview), false when shared. */
@@ -101,18 +64,18 @@ class CarRuntime(
     /** The car session's runtime (false for the on-phone preview): it takes [active] over a preview. */
     private val primary: Boolean = true,
     /** Offer the "Phone screen" entry at all (off for sessions from the developer TCP server unless opted in). */
-    private val phoneScreenAllowed: Boolean = true,
+    internal val phoneScreenAllowed: Boolean = true,
 ) : HostEnvironment {
 
     val ui = CarUiState()
     val icons = IconLoader(context, this)
-    private val main = Handler(Looper.getMainLooper())
+    internal val main = Handler(Looper.getMainLooper())
 
     /** Hosted car app connections by entry id. */
     private val connections = mutableStateMapOf<String, CarAppConnection>()
     /** Apps that finished themselves: only an explicit open ([connection]) starts them again, not the composition. */
-    private val finished = HashSet<String>()
-    private val carApps = HashMap<String, CarAppInfo>()
+    internal val finished = HashSet<String>()
+    internal val carApps = HashMap<String, CarAppInfo>()
     private val visibleCount = HashMap<CarAppConnection, Int>()
 
     /** Hooks the projection session sets: navigation status to the cluster, microphone, etc. */
@@ -284,24 +247,24 @@ class CarRuntime(
     // ------------------------------------------------------------------ car screen settings
 
     /** The car's own day/night signal, if it sent one. */
-    private var carNight: Boolean? = null
+    internal var carNight: Boolean? = null
     /** What the tablet's own design was last set to (System L-140); null: not yet in this run. */
-    private var tabletNight: Boolean? = null
-    private var tabletNightWanted = false
-    private val tabletNightRun = Runnable {
+    internal var tabletNight: Boolean? = null
+    internal var tabletNightWanted = false
+    internal val tabletNightRun = Runnable {
         if (settings.tabletFollowsNight && tabletNight != tabletNightWanted) {
             tabletNight = tabletNightWanted; app.idmate.mate.carlink.SelfAdb.tabletNight(context, tabletNightWanted) }
     }
-    private val TABLET_NIGHT_MS = 60_000L
+    internal val TABLET_NIGHT_MS = 60_000L
     /** The head unit's driver position. */
     var rightHandDrive = false
         set(v) { field = v; applyScreenSettings() }
 
     /** The one size of this car's screen, in percent, and foreign apps against Mate in steps (settings kept per car). */
     var size by mutableIntStateOf(100)
-        private set
+        internal set
     var appTrim by mutableIntStateOf(0)
-        private set
+        internal set
     private val trim: Float get() = Settings.TRIMS[(appTrim + 2).coerceIn(0, Settings.TRIMS.size - 1)]
 
     /** How much larger than the car's density Mate's own screen is drawn. */
@@ -322,7 +285,7 @@ class CarRuntime(
     fun surfaceDensityDpi(packageName: String): Int = if (packageName == context.packageName) mateDensityDpi else mapDensityDpi
 
     /** The car's driving signal (parked or not), before the passenger-mode setting. */
-    private var carDriving = false
+    internal var carDriving = false
 
     /** The car says it's moving (true) or parked. */
     fun carDriving(driving: Boolean) {
@@ -332,68 +295,8 @@ class CarRuntime(
         applyScreenSettings()
     }
 
-    private var nightWhy: String? = null
-    private var sunCheckedAt = 0L
-
-    /** Night by the sun at the car's place; without a position yet, at the place the clock's time zone suggests. */
-    private fun sunNight(): Boolean {
-        val now = System.currentTimeMillis()
-        val at = carLocation
-        return if (at != null) app.idmate.mate.core.SunNight.isNight(at.latitude, at.longitude, now)
-        else app.idmate.mate.core.SunNight.isNightByClock(now, java.util.TimeZone.getDefault().getOffset(now))
-    }
-
-    /** The sun moves: looked at again once a minute, with the car's positions. Main thread. */
-    private fun sunTick() {
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (now - sunCheckedAt < 60_000L) return
-        sunCheckedAt = now
-        if (settings.carTheme == Settings.THEME_SUN || (settings.carTheme == Settings.THEME_AUTO && carNight == null)) applyScreenSettings()
-    }
-
-    /** The car's day/night signal changed. */
-    fun carNightMode(night: Boolean) {
-        if (carNight != night) DiagLog.add("car day/night signal: ${if (night) "night" else "day"}")
-        carNight = night
-        applyScreenSettings()
-    }
-
-    /** Applies the theme and size settings (also when they change during a drive). */
-    private fun applyScreenSettings() {
-        // System I-168: a car that sends no day/night signal is not night all day - the sun decides then; and the
-        // driver can pick the sun over a signal that only repeats the look set on the car's own screen
-        val theme = settings.carTheme
-        val night = when (theme) {
-            Settings.THEME_DARK -> true
-            Settings.THEME_LIGHT -> false
-            Settings.THEME_SUN -> sunNight()
-            else -> carNight ?: sunNight()
-        }
-        val why = when { theme == Settings.THEME_DARK || theme == Settings.THEME_LIGHT -> "set"; theme == Settings.THEME_AUTO && carNight != null -> "car signal"; else -> "sun" }
-        if (ui.night != night || why != nightWhy) {
-            DiagLog.add("day/night: ${if (night) "night" else "day"} ($why${if (theme == Settings.THEME_AUTO && carNight == null) ", no signal from the car" else ""})")
-            nightWhy = why
-        }
-        // System L-140: the tablet's own design with it, where wanted - once per change
-        // not at once (System I-169): a tunnel's minute of night does not rebuild every app on the tablet - what the car
-        // screen shows must hold for [TABLET_NIGHT_MS]; switched off, the next switching on sets it again
-        main.removeCallbacks(tabletNightRun)
-        if (!settings.tabletFollowsNight) tabletNight = null
-        else if (tabletNight != night) { tabletNightWanted = night; main.postDelayed(tabletNightRun, if (tabletNight == null) 0L else TABLET_NIGHT_MS) }
-        if (ui.night != night) {
-            ui.night = night
-            configurationChanged()
-        }
-        Mate.night = night       // System L-139: Mate's own surfaces light by day
-        net.prototux.aare.host.projected.ProjectedHost.night = night
-        size = settings.size(ui.headUnitName)
-        appTrim = settings.appTrim(ui.headUnitName)
-        // two layers (System L-007): the car's measurement and the preset of what plays
-        CarSound.apply(context, ui.headUnitName)
-        // Passenger mode lifts the driving restrictions (keyboard, list lengths, phone screen).
-        ui.drivingRestricted = carDriving && !settings.ignoreDriving
-        ui.driverOnRight = rightHandDrive
-    }
+    internal var nightWhy: String? = null
+    internal var sunCheckedAt = 0L
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
@@ -491,399 +394,22 @@ class CarRuntime(
         if (ownsMedia) media.release()
     }
 
-    /** Rescans car apps (package manager work and icons on a background thread). */
-    fun refreshApps() {
-        scope.launch {
-            val scan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val pm = context.packageManager
-                val cinema = settings.standaloneApps && AppLauncher.available()
-                fun entry(pkg: String): CarAppEntry? {
-                    val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return null
-                    val icon = runCatching { pm.getApplicationIcon(info).toBitmap(128, 128) }.getOrNull()
-                    return CarAppEntry(standaloneId(pkg), pkg, pm.getApplicationLabel(info).toString(), icon, CarAppKind.STANDALONE)
-                }
-                AppScan(CarAppCatalog.query(context), AndroidAutoApps.messagingApps(context),
-                    net.prototux.aare.host.projected.ProjectedAppCatalog.query(context),
-                    // the cinema's apps only when they can be shown at all
-                    if (cinema) settings.standaloneAppPackages.mapNotNull { entry(it) } else emptyList(), cinema,
-                    // System L-114: the apps allowed for the drive (Claude) whenever phone apps can be shown, chosen or not
-                    if (AppLauncher.available()) DrivingApps.ALLOWED.mapNotNull { entry(it) } else emptyList())
-            }
-            lastScan = scan
-            applyApps(scan)
-            // I-013: which apps with Android Auto support are missing in the list and why - into the diagnosis log,
-            // once and again when it changes (a new app, an app that refused Mate)
-            val listed = ui.apps.map { it.packageName }
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    val lines = AndroidAutoApps.report(context, listed)
-                    val prefs = context.getSharedPreferences("mate_apps", Context.MODE_PRIVATE)
-                    val all = lines.joinToString("\n")
-                    if (all != prefs.getString("report", "")) {
-                        prefs.edit().putString("report", all).apply()
-                        if (lines.isEmpty()) net.prototux.aare.DiagLog.add("apps: every app with Android Auto support is in the list")
-                        else lines.forEach { net.prototux.aare.DiagLog.add(it) }
-                    }
-                }.onFailure { android.util.Log.w("MateApps", "report failed", it) }
-            }
-        }
-    }
-
     /**
      * What [refreshApps] reads from the package manager off the main thread: car apps, messengers, projected and phone apps.
      * [cinema]: whether the phone apps were read (only when the cinema could show them).
      */
-    private data class AppScan(val found: List<CarAppInfo>, val messaging: List<PhoneApp>,
+    internal data class AppScan(val found: List<CarAppInfo>, val messaging: List<PhoneApp>,
         val projected: List<net.prototux.aare.host.projected.ProjectedAppInfo>, val standalone: List<CarAppEntry>, val cinema: Boolean,
         /** System L-114: phone apps allowed while driving (DrivingApps), installed and showable. */
         val driving: List<CarAppEntry> = emptyList())
 
     /** The last scan, so a changed setting rebuilds the list without asking the package manager again. Main thread. */
-    private var lastScan: AppScan? = null
+    internal var lastScan: AppScan? = null
 
     /** The projected apps of the last scan by package, for their screen. */
-    private var projectedApps: Map<String, net.prototux.aare.host.projected.ProjectedAppInfo> = emptyMap()
+    internal var projectedApps: Map<String, net.prototux.aare.host.projected.ProjectedAppInfo> = emptyMap()
 
-    /** The car's app list from the last scan; a scan anew when there is none or its cinema apps are missing now. */
-    private fun rebuildApps() {
-        val scan = lastScan
-        if (scan == null || (!scan.cinema && settings.standaloneApps && AppLauncher.available())) refreshApps() else applyApps(scan)
-    }
-
-    private fun applyApps(scan: AppScan) {
-        val hidden = settings.hiddenApps
-        val assistantPkg = assistantPackage()
-        carApps.clear()
-        val entries = ArrayList<CarAppEntry>()
-        for (app in scan.found) {
-            val id = carId(app)
-            carApps[id] = app
-            if (app.packageName in hidden) continue
-            val kind = when {
-                app.isNavigation -> CarAppKind.NAVIGATION
-                app.packageName == assistantPkg -> CarAppKind.ASSISTANT
-                else -> CarAppKind.TEMPLATED
-            }
-            entries += CarAppEntry(id, app.packageName, app.label, app.icon, kind)
-        }
-        for (m in media.apps.value) {
-            if (m.packageName in hidden) continue
-            // An app that has a car UI of its own is shown once. A navigation app as that; a music app (Spotify,
-            // YouTube Music bring a templated car screen besides their media service) as a media app: the media
-            // service is the way that works with this host, and it gets this app's own music screens.
-            // (Not our own package: the built-in music and the built-in dashboard are two things of one app.)
-            val twin = if (m.packageName == context.packageName) -1 else entries.indexOfFirst { it.packageName == m.packageName }
-            if (twin >= 0) {
-                if (entries[twin].kind != CarAppKind.TEMPLATED) continue
-                entries.removeAt(twin)
-            }
-            entries += CarAppEntry(mediaId(m.packageName), m.packageName, m.label, m.icon, CarAppKind.MEDIA)
-        }
-        // Built in, like Android Auto's: calls and the car-side settings.
-        entries += CarAppEntry(PHONE_ID, context.packageName, context.getString(R.string.setup_app_entry_phone), builtinIcon(R.drawable.ic_car_phone), CarAppKind.PHONE)
-        entries += CarAppEntry(SETTINGS_ID, context.packageName, context.getString(R.string.setup_app_entry_settings), builtinIcon(R.drawable.ic_car_settings), CarAppKind.SETTINGS)
-        entries += CarAppEntry(NOTIFICATIONS_ID, context.packageName, context.getString(R.string.setup_app_entry_notifications), builtinIcon(R.drawable.ic_car_notifications), CarAppKind.NOTIFICATIONS)
-        // tests in the car (19.11.2026: "dass wir eine Debug-App bauen, die ich in den Apps öffnen kann"): audio first;
-        // only while switched on in the phone's settings (System N-039, on from the start)
-        if (settings.debugApp) entries += CarAppEntry(DEBUG_ID, context.packageName, context.getString(R.string.debug_app_label), builtinIcon(R.drawable.ic_car_debug), CarAppKind.DEBUG)
-        if (settings.phoneScreen && phoneScreenAllowed) {
-            entries += CarAppEntry(PHONE_SCREEN_ID, context.packageName, context.getString(R.string.phone_section_title), builtinIcon(R.drawable.ic_phone_screen), CarAppKind.PHONE_SCREEN)
-        }
-        // Apps that draw their own car screen through Google's private projection (Google Maps): a navigation
-        // app like the others. Works where the system lets this host pass the app's check (see docs/maps-projection.md).
-        projectedApps = scan.projected.associateBy { it.packageName }
-        val projected = scan.projected.filter { it.packageName !in hidden }
-        for (p in projected) entries += CarAppEntry(projectedId(p.packageName), p.packageName, p.label, p.icon, CarAppKind.PROJECTED)
-        // Ordinary phone apps the user allowed onto the car screen (parked only; needs Shizuku).
-        // why the cinema has none, in the log once per change (19.11.2026: "ich sehe auch nicht die Kino-App")
-        // which of Shizuku's steps is missing (19.11.2026: parked for sure, "cinema: no apps - Shizuku or root not available")
-        val shizuku = net.prototux.aare.audio.CaptureMethods
-        val (cinemaWhy, cinemaText) = when {
-            !settings.standaloneApps -> "phone apps on the car screen are switched off" to R.string.cinema_missing_off
-            settings.standaloneAppPackages.isEmpty() -> "no phone app chosen for the car screen" to R.string.cinema_missing_none
-            AppLauncher.available() -> null to 0
-            shizuku.shizukuNeedsPermission() -> "Shizuku runs but has not allowed Mate" to R.string.cinema_missing_permission
-            shizuku.shizukuInstalled(context) -> "Shizuku is installed but not started (it has to be started after every restart of the tablet)" to R.string.cinema_missing_start
-            else -> "Shizuku is not installed" to R.string.cinema_missing_install
-        }
-        ui.cinemaMissing = if (cinemaText != 0) context.getString(cinemaText) else null
-        if (cinemaWhy != lastCinemaWhy) {
-            lastCinemaWhy = cinemaWhy
-            net.prototux.aare.DiagLog.add("cinema: " + (cinemaWhy?.let { "no apps - $it" } ?: "${settings.standaloneAppPackages.size} phone app(s) chosen, shown while parked"),
-                if (cinemaWhy != null && cinemaText != R.string.cinema_missing_off) net.prototux.aare.DiagLog.Level.WARN else null, "CAR")
-        }
-        if (settings.standaloneApps && AppLauncher.available()) {
-            entries += scan.standalone.filter { e -> e.packageName !in hidden && projected.none { it.packageName == e.packageName } }
-        }
-        // System L-114: Claude as a whole app in the Apps (its Android Auto messages entry gives way to it)
-        for (d in scan.driving) {
-            if (d.packageName in hidden || entries.any { it.packageName == d.packageName && it.kind == CarAppKind.STANDALONE }) continue
-            entries.removeAll { it.packageName == d.packageName && it.kind == CarAppKind.MESSAGING }
-            entries += d
-        }
-        if (settings.browser) {
-            entries += CarAppEntry(BROWSER_ID, context.packageName, context.getString(R.string.browser_app_label), builtinIcon(R.drawable.ic_car_browser), CarAppKind.BROWSER)
-        }
-        // Mate's own navigation (O34), built in like the music: a navigation app the user picks in the navigation area.
-        entries += CarAppEntry(MATE_NAVI_ID, context.packageName, context.getString(R.string.mate_navi_label), builtinIcon(R.drawable.ic_car_mate_navi), CarAppKind.MATE_NAVI)
-        // System L-118: Mate EQ, the sound's presets and bands on the car screen
-        entries += CarAppEntry(MATE_EQ_ID, context.packageName, context.getString(R.string.mate_eq_label), builtinIcon(R.drawable.ic_car_mate_eq), CarAppKind.MATE_EQ)
-        if (settings.carDataApp) {
-            entries += CarAppEntry(CAR_DATA_ID, context.packageName, context.getString(R.string.car_data_app_label), builtinIcon(R.drawable.ic_car_data), CarAppKind.CAR_DATA)
-        }
-        for (m in scan.messaging) {
-            if (m.packageName in hidden || entries.any { it.packageName == m.packageName }) continue
-            entries += CarAppEntry(messagingId(m.packageName), m.packageName, m.label, m.icon, CarAppKind.MESSAGING)
-        }
-        // The order chosen on the phone first, then alphabetical.
-        val order = settings.appOrder.withIndex().associate { (i, k) -> k to i }
-        entries.sortWith(compareBy<CarAppEntry>({ order[orderKey(it)] ?: Int.MAX_VALUE }, { it.label.lowercase() }))
-        // Not an app, so outside the user's order: always last, like Android Auto's "Exit".
-        if (exitToCar != null) {
-            entries += CarAppEntry(EXIT_ID, context.packageName, context.getString(R.string.dash_menu_exit_to_car),
-                builtinIcon(R.drawable.ic_car_exit), CarAppKind.EXIT)
-        }
-        ui.apps.clear()
-        // Mate's own logos in the driver's contrast colour (System L-138)
-        ui.apps.addAll(entries.map { if (it.packageName == context.packageName) CarAppEntry(it.id, it.packageName, it.label, Mate.logo(it.icon), it.kind) else it })
-        // Restore the last navigation and media apps, so the dashboard isn't empty. Not a navigation app that
-        // finished itself: its map card would stay blank instead of offering the picker.
-        if (ui.activeNavAppId == null) {
-            val nav = entries.filter { it.kind == CarAppKind.NAVIGATION && it.id !in finished }
-            ui.activeNavAppId = (nav.firstOrNull { it.packageName == settings.lastNavApp } ?: nav.singleOrNull())?.id
-        }
-        if (ui.activeMediaAppId == null) {
-            ui.activeMediaAppId = entries.firstOrNull { it.kind == CarAppKind.MEDIA && it.packageName == settings.lastMediaApp }?.id
-        }
-    }
-
-    /**
-     * Navi L-001: the level, the place and the speed every 10 s while Mate runs in the car, so that a charge is noticed
-     * afterwards and asked about when the car drives off ([ChargeAsk]). Not for a
-     * combustion car, not on the desk. The level may be old: after a charge IDmate's new one comes late.
-     */
-    private suspend fun watchCharge() {
-        while (true) {
-            kotlinx.coroutines.delay(10_000)
-            // the tablet's memory, looked at in the same beat (Memory): tight - Mate gives back what it does not show
-            runCatching { Memory.check(context) }
-            runCatching {
-                if (settings.combustion || NaviKeep.testDrive.value == true) return@runCatching
-                val soc = DashData.socWithin(context, 24 * 3600_000L) ?: return@runCatching
-                val fromCar = carLocation?.takeIf { System.currentTimeMillis() - it.time < 30_000L }
-                val fix = fromCar ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.phoneLocation(context) }
-                    ?.takeIf { System.currentTimeMillis() - it.time < 60_000L } ?: return@runCatching
-                val sensor = net.prototux.aare.car.CarData.state.value.speed?.takeIf { System.currentTimeMillis() - it.atMillis < 15_000L }?.value?.metersPerSecond?.toDouble()
-                val speed = sensor ?: fix.takeIf { it.hasSpeed() }?.speed?.toDouble()
-                val at = org.maplibre.spatialk.geojson.Position(longitude = fix.longitude, latitude = fix.latitude)
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    ChargeAsk.reading(context, soc, at, speed)
-                }
-            }.onFailure { android.util.Log.w("MateNavi", "charge watch", it) }
-        }
-    }
-
-    /**
-     * Films and videos only while the car stands parked for sure (18.11.2026, "Parken und Ladezeit, Amüsement"): looked
-     * at every second ([ParkedGate]). Closed, a phone app on the car screen goes at once - the
-     * dashboard comes in front, the app's display is taken away and what plays is paused.
-     */
-    private var lastCinemaWhy: String? = "-"
-
-    private suspend fun watchParked() {
-        val gate = ParkedGate()
-        var was = false
-        var lastWhy: String? = "start"
-        var whySince = System.currentTimeMillis()
-        var loggedAt = 0L
-        var unlogged = 0
-        while (true) {
-            // the phone's position off the main thread, as elsewhere
-            val loc = carLocation ?: runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.phoneLocation(context) } }.getOrNull()
-            val reading = runCatching {
-                val s = net.prototux.aare.car.CarData.state.value
-                ParkedGate.Reading(System.currentTimeMillis(), s.gear?.value, s.gear?.atMillis ?: 0L,
-                    s.speed?.value?.metersPerSecond?.toDouble()?.times(3.6), s.speed?.atMillis ?: 0L, s.parkingBrake?.value,
-                    loc?.let { l -> ParkedGate.Fix(l.latitude, l.longitude, if (l.hasSpeed()) l.speed * 3.6 else null, l.time) })
-            }.getOrNull()
-            val (open, why) = reading?.let { runCatching { gate.check(it) }.getOrNull() } ?: (false to "error")
-            ui.parkedForFilms = open
-            ui.parkedWhy = why
-            // every change of the verdict or of its reason, with all readings and how long the last one lasted - to see
-            // values that jump or go missing (18.11.2026), before time limits are set for them
-            if (why != lastWhy && why != "settling") {
-                val now = System.currentTimeMillis()
-                // a value jumping every second: one line in 10 s, saying how often it changed in between
-                if (now - loggedAt < 10_000L) unlogged++
-                else {
-                    net.prototux.aare.DiagLog.add("parked for videos: " + (if (open) "yes" else "no ($why)") +
-                        " after ${(now - whySince) / 1000} s of ${lastWhy ?: "yes"}" + (if (unlogged > 0) ", $unlogged changes before unlogged" else "") +
-                        " - " + (reading?.let { gate.describe(it) } ?: "no readings"))
-                    loggedAt = now; unlogged = 0
-                }
-                lastWhy = why; whySince = now
-            }
-            // a change kept back by the 10 s limit is said once the limit has passed - before, the last of a quick run of
-            // changes was never written (19.11.2026: the log said "no gear from the car" at every start and nothing after,
-            // though the car told P a few seconds later)
-            val now2 = System.currentTimeMillis()
-            if (unlogged > 0 && now2 - loggedAt >= 10_000L && why != "settling") {
-                net.prototux.aare.DiagLog.add("parked for videos: " + (if (open) "yes" else "no ($why)") + " - now, after $unlogged change(s) unlogged - " +
-                    (reading?.let { gate.describe(it) } ?: "no readings"))
-                loggedAt = now2; unlogged = 0
-            }
-            if (open != was) {
-                if (was && !open) leaveStandalone()
-                was = open
-            }
-            kotlinx.coroutines.delay(1_000)
-        }
-    }
-
-    /** A phone app on the car screen when the car is no longer parked: away, and its sound paused. */
-    private fun leaveStandalone() {
-        val app = (ui.screen as? CarScreen.App)?.let { s -> ui.apps.firstOrNull { it.id == s.appId } } ?: return
-        if (app.kind != CarAppKind.STANDALONE) return
-        ui.screen = CarScreen.Dashboard
-        runCatching {
-            val am = context.getSystemService(android.media.AudioManager::class.java)
-            val t = android.os.SystemClock.uptimeMillis()
-            am.dispatchMediaKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, 0))
-            am.dispatchMediaKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, 0))
-        }
-        notice(context.getString(R.string.cinema_title), context.getString(R.string.cinema_closed), durationMs = 6_000)
-    }
-
-    /**
-     * The car's own speed, odometer and GPS for the dashboard's values, at most once a second - the whole connection
-     * long, not only while the dashboard is shown (P-155): the range area and IDmate's polling follow them.
-     */
-    private suspend fun watchCarValues() {
-        var last = 0L
-        net.prototux.aare.car.CarData.state.collect { s ->
-            val now = System.currentTimeMillis()
-            if (now - last < 1_000) return@collect
-            last = now
-            // the car's GPS (Android Auto) for the map, when it is fresh (System L-087)
-            val loc = carLocation?.takeIf { now - it.time < 10_000L }
-            DashView.carValues(context, s.speed?.value?.metersPerSecond?.times(3.6f), s.odometer?.value?.km,
-                loc?.latitude, loc?.longitude, loc?.takeIf { it.hasBearing() }?.bearing)
-        }
-    }
-
-    /**
-     * The next calendar event (every 5 minutes), for the dashboard. The weather beside the clock went with the old
-     * styles (System N-039): nothing showed it any more, so the position is no longer sent for it.
-     */
-    private suspend fun watchDashboardInfo() {
-        while (true) {
-            ui.nextEvent = if (settings.showCalendar)
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvent(context) } else null
-            kotlinx.coroutines.delay(5 * 60_000)
-        }
-    }
-
-    /**
-     * Whether a destination goes to Mate Navi: it is on the screen, or no other navigation app is and Mate Navi is the
-     * one chosen for the navigation area (16.11.2026: chosen, it never got a spoken destination).
-     */
-    private fun mateNaviFirst(): Boolean {
-        val front = (ui.screen as? CarScreen.App)?.appId
-        val frontApp = front?.let { id -> ui.apps.firstOrNull { it.id == id } }
-        if (frontApp?.kind == CarAppKind.MATE_NAVI) return true
-        if (frontApp != null && (frontApp.kind == CarAppKind.NAVIGATION || frontApp.kind == CarAppKind.PROJECTED) && !isDash(frontApp)) return false
-        val chosen = context.getSharedPreferences("idmate_choice", Context.MODE_PRIVATE).getString("navi", null)
-        return chosen == context.packageName && ui.apps.any { it.kind == CarAppKind.MATE_NAVI }
-    }
-
-    private fun toMateNavi(r: NaviRequests.Request) {
-        NaviRequests.ask(r)
-        ui.activeNavAppId = MATE_NAVI_ID
-        ui.screen = CarScreen.App(MATE_NAVI_ID)
-        android.util.Log.i("MateNavi", "destination handed over: " + if (r.at != null) "a place" else "a search")
-    }
-
-    /** Navigates to [place] in the car's navigation app (geo: query), or false without one. */
-    fun navigateTo(place: String): Boolean {
-        if (mateNaviFirst()) { toMateNavi(NaviRequests.fromUri("geo:0,0?q=" + android.net.Uri.encode(place))
-            ?: NaviRequests.Request(place, null)); return true }
-        // The app chosen for the navigation area comes first (the dashboard is a navigation app to the car too, and
-        // was taken for the place whenever it had been on the screen last).
-        val chosen = context.getSharedPreferences("idmate_choice", Context.MODE_PRIVATE).getString("navi", null)
-        val navis = ui.apps.filter { (it.kind == CarAppKind.NAVIGATION || it.kind == CarAppKind.PROJECTED) && !isDash(it) }
-        // the navigation app on screen first (O103: a destination said while ABRP is in front belongs to ABRP)
-        val front = (ui.screen as? CarScreen.App)?.let { s -> navis.firstOrNull { it.id == s.appId } }
-        val nav = front ?: navis.firstOrNull { it.packageName == chosen } ?: navis.firstOrNull { it.id == ui.activeNavAppId }
-            ?: navis.firstOrNull { it.kind == CarAppKind.NAVIGATION } ?: navis.firstOrNull() ?: return false
-        if (nav.kind == CarAppKind.PROJECTED) {
-            // Google Maps' own car screen takes the place as an ordinary view intent
-            net.prototux.aare.host.projected.ProjectedHost.deliver(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(PROJECTED_PLACE + android.net.Uri.encode(place))))
-            ui.activeNavAppId = nav.id
-            ui.screen = CarScreen.App(nav.id)
-            return true
-        }
-        val conn = connection(nav.id) ?: return false
-        conn.connect(Intent(CarContext.ACTION_NAVIGATE).setData(android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(place))))
-        ui.activeNavAppId = nav.id
-        ui.screen = CarScreen.App(nav.id)
-        return true
-    }
-
-    /** Phone calls for the car's call card: polled, as no telephony listener needs fewer permissions. */
-    private suspend fun watchCalls() {
-        var since = 0L
-        var last = TelephonyManager.CALL_STATE_IDLE
-        while (true) {
-            val state = Calls.state(context)
-            if (state != last) { since = System.currentTimeMillis(); last = state }
-            val name = CarNotificationListener.caller.value
-            val call = when (state) {
-                TelephonyManager.CALL_STATE_RINGING -> CarCall(ringing = true, name = name ?: context.getString(R.string.phone_incoming_call), sinceMs = since)
-                TelephonyManager.CALL_STATE_OFFHOOK -> CarNotificationListener.waiting.value.let { w ->
-                    CarCall(ringing = false, name = name ?: context.getString(R.string.phone_call_fallback_name), sinceMs = since,
-                        waiting = w?.name, canEndAndAnswer = w?.find(net.prototux.aare.notify.WaitingCall.END_ANSWER) != null) }
-                else -> null
-            }
-            if (call != ui.call) {
-                // A call cuts into an audio book or a podcast: afterwards it goes on half a minute earlier.
-                if (ui.call == null && call != null) media.cutIn()
-                if (ui.call != null && call == null) media.cutOut(30_000)
-                // System I-159: a call that was talked over (not only rung) is over - a short sound says so
-                if (ui.call?.ringing == false && call == null) CarRingtone.ended(context, settings.carRingtoneVolume / 100f)
-                ui.call = call
-            }
-            kotlinx.coroutines.delay(if (state == TelephonyManager.CALL_STATE_IDLE) 1_500 else 500)
-        }
-    }
-
-    /** Starts the last media app playing again (the "resume music" setting). */
-    fun resumeMedia() {
-        scope.launch {
-            // The app list and the media apps come in asynchronously: give them a moment.
-            kotlinx.coroutines.delay(1_500)
-            val app = media.apps.value.firstOrNull { it.packageName == settings.lastMediaApp } ?: return@launch
-            media.select(app)
-            // A play before the app is connected is dropped (playPause then only connects).
-            val waitMs = 10_000L
-            if (!media.awaitConnection(waitMs)) {
-                val line = "resume music: ${app.label} wasn't ready, not playing (waited up to ${waitMs / 1_000} s)"
-                Log.w(TAG, line)
-                DiagLog.add(line)
-                return@launch
-            }
-            // Paused when the car was last connected: stays paused, the app is only made ready.
-            if (!settings.mediaWasPlaying) {
-                DiagLog.add("resume music: was paused last time, stays paused")
-                return@launch
-            }
-            if (media.playback.value?.playing != true) media.playPause()
-        }
-    }
-
-    /** How [Settings.appOrder] names an entry: its package, or its id for AARE's own apps. */
-    private fun orderKey(e: CarAppEntry) = if (e.packageName == context.packageName) e.id else e.packageName
-
-    private fun builtinIcon(res: Int) = ContextCompat.getDrawable(context, res)?.toBitmap(128, 128)
+    internal var lastCinemaWhy: String? = "-"
 
     /** Packages of the navigation apps hosted on the car screen. */
     fun navigationPackages(): Set<String> = carApps.values.filter { it.isNavigation }.mapTo(HashSet()) { it.packageName }
@@ -897,7 +423,7 @@ class CarRuntime(
     }
 
     /** The connection the car screen draws: like [connection], but doesn't start an app that finished itself again. */
-    private fun shownConnection(id: String): CarAppConnection? = if (id in finished) connections[id] else connection(id)
+    internal fun shownConnection(id: String): CarAppConnection? = if (id in finished) connections[id] else connection(id)
 
     private fun navConnection(): CarAppConnection? {
         val id = ui.activeNavAppId ?: ui.apps.firstOrNull { it.kind == CarAppKind.NAVIGATION }?.id ?: return null
@@ -953,148 +479,9 @@ class CarRuntime(
         main.postDelayed({ ui.notices.remove(n) }, durationMs)
     }
 
-    /**
-     * What a projected app (Google Maps) reports: its first error to the driver as a notice, the area stays black
-     * otherwise and the reason was only in the log. Called from the host's worker thread.
-     */
-    private fun projectedListener(label: String) = object : net.prototux.aare.host.projected.ProjectedHost.Listener {
-        private var told = false
-        override fun onError(message: String) {
-            val refused = net.prototux.aare.host.projected.ProjectedHost.isRefusal(message)
-            main.post {
-                if (told) return@post
-                told = true
-                notice(label, context.getString(if (refused) R.string.projected_error_refused else R.string.projected_error, label), durationMs = 8_000)
-            }
-        }
-    }
-
     // ------------------------------------------------------------------ actions from the car UI
 
-    val actions = object : CarActions {
-        override fun openApp(app: CarAppEntry) {
-            // No screen of its own and not a recent app: the projection stays as it is until the car takes focus.
-            if (app.kind == CarAppKind.EXIT) { exitToCar?.invoke(); return }
-            when {
-                // Mate's own dashboard is drawn by Mate itself: no car app to start (19.11.2026)
-                isDash(app) -> Unit
-                else -> when (app.kind) {
-                CarAppKind.MEDIA -> {
-                    ui.activeMediaAppId = app.id
-                    settings.lastMediaApp = app.packageName
-                    media.apps.value.firstOrNull { it.packageName == app.packageName }?.let { media.select(it) }
-                }
-                CarAppKind.NAVIGATION -> {
-                    ui.activeNavAppId = app.id
-                    settings.lastNavApp = app.packageName
-                    connection(app.id)?.connect()
-                }
-                // draws by itself once its surface is on the screen
-                CarAppKind.PROJECTED -> settings.lastNavApp = app.packageName
-                else -> connection(app.id)?.connect()
-                }
-            }
-            ui.screen = CarScreen.App(app.id)
-            ui.recentAppIds.remove(app.id)
-            ui.recentAppIds.add(0, app.id)
-            while (ui.recentAppIds.size > 6) ui.recentAppIds.removeAt(ui.recentAppIds.lastIndex)
-        }
-
-        override fun goHome() { ui.screen = CarScreen.Dashboard }
-        override fun openLauncher() { ui.screen = CarScreen.Launcher }
-        override fun assistant() { this@CarRuntime.assistant() }
-        override fun faultNote(text: String) {
-            FaultNote.save(text)
-            notice(context.getString(R.string.fault_mark_title), context.getString(R.string.fault_note_saved), durationMs = 4_000)
-        }
-        override fun markFault() {
-            val state = runCatching { CarTools.run(this@CarRuntime, "car_status", org.json.JSONObject()).toString(2) }.getOrDefault("{}")
-            FaultNote.begin()
-            FaultMark.capture(context, state) { dir ->
-                FaultNote.marked(dir)
-                main.post {
-                    notice(context.getString(R.string.fault_mark_title),
-                        context.getString(if (dir != null) R.string.fault_mark_done else R.string.fault_mark_failed), durationMs = 5_000)
-                }
-            }
-        }
-        override fun mediaPlayPause() = media.playPause()
-        override fun mediaNext() = media.next()
-        override fun mediaSeekBy(deltaMs: Long) = media.seekBy(deltaMs)
-        override fun mediaPrevious() = media.previous()
-        override fun dismissNotice(notice: CarNotice) { ui.notices.remove(notice) }
-        override fun answerCall() = Calls.answer(context)
-        override fun endCall() {
-            if (Calls.state(context) != TelephonyManager.CALL_STATE_IDLE) { Calls.end(context); return }
-            // hang up in the car with no phone call (19.11.2026: "Wenn ich im Fahrzeug auf Auflegen drücke, dann passiert
-            // nichts ... der Anruf, der bleibt weiterhin bestehen"): an app holds the call channel (voice messages, a
-            // messenger) - the playing app is asked to stop, which most let go of the channel with
-            val am = context.getSystemService(android.media.AudioManager::class.java)
-            DiagLog.add("call: hang up from the car without a phone call - audio mode ${am?.mode}; the playing app asked to stop", area = "PHONE")
-            runCatching {
-                for (code in intArrayOf(android.view.KeyEvent.KEYCODE_MEDIA_STOP, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)) {
-                    am?.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
-                    am?.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
-                }
-            }
-        }
-        // the second call: the phone app's own answer where it has one (its words matched), else Android's telephony -
-        // answering a ringing call holds the one on, ending with a call ringing turns the ringing one away
-        override fun holdAndAnswer() {
-            val w = CarNotificationListener.waiting.value
-            val a = w?.find(net.prototux.aare.notify.WaitingCall.HOLD) ?: w?.find(net.prototux.aare.notify.WaitingCall.ANSWER, net.prototux.aare.notify.WaitingCall.END_ANSWER)
-            net.prototux.aare.DiagLog.add("call: hold and answer" + (a?.let { " - the phone app's \"${it.title}\"" } ?: " - by the telephony"), area = "PHONE")
-            if (a?.intent != null) runCatching { a.intent.send() }.onFailure { Calls.answer(context) } else Calls.answer(context)
-        }
-        override fun endAndAnswer() {
-            val a = CarNotificationListener.waiting.value?.find(net.prototux.aare.notify.WaitingCall.END_ANSWER) ?: return
-            net.prototux.aare.DiagLog.add("call: end and answer - the phone app's \"${a.title}\"", area = "PHONE")
-            runCatching { a.intent?.send() }
-        }
-        override fun declineWaiting() {
-            val a = CarNotificationListener.waiting.value?.find(net.prototux.aare.notify.WaitingCall.DECLINE)
-            net.prototux.aare.DiagLog.add("call: the waiting call declined" + (a?.let { " - the phone app's \"${it.title}\"" } ?: " - by the telephony"), area = "PHONE")
-            if (a?.intent != null) runCatching { a.intent.send() }.onFailure { Calls.end(context) } else Calls.end(context)
-        }
-        override fun navigateTo(place: String) {
-            if (!this@CarRuntime.navigateTo(place)) notice(context.getString(R.string.notif_navigation_title), context.getString(R.string.notif_navigation_no_app_text))
-        }
-        override fun placeCall(number: String) {
-            // a call Android did not take (no right to call): the driver is told instead
-            if (!Calls.place(context, number)) notice(context.getString(R.string.idmate_tab_phone), context.getString(R.string.phone_permissions_placeholder))
-        }
-    }
-
-    /** The chosen assistant's package, or the phone's default assistant. */
-    private fun assistantPackage(): String? = settings.assistantPackage ?: Assistants.phoneDefault(context)
-
-    /**
-     * Steering-wheel voice button or the rail's mic. An assistant with a car app (Lapin, for example)
-     * opens on the car screen and is asked to listen with ACTION_VOICE_COMMAND; any other assistant
-     * opens on the phone.
-     */
-    fun assistant() {
-        val pkg = assistantPackage()
-        if (pkg == null) {
-            notice(context.getString(R.string.notif_assistant_title), context.getString(R.string.notif_assistant_choose_text))
-            return
-        }
-        val entry = ui.apps.firstOrNull { it.packageName == pkg && it.kind != CarAppKind.MEDIA && it.kind != CarAppKind.NAVIGATION }
-        val conn = entry?.let { connection(it.id) }
-        if (entry != null && conn != null) {
-            // Like Android Auto's assistant: a bar over whatever is on screen, not the app full screen. Set before
-            // the intent goes out: the app may open the microphone before the bar is drawn (see openMicrophone).
-            if ((ui.screen as? CarScreen.App)?.appId != entry.id) ui.assistantAppId = entry.id
-            conn.connect(Intent(Intent.ACTION_VOICE_COMMAND).setComponent(conn.info.service))
-            return
-        }
-        val label = Assistants.label(context, pkg) ?: pkg
-        if (Assistants.startOnPhone(context, pkg)) {
-            notice(context.getString(R.string.notif_assistant_title), context.getString(R.string.notif_assistant_no_car_screen, label))
-        } else {
-            notice(context.getString(R.string.notif_assistant_title), context.getString(R.string.notif_assistant_cant_open, label))
-        }
-    }
+    val actions = carActions()
 
     /** Set by a screen with its own back stack (a conversation in a messaging app): true if it handled back. */
     var screenBack: (() -> Boolean)? = null
@@ -1116,95 +503,10 @@ class CarRuntime(
 
     // ------------------------------------------------------------------ UI
 
-    /** The whole car screen. */
-    @Composable
-    fun Root(modifier: Modifier = Modifier) {
-        val mediaApps by media.apps.collectAsState()
-        // Mate's own size for this car: everything measured in dp and sp grows or shrinks with it
-        val base = androidx.compose.ui.platform.LocalDensity.current
-        val scaled = androidx.compose.ui.unit.Density(base.density * shellScale, base.fontScale)
-        CarTheme(night = ui.night) {
-            CompositionLocalProvider(LocalCarDimens provides LocalCarDimens.current, androidx.compose.ui.platform.LocalDensity provides scaled) {
-                IdmateShell(
-                    state = ui,
-                    actions = actions,
-                    appContent = { app, outer ->
-                        // One ladder of text sizes for everything on the car screen (O151). The screens in an area are
-                        // written in the car's own measure (ui/theme/CarTheme: text 22, headings 24, titles 28), Mate's
-                        // bar and pop-ups in a smaller one that is drawn larger ([Settings.SHELL_BASE]) - so the area's
-                        // content is taken back by that factor, and both come out alike. A foreign app's cards and
-                        // lists follow the fine tuning besides, with its map (O146). The dashboard keeps Mate's measure.
-                        val shell = androidx.compose.ui.platform.LocalDensity.current
-                        val conn = if (isDash(app)) null else when (app.kind) {
-                            CarAppKind.NAVIGATION, CarAppKind.TEMPLATED, CarAppKind.ASSISTANT -> shownConnection(app.id)
-                            else -> null
-                        }
-                        val factor = when {
-                            conn == null -> 1f / Settings.SHELL_BASE
-                            conn.info.packageName == context.packageName -> 1f
-                            else -> templateScale / Settings.SHELL_BASE
-                        }
-                        // the room the area leaves for the bar is measured out here, in the shell's measure
-                        androidx.compose.foundation.layout.Box(outer) {
-                            val inset = net.prototux.aare.host.templates.LocalCarBottomInset.current
-                            val mod: Modifier = Modifier.fillMaxSize()
-                            CompositionLocalProvider(
-                                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(shell.density * factor, shell.fontScale),
-                                net.prototux.aare.host.templates.LocalCarBottomInset provides inset / factor,
-                            ) {
-                                // Mate's own dashboard: its views straight in the car screen, no car app in between (19.11.2026)
-                                if (isDash(app)) DashArea(this@CarRuntime, mod)
-                                else when (app.kind) {
-                                    CarAppKind.MEDIA -> {
-                                        val m = mediaApps.firstOrNull { it.packageName == app.packageName }
-                                        if (m != null) media.Screen(m, ui.drivingRestricted, mod)
-                                    }
-                                    CarAppKind.MESSAGING -> MessagingScreen(app, ui.drivingRestricted, this@CarRuntime, mod)
-                                    CarAppKind.PHONE_SCREEN -> MirrorScreen(this@CarRuntime, ui.drivingRestricted, mod)
-                                    // System L-114: an app the driver allowed for the drive (Claude) stays usable while the car moves
-                                    CarAppKind.STANDALONE -> StandaloneAppScreen(this@CarRuntime,
-                                        !DrivingApps.allowed(app.packageName) && (ui.drivingRestricted || !ui.parkedForFilms), app.packageName, mod)
-                                    // from the last scan, kept per app across recompositions
-                                    CarAppKind.PROJECTED -> androidx.compose.runtime.remember(app.packageName) { projectedApps[app.packageName] }?.let { p ->
-                                        // a new size starts the app afresh at that size
-                                        androidx.compose.runtime.key(appDensityDpi) {
-                                            net.prototux.aare.host.projected.ProjectedAppScreen(p, appDensityDpi, { info ->
-                                                net.prototux.aare.host.projected.ProjectedHost(context, info.service, projectedListener(p.label))
-                                            }, mod)
-                                        }
-                                    }
-                                    CarAppKind.BROWSER -> BrowserScreen(this@CarRuntime, ui.drivingRestricted, settings.browserUrl, mod)
-                                    CarAppKind.CAR_DATA -> CarDataScreen(mod)
-                                    CarAppKind.MATE_NAVI -> MateNaviScreen(mod, ui.drivingRestricted, ui.headUnitName, ui.driverOnRight)
-                                    CarAppKind.MATE_EQ -> MateEqScreen(mod)
-                                    CarAppKind.PHONE -> PhoneScreen(this@CarRuntime, mod)
-                                    CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod) { rebuildApps() }
-                                    CarAppKind.NOTIFICATIONS -> NotificationsScreen(ui, mod)
-                                    CarAppKind.DEBUG -> DebugScreen(mod)
-                                    else -> shownConnection(app.id)?.let { CarAppScreen(it, this@CarRuntime, mod) }
-                                }
-                            }
-                        }
-                    },
-                    overlay = { mod ->
-                        val entry = ui.app(ui.assistantAppId)
-                        val conn = entry?.let { shownConnection(it.id) }
-                        if (entry != null && conn != null) {
-                            AssistantBar(entry, conn, this, mod,
-                                onClose = { ui.assistantAppId = null },
-                                onExpand = { ui.assistantAppId = null; ui.screen = CarScreen.App(entry.id) })
-                        }
-                    },
-                    modifier = modifier,
-                )
-            }
-        }
-    }
-
     companion object {
-        private const val TAG = "AareRuntime"
+        internal const val TAG = "AareRuntime"
         /** How a place is handed to Google Maps on the car screen. */
-        private const val PROJECTED_PLACE = "geo:0,0?q="
+        internal const val PROJECTED_PLACE = "geo:0,0?q="
         fun carId(app: CarAppInfo) = "car:${app.service.flattenToShortString()}"
         fun mediaId(pkg: String) = "media:$pkg"
         fun messagingId(pkg: String) = "messages:$pkg"

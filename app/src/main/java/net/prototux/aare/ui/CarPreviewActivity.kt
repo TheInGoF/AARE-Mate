@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import net.prototux.aare.Settings
 import net.prototux.aare.audio.MicRouter
 import net.prototux.aare.host.CarRuntime
+import net.prototux.aare.host.Root
 import net.prototux.aare.media.MediaHub
 import net.prototux.aare.ui.car.CarScreen
 
