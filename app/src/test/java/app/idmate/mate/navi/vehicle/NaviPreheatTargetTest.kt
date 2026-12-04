@@ -116,4 +116,16 @@ class NaviPreheatTargetTest {
         val warm = NaviPreheat.chargeMinutes(car, 300, 10.0, 60.0, 25.0)
         assertTrue("$cold vs $warm", cold > warm + 5)
     }
+
+    /** Navi I-099: the line for the log names the condition that holds the hint back. */
+    @Test fun whySaysWhatHoldsTheHintBack() {
+        val none = NaviPreheat.Rates()
+        assertEquals("no battery temperature", NaviPreheat.why(null, 5.0, 250, 34.0, none))
+        assertTrue(NaviPreheat.why(12.0, 5.0, 50, 34.0, none).contains("under 100"))
+        // the drive of 04.12.: 12 °C, 34 min to a 250 kW charger - by the levels at the charger
+        for ((arrive, leave) in listOf(10.0 to 60.0, 20.0 to 60.0, 20.0 to 80.0, 35.0 to 70.0, 12.0 to 45.0))
+            println("12 °C, 34 min, %.0f -> %.0f %%: ".format(arrive, leave) + NaviPreheat.why(12.0, 5.0, 250, 34.0, none, NaviPreheat.Stop(car, arrive, leave, 10.0)))
+        assertTrue(NaviPreheat.why(12.0, 5.0, 250, 34.0, none, NaviPreheat.Stop(car, 10.0, 60.0, 10.0)).contains("too low"))
+        assertTrue(NaviPreheat.why(24.0, 5.0, 250, 34.0, none, NaviPreheat.Stop(car, 20.0, 60.0, 10.0)).contains("warm enough"))
+    }
 }

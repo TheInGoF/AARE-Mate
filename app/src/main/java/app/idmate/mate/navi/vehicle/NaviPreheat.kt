@@ -153,6 +153,31 @@ internal object NaviPreheat {
     }
 
     /**
+     * Why [advice] says nothing (or what it says), in a line for the diagnosis log (Navi I-099, 04.12.2026: "der Akku hat
+     * jetzt 12 Grad und ich fahre noch 34 Minuten bis zum nächsten Supercharger. Er sagt jetzt aber nicht, dass ich den
+     * Akku vortemperieren sollte" - which of the conditions held the hint back could not be seen).
+     */
+    fun why(batteryC: Double?, outsideC: Double?, chargerKw: Int, minutesToCharger: Double, rates: Rates, stop: Stop? = null): String {
+        if (batteryC == null) return "no battery temperature"
+        if (chargerKw < FAST_KW) return "the charger has $chargerKw kW, under $FAST_KW"
+        val rate = rates.at(outsideC)
+        fun f(x: Double) = "%.0f".format(java.util.Locale.ROOT, x)
+        val head = "battery ${f(batteryC)} °C, ${f(minutesToCharger)} min to the charger, %.2f K/min".format(java.util.Locale.ROOT, rate)
+        if (stop == null) {
+            val need = minutesNeeded(batteryC, rate)
+            return if (need <= 0.0) "$head: warm enough" else if (minutesToCharger > need + MARGIN_MIN) "$head: start in ${f(minutesToCharger - need - MARGIN_MIN)} min"
+                else "$head: hint, ${f(need)} min of warming"
+        }
+        val all = TARGETS.filter { it > batteryC + CLOSE_C }
+        if (all.isEmpty()) return "$head: warm enough"
+        val weighed = weigh(stop.car, chargerKw, stop.arrivePct, stop.leavePct, batteryC, rate, stop.leastPct)
+        if (weighed.isEmpty()) return "$head: the level is too low for the warming (arriving with ${f(stop.arrivePct)} %, least ${f(stop.leastPct)} %)"
+        val pick = best(weighed) ?: return "$head: not worth it, the best target saves %.1f min (under ${f(WORTH_MIN)})".format(java.util.Locale.ROOT, weighed.maxOf { it.saves })
+        return if (minutesToCharger > pick.minutes + MARGIN_MIN) "$head: to ${f(pick.targetC)} °C saves ${f(pick.saves)} min - start in ${f(minutesToCharger - pick.minutes - MARGIN_MIN)} min"
+            else "$head: hint, to ${f(pick.targetC)} °C saves ${f(pick.saves)} min"
+    }
+
+    /**
      * The heating rate learned per outside temperature: each warming seen ([learn]) goes into its band of [BAND_C]
      * degrees, the rate of a band is the mean of its last [KEEP]; a band without any takes the nearest one, none at all
      * [START_RATE_K_MIN].

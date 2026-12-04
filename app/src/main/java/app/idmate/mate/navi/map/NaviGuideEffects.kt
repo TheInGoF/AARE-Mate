@@ -49,6 +49,7 @@ internal fun NaviScreenState.GuideEffects(guided: uniffi.ferrostar.Route?, trip:
         val watch = NaviPreheat.Watch()
         val seen = NaviPreheat.Seen()
         var heating: NaviPreheat.Heating? = null
+        var preheatWhy = ""
         var lastAt = 0L
         while (true) {
             val bt = DashData.batteryCelsius(context)
@@ -81,6 +82,11 @@ internal fun NaviScreenState.GuideEffects(guided: uniffi.ferrostar.Route?, trip:
                     // Navi L-052: the warming weighed for this stop - the levels there, the car, the least level at a charger
                     val stop = CarDataService.car(context)?.let { car -> NaviPreheat.Stop(car, next.arrivePercent, next.leavePercent,
                         ChargePlanner.Rules.of(net.prototux.aare.Settings(context)).atCharger) }
+                    // Navi I-099: why the hint comes or not, into the diagnosis log when it changes (minutes rounded to five)
+                    if (toM > driven) {
+                        val said = NaviPreheat.why(bt, out, next.charger.kw, Math.round(roll.secondsBetween(driven, toM) / 300.0) * 5.0, NaviPreheat.Rates.of(context), stop)
+                        if (said != preheatWhy) { preheatWhy = said; net.prototux.aare.DiagLog.add("battery warming: $said", area = "NAVI") }
+                    }
                     if (toM <= driven) null
                     else NaviPreheat.advice(bt, out, next.charger.kw, roll.secondsBetween(driven, toM) / 60.0, NaviPreheat.Rates.of(context), stop)?.let { next.charger to it }
                 }
