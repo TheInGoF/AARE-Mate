@@ -151,7 +151,7 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                     NaviResumeButton(r.place.name.ifBlank { r.place.address },
                         // where it is, for the tests without a picture (a live position must not be photographed)
                         Modifier.onGloballyPositioned { c -> val b = c.boundsInRoot(); Log.i(TAG, "resume button at %.0f,%.0f".format(b.center.x, b.center.y)) },
-                        onGo = { purpose = Purpose.NEW; choose(r.place, r.own) },
+                        onGo = { purpose = Purpose.NEW; choose(r.place, r.own); resumeWith(r, over = false) },
                         onForget = { NaviResume.clear(context); resume = null })
                 }
                 // L-009: back to the car, only when the driver moved the map away

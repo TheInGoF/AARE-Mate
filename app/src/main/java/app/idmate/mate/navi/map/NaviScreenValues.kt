@@ -15,13 +15,12 @@ import org.maplibre.compose.expressions.dsl.const
 internal const val TAG = "MateNavi"
 
 internal const val SIM_WARP = 3
-/** No stop moved this long after a route set on purpose, and a move said only after [ROLL_SAY_AFTER_MS] (System I-094). */
+/** No better stop asked about this long after a route set on purpose (System I-094; Navi L-077: asked, not moved - one out of reach is asked at once). */
 internal const val ROLL_CALM_MS = 120_000L
 /** Navi I-075: a planned charger farther than this from the guided route is not on it (a charger as a waypoint is put on a road within 300 m). */
 internal const val STOP_OFF_ROUTE_M = 330.0
 internal const val STOP_GUARD_MS = 30_000L
 internal const val STOP_GUARD_AGAIN_MS = 120_000L
-internal const val ROLL_SAY_AFTER_MS = 300_000L
 /** How close the map comes to a stop picked in the trip plan (System L-089). */
 internal const val PLAN_LOOK_ZOOM = 17.0
 /** After the driver moved or zoomed the map, how long until it follows the car again (wish: "nach 5-10s zum auto zurück"). */

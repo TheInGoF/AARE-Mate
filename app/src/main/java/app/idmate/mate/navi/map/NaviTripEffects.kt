@@ -11,13 +11,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import app.idmate.mate.core.GeoMath
-import app.idmate.mate.navi.charge.ChargeChain
-import app.idmate.mate.navi.charge.ChargeCorridor
-import app.idmate.mate.navi.charge.ChargeNetworks
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargeRolling
-import app.idmate.mate.navi.charge.ChargeRouting
 import app.idmate.mate.navi.charge.ChargerIndex
+import app.idmate.mate.navi.charge.NaviChargeAsk
+import app.idmate.mate.navi.charge.NaviChargeAskRules
 import app.idmate.mate.navi.charge.NaviChargeWatch
 import app.idmate.mate.navi.charge.NaviChargers
 import app.idmate.mate.navi.charge.NaviPace
@@ -27,11 +25,6 @@ import app.idmate.mate.navi.guide.NaviRest
 import app.idmate.mate.navi.route.IdmatePlan
 import app.idmate.mate.navi.route.NaviRequests
 import app.idmate.mate.navi.route.NaviResume
-import app.idmate.mate.navi.route.NaviSession
-import app.idmate.mate.navi.route.planOne
-import app.idmate.mate.navi.route.NaviStops
-import app.idmate.mate.navi.route.NaviTripPlan
-import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.search.PlacesToIdmate
 import app.idmate.mate.navi.vehicle.CarDataService
@@ -100,6 +93,7 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
         net.prototux.aare.DiagLog.add("navigation: the trip goes on after the stop (saved ${(System.currentTimeMillis() - r.atMillis) / 60_000} min ago, ${r.own.size} own stop(s)) - planned anew from here", area = "NAVI")
         purpose = Purpose.NEW
         choose(r.place, r.own)
+        resumeWith(r, over = false)
     }
     // Navi I-086: back to the map or the plan without a place picked - no stop is being replaced any more
     LaunchedEffect(panel) { if (panel == NaviStep.None || panel == NaviStep.Plan) replacingStop = null }
@@ -173,9 +167,9 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
         restJson = NaviChargers.geoJson(rest.filter { it.services }.map { it.at }) to NaviChargers.geoJson(rest.filter { !it.services }.map { it.at })
         Log.i(TAG, "rest stops on the map: ${rest.count { it.services }} service areas, ${rest.count { !it.services }} rest areas")
     }
-    // Navi L-029 step F: the plan kept up to date with the real level (ChargeRolling); the stops change only when it is
-    // worth it, then the route over the new ones is asked once, said and shown. A test drive with a set level has its
-    // level made from the model (charged at the stops as planned), so that nothing moves for the level standing still.
+    // Navi L-029 step F: the plan kept up to date with the real level (ChargeRolling). Navi L-077: what it finds is asked,
+    // not done - the stops change only on the driver's word (askCharge, takeChargeMove). A test drive with a set level has
+    // its level made from the model (charged at the stops as planned), so that nothing moves for the level standing still.
     LaunchedEffect(guided, guiding) {
         chargeCheck = null; chargeCheckLeft = null
         val r = guided ?: return@LaunchedEffect
@@ -185,6 +179,10 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
         var quietSaid = false
         while (true) {
             kotlinx.coroutines.delay(CHARGE_CHECK_MS)
+            // Navi L-077: a question left on the screen without an answer counts as "Weiter so" (the time the navigation
+            // was not shown does not count)
+            if (NaviChargeAsk.shown.value != null && NaviChargeAsk.seen.ms(System.currentTimeMillis()) > NaviChargeAskRules.SHOWN_MS)
+                answerCharge(NaviChargeAskRules.Answer.KEEP, timeout = true)
             val car = CarDataService.car(context) ?: continue
             val t = session.state.value.tripState as? TripState.Navigating ?: continue
             val roll = NaviKeep.rolling ?: continue
@@ -214,97 +212,44 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
                 paceMark = driven to nowMs
             }
             val d = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { roll.check(driven, soc, atMs = if (testDrive) null else nowMs) } ?: continue
-            // the driver took stops out for this trip: none added or moved, no card asking for one - and said once in the
-            // log, not at every check (Navi I-106: a warning every 2.5 min for the rest of the trip)
-            if (NaviKeep.noNewStops && d.kind != ChargeRolling.Kind.KEEP) {
-                if (d.kind == ChargeRolling.Kind.MOVE) roll.undo(before)
-                // Navi I-110 (log 06.12.2026: at 9 % with the next charger out of reach this was all, the car came in at
-                // 0 %): no stop is added, but a stop out of reach is shown - the card with "Neu planen"
-                val low = d.kind == ChargeRolling.Kind.LOW || d.urgent
-                if (low) chargeCheck = NaviChargeWatch.Result(NaviChargeWatch.Verdict.TOO_LOW,
-                    roll.lastAsIs?.let { it.links.firstOrNull()?.arrive ?: it.arrivePercent } ?: 0.0)
-                if (!quietSaid || low) chargeLog("charging on the way: left as it is - the driver took the stops out for this trip (${d.why})" +
-                    (if (low) "; the next stop is out of reach - the card to plan anew shown" else "; not said again"))
+            // Navi L-077 (06.12.2026: "Nun wäre es cool, wenn er nicht einfach wortlos immer wieder die Route umplanen würde,
+            // sondern einfach irgendwie eine Meldung mitten im Navi anzeigen würde, dass die aktuelle Route wahrscheinlich
+            // nicht mehr erreichbar ist, mit den Daten entsprechend dazu. Wenn ich dann sage, weiter probieren oder schweig
+            // für eine Viertelstunde, dass er einfach die Route beibehält, statt immer wieder neu zu berechnen. Andererseits
+            // kann ich dann aber auch gleich sagen, okay, ja, dann schlag mir eine bessere Alternative vor. Aber nicht dieses
+            // im Hintergrund immer wieder neu berechnen."): the plan on the way changes no route by itself - a move is undone
+            // at once and kept as the proposal of a question in the middle of the navigation (askCharge)
+            if (d.kind == ChargeRolling.Kind.MOVE) roll.undo(before)
+            val ask = NaviChargeAskRules.kindOf(d.kind, d.urgent)
+            val afterDrop = askAfterDrop.also { askAfterDrop = false }
+            // the driver took stops out for this trip: no stop proposed to save time, said once in the log (Navi I-106: a
+            // warning every 2.5 min for the rest of the trip) - a stop or the destination out of reach is asked all the same
+            // (Navi I-110, log 06.12.2026: at 9 % with the next charger out of reach nothing was said, the car came in at 0 %)
+            if (NaviKeep.noNewStops && d.kind != ChargeRolling.Kind.KEEP && ask != NaviChargeAskRules.Kind.NOT_REACHED) {
+                if (!quietSaid) chargeLog("charging on the way: left as it is - the driver took the stops out for this trip (${d.why}); not said again")
                 quietSaid = true
                 continue
             }
-            if (d.kind != ChargeRolling.Kind.KEEP || d.why.contains("waiting")) chargeLog("charging on the way: ${d.kind}, ${d.why}")
             // System I-094 (23.11.2026: "er braucht aber nicht beim Navi starten … sagen, dass der Ladestopp sich ändert"): right
             // after a route set on purpose (the start, the plan put in, a stop changed) the plan has only just been made -
-            // no moving of stops in its first two minutes (the log of 22.11. had a move every 30 s right after the start)
+            // no better stop asked about in its first two minutes (the log of 22.11. had a move every 30 s right after the
+            // start). A stop or the destination probably out of reach is asked at once all the same (it changes no route
+            // by itself, L-077), and after a stop driven past (Mate set the route itself, L-077 d) everything is
             val sinceGo = android.os.SystemClock.elapsedRealtime() - session.goneAt
-            if (d.kind == ChargeRolling.Kind.MOVE && sinceGo < ROLL_CALM_MS) {
-                roll.undo(before)
-                chargeLog("charging on the way: not moved %d s after the route was set - the plan has only just been made".format(sinceGo / 1000))
+            if (ask == NaviChargeAskRules.Kind.BETTER && sinceGo < ROLL_CALM_MS && !afterDrop) {
+                chargeLog("charging on the way: ${d.kind}, ${d.why}; not asked %d s after the route was set - the plan has only just been made".format(sinceGo / 1000))
                 continue
             }
-            when (d.kind) {
-                ChargeRolling.Kind.KEEP -> {
-                    if (chargeCheck?.verdict == NaviChargeWatch.Verdict.TOO_LOW) chargeCheck = null
-                    // the levels to charge to at the stops ahead, as the plan has them now (the card at the charger)
-                    d.result?.links?.let { links -> chargeStops = chargeStops.map { st ->
-                        links.firstOrNull { it.cand.charger === st.charger }?.let { l -> ChargePlanner.Stop(st.charger, st.atM, l.arrive, l.leave, l.minutes, l.overLimit) } ?: st } }
-                }
-                ChargeRolling.Kind.LOW -> chargeCheck = NaviChargeWatch.Result(NaviChargeWatch.Verdict.TOO_LOW,
-                    d.result?.let { it.links.firstOrNull()?.arrive ?: it.arrivePercent } ?: 0.0)
-                ChargeRolling.Kind.MOVE -> {
-                    val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
-                    val end = t.remainingWaypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) } ?: continue
-                    // the driver's own stops still ahead stay, the planned chargers are the new ones
-                    val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
-                        GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
-                    val via = NaviStops.inOrder(raw(r), waypointsOver(ownAhead, d.chain.map { it.at }))
-                    val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)),
-                        d.chain.map { it.at }) }
-                        .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
-                    if (nr == null) {
-                        roll.undo(before); roll.refuse(d.chain.filter { it !in before })
-                        chargeLog("charging on the way: the route over the new stops was refused, the stops stay as they were")
-                        continue
-                    }
-                    // Navi I-067 (27.11.2026: "Er sagt ja sogar, ich soll über die A9 fahren. Nur irgendwann sagt er, da ist ein
-                    // Lader am Arsch der Welt, fahr doch da lang … er sollte die Standardroute nicht verwerfen"): a new stop is a
-                    // few minutes off the route, never a way over other roads - the route now and its stops stay, and those
-                    // chargers are not offered again on this trip
-                    val nowS = t.progress.durationRemaining
-                    val newS = nr.steps.sumOf { it.duration }
-                    val fresh = d.result?.links.orEmpty().filter { !it.cand.mandatory && it.cand.charger !in before }
-                    val allowedS = ChargeRouting.allowedExtraS(nowS, fresh.sumOf { it.cand.detourS }, fresh.size)
-                    // Navi I-105 (log of 06.12.2026: the stop ahead was out of reach, the charger before it thrown away for
-                    // 28 min against 27 allowed, the car came in with 6 %): a stop the car needs to get there at all is
-                    // taken, however far round - the limit holds for stops that only save time
-                    if (d.urgent && newS - nowS > allowedS) chargeLog("charging on the way: the route over the new stops %.0f min longer than the route now (allowed %.0f) - taken all the same, the stop ahead is out of reach"
-                        .format(java.util.Locale.ROOT, (newS - nowS) / 60, allowedS / 60))
-                    if (!d.urgent && newS - nowS > allowedS) {
-                        roll.undo(before); roll.refuse(d.chain.filter { it !in before })
-                        chargeLog("charging on the way: the route over the new stops %.0f min longer than the route now (allowed %.0f) - the route and its stops stay"
-                            .format(java.util.Locale.ROOT, (newS - nowS) / 60, allowedS / 60))
-                        continue
-                    }
-                    val nt = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { guidedTrack(nr, car) }
-                    roll.retrack(nt, driven, d.chain)
-                    NaviKeep.rollingRoute = nr; NaviKeep.rollingDriven = 0.0; simM = 0.0
-                    val timed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context))
-                        val ownCh = ownAhead.mapNotNull { p -> ChargerIndex.get(context).near(p, OWN_CHARGER_M, 0).minByOrNull { GeoMath.metres(it.at, p) } }
-                        ChargeChain.solve(nt, ChargeCorridor.candidates(nt, { _, _, _ -> emptyList() }, rules, 0, d.chain + ownCh), car, soc, rules)
-                    }
-                    chargeStops = timed.stops()
-                    session.go(nr, simulate = testDrive)
-                    show(nr); drawRoute(nr); limits = null
-                    scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
-                    val next = timed.stops().firstOrNull()
-                    val text = next?.let { context.getString(net.prototux.aare.R.string.mate_navi_charge_moved, NaviTripPlan.chargerName(it.charger), Math.round(it.atM / 1000).toInt()) }
-                        ?: context.getString(net.prototux.aare.R.string.mate_navi_charge_none)
-                    // said only once the trip is under way (I-094); the card shows it in any case
-                    if (sinceGo > ROLL_SAY_AFTER_MS) speaker.warn(next?.let { context.getString(net.prototux.aare.R.string.mate_navi_charge_moved_say, ChargeNetworks.name(it.charger.network) ?: it.charger.operator, Math.round(it.atM / 1000).toInt()) }
-                        ?: context.getString(net.prototux.aare.R.string.mate_navi_charge_none_say))
-                    chargeCheckLeft = null
-                    chargeCheck = NaviChargeWatch.Result(NaviChargeWatch.Verdict.MOVED, next?.arrivePercent ?: timed.arrivePercent, text)
-                    chargeLog("charging on the way: new route %.1f km over %s, 1 request".format(java.util.Locale.ROOT, nr.distance / 1000,
-                        timed.describe()))
-                }
+            if (ask == null) {
+                if (d.why.contains("waiting")) chargeLog("charging on the way: ${d.kind}, ${d.why}")
+                if (chargeCheck?.verdict == NaviChargeWatch.Verdict.TOO_LOW) chargeCheck = null
+                // the levels to charge to at the stops ahead, as the plan has them now (the card at the charger)
+                d.result?.links?.let { links -> chargeStops = chargeStops.map { st ->
+                    links.firstOrNull { it.cand.charger === st.charger }?.let { l -> ChargePlanner.Stop(st.charger, st.atM, l.arrive, l.leave, l.minutes, l.overLimit) } ?: st } }
+                continue
             }
+            val said = askCharge(d, ask, roll, before, driven, soc)
+            chargeLog("charging on the way: ${d.kind}, ${d.why}" + (if (NaviKeep.noNewStops) "; the driver took stops out for this trip" else "") + "; $said")
         }
     }
     // a destination handed over (spoken, or from another app): a place straight into the preview, a text into the search

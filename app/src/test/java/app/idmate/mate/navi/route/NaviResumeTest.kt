@@ -46,6 +46,31 @@ class NaviResumeTest {
         assertEquals("none planned: none kept", null, NaviResume.load(ctx)!!.speeds)
     }
 
+    /** Navi L-077 (c, e): the destination's least level and what the car took against the model go on with the trip. */
+    @Test fun theLeastLevelAndWhatTheCarTookKept() {
+        NaviResume.save(ctx, place, emptyList(), line = line, arriveLeast = 10.0,
+            learned = app.idmate.mate.navi.charge.ChargeRolling.Learned(31.5, 25.0, 150.0))
+        val r = NaviResume.load(ctx)!!
+        assertEquals(10.0, r.arriveLeast!!, 1e-9)
+        val l = r.learned!!
+        assertEquals(31.5, l.takenPercent, 1e-9)
+        assertEquals(25.0, l.modelPercent, 1e-9)
+        assertEquals(150.0, l.km, 1e-9)
+        NaviResume.save(ctx, place, emptyList(), line = line)
+        assertNull("the reserve, nothing learned yet", NaviResume.load(ctx)!!.arriveLeast)
+        assertNull(NaviResume.load(ctx)!!.learned)
+        assertNull("nothing answered", NaviResume.load(ctx)!!.asked)
+    }
+
+    /** Navi L-077: the driver's answers on the way ("15 Min. Ruhe", "Weiter so") go on with the trip. */
+    @Test fun theAnswersKept() {
+        val kept = app.idmate.mate.navi.charge.NaviChargeAskRules.Problem(app.idmate.mate.navi.charge.NaviChargeAskRules.Kind.NOT_REACHED, "")
+        NaviResume.save(ctx, place, emptyList(), line = line, asked = app.idmate.mate.navi.charge.NaviChargeAskRules.Saved(1_234_567L, mapOf(kept to 7.5)))
+        val a = NaviResume.load(ctx)!!.asked!!
+        assertEquals(1_234_567L, a.quietUntilMs)
+        assertEquals(7.5, a.kept[kept]!!, 1e-9)
+    }
+
     @Test fun keptWithStopsAndLine() {
         NaviResume.save(ctx, place, listOf(north(150.0) to "Halt"), kind = "FAST", stops = listOf(stop(100.0), stop(220.0)), line = line)
         val r = assertNotNull(NaviResume.load(ctx)).let { NaviResume.load(ctx)!! }

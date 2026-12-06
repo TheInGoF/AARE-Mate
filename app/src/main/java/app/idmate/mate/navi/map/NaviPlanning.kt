@@ -237,7 +237,16 @@ internal fun NaviScreenState.switchToPlan(c: NaviSession.Choice, car: EnergyMode
     NaviKeep.speedLegs.value = c.speed?.let { ChargeSpeed.Legs.of(it, stops) }
     NaviKeep.speedStep.value = null
     NaviKeep.speedLegs.value?.let { chargeLog("charging: speeds per stretch ${it.describe()}") }
-    if (stops.isEmpty()) { chargeStops = emptyList(); chargeLog("charging: plan done while driving - no stops needed, the route stays"); return }
+    // Navi L-077 (c): the destination's least level of this plan (a charger there: that of a charging stop, L-076) - the
+    // plan on the way counts with it too, also where the route stays
+    val leastNew = arriveRelax[c.kind]?.let { (least, _) -> (least != NaviKeep.arriveLeast).also { NaviKeep.arriveLeast = least } } == true
+    if (stops.isEmpty()) {
+        chargeStops = emptyList(); chargeLog("charging: plan done while driving - no stops needed, the route stays")
+        // the route partly driven stays: its plan on the way goes on, with the least level of this plan
+        if (leastNew) NaviKeep.rolling?.let { roll -> roll.rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context))
+            chargeLog("charging on the way: at least %.0f %% at the destination from now on".format(java.util.Locale.ROOT, roll.rules.atDestination)) }
+        return
+    }
     val here = carAt ?: return
     val epoch = planEpoch
     scope.launch {
@@ -520,14 +529,15 @@ internal fun NaviScreenState.continueTrip(r: NaviResume.Saved) {
         if (guiding || planEpoch != epoch) return@launch
         if (route == null) {
             net.prototux.aare.DiagLog.add("navigation: going on over the kept stops failed - planned anew from here", area = "NAVI")
-            purpose = Purpose.NEW; choose(r.place, r.own); return@launch
+            purpose = Purpose.NEW; choose(r.place, r.own); resumeWith(r, over = false); return@launch
         }
         val car = CarDataService.car(context)
         val plan = if (car != null && stops.isNotEmpty()) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             ChargePlanner.replay(guidedTrack(route, car), car, car.socPercent, stops.map { it.charger }, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)))
         } else null
         pending = r.place; pendingOwn = r.own; tripKind = kind
-        resumedSpeeds = r.speeds
+        // Navi L-056, L-077: the speeds, the destination's least level, what the car took and the answers go on with the trip
+        resumeWith(r, over = true)
         planned = route
         routeOptions = emptyList()
         preview = optionOf(NaviSession.Choice(kind, route, plan), car, r.place.name, r.own, r.place.name).preview

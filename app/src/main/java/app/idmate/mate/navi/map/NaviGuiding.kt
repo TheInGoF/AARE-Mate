@@ -36,15 +36,20 @@ import uniffi.ferrostar.TripState
  * mir wirklich um die Restkilometerreichweite geht"). The route from here over the own stops and the chargers left; the
  * plan on the way adds or moves no stop for the rest of this trip - the tile shows what the battery holds.
  */
-/** The route from here over [keep] (and the own stops ahead), the stops taken out on the way ([why] for the log). */
-internal fun NaviScreenState.routeOver(keep: List<ChargePlanner.Stop>, why: String) {
+/**
+ * The route from here over [keep] (and the own stops ahead but [without]: they go from the trip once the new route is
+ * in), the stops taken out on the way ([why] for the log). [byDriver] false (Navi L-077: a stop driven past, dropped by
+ * Mate): the plan on the way is not silenced; [then] once the new route is in.
+ */
+internal fun NaviScreenState.routeOver(keep: List<ChargePlanner.Stop>, why: String, byDriver: Boolean = true,
+                                       without: Set<Pair<Position, String>> = emptySet(), then: (() -> Unit)? = null) {
     val r = guided ?: return
     val t = session.state.value.tripState as? TripState.Navigating ?: return
-    NaviKeep.noNewStops = true
+    if (byDriver) NaviKeep.noNewStops = true
     chargeLog("charging: $why")
     val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
     val end = t.remainingWaypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) } ?: return
-    val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
+    val ownAhead = (ownStops - without).map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
         GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
     // only the stops still among the waypoints ahead (one passed is not driven back to)
     val keepAhead = keep.filter { s -> s.charger !in NaviKeep.visited && t.remainingWaypoints.any { w ->
@@ -53,15 +58,18 @@ internal fun NaviScreenState.routeOver(keep: List<ChargePlanner.Stop>, why: Stri
     scope.launch {
         val nr = runCatching { session.planOne(NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)), keepAhead.map { it.charger.at }) }
             .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
-        if (nr == null) { chargeLog("charging: the route without the stop was refused - it stays as it was"); NaviKeep.noNewStops = false; return@launch }
+        if (nr == null) { chargeLog("charging: the route without the stop was refused - it stays as it was"); if (byDriver) NaviKeep.noNewStops = false; return@launch }
         if (!guiding) return@launch     // Navi I-090: ended while the route was asked for
         chargeStops = keep
+        // the own stops left out go now that the route without them is in (refused: the route and the list stay as they were)
+        if (without.isNotEmpty()) ownStops = ownStops - without
         session.go(nr, simulate = testDrive)
         show(nr); drawRoute(nr); limits = null
         scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
         startRolling(nr)
         chargeCheck = null; chargeCheckLeft = null
         chargeLog("charging: new route %.1f km without the stop(s) taken out".format(java.util.Locale.ROOT, nr.distance / 1000))
+        then?.invoke()
     }
 }
 
@@ -69,13 +77,13 @@ internal fun NaviScreenState.dropCharging(c: Charger?) {
     val keep = if (c == null) emptyList() else chargeStops.filter { it.charger !== c }
     // Navi I-089 ("dann lade halt nicht mehr bei IONITY - jetzt behält er IONITY aber als Zwischenziel drin"): a charging
     // stop that is one of the driver's own stops goes with it; all stops out: the own stops stay, without charging
-    if (c != null) {
-        val at = ownStops.filter { GeoMath.metres(it.first, c.at) < NaviTripPlan.OWN_AT_CHARGER_M }
-        if (at.isNotEmpty()) { ownStops = ownStops - at.toSet(); chargeLog("charging: the own stop at it goes with it (${at.size})") }
-    } else ownStops.filter { (p, _) -> chargeStops.any { GeoMath.metres(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }
+    // (the own stop goes once the route without it is in, Navi L-077)
+    val at = if (c == null) emptyList() else ownStops.filter { GeoMath.metres(it.first, c.at) < NaviTripPlan.OWN_AT_CHARGER_M }
+    if (at.isNotEmpty()) chargeLog("charging: the own stop at it goes with it (${at.size})")
+    if (c == null) ownStops.filter { (p, _) -> chargeStops.any { GeoMath.metres(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }
         .forEach { (p, _) -> NaviKeep.noChargeHere(p) }
     routeOver(keep, (if (c == null) "all stops taken out by the driver" else "stop taken out by the driver: " + NaviTripPlan.chargerName(c)) +
-        " - on with ${keep.size} stop(s), no new ones on the way")
+        " - on with ${keep.size} stop(s), no new ones on the way", without = at.toSet())
 }
 
 /**
@@ -111,7 +119,9 @@ internal fun NaviScreenState.setStopLevel(ch: Charger, percent: Double?) {
         val all = (behind + anew).sortedBy { it.atM }
         if (needless.isEmpty()) {
             chargeStops = all
-            startRolling(g); saveTrip()
+            // the route partly driven stays: its plan on the way starts where the car is now (Navi L-077)
+            val drivenNow = (session.state.value.tripState as? TripState.Navigating)?.let { g.distance - it.progress.distanceRemaining } ?: driven
+            startRolling(g, fromM = drivenNow); saveTrip()
         } else routeOver(all.filter { s -> needless.none { it === s } }, "${needless.size} stop(s) no longer needed after the level set by the driver")
     }
 }

@@ -22,10 +22,14 @@ import org.maplibre.spatialk.geojson.Position
  * state is kept under the object's lock, and [track] is read once per look (it may be swapped meanwhile).
  */
 internal class ChargeRolling(track: ChargePlanner.Track, private val car: EnergyModel.Car,
-                             private val rules: ChargePlanner.Rules, private val near: (Position, Double, Int) -> List<Charger>,
+                             rules: ChargePlanner.Rules, private val near: (Position, Double, Int) -> List<Charger>,
                              startSoc: Double, chain: List<Charger>, private val own: List<Charger> = emptyList(),
                              /** The hit list's miss per 100 km of earlier drives (ChargeBuffer.missPer100), null: none yet. */
                              private val learnedMissPer100: Double? = null,
+                             /** Navi L-077 (e): what the car took against the model earlier on this trip ([learned] of the plan before). */
+                             earlier: Learned? = null,
+                             /** Navi L-077: where along [track] the car is as the plan starts (a route partly driven already). */
+                             startM: Double = 0.0,
                              /** System L-128: the same stretch with what stands behind the figure, for the model data. Read by no decision. */
                              private val detail: ((Stretch) -> Unit)? = null,
                              /** A stretch driven: percent the car used more than the model said, and its km (for the hit list). */
@@ -48,10 +52,27 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
         LOW
     }
 
-    /** What a check found; [why] in words for the log (level now against the plan, old and new stop). */
-    class Decision(val kind: Kind, val chain: List<Charger>, val result: ChargeChain.Result?, val why: String, val urgent: Boolean = false)
+    /**
+     * What a check found; [why] in words for the log (level now against the plan, old and new stop). Navi L-077: [asIs] the
+     * plan over the stops as they are (the figures the driver is asked with), [saves] the minutes another chain saves.
+     */
+    class Decision(val kind: Kind, val chain: List<Charger>, val result: ChargeChain.Result?, val why: String, val urgent: Boolean = false,
+                   val asIs: ChargeChain.Result? = null, val saves: Double = 0.0)
+
+    /**
+     * Navi L-077 (e): what the car took against the model on this trip so far - the percent it took, the percent the model
+     * said for it and the km - for a new plan of the same trip and for the trip kept over a restart of Mate (the drive of
+     * 06.12.2026: after updates on the way the factor of x1.26 was partly lost, the forecasts were off).
+     */
+    class Learned(val takenPercent: Double, val modelPercent: Double, val km: Double)
 
     @Volatile private var track: ChargePlanner.Track = track
+
+    /**
+     * The least levels and the rest the plan keeps to; set anew while driving (Navi L-077 c: the destination's least level
+     * of a plan done on the way) - without the object's lock, a check under way goes on with the rules it began with.
+     */
+    @Volatile var rules: ChargePlanner.Rules = rules
 
     /** The stops still ahead, in order. */
     @Volatile var chain: List<Charger> = chain; private set
@@ -63,9 +84,12 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
     private val scaleLock = Any()
     // the stretch since the start or the last charging: level, and the model's percent used before the present track
     private var refSoc = startSoc
-    private var refM = 0.0
-    // what the car took and what the model said on the stretches before the last charging (the car stays the car)
-    private var takenEarlier = 0.0; private var modelEarlier = 0.0; private var kmEarlier = 0.0
+    private var refM = startM
+    // what the car took and what the model said on the stretches before the last charging (the car stays the car) - from
+    // the plan before on this trip too (Navi L-077)
+    private var takenEarlier = earlier?.takenPercent ?: 0.0
+    private var modelEarlier = earlier?.modelPercent?.coerceAtLeast(0.0) ?: 0.0
+    private var kmEarlier = earlier?.km?.coerceAtLeast(0.0) ?: 0.0
     // Navi I-071 (27.11.2026: "nicht einfach über die aktuelle Fahrweise angepasst werden, sondern anhand der
     // Straßenverhältnisse"): what the model says the stretches driven took at the speed they were really driven at, against
     // what it said at the planned speed - the speed is the driver's choice, not the car's error; kept out of [scale]
@@ -80,11 +104,17 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
     @Synchronized fun refuse(chargers: Collection<Charger>) { refused += chargers }
     private var usedBefore = 0.0; private var kmBefore = 0.0
     // what the plan said at this place: the level it was made with and the model's use since
-    private var planSoc = startSoc; private var planM = 0.0; private var planUsedBefore = 0.0
+    private var planSoc = startSoc; private var planM = startM; private var planUsedBefore = 0.0
+    // the level and the place of the last look: written under [scaleLock] together with [refSoc] and [refM], so that
+    // [learned] never sees the level after a charging with the stretch before it (Navi L-077)
     private var lastSoc = startSoc
+    private var lastM = startM
     private var lastCheckM = -1e9
     private var lastMoveM = -1e9
     private var proposal: Charger? = null
+    // what the last move changed besides the stops, for [undo]: the stop it gave up, and what the plan said before it
+    private var undoLeft: Charger? = null
+    private var undoPlan: DoubleArray? = null
 
     /** The model's percent used on the present track from [fromM] to [toM]. */
     private fun used(fromM: Double, toM: Double): Double { val t = track; return (whAt(t, toM) - whAt(t, fromM)) / car.capacityWh * 100.0 }
@@ -131,8 +161,19 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
         planUsedBefore += used(planM, drivenM); planM = 0.0
         paceM = -1.0
         // the new track and the start of its stretch together, so a reader never sees one without the other
-        synchronized(scaleLock) { usedBefore += used(refM, drivenM); kmBefore += (drivenM - refM) / 1000; refM = 0.0; track = newTrack }
-        chain = newChain; lastCheckM = -1e9
+        synchronized(scaleLock) { usedBefore += used(refM, drivenM); kmBefore += (drivenM - refM) / 1000; refM = 0.0; lastM = 0.0; track = newTrack }
+        // the last change where it lies on the new track (it starts where the car is): the calm after it holds on
+        chain = newChain; lastCheckM = -1e9; lastMoveM -= drivenM
+    }
+
+    /**
+     * Navi L-077 (e): what the car took against the model on this trip up to the last look ([Learned]); never less than
+     * nothing of the model or the km (kept with the trip, a wrong figure would last).
+     */
+    fun learned(): Learned = synchronized(scaleLock) {
+        val m = lastM
+        Learned(takenEarlier + refSoc - lastSoc, (modelEarlier + usedBefore + used(refM, m) + paceSinceRef).coerceAtLeast(0.0),
+            (kmEarlier + kmBefore + (m - refM) / 1000).coerceAtLeast(0.0))
     }
 
     /**
@@ -166,8 +207,28 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
     /** The model's percent used from [fromM] to [toM] along the present track (a test drive's level is made of it). */
     fun modelUsed(fromM: Double, toM: Double) = used(fromM, toM)
 
-    /** The route over the new stops could not be had: the stops of before stay ([MOVE] undone, no further change for a while). */
-    @Synchronized fun undo(old: List<Charger>) { chain = old; moves-- }
+    /**
+     * The route over the new stops could not be had, or the driver is asked first (Navi L-077): the stops of before stay
+     * ([MOVE] undone, no further change for a while) - the stop it gave up is not given up, the plan's levels as before.
+     */
+    @Synchronized fun undo(old: List<Charger>) {
+        chain = old; moves--
+        undoLeft?.let { left -= it }; undoLeft = null
+        undoPlan?.let { (s, m, u) -> planSoc = s; planM = m; planUsedBefore = u }; undoPlan = null
+        lastCurrent = lastAsIs
+    }
+
+    /**
+     * Navi L-077: a move asked about and taken by the driver later on (the route over its stops is in, [retrack] put them
+     * in [chain]): counted, the stop of [old] it gives up counts as left, and the plan starts here - its level [soc] at
+     * [drivenM] along the present track (0 right after [retrack]), the calm after a change from here on.
+     */
+    @Synchronized fun taken(old: List<Charger>, soc: Double, drivenM: Double) {
+        moves++
+        old.firstOrNull()?.let { if (it !in chain) left += it }
+        planSoc = soc; planM = drivenM; planUsedBefore = 0.0
+        lastMoveM = drivenM; proposal = null
+    }
 
     /** Arrived: the last stretch for [ChargeBuffer] (under [scaleLock] alone: no wait for a check still planning). */
     fun arrived(drivenM: Double, soc: Double) = noteStretch(drivenM, soc, charged = false)
@@ -217,10 +278,11 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
             synchronized(scaleLock) {
                 takenEarlier += refSoc - lastSoc; modelEarlier += usedBefore + used(refM, drivenM) + paceSinceRef; kmEarlier += kmBefore + (drivenM - refM) / 1000
                 refSoc = soc; refM = drivenM; usedBefore = 0.0; kmBefore = 0.0; paceSinceRef = 0.0
+                lastSoc = soc; lastM = drivenM
             }
             planSoc = soc; planM = drivenM; planUsedBefore = 0.0
         }
-        lastSoc = soc
+        synchronized(scaleLock) { lastSoc = soc; lastM = drivenM }
         if (!force && drivenM - lastCheckM < CHECK_M) return null
         lastCheckM = drivenM
         val from = indexAt(drivenM)
@@ -235,13 +297,13 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
         val why = "level %.0f %% instead of the plan's %.0f %%, the car takes x%.2f of the model".format(java.util.Locale.ROOT, soc, expected, scale)
         lastCurrent = current; lastAsIs = current
         // only the next stop decides: the later ones are looked at again on the way, with more known by then
-        if (bestChain.firstOrNull() == chain.firstOrNull()) { proposal = null; return Decision(Kind.KEEP, chain, current, why) }
+        if (bestChain.firstOrNull() == chain.firstOrNull()) { proposal = null; return Decision(Kind.KEEP, chain, current, why, asIs = current) }
         // the next stop (or the destination) out of reach with its least level: at once; else only when worth it
         // (the buffer is there for the error of the model: half of it may go before the stop has to change at once)
         val urgent = firstShort(current, drivenM) > firstBuffer(current, drivenM) / 2
         if (firstShort(best, drivenM) > ChargeChain.SHORT_OK && best.shortPercent >= current.shortPercent - ChargeChain.SHORT_OK) {
             proposal = null
-            return Decision(if (urgent) Kind.LOW else Kind.KEEP, chain, current, why)
+            return Decision(if (urgent) Kind.LOW else Kind.KEEP, chain, current, why, urgent, asIs = current)
         }
         val saves = current.cost - best.cost
         if (!urgent) {
@@ -249,24 +311,26 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
             // made the stop after next fall short, the next one moved for it, and back once that had passed)
             val back = bestChain.firstOrNull()?.let { it in left } == true
             if (saves < (if (back) BACK_MIN else SAVE_MIN) || drivenM - lastMoveM < CALM_M || current.shortPercent > ChargeChain.SHORT_OK) {
-                proposal = null; return Decision(Kind.KEEP, chain, current, why) }
+                proposal = null; return Decision(Kind.KEEP, chain, current, why, asIs = current) }
             // the other chain must hold with [HOLD] % more than the least levels (it is not taken to be left again soon)
             val held = onChain(bestChain, ownAhead, from, soc, scale, rules.copy(buffer = { km -> rules.buffer(km) + HOLD }))
-            if (held.shortPercent > ChargeChain.SHORT_OK) { proposal = null; return Decision(Kind.KEEP, chain, current, why) }
+            if (held.shortPercent > ChargeChain.SHORT_OK) { proposal = null; return Decision(Kind.KEEP, chain, current, why, asIs = current) }
             // and the next check must find the same next stop
             if (proposal != bestChain.firstOrNull()) {
                 proposal = bestChain.firstOrNull()
-                return Decision(Kind.KEEP, chain, current, why + "; another chain saves %.0f min, waiting for the next check".format(java.util.Locale.ROOT, saves))
+                return Decision(Kind.KEEP, chain, current, why + "; another chain saves %.0f min, waiting for the next check".format(java.util.Locale.ROOT, saves), asIs = current)
             }
         }
         val old = chain
-        old.firstOrNull()?.let { if (it !in bestChain) left += it }
+        undoLeft = old.firstOrNull()?.takeIf { it !in bestChain && left.add(it) }
+        undoPlan = doubleArrayOf(planSoc, planM, planUsedBefore)
         chain = bestChain; proposal = null; lastMoveM = drivenM; moves++
         planSoc = soc; planM = drivenM; planUsedBefore = 0.0
         lastCurrent = best
         return Decision(Kind.MOVE, bestChain, best, "$why; " + (if (urgent) (if (current.links.isEmpty()) "without a stop the destination falls short by %.1f %%" else "the next stop falls short by %.1f %%").format(java.util.Locale.ROOT, firstShort(current, drivenM))
             else "saves %.0f min".format(java.util.Locale.ROOT, saves)) +
-            "; stops ${old.joinToString { name(it) }.ifEmpty { "none" }} -> ${bestChain.joinToString { name(it) }.ifEmpty { "none" }}", urgent)
+            "; stops ${old.joinToString { name(it) }.ifEmpty { "none" }} -> ${bestChain.joinToString { name(it) }.ifEmpty { "none" }}", urgent,
+            asIs = current, saves = saves)
     }
 
     /** The plan over [stops] (and the driver's [ownAhead]) from track index [from]: each stop may be left out. */

@@ -219,6 +219,8 @@ internal fun NaviScreenState.GuideEffects(guided: uniffi.ferrostar.Route?, trip:
             kotlinx.coroutines.delay(STOP_GUARD_MS)
         }
     }
+    // Navi L-077 (d): a planned charging stop driven past is dropped, no way back to it
+    PassedStops()
     // Navi T-073, L-052: what came of a hint, for looking at it later - the battery at the charger against the plan
     val atChargerNow by NaviKeep.atCharger
     LaunchedEffect(atChargerNow) {
@@ -270,6 +272,7 @@ internal fun NaviScreenState.GuideEffects(guided: uniffi.ferrostar.Route?, trip:
             roll.arrived(NaviKeep.rollingRoute?.distance ?: 0.0, c.socPercent) } }
         NaviKeep.rolling = null
         NaviKeep.speedLegs.value = null; NaviKeep.speedStep.value = null
+        app.idmate.mate.navi.charge.NaviChargeAsk.reset()
         guiding = false
         val minutes = (android.os.SystemClock.elapsedRealtime() - startedAt) / 60_000.0
         // the way driven over all the trip's routes (a new route after a detour counted from where it began); the

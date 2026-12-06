@@ -6,9 +6,11 @@ import app.idmate.mate.core.GeoMath
 import android.content.Context
 import androidx.core.content.edit
 import app.idmate.mate.navi.charge.ChargePlanner
+import app.idmate.mate.navi.charge.ChargeRolling
 import app.idmate.mate.navi.charge.ChargeSpeed
 import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.charge.ChargerIndex
+import app.idmate.mate.navi.charge.NaviChargeAskRules
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.search.Places
 import org.json.JSONArray
@@ -31,7 +33,13 @@ internal object NaviResume {
     class Saved(val place: Places.Place, val own: List<Pair<Position, String>>, val atMillis: Long,
                 val kind: String? = null, val stops: List<ChargePlanner.Stop> = emptyList(), val line: List<Position> = emptyList(),
                 /** Navi L-056: the speeds recommended per stretch, kept with the trip */
-                val speeds: ChargeSpeed.Legs? = null) {
+                val speeds: ChargeSpeed.Legs? = null,
+                /** Navi L-077 (c): the destination's least level the trip was planned with (NaviKeep.arriveLeast), null: the reserve */
+                val arriveLeast: Double? = null,
+                /** Navi L-077 (e): what the car took against the model on this trip so far (ChargeRolling.learned) */
+                val learned: ChargeRolling.Learned? = null,
+                /** Navi L-077: the driver's answers to the questions on the way ("15 Min. Ruhe", each "Weiter so") */
+                val asked: NaviChargeAskRules.Saved? = null) {
         /** The charging stops still ahead of [here]: along the saved line beyond the car, not the one it stands at. */
         fun stopsAhead(here: Position): List<ChargePlanner.Stop> {
             if (stops.isEmpty()) return emptyList()
@@ -64,7 +72,8 @@ internal object NaviResume {
 
     fun save(c: Context, place: Places.Place, own: List<Pair<Position, String>>, nowMillis: Long = System.currentTimeMillis(),
              kind: String? = null, stops: List<ChargePlanner.Stop> = emptyList(), line: List<Position> = emptyList(),
-             speeds: ChargeSpeed.Legs? = null) {
+             speeds: ChargeSpeed.Legs? = null, arriveLeast: Double? = null, learned: ChargeRolling.Learned? = null,
+             asked: NaviChargeAskRules.Saved? = null) {
         val j = JSONObject().put("at", nowMillis).put("place", JSONObject().put("id", place.id).put("category", place.category)
             .put("name", place.name).put("address", place.address).put("lat", place.lat).put("lon", place.lon))
             .put("own", JSONArray(own.map { (p, n) -> JSONObject().put("lat", p.latitude).put("lon", p.longitude).put("name", n) }))
@@ -74,6 +83,10 @@ internal object NaviResume {
             .put("arrive", s.arrivePercent).put("leave", s.leavePercent).put("minutes", s.chargeMinutes).put("over", s.overLimit) }))
         if (speeds != null) j.put("speeds", JSONObject().put("end", speeds.toEnd).put("chargers", JSONArray(speeds.toCharger.map { (p, k) ->
             JSONObject().put("lat", p.latitude).put("lon", p.longitude).put("kmh", k) })))
+        if (arriveLeast != null) j.put("arriveLeast", arriveLeast)
+        if (learned != null) j.put("learned", JSONObject().put("taken", learned.takenPercent).put("model", learned.modelPercent).put("km", learned.km))
+        if (asked != null && (asked.quietUntilMs > 0 || asked.kept.isNotEmpty())) j.put("asked", JSONObject().put("quietUntil", asked.quietUntilMs)
+            .put("kept", JSONArray(asked.kept.map { (p, arrive) -> JSONObject().put("kind", p.kind.name).put("at", p.at).put("arrive", arrive) })))
         if (line.size >= 2) j.put("line", JSONArray(thin(line).flatMap { listOf(Math.round(it.latitude * 1e5) / 1e5, Math.round(it.longitude * 1e5) / 1e5) }))
         prefs(c).edit { putString("trip", j.toString()) }
     }
@@ -92,8 +105,16 @@ internal object NaviResume {
         val speeds = j.optJSONObject("speeds")?.let { o -> ChargeSpeed.Legs(o.optJSONArray("chargers")?.let { a -> (0 until a.length()).map { i ->
             a.getJSONObject(i).let { Position(longitude = it.getDouble("lon"), latitude = it.getDouble("lat")) to it.getInt("kmh") } } }.orEmpty(),
             o.getInt("end")) }
+        val least = if (j.has("arriveLeast")) j.optDouble("arriveLeast").takeIf { !it.isNaN() } else null
+        val learned = j.optJSONObject("learned")?.let { o -> ChargeRolling.Learned(o.optDouble("taken"), o.optDouble("model"), o.optDouble("km")) }
+            ?.takeIf { !it.takenPercent.isNaN() && !it.modelPercent.isNaN() && !it.km.isNaN() }
+        val asked = j.optJSONObject("asked")?.let { o -> NaviChargeAskRules.Saved(o.optLong("quietUntil"), o.optJSONArray("kept")?.let { a ->
+            (0 until a.length()).mapNotNull { i -> a.getJSONObject(i).let { k ->
+                val kind = runCatching { NaviChargeAskRules.Kind.valueOf(k.optString("kind")) }.getOrNull()
+                val arrive = k.optDouble("arrive")
+                if (kind == null || arrive.isNaN()) null else NaviChargeAskRules.Problem(kind, k.optString("at")) to arrive } }.toMap() }.orEmpty()) }
         Saved(Places.Place(p.optString("id"), p.optString("category"), p.optString("name"), p.optString("address"),
-            p.getDouble("lat"), p.getDouble("lon")), own, at, j.optString("kind").ifBlank { null }, stops, line, speeds)
+            p.getDouble("lat"), p.getDouble("lon")), own, at, j.optString("kind").ifBlank { null }, stops, line, speeds, least, learned, asked)
     }.getOrNull()
 
     fun clear(c: Context) { prefs(c).edit { remove("trip") }; clearKept(c) }

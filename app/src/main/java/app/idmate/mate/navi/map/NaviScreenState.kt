@@ -126,8 +126,24 @@ internal class NaviScreenState(
     var preview by mutableStateOf<Preview?>(null)
     // the kind of route the trip was started on, kept for going on after a stop (Navi L-055)
     var tripKind by mutableStateOf<NaviSession.Kind?>(null)
-    // Navi L-056: the speeds of a trip going on after a stop (NaviResume), taken by start()
-    var resumedSpeeds by mutableStateOf<ChargeSpeed.Legs?>(null)
+    /**
+     * What a trip going on after a stop or a restart of Mate brings along (NaviResume), for its destination [to] only: the
+     * speeds per stretch (Navi L-056) and the destination's least level (L-077 c) where it goes on over its stops, what the
+     * car took against the model (L-077 e) and the driver's answers to the questions on the way (L-077).
+     */
+    class Resumed(val to: Places.Place, val speeds: ChargeSpeed.Legs?, val least: Double?, val learned: ChargeRolling.Learned?,
+                  val asked: app.idmate.mate.navi.charge.NaviChargeAskRules.Saved?)
+    // taken by start() for that destination; gone with a preview dropped, another destination started or the trip ended
+    var resumed: Resumed? = null
+    /** What [r] brings along, for the trip about to start: all of it going on over its stops ([over]), else (planned anew) what the car took and the answers. */
+    fun resumeWith(r: NaviResume.Saved, over: Boolean) {
+        resumed = Resumed(r.place, r.speeds.takeIf { over }, r.arriveLeast.takeIf { over }, r.learned, r.asked)
+    }
+    // Navi L-077 (e): what the car took, held while no plan on the way could be made (no level known yet) - kept with the
+    // trip and taken by the next plan
+    var learnedHeld: ChargeRolling.Learned? = null
+    /** Navi L-077 (d): a stop driven past was dropped by Mate - the next check may ask at once (not "just planned"). */
+    var askAfterDrop = false
     var routeOptions by mutableStateOf<List<RouteOption>>(emptyList())
     /** Navi L-068 (a): the traffic's delay now on each route to choose, in minutes; a route not in it is not looked at yet. */
     val routeDelays = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, Int>()
@@ -297,12 +313,38 @@ internal class NaviScreenState(
     }
     fun guidedTrack(r: uniffi.ferrostar.Route, car: EnergyModel.Car) =
         ChargePlanner.track(r, car, heights = NaviKeep.heights, weather = NaviKeep.weather, speed = paceOf(r))
-    fun startRolling(route: uniffi.ferrostar.Route) {
-        val car = CarDataService.car(context) ?: run { NaviKeep.rolling = null; return }
+    /**
+     * Navi L-077 (c): the least level at the destination where it is not the reserve - a charger there (the least level of
+     * a charging stop, L-076), home with a wallbox (the driver's value for home); null: the reserve.
+     */
+    fun destinationLeast(dest: Position): Double? {
+        val s = net.prototux.aare.Settings(context)
+        if (Places.isHomeWithWallbox(book, dest.latitude, dest.longitude)) return s.chargeMinAtHome.toDouble()
+        if (ChargerIndex.get(context).near(dest, OWN_CHARGER_M, 0).isNotEmpty()) return ChargePlanner.Rules.of(s, trip = false).atCharger
+        return null
+    }
+    /**
+     * The plan on the way for [route], the car [fromM] along it (a route partly driven already: the plan starts there, not
+     * at its start with nothing taken yet). Navi L-077 (e): [earlier] what the car took against the model so far on this
+     * trip - from the plan before ([learnedHeld] while there was none); none for a new trip ([start]).
+     */
+    fun startRolling(route: uniffi.ferrostar.Route, fromM: Double = 0.0, earlier: ChargeRolling.Learned? = NaviKeep.rolling?.learned() ?: learnedHeld) {
+        learnedHeld = null
+        val car = CarDataService.car(context) ?: run { NaviKeep.rolling = null; learnedHeld = earlier; return }
         val index = ChargerIndex.get(context)
         val own = ownStops.mapNotNull { (p, _) -> index.near(p, OWN_CHARGER_M, 0).minByOrNull { GeoMath.metres(it.at, p) } }
+        // Navi L-077 (c) (06.12.2026: the destination was a charger, the plan on the way went over another charger to
+        // reach it with the reserve of 30 %): the least level of the destination as the trip was planned (L-076) - worked
+        // out from the destination where nothing says it (a trip taken up after a restart of Mate, a plan still pending)
+        if (NaviKeep.arriveLeast == null) (target?.let { Position(longitude = it.lon, latitude = it.lat) } ?: destination)?.let { dest ->
+            destinationLeast(dest)?.let { NaviKeep.arriveLeast = it
+                chargeLog("charging on the way: at least %.0f %% at the destination (a charger or home there), not the reserve".format(java.util.Locale.ROOT, it)) }
+        }
+        // Navi L-077 (e): what the car took against the model so far on this trip goes on with the new plan
+        earlier?.let { e -> if (e.km >= 1 && e.modelPercent > 0) chargeLog("charging on the way: the plan goes on with what the car took so far - %.1f %% against the model's %.1f %% over %.0f km (x%.2f)"
+            .format(java.util.Locale.ROOT, e.takenPercent, e.modelPercent, e.km, e.takenPercent / e.modelPercent)) }
         NaviKeep.rolling = ChargeRolling(guidedTrack(route, car), car, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)), index::near,
-            car.socPercent, chargeStops.map { it.charger }.filter { it !in own }, own, ChargeBuffer.of(context).missPer100,
+            car.socPercent, chargeStops.map { it.charger }.filter { it !in own }, own, ChargeBuffer.of(context).missPer100, earlier, fromM,
             // System L-128: each stretch with its circumstances into the model data (not from a test drive)
             detail = { s -> if (!testDrive) ModelRecords.stretch(context, s, car) }) { missed, km ->
             // a test drive's level is made up: it taught the hit list all the same (found with System L-128)
@@ -310,7 +352,7 @@ internal class NaviScreenState(
             ChargeBuffer.note(context, missed, km)
             chargeLog("charging: stretch of %.0f km driven, the car used %+.1f %% more than the model said (hit list)".format(java.util.Locale.ROOT, km, missed))
         }
-        NaviKeep.rollingRoute = route; NaviKeep.rollingDriven = 0.0
+        NaviKeep.rollingRoute = route; NaviKeep.rollingDriven = fromM
     }
     /** A planned route as an option of the preview: its figures, its charging stops and the route as a list (L-035). */
     fun optionOf(c: NaviSession.Choice, car: EnergyModel.Car?, name: String, own: List<Pair<Position, String>>, destination: String,
@@ -332,6 +374,7 @@ internal class NaviScreenState(
         dropPlans()
         val g = session.route.value
         preview = null; routeOptions = emptyList(); altJson = null
+        resumed = null
         if (guiding && g != null) show(g) else routeJson = null
     }
     fun end() {
@@ -340,6 +383,7 @@ internal class NaviScreenState(
             if (guiding && !testDrive) { NaviKeep.notePin(context, t.progress.distanceRemaining < END_NEAR_M); pins = NaviPins.load(context) } }
         startedPending = null
         dropPlans(); NaviKeep.arriveLeast = null
+        app.idmate.mate.navi.charge.NaviChargeAsk.reset(); resumed = null; learnedHeld = null
         session.stop(); guiding = false; panel = NaviStep.None; routeJson = null; drawnLine = emptyList(); NaviKeep.drawnFor = null; target = null; limits = null
         NaviKeep.rolling = null
         NaviKeep.speedLegs.value = null; NaviKeep.speedStep.value = null
@@ -359,15 +403,23 @@ internal class NaviScreenState(
         val p = target ?: pending ?: return
         val g = session.route.value
         runCatching { NaviResume.save(context, p, ownStops, kind = tripKind?.name, stops = chargeStops, line = g?.let { raw(it) }.orEmpty(),
-            speeds = NaviKeep.speedLegs.value) }
+            speeds = NaviKeep.speedLegs.value, arriveLeast = NaviKeep.arriveLeast, learned = NaviKeep.rolling?.learned() ?: learnedHeld,
+            asked = app.idmate.mate.navi.charge.NaviChargeAsk.memory.save()) }
     }
     fun start() {
         val route = planned ?: return
+        // what a trip going on brings along - for its own destination only
+        val back = resumed?.takeIf { r -> pending?.let { it.lat == r.to.lat && it.lon == r.to.lon } == true }
+        resumed = null
+        // Navi L-077 (e): what the car took against the model goes on with the same trip only - kept with it (going on
+        // after a stop or a restart of Mate), or the trip guided now planned again for its destination (stops added or
+        // reordered, planned anew on a question); a new destination starts from nothing
+        val sameTrip = guiding && target?.let { t -> pending?.let { it.lat == t.lat && it.lon == t.lon } } == true
+        val earlier = back?.learned ?: if (sameTrip) NaviKeep.rolling?.learned() ?: learnedHeld else null
         // the charging stops planned for it (O182), so the battery on arrival counts their charge while driving
         chargeStops = preview?.stops.orEmpty()
-        // Navi L-056: the speeds recommended per stretch (a trip going on after a stop brings its own: resumedSpeeds)
-        NaviKeep.speedLegs.value = resumedSpeeds ?: preview?.speed?.let { ChargeSpeed.Legs.of(it, chargeStops) }
-        resumedSpeeds = null
+        // Navi L-056: the speeds recommended per stretch (a trip going on after a stop brings its own)
+        NaviKeep.speedLegs.value = back?.speeds ?: preview?.speed?.let { ChargeSpeed.Legs.of(it, chargeStops) }
         NaviKeep.speedStep.value = null
         NaviKeep.speedLegs.value?.let { chargeLog("charging: speeds per stretch ${it.describe()}") }
         // started before the charging plan was done: the trip goes on over its stops once it is (switchToPlan)
@@ -385,10 +437,18 @@ internal class NaviScreenState(
         ownStops = pendingOwn
         panel = NaviStep.None
         target = pending
+        // Navi L-077 (c): the destination's least level of this very trip - of the route chosen in the preview, or kept
+        // with the trip going on (startRolling works it out from the destination where neither says it)
+        NaviKeep.arriveLeast = back?.least ?: routeOptions.getOrNull(chosen)?.let { arriveRelax[it.kind] }?.first
+        // Navi L-077: a new trip has asked nothing yet; a trip going on keeps the driver's answers (kept with it over a restart)
+        val asked = back?.asked
+        if (asked != null) app.idmate.mate.navi.charge.NaviChargeAsk.restore(asked)
+        else if (!NaviKeep.continuing) app.idmate.mate.navi.charge.NaviChargeAsk.reset()
         // Navi L-068: this is the road the driver chose - every later route of the trip keeps to it
         session.direction = raw(route)
         session.go(route, simulate = testDrive)
-        startRolling(route)
+        learnedHeld = null
+        startRolling(route, earlier = earlier)
         // kept for "Fortsetzen" over a lost connection - a real trip only; with its charging stops and its line (L-055)
         tripKind = routeOptions.getOrNull(chosen)?.kind ?: tripKind ?: NaviSession.Kind.FAST
         // Navi I-082: the way on and the charge target kept at a stop belong to the trip that goes on, not to a new one

@@ -24,6 +24,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.debug.ShellDebug
 import app.idmate.mate.navi.charge.ChargeTargetCard
+import app.idmate.mate.navi.charge.NaviChargeAsk
+import app.idmate.mate.navi.charge.NaviChargeAskCard
+import app.idmate.mate.navi.charge.NaviChargeAskRules
 import app.idmate.mate.navi.charge.NaviAtCharger
 import app.idmate.mate.navi.charge.NaviChargeHint
 import app.idmate.mate.navi.charge.NaviFasterHint
@@ -127,14 +130,16 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
             else NaviKeep.trafficAhead.value.firstOrNull { it.alongM > drivenNow && it.alongM - drivenNow < 10_000 && NaviTraffic.onOurWay(it) }
         if (nextIncident != null && drivenNow != null) NaviTrafficHint(nextIncident, nextIncident.alongM - drivenNow,
             hintMod)
-        // F3: the hint when the plan no longer fits the battery, top right
-        if (atStop == null && nextIncident == null) chargeCheck?.takeIf { it.verdict != chargeCheckLeft && panel == NaviStep.None && trip != null }?.let { c ->
+        // F3: the hint when the plan no longer fits the battery, top right (Navi L-077: not beside the question about it)
+        // Navi L-077: the question over whatever is open (it was said aloud: "Bitte auf dem Bildschirm wählen")
+        val asked = NaviChargeAsk.shown.value?.takeIf { trip != null }
+        if (atStop == null && nextIncident == null && asked == null) chargeCheck?.takeIf { it.verdict != chargeCheckLeft && panel == NaviStep.None && trip != null }?.let { c ->
             NaviChargeHint(c, hintMod,
                 onReplan = { chargeCheckLeft = c.verdict; target?.let { purpose = Purpose.NEW; choose(it) } },
                 onDismiss = { chargeCheckLeft = c.verdict })
         }
         // N-019 step 1: warm the battery now, top right, below the other hints (it waits while one of them shows)
-        val chargeHintShown = chargeCheck?.let { it.verdict != chargeCheckLeft } == true
+        val chargeHintShown = chargeCheck?.let { it.verdict != chargeCheckLeft } == true || asked != null
         if (atStop == null && nextIncident == null && fasterNow == null && !offRoute && !chargeHintShown && panel == NaviStep.None && trip != null) {
             // L-053: heating seen - the same place says so, with what to expect at the charger; else the hint to start it
             val heatNow = preheatHeat
@@ -160,5 +165,10 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
         if (stripData != null && share < 0.3f && trip != null)
             NaviRouteStrip(stripData.first, stripData.second, trip.progress.distanceRemaining, NaviWayTime.leftS(trip) + chargingAheadS,
                 Modifier.pointerInput(Unit) { detectTapGestures { } }, incidents = stripIncidents)
+        // Navi L-077: the rolling planning's question in the middle of the navigation, over everything else
+        if (asked != null) NaviChargeAskCard(asked, Modifier.align(Alignment.Center).padding(24.dp),
+            onKeep = { answerCharge(NaviChargeAskRules.Answer.KEEP) },
+            onQuiet = { answerCharge(NaviChargeAskRules.Answer.QUIET) },
+            onAlternative = { answerCharge(NaviChargeAskRules.Answer.TAKE) })
     }
 }
