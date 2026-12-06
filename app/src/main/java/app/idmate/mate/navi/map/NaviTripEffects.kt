@@ -182,6 +182,7 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
         if (!guiding) return@LaunchedEffect
         var simSoc: Double? = null; var simM = 0.0
         var paceMark = 0.0 to 0L
+        var quietSaid = false
         while (true) {
             kotlinx.coroutines.delay(CHARGE_CHECK_MS)
             val car = CarDataService.car(context) ?: continue
@@ -213,6 +214,14 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
                 paceMark = driven to nowMs
             }
             val d = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { roll.check(driven, soc, atMs = if (testDrive) null else nowMs) } ?: continue
+            // the driver took stops out for this trip: none added or moved, no card asking for one - and said once in the
+            // log, not at every check (Navi I-106: a warning every 2.5 min for the rest of the trip)
+            if (NaviKeep.noNewStops && d.kind != ChargeRolling.Kind.KEEP) {
+                if (d.kind == ChargeRolling.Kind.MOVE) roll.undo(before)
+                if (!quietSaid) chargeLog("charging on the way: left as it is - the driver took the stops out for this trip (${d.why}); not said again")
+                quietSaid = true
+                continue
+            }
             if (d.kind != ChargeRolling.Kind.KEEP || d.why.contains("waiting")) chargeLog("charging on the way: ${d.kind}, ${d.why}")
             // System I-094 (23.11.2026: "er braucht aber nicht beim Navi starten … sagen, dass der Ladestopp sich ändert"): right
             // after a route set on purpose (the start, the plan put in, a stop changed) the plan has only just been made -
@@ -221,12 +230,6 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
             if (d.kind == ChargeRolling.Kind.MOVE && sinceGo < ROLL_CALM_MS) {
                 roll.undo(before)
                 chargeLog("charging on the way: not moved %d s after the route was set - the plan has only just been made".format(sinceGo / 1000))
-                continue
-            }
-            // the driver took stops out for this trip: none added or moved, no card asking for one
-            if (NaviKeep.noNewStops && d.kind != ChargeRolling.Kind.KEEP) {
-                if (d.kind == ChargeRolling.Kind.MOVE) roll.undo(before)
-                chargeLog("charging on the way: left as it is - the driver took the stops out for this trip")
                 continue
             }
             when (d.kind) {
@@ -259,9 +262,14 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
                     // chargers are not offered again on this trip
                     val nowS = t.progress.durationRemaining
                     val newS = nr.steps.sumOf { it.duration }
-                    val allowedS = ChargeRouting.allowedExtraS(nowS, d.result?.links.orEmpty()
-                        .filter { !it.cand.mandatory && it.cand.charger !in before }.sumOf { it.cand.detourS })
-                    if (newS - nowS > allowedS) {
+                    val fresh = d.result?.links.orEmpty().filter { !it.cand.mandatory && it.cand.charger !in before }
+                    val allowedS = ChargeRouting.allowedExtraS(nowS, fresh.sumOf { it.cand.detourS }, fresh.size)
+                    // Navi I-105 (log of 06.12.2026: the stop ahead was out of reach, the charger before it thrown away for
+                    // 28 min against 27 allowed, the car came in with 6 %): a stop the car needs to get there at all is
+                    // taken, however far round - the limit holds for stops that only save time
+                    if (d.urgent && newS - nowS > allowedS) chargeLog("charging on the way: the route over the new stops %.0f min longer than the route now (allowed %.0f) - taken all the same, the stop ahead is out of reach"
+                        .format(java.util.Locale.ROOT, (newS - nowS) / 60, allowedS / 60))
+                    if (!d.urgent && newS - nowS > allowedS) {
                         roll.undo(before); roll.refuse(d.chain.filter { it !in before })
                         chargeLog("charging on the way: the route over the new stops %.0f min longer than the route now (allowed %.0f) - the route and its stops stay"
                             .format(java.util.Locale.ROOT, (newS - nowS) / 60, allowedS / 60))

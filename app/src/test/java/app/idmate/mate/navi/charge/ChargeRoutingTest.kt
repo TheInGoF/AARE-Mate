@@ -231,5 +231,8 @@ class ChargeRoutingTest {
         assertTrue(ChargeRouting.allowedExtraS(threeHours, 6 * 60.0) < 25 * 60.0)
         // stops further off: their own way half again
         assertEquals((20 * 60.0) * 1.5 + 10 * 60.0, ChargeRouting.allowedExtraS(threeHours, 20 * 60.0), 1e-6)
+        // Navi I-105: four stops have their ways off the motorway and back - 30 min, not the 19 of a route without a stop
+        assertEquals(30 * 60.0, ChargeRouting.allowedExtraS(threeHours, 6 * 60.0, stops = 4), 1e-6)
+        assertEquals(ChargeRouting.allowedExtraS(threeHours, 6 * 60.0), ChargeRouting.allowedExtraS(threeHours, 6 * 60.0, stops = 1), 1e-6)
     }
 }

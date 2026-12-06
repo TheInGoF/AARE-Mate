@@ -84,7 +84,8 @@ internal class ChargeRouting<R>(
             // the chargers far longer than the plain route and the chain's detours together is no way to take - those
             // chargers out, the chain again with others near the route
             val extra = (trackOf(o).seconds.lastOrNull() ?: 0.0) - baseS
-            val allowed = allowedExtraS(baseS, res.links.filter { !it.cand.mandatory }.sumOf { it.cand.detourS })
+            val asked = res.links.filter { !it.cand.mandatory }
+            val allowed = allowedExtraS(baseS, asked.sumOf { it.cand.detourS }, asked.size)
             leastExtra = minOf(leastExtra, extra)
             if (extra <= allowed) break
             notes += "route over ${planned.joinToString { NaviTripPlan.chargerName(it) }} %.0f min longer than without stops (allowed %.0f) - planned again with others".format(
@@ -159,7 +160,12 @@ internal class ChargeRouting<R>(
          * detours half again, or a share of the drive, and a little slack - a charging stop is a few minutes off the motorway,
          * never a way over other roads.
          */
-        fun allowedExtraS(baseS: Double, expectedS: Double) = maxOf(expectedS * 1.5, baseS * DETOUR_SHARE) + DETOUR_SLACK_S
+        // Navi I-105 (log of 06.12.2026: every plan of a 550 km trip was thrown away for 24 to 37 min more with 3 to 5 stops,
+        // allowed 21 to 23 - and the chains found after it were the worse ones): each stop has its way off the motorway and
+        // back, [STOP_S] of it at the least, however near the route the charger is said to lie
+        fun allowedExtraS(baseS: Double, expectedS: Double, stops: Int = 0) =
+            maxOf(expectedS * 1.5, baseS * DETOUR_SHARE, stops * STOP_S) + DETOUR_SLACK_S
+        const val STOP_S = 5 * 60.0
         const val DETOUR_SLACK_S = 10 * 60.0
         const val DETOUR_SHARE = 0.05
 
