@@ -348,6 +348,7 @@ private fun DashMap(go: (String) -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         // a finger moving the map ends the following (the map stays where it was put); the buttons are not part of it
+        androidx.compose.runtime.DisposableEffect(Unit) { app.idmate.mate.core.Memory.alive("dashboard map", true); onDispose { app.idmate.mate.core.Memory.alive("dashboard map", false) } }
         MaplibreMap(modifier = Modifier.fillMaxSize().pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {

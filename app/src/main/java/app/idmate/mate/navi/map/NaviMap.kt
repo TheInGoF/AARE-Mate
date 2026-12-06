@@ -44,6 +44,7 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
     jamJson: Triple<String, String, String>?, worksLineJson: String?, jamLabels: List<Pair<Position, String>>, aheadNow: List<NaviTraffic.Ahead>) {
     with<NaviScreenState, Unit>(st) {
         val altDensity = androidx.compose.ui.platform.LocalDensity.current.density
+        androidx.compose.runtime.DisposableEffect(Unit) { app.idmate.mate.core.Memory.alive("navi map", true); onDispose { app.idmate.mate.core.Memory.alive("navi map", false) } }
         MaplibreMap(modifier = Modifier.fillMaxSize(), baseStyle = style, cameraState = camera, styleState = styleState, options = options,
             // O217: "lange auf das gewünschte Ziel in der Map drücken" - a pin there and the choice, as Google offers it
             // L-092: a station of the alternatives tapped on the map - the nearest within a finger's width

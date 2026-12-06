@@ -359,6 +359,7 @@ private fun MapPicker(start: Position?, onPick: (Position) -> Unit, onCancel: ()
     }
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            androidx.compose.runtime.DisposableEffect(Unit) { app.idmate.mate.core.Memory.alive("places map", true); onDispose { app.idmate.mate.core.Memory.alive("places map", false) } }
             MaplibreMap(modifier = Modifier.fillMaxSize(), baseStyle = style, cameraState = camera,
                 options = remember { MapOptions(ornamentOptions = OrnamentOptions.AllDisabled) })
             // the crosshair

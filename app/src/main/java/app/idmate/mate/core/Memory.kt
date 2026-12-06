@@ -52,9 +52,38 @@ object Memory {
     /** What large a part holds right now ("the voice …"), or null. Set by the app with the parts (core knows none of them, System L-126). */
     val holders = java.util.concurrent.CopyOnWriteArrayList<() -> String?>()
 
+    /**
+     * System I-177 (06.12.2026: "Finde heraus, warum Mate auf 747 MB wächst"): the logs had Mate's own figure only at its
+     * start and once memory was tight - 181 MB at 07:23, 560 MB two minutes later, and nothing to tell what took them.
+     * Every step of [STEP_MB] up or down is said, with how Android splits it (native heap: what the libraries allocate;
+     * graphics: what the maps and pictures hold on the graphics chip) and what is alive right now ([live]): the lines
+     * around it in the log name what happened in that time.
+     */
+    private var saidNativeMb = -1L
+    private var saidNativeAt = 0L
+    internal fun step(wasMb: Long, nowMb: Long): Boolean = wasMb < 0 || kotlin.math.abs(nowMb - wasMb) >= STEP_MB
+    private fun grown(now: Long) {
+        val mb = android.os.Debug.getNativeHeapAllocatedSize() / MB
+        if (saidNativeMb < 0) { saidNativeMb = mb; saidNativeAt = now; return }
+        if (!step(saidNativeMb, mb)) return
+        val mi = android.os.Debug.MemoryInfo().also { android.os.Debug.getMemoryInfo(it) }
+        fun stat(k: String) = (mi.getMemoryStat(k)?.toLongOrNull() ?: 0L) / 1024
+        val alive = live.entries.filter { it.value.get() > 0 }.joinToString { "${it.value.get()} ${it.key}" }.ifEmpty { "none" }
+        DiagLog.add("memory: Mate's own %+d MB in %d s, now %d MB beside Java - native heap %d, graphics %d, Java %d, code %d, other %d MB; maps alive: %s%s".format(
+            mb - saidNativeMb, (now - saidNativeAt) / 1000, mb, stat("summary.native-heap"), stat("summary.graphics"), stat("summary.java-heap"),
+            stat("summary.code"), stat("summary.private-other"), alive, held()))
+        saidNativeMb = mb; saidNativeAt = now
+    }
+    private const val STEP_MB = 50L
+
+    /** What is alive right now, by name (the maps count themselves here: [alive]). */
+    val live = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
+    fun alive(what: String, on: Boolean) { live.getOrPut(what) { java.util.concurrent.atomic.AtomicInteger() }.addAndGet(if (on) 1 else -1) }
+
     /** Looked at every 10 s while Mate runs in the car. */
     fun check(context: Context, now: Long = android.os.SystemClock.elapsedRealtime()) {
         val s = state(context) ?: return
+        grown(now)
         if (first) { first = false; DiagLog.add("memory: ${s.freeMb} of ${s.totalMb} MB free (the system's limit ${s.limitMb} MB), ${own()}") }
         if (!s.tight) return
         val freed = shed()

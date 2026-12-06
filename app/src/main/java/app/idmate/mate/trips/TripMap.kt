@@ -59,6 +59,7 @@ internal fun TripRouteMap(route: ServerLogbook.Route, modifier: Modifier = Modif
         else runCatching { camera.animateTo(BoundingBox(b[0], b[1], b[2], b[3]), 0.0, 0.0, PaddingValues(28.dp)) }
     }
     // drawn as a texture: part of the page (rounded corners, scrolling, the dialog) instead of a surface of its own beneath it
+    androidx.compose.runtime.DisposableEffect(Unit) { app.idmate.mate.core.Memory.alive("trip map", true); onDispose { app.idmate.mate.core.Memory.alive("trip map", false) } }
     MaplibreMap(modifier = modifier, baseStyle = style, cameraState = camera,
         options = remember { MapOptions(renderOptions = RenderOptions.Standard.copy(renderMode = RenderOptions.RenderMode.TextureView),
             ornamentOptions = OrnamentOptions.AllDisabled) }) {
