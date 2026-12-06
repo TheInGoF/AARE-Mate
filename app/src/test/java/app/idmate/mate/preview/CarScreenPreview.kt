@@ -850,7 +850,7 @@ class CarScreenPreview {
                 Box(Modifier.fillMaxSize().background(Color(0xFF1F3A2A)))
                 app.idmate.mate.shell.CinemaFloat(pane = true, share = 1f / 3, right = true, clear = 96.dp, area = "Navigation", label = "Video", anim = false,
                     expand = {}, shrink = {}, close = {}, setShare = {}, swap = {}) { m ->
-                    Box(m.background(Color(0xFF7A1F1F)), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("Video", color = Color.White, fontSize = 60.sp) }
+                    Box(m.background(Color(0xFF7A1F1F)), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("Video", color = Color.White, fontSize = 120.sp) }
                 }
             }
         }

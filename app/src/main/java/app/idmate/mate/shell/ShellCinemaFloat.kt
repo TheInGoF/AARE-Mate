@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -51,7 +53,7 @@ import net.prototux.aare.ui.car.LocalCinemaMini
  * Bildschirm oben drüber, so dass man die Größe ändern kann und dass man eben auch die Bedienung beeinflussen kann. Und der
  * Übergang von der YouTube-App auf die Navi-App ist von der Bedienung her ein wenig unklar"): full in the cinema; beside
  * every other area ([pane]) a field of its own at the side [right] or left, [share] of the width - the shell keeps that
- * room free, the app's display takes the field's size and is operated in it. The bar at its edge sets the share (held or
+ * room free, the app's picture is drawn into it (L-143, below) and is operated there. The bar at its edge sets the share (held or
  * drawn, as the split's) and swaps the side; the keys over it go back in the app, to the full picture, or end the app.
  * Full, the key "beside the map" leads back to the area with the picture in its field.
  */
@@ -62,10 +64,20 @@ internal fun CinemaFloat(pane: Boolean, share: Float, right: Boolean, clear: Dp,
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = if (pane) cinemaWidth(maxWidth, share) else maxWidth
         val x = if (pane && right) maxWidth - w else 0.dp
-        val inset = net.prototux.aare.host.templates.LocalCarBottomInset
-        // in its field the picture ends above Mate's bar, which lies over it there
-        CompositionLocalProvider(LocalCinemaMini provides pane, inset provides if (pane) clear else inset.current) {
-            Box(Modifier.offset(x = x).size(w, maxHeight).background(Color.Black)) { content(Modifier.fillMaxSize()) }
+        // System L-143 (06.12.2026: "nicht … in Smartphone-Ansicht neben die Karte packen, sondern gleich Fullscreen … dass ich
+        // wirklich nur das Video … vertikal zentriert … habe und nicht die ganzen YouTube-Einstellungen. Wenn ich das dann
+        // größer ziehe, dann soll das Vollbild von YouTube dann quasi auch größer werden"): the app keeps its display at the
+        // car's whole size - its full picture stays the full picture - and is only drawn smaller: as wide as the field, in
+        // the middle of the height left above Mate's bar, black above and below. Touches land where they are seen.
+        val scale = if (pane) w / maxWidth else 1f
+        val left = with(LocalDensity.current) { x.toPx() }
+        val top = with(LocalDensity.current) { if (pane) ((maxHeight - clear - maxHeight * scale) / 2).coerceAtLeast(0.dp).toPx() else 0f }
+        if (pane) Box(Modifier.offset(x = x).size(w, maxHeight).background(Color.Black))
+        CompositionLocalProvider(LocalCinemaMini provides pane) {
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f)
+                translationX = left; translationY = top
+            }.background(Color.Black)) { content(Modifier.fillMaxSize()) }
         }
         if (pane) {
             Row(Modifier.offset(x = x).size(w, PaneKey + 16.dp).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, if (right) Alignment.End else Alignment.Start)) {
