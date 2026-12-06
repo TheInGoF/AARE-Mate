@@ -19,6 +19,15 @@ import app.idmate.mate.speech.LocalTts
 import app.idmate.mate.theme.Mate
 
 class AareApp : Application() {
+    // System I-175: Android says memory runs short while Mate is not the app in front (an app of the tablet shown in the
+    // car) - what Mate can do without goes at once, not at the next look ten seconds later
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level < android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return
+        val freed = Memory.shed()
+        if (freed.isNotEmpty()) DiagLog.add("memory: Android asks for memory (level $level); given back: " + freed.joinToString())
+    }
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -50,6 +59,8 @@ class AareApp : Application() {
         // what Mate gives back when the tablet's memory is tight (Memory)
         Memory.givers += { if (DashData.dropParkedStage()) "the dashboard's page kept behind another area" else null }
         Memory.givers += { if (Dictation.Model.release()) "the speech recognition" else null }
+        // System I-175: the voice too - some 100 MB, loaded again with the next sentence (the queue lets a sentence end first)
+        Memory.givers += { app.idmate.mate.speech.LocalTts.inMemory?.let { app.idmate.mate.speech.LocalTts.release(); "the voice $it" } }
         Memory.holders += { if (Dictation.Model.inMemory) "the speech recognition" else null }
         Memory.holders += { LocalTts.inMemory?.let { "the voice $it" } }
         Memory.holders += { if (NaviKeep.guiding.value) "a route being guided" else null }

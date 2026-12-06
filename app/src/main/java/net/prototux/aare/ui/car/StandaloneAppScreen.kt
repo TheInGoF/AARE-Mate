@@ -96,8 +96,11 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
             .newWakeLock(android.os.PowerManager.SCREEN_DIM_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "mate:cinema")
             .apply { setReferenceCounted(false); runCatching { acquire(4 * 3600_000L) } }
         net.prototux.aare.DiagLog.add("cinema: $packageName - the tablet kept awake while it shows", area = "CAR")
+        // System I-175: Mate makes room before the app comes in front of it
+        app.idmate.mate.core.Memory.before(context.applicationContext, "the app $packageName is shown in the car")
         onDispose {
             if (runtime.screenBack === back) runtime.screenBack = null
+            app.idmate.mate.core.Memory.note(context.applicationContext, "the app $packageName left")
             runCatching { if (awake.isHeld) awake.release() }
             cancelled.set(true)
             // what is queued still runs, sees [cancelled] and starts nothing

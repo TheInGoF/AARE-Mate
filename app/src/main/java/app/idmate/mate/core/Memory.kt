@@ -66,6 +66,25 @@ object Memory {
         }
     }
 
+    /**
+     * System I-175 (06.12.2026: "wenn ich aus den Android-Apps … rausgehe, also Claude und YouTube, dann ist die Navigation
+     * weg … er muss neu berechnen"; the log of 04.12. has Mate ended for memory while guiding, 747 MB beside Java): an app
+     * of the tablet shown in the car is in front of Mate for Android - Mate is then among the first to be ended when memory
+     * runs short. Before [what] opens, Mate gives back what it can, tight or not, and the log keeps the figures.
+     */
+    fun before(context: Context, what: String) {
+        val s = state(context) ?: return
+        val freed = shed()
+        DiagLog.add("memory: before $what - ${s.freeMb} of ${s.totalMb} MB free (limit ${s.limitMb} MB), ${own()}" +
+            if (freed.isEmpty()) "" else "; given back: " + freed.joinToString())
+    }
+
+    /** The figures as they are, for the log ([what]: when). */
+    fun note(context: Context, what: String) {
+        val s = state(context) ?: return
+        DiagLog.add("memory: $what - ${s.freeMb} of ${s.totalMb} MB free (limit ${s.limitMb} MB), ${own()}${held()}")
+    }
+
     /** Gives back what Mate can do without right now; what was freed. Also before something large is loaded. */
     fun shed(): List<String> = givers.mapNotNull { g -> runCatching { g() }.onFailure { Log.w(TAG, "giving back failed", it) }.getOrNull() }
 
