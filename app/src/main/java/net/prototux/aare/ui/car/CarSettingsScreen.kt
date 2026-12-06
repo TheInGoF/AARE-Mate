@@ -83,6 +83,10 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier, onAccent:
         item { SwitchRow(stringResource(R.string.msg_toggle_read_aloud_title), stringResource(R.string.msg_toggle_read_aloud_subtitle), aloud) { aloud = it; settings.readMessagesAloud = it } }
         item { Group(stringResource(R.string.car_settings_group_sound)) }
         item { SwitchRow(stringResource(R.string.audio_toggle_enable_title), stringResource(R.string.audio_toggle_enable_subtitle), audio) { audio = it; settings.carAudio = it } }
+        // System L-144: Mate updates itself from here (06.12.2026: "wenn ich da einfach sagen kann, ich möchte die App
+        // aktualisieren. Dass ich nicht jedes Mal das über Android machen muss")
+        item { Group(stringResource(R.string.car_settings_group_app)) }
+        item { app.idmate.mate.update.AppUpdateRow() }
     }
 }
 
