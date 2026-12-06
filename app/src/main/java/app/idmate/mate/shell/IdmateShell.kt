@@ -125,6 +125,10 @@ internal fun IdmateShell(
     // which side the navigation is on, kept as well
     val naviRight = naviRightState ?: splitPrefs.getBoolean("navi_right", true)
     fun swapSides() { naviRightState = !naviRight; splitPrefs.edit().putBoolean("navi_right", !naviRight).apply() }
+    // System L-142: the cinema's field beside the areas - its share of the width and its side (the passenger's at first), kept
+    var cinemaShare by remember { mutableStateOf(cinemaShare(splitPrefs.getFloat("cinema_share", CINEMA_SHARE))) }
+    var cinemaRightState by remember { mutableStateOf<Boolean?>(null) }
+    val cinemaRight = cinemaRightState ?: splitPrefs.getBoolean("cinema_right", !state.driverOnRight)
 
     // the saved view called last from the switcher, marked in its list
     var lastView by remember { mutableStateOf<String?>(null) }
@@ -256,6 +260,12 @@ internal fun IdmateShell(
             }
             val side = if (state.driverOnRight) Alignment.BottomEnd else Alignment.BottomStart
             // The content has the whole display; nothing is reserved for a bar.
+            // System L-142: the cinema's picture in its field beside the area - the area keeps clear of it
+            val cinemaPane = state.filmsFree && cinemaApp != null && inner != Inner.CINEMA
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+            val cinemaRoom = if (cinemaPane) cinemaRoom(maxWidth, cinemaShare) else 0.dp
+            Box(Modifier.fillMaxSize().padding(start = if (cinemaRight) 0.dp else cinemaRoom, end = if (cinemaRight) cinemaRoom else 0.dp)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalNaviShare provides if (cinemaPane) 1f - cinemaShare else 1f) {
             if (splitOn && player != null) {
                 val clear = ControlsHeight + ControlsMargin * 2
                 val music: @Composable (Modifier) -> Unit = { m ->
@@ -382,15 +392,19 @@ internal fun IdmateShell(
                     }
                 }
             }
-            // System L-141: the cinema's app with the developer's switch - full in the cinema, small at the passenger's side
-            // over every other area; the car driving off makes it small by itself
+            } } }
+            // System L-141, L-142: the cinema's app with the developer's switch - full in the cinema, in its field beside
+            // every other area; the car driving off puts it there by itself
             if (state.filmsFree) {
                 LaunchedEffect(state.parkedForFilms) { if (!state.parkedForFilms && inner == Inner.CINEMA && cinemaApp != null) inner = null }
                 cinemaApp?.let { app ->
                     androidx.compose.runtime.key(app.packageName) {
                         androidx.compose.runtime.CompositionLocalProvider(LocalCinemaMenu provides { cinemaApp = null }) {
-                            CinemaFloat(mini = inner != Inner.CINEMA, passengerRight = !state.driverOnRight,
-                                expand = { switcher = false; inner = Inner.CINEMA }, close = { cinemaApp = null }) { m -> appContent(app, m) }
+                            CinemaFloat(pane = inner != Inner.CINEMA, share = cinemaShare, right = cinemaRight, clear = ControlsHeight + ControlsMargin * 2,
+                                area = stringResource(R.string.idmate_tab_navigation), label = app.label, anim = anim,
+                                expand = { switcher = false; inner = Inner.CINEMA }, shrink = { switcher = false; inner = null }, close = { cinemaApp = null },
+                                setShare = { v -> cinemaShare = v; splitPrefs.edit().putFloat("cinema_share", v).apply() },
+                                swap = { cinemaRightState = !cinemaRight; splitPrefs.edit().putBoolean("cinema_right", !cinemaRight).apply() }) { m -> appContent(app, m) }
                         }
                     }
                 }

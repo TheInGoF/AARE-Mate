@@ -5,72 +5,112 @@ package app.idmate.mate.shell
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
+import net.prototux.aare.ui.car.CinemaControls
 import net.prototux.aare.ui.car.LocalCinemaMini
 
 /**
- * System L-141 (06.12.2026: "einen Developer-Modus … auch Kinomodus während der Fahrt … inklusive Navi. Wenn ich bei
- * YouTube ein Video anmache, dann soll das Mediafeld rechts in klein unten abgespielt werden … da wo der Beifahrer gucken
- * kann, wo es den Fahrer nicht stört … dieses Video quasi auf meine normale Oberfläche raufpacken"): the cinema's app in
- * one place for its whole life, over everything the shell shows. Full in the cinema; in every other area the same
- * picture made small in the bottom corner at the passenger's side - only drawn smaller, its display keeps its size, so
- * the app plays on. Small, a touch on it opens the cinema again, the cross ends the app.
+ * System L-141 (06.12.2026: "einen Developer-Modus … auch Kinomodus während der Fahrt … inklusive Navi"): the cinema's app
+ * in one place for its whole life, over what the shell shows - its display is never taken down by a change of area.
+ *
+ * System L-142 (06.12.2026: "sollte aber in dem 1/3, 1/4, 1/2 Modus des Media Players angezeigt werden und nicht als
+ * Bildschirm oben drüber, so dass man die Größe ändern kann und dass man eben auch die Bedienung beeinflussen kann. Und der
+ * Übergang von der YouTube-App auf die Navi-App ist von der Bedienung her ein wenig unklar"): full in the cinema; beside
+ * every other area ([pane]) a field of its own at the side [right] or left, [share] of the width - the shell keeps that
+ * room free, the app's display takes the field's size and is operated in it. The bar at its edge sets the share (held or
+ * drawn, as the split's) and swaps the side; the keys over it go back in the app, to the full picture, or end the app.
+ * Full, the key "beside the map" leads back to the area with the picture in its field.
  */
 @Composable
-internal fun CinemaFloat(mini: Boolean, passengerRight: Boolean, expand: () -> Unit, close: () -> Unit, content: @Composable (Modifier) -> Unit) {
+internal fun CinemaFloat(pane: Boolean, share: Float, right: Boolean, clear: Dp, area: String, label: String, anim: Boolean,
+                         expand: () -> Unit, shrink: (() -> Unit)?, close: () -> Unit, setShare: (Float) -> Unit, swap: () -> Unit,
+                         content: @Composable (Modifier) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val gap = with(LocalDensity.current) { MiniGap.toPx() }
-        val shape = RoundedCornerShape(MiniCorner / MINI_SCALE)
-        CompositionLocalProvider(LocalCinemaMini provides mini) {
-            Box(Modifier.fillMaxSize().then(if (!mini) Modifier else Modifier.graphicsLayer {
-                scaleX = MINI_SCALE; scaleY = MINI_SCALE
-                transformOrigin = TransformOrigin(if (passengerRight) 1f else 0f, 1f)
-                translationX = if (passengerRight) -gap else gap
-                translationY = -gap
-                this.shape = shape; clip = true
-            }).background(Color.Black)) {
-                content(Modifier.fillMaxSize())
-                // small: nothing in it is operated - one touch, the cinema
-                if (mini) Box(Modifier.fillMaxSize().border(MiniEdge / MINI_SCALE, Mate.floatEdge, shape).clickable(onClick = expand))
-            }
+        val w = if (pane) cinemaWidth(maxWidth, share) else maxWidth
+        val x = if (pane && right) maxWidth - w else 0.dp
+        val inset = net.prototux.aare.host.templates.LocalCarBottomInset
+        // in its field the picture ends above Mate's bar, which lies over it there
+        CompositionLocalProvider(LocalCinemaMini provides pane, inset provides if (pane) clear else inset.current) {
+            Box(Modifier.offset(x = x).size(w, maxHeight).background(Color.Black)) { content(Modifier.fillMaxSize()) }
         }
-        if (mini) {
-            val w = maxWidth * MINI_SCALE
-            val h = maxHeight * MINI_SCALE
-            val x: Dp = if (passengerRight) maxWidth - MiniGap - w - 18.dp else MiniGap + w - 26.dp
-            Box(Modifier.offset(x, maxHeight - MiniGap - h - 18.dp).size(44.dp).clip(CircleShape).background(Mate.cardSolid)
-                .border(1.dp, Mate.floatEdge, CircleShape).clickable(onClick = close), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.common_close), tint = Mate.text, modifier = Modifier.size(24.dp))
+        if (pane) {
+            Row(Modifier.offset(x = x).size(w, PaneKey + 16.dp).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, if (right) Alignment.End else Alignment.Start)) {
+                CinemaControls.pane.value?.let { back -> PaneKeyButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), back) }
+                PaneKeyButton(Icons.Rounded.Fullscreen, stringResource(R.string.cinema_full), expand)
+                PaneKeyButton(Icons.Rounded.Close, stringResource(R.string.common_close), close)
+            }
+            // the bar at the field's inner edge: the share at the step nearest to the finger, as the split's
+            var grabAt by remember { mutableStateOf<Float?>(null) }
+            val widthPx = constraints.maxWidth.toFloat()
+            val edge = if (right) maxWidth - w - SplitGap / 2 else w + SplitGap / 2
+            val edgePx = with(LocalDensity.current) { edge.toPx() }
+            fun shareAt(px: Float): Float {
+                val left = (px / widthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                return cinemaShare(if (right) 1f - left else left)
+            }
+            Box(Modifier.offset(x = if (right) maxWidth - w - SplitGap else w).size(SplitGap, maxHeight).background(Ink))
+            // the preview names the area's share: what is left beside the picture
+            grabAt?.let { px -> SplitPreview(1f - shareAt(px), naviRight = !right, navi = area, music = label, anim = anim) }
+            SplitBar(Modifier.offset(x = edge - SplitTouch / 2), swap = swap, grab = { grabAt = edgePx }, move = { dx -> grabAt = grabAt?.plus(dx) },
+                letGo = { take -> val px = grabAt; grabAt = null; if (take && px != null) setShare(shareAt(px)) })
+        } else if (shrink != null && CinemaControls.shown.value) {
+            Row(Modifier.align(if (right) Alignment.TopStart else Alignment.TopEnd).padding(12.dp).clip(RoundedCornerShape(22.dp)).background(Mate.cardSolid)
+                .border(1.dp, Mate.floatEdge, RoundedCornerShape(22.dp)).clickable(onClick = shrink).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Map, null, tint = Mate.text, modifier = Modifier.size(24.dp))
+                Text(stringResource(R.string.cinema_beside), color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
-/** The small picture: this share of the car's screen, 16:9 as the screen is. */
-internal const val MINI_SCALE = 0.3f
-private val MiniGap = 12.dp
-private val MiniCorner = 14.dp
-private val MiniEdge = 1.5.dp
+@Composable
+private fun PaneKeyButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(PaneKey).clip(CircleShape).background(Mate.cardSolid).border(1.dp, Mate.floatEdge, CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center) { Icon(icon, label, tint = Mate.text, modifier = Modifier.size(24.dp)) }
+}
+
+/** The shares of the width the picture's field may take (L-142: "1/3, 1/4, 1/2"). */
+internal val CINEMA_SHARES = listOf(0.25f, 1f / 3, 0.5f)
+internal const val CINEMA_SHARE = 1f / 3
+/** The share to take for [want]: the nearest of [CINEMA_SHARES]. */
+internal fun cinemaShare(want: Float): Float = CINEMA_SHARES.minByOrNull { kotlin.math.abs(it - want) } ?: CINEMA_SHARE
+/** The field's width on a screen [full] wide; the gap to the area beside it comes on top ([cinemaRoom]). */
+internal fun cinemaWidth(full: Dp, share: Float): Dp = (full - SplitGap) * cinemaShare(share)
+/** The room the shell keeps free at the picture's side. */
+internal fun cinemaRoom(full: Dp, share: Float): Dp = cinemaWidth(full, share) + SplitGap
+private val PaneKey = 44.dp

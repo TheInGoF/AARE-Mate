@@ -842,12 +842,27 @@ class CarScreenPreview {
         } finally { Mate.pick(null) }
     }
 
-    /** System L-141: where the cinema's small picture lies - the bottom corner at the passenger's side. */
+    /** System L-142: the cinema's picture in its field beside the area - a third at the passenger's side, its keys, the bar. */
     @Test fun cinemaMini() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        shoot("kino-klein") {
+        shoot("kino-feld") {
             CompositionLocalProvider(LocalDensity provides car(1f)) {
-                app.idmate.mate.shell.CinemaFloat(mini = true, passengerRight = true, expand = {}, close = {}) { m ->
+                Box(Modifier.fillMaxSize().background(Color(0xFF1F3A2A)))
+                app.idmate.mate.shell.CinemaFloat(pane = true, share = 1f / 3, right = true, clear = 96.dp, area = "Navigation", label = "Video", anim = false,
+                    expand = {}, shrink = {}, close = {}, setShare = {}, swap = {}) { m ->
+                    Box(m.background(Color(0xFF7A1F1F)), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("Video", color = Color.White, fontSize = 60.sp) }
+                }
+            }
+        }
+    }
+
+    /** System L-142: full in the cinema - the key that puts the picture beside the map. */
+    @Test fun cinemaFull() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        shoot("kino-voll") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                app.idmate.mate.shell.CinemaFloat(pane = false, share = 1f / 3, right = true, clear = 96.dp, area = "Navigation", label = "Video", anim = false,
+                    expand = {}, shrink = {}, close = {}, setShare = {}, swap = {}) { m ->
                     Box(m.background(Color(0xFF7A1F1F)), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("Video", color = Color.White, fontSize = 120.sp) }
                 }
             }
