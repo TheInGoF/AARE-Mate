@@ -218,7 +218,13 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
             // log, not at every check (Navi I-106: a warning every 2.5 min for the rest of the trip)
             if (NaviKeep.noNewStops && d.kind != ChargeRolling.Kind.KEEP) {
                 if (d.kind == ChargeRolling.Kind.MOVE) roll.undo(before)
-                if (!quietSaid) chargeLog("charging on the way: left as it is - the driver took the stops out for this trip (${d.why}); not said again")
+                // Navi I-110 (log 06.12.2026: at 9 % with the next charger out of reach this was all, the car came in at
+                // 0 %): no stop is added, but a stop out of reach is shown - the card with "Neu planen"
+                val low = d.kind == ChargeRolling.Kind.LOW || d.urgent
+                if (low) chargeCheck = NaviChargeWatch.Result(NaviChargeWatch.Verdict.TOO_LOW,
+                    roll.lastAsIs?.let { it.links.firstOrNull()?.arrive ?: it.arrivePercent } ?: 0.0)
+                if (!quietSaid || low) chargeLog("charging on the way: left as it is - the driver took the stops out for this trip (${d.why})" +
+                    (if (low) "; the next stop is out of reach - the card to plan anew shown" else "; not said again"))
                 quietSaid = true
                 continue
             }

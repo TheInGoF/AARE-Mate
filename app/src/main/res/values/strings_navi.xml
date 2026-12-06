@@ -217,6 +217,7 @@
     <string name="mate_navi_cat_services">Service area</string>
     <string name="mate_navi_cat_rest_area">Rest area</string>
     <string name="mate_navi_charge_low">Battery too low for the plan – %1$d %% at the next stop</string>
+    <string name="mate_navi_charge_low_say">Careful, the battery is short: about %1$d percent at the next stop, even when slower. Please plan a charging stop before it.</string>
     <string name="mate_navi_charge_moved">Charging stop moved: %1$s, in %2$d km</string>
     <string name="mate_navi_charge_moved_say">The charging stop changes. Now %1$s, in %2$d kilometres.</string>
     <string name="mate_navi_charge_none">No further charging stop needed</string>

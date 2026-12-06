@@ -47,7 +47,8 @@ class AareApp : Application() {
         if (mainProcess) DiagLog.add("Mate started: ${versionLine()}, tablet up ${android.os.SystemClock.elapsedRealtime() / 60_000} min")
         if (mainProcess) readyAfterRestart()
         // the region packages and the map's colours read ahead of the first map (System I-153)
-        if (mainProcess) { app.idmate.mate.navi.map.RegionPacks.warm(this); Thread({ runCatching { app.idmate.mate.navi.map.warmMapStyle(this) } }, "mate-map-style").start() }
+        // and the list of fast chargers (System I-180)
+        if (mainProcess) { app.idmate.mate.navi.map.RegionPacks.warm(this); app.idmate.mate.navi.charge.ChargerIndex.warm(this); Thread({ runCatching { app.idmate.mate.navi.map.warmMapStyle(this) } }, "mate-map-style").start() }
         // System L-126: settings and jobs saved under the class names before 2.5.38
         if (mainProcess) Thread {
             MovedComponents.migrate(this, reschedule = mapOf(
@@ -60,7 +61,9 @@ class AareApp : Application() {
         Memory.givers += { if (DashData.dropParkedStage()) "the dashboard's page kept behind another area" else null }
         Memory.givers += { if (Dictation.Model.release()) "the speech recognition" else null }
         // System I-175: the voice too - some 100 MB, loaded again with the next sentence (the queue lets a sentence end first)
-        Memory.givers += { app.idmate.mate.speech.LocalTts.inMemory?.let { app.idmate.mate.speech.LocalTts.release(); "the voice $it" } }
+        // I-177: not ahead of an app in the car while a route is guided - the guidance loaded it again within seconds
+        Memory.givers += { if (Memory.gentle && NaviKeep.guiding.value) null
+            else app.idmate.mate.speech.LocalTts.inMemory?.let { app.idmate.mate.speech.LocalTts.release(); "the voice $it" } }
         Memory.holders += { if (Dictation.Model.inMemory) "the speech recognition" else null }
         Memory.holders += { LocalTts.inMemory?.let { "the voice $it" } }
         Memory.holders += { if (NaviKeep.guiding.value) "a route being guided" else null }

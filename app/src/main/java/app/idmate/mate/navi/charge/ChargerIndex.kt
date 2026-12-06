@@ -44,15 +44,26 @@ internal class ChargerIndex private constructor(private val cells: Map<Long, Lis
             loaded ?: read(context).also { loaded = it }
         }
 
+        /**
+         * Read in the background at Mate's start (System I-180, log 06.12.2026: the screen's thread held 3.3 to 4.7 s in
+         * reading the list, once after each start - the navigation's screen asked for it first, on that thread).
+         */
+        fun warm(context: Context) {
+            if (loaded != null) return
+            val app = context.applicationContext
+            Thread({ runCatching { get(app) } }, "charger-index").apply { priority = Thread.MIN_PRIORITY }.start()
+        }
+
         private fun read(context: Context): ChargerIndex {
             val cells = HashMap<Long, MutableList<Charger>>()
             context.assets.open("navi/fast-chargers.tsv").bufferedReader().useLines { lines ->
                 lines.filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
                     val f = line.split('\t')
                     if (f.size < 4) return@forEach
-                    val c = Charger(Position(longitude = f[1].toDouble(), latitude = f[0].toDouble()), f[2].toInt(), f[3].toInt(),
-                        // runs of spaces in the register ("Söhne  GmbH") made one
-                        f.getOrElse(4) { "" }.trim().replace(SPACES, " "))
+                    // runs of spaces in the register ("Söhne  GmbH") made one - the pattern only where there are some
+                    // (I-180: a matcher for each of the 21 800 lines took most of the time)
+                    val op = f.getOrElse(4) { "" }.trim().let { if ("  " in it || '\t' in it) it.replace(SPACES, " ") else it }
+                    val c = Charger(Position(longitude = f[1].toDouble(), latitude = f[0].toDouble()), f[2].toInt(), f[3].toInt(), op)
                     cells.getOrPut(key(cell(c.at.latitude), cell(c.at.longitude))) { ArrayList() } += c
                 }
             }

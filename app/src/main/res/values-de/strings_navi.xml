@@ -217,6 +217,7 @@
     <string name="mate_navi_cat_services">Raststätte</string>
     <string name="mate_navi_cat_rest_area">Rastplatz</string>
     <string name="mate_navi_charge_low">Akku reicht nicht wie geplant – %1$d %% am nächsten Stopp</string>
+    <string name="mate_navi_charge_low_say">Achtung, der Akku reicht nur knapp: etwa %1$d Prozent am nächsten Stopp, auch langsamer. Bitte einen Ladestopp davor einplanen.</string>
     <string name="mate_navi_charge_moved">Ladestopp verlegt: %1$s, in %2$d km</string>
     <string name="mate_navi_charge_moved_say">Der Ladestopp ändert sich. Jetzt %1$s, in %2$d Kilometern.</string>
     <string name="mate_navi_charge_none">Kein weiterer Ladestopp nötig</string>

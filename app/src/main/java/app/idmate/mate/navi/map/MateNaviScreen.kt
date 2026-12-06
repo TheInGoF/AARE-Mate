@@ -75,7 +75,8 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
     val parts = remember { NaviServer.install(context); RouteOptions.of(net.prototux.aare.Settings(context)).let { o -> NaviKeep.parts(context, o) { sc, lv -> NaviSession(sc, NaviServer.valhalla(context), NaviServer.client(context), o, lv) } } }
     val session = parts.first
     // Navi I-088: an own stop at a charger is a charging stop of the plan - for every route asked for
-    remember(session) { val index = ChargerIndex.get(context); session.ownChargerAt = { p -> !NaviKeep.noChargeAt(p) && index.near(p, OWN_CHARGER_M, 0).isNotEmpty() }; 0 }
+    // System I-180: the list of chargers is read on first use of a route, not on the screen's thread when it opens
+    remember(session) { session.ownChargerAt = { p -> !NaviKeep.noChargeAt(p) && ChargerIndex.get(context).near(p, OWN_CHARGER_M, 0).isNotEmpty() }; 0 }
     val live = parts.second
     // left while guiding, the trip goes on (the voice and the car's displays from NaviKeep); otherwise it ends here
     DisposableEffect(session) { onDispose { if (!NaviKeep.guiding.value) session.stop() } }

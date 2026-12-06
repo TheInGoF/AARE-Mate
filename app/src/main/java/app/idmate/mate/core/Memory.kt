@@ -103,7 +103,7 @@ object Memory {
      */
     fun before(context: Context, what: String) {
         val s = state(context) ?: return
-        val freed = shed()
+        val freed = try { gentle = true; shed() } finally { gentle = false }
         DiagLog.add("memory: before $what - ${s.freeMb} of ${s.totalMb} MB free (limit ${s.limitMb} MB), ${own()}" +
             if (freed.isEmpty()) "" else "; given back: " + freed.joinToString())
     }
@@ -113,6 +113,13 @@ object Memory {
         val s = state(context) ?: return
         DiagLog.add("memory: $what - ${s.freeMb} of ${s.totalMb} MB free (limit ${s.limitMb} MB), ${own()}${held()}")
     }
+
+    /**
+     * System I-177 (log 06.12.2026): true while giving back ahead of an app shown in the car ([before]) - not under
+     * Android's pressure. The voice was given back then and loaded again 10 s later for the guidance (-248, +180 MB):
+     * what is needed again at once stays ([givers] look at this).
+     */
+    @Volatile var gentle = false
 
     /** Gives back what Mate can do without right now; what was freed. Also before something large is loaded. */
     fun shed(): List<String> = givers.mapNotNull { g -> runCatching { g() }.onFailure { Log.w(TAG, "giving back failed", it) }.getOrNull() }

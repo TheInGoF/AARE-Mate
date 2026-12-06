@@ -233,7 +233,7 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
         val bestChain = best.links.map { it.cand.charger }.filter { it !in own }
         val expected = planSoc - planUsedBefore - used(planM, drivenM)
         val why = "level %.0f %% instead of the plan's %.0f %%, the car takes x%.2f of the model".format(java.util.Locale.ROOT, soc, expected, scale)
-        lastCurrent = current
+        lastCurrent = current; lastAsIs = current
         // only the next stop decides: the later ones are looked at again on the way, with more known by then
         if (bestChain.firstOrNull() == chain.firstOrNull()) { proposal = null; return Decision(Kind.KEEP, chain, current, why) }
         // the next stop (or the destination) out of reach with its least level: at once; else only when worth it
@@ -286,6 +286,8 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
 
     /** The plan of the last check (the levels to charge to at the stops ahead, for the card at the charger). */
     var lastCurrent: ChargeChain.Result? = null; private set
+    /** Navi I-110: the plan over the stops as they were at the last check, before any move (what a move undone leaves). */
+    var lastAsIs: ChargeChain.Result? = null; private set
 
     /**
      * What to charge to at [c] standing there at [drivenM] with [soc] (the card at the charger): the plan from here over

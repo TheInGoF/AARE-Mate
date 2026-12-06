@@ -26,9 +26,16 @@ internal object ChargeNetworks {
         n("enercity", "enercity", "enercity"), n("lidl", "Lidl / Kaufland", "lidl|kaufland|schwarz"),
     )
 
-    /** The network that runs a charger of [operator], null for the many small ones. */
     /** The name to show for a network id, e.g. "TotalEnergies" for "total". */
     fun name(id: String?): String? = id?.let { i -> ALL.firstOrNull { it.id == i }?.name }
 
-    fun of(operator: String): String? = if (operator.isBlank()) null else ALL.firstOrNull { it.runs(operator) }?.id
+    /** The network that runs a charger of [operator], null for the many small ones. */
+    fun of(operator: String): String? = if (operator.isBlank()) null else known.getOrPut(operator) { ALL.firstOrNull { it.runs(operator) }?.id ?: NONE }.takeIf { it != NONE }
+
+    /**
+     * System I-180: the answer for each operator's name, worked out once - the 21 800 chargers of the list have few
+     * names, and 26 patterns for each of them held the screen's thread for seconds.
+     */
+    private val known = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private const val NONE = ""
 }

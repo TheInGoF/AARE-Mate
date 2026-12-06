@@ -160,6 +160,8 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
                             override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
                                 val sf = surface ?: Surface(st).also { surface = it }
                                 launcher.resize(sf, w, h, cinemaDpi(runtime.appDensityDpi))
+                                // System I-179: the app's display in the field has the video's shape - to see it in the log
+                                net.prototux.aare.DiagLog.add("cinema: $packageName - display now ${w}x$h", area = "CAR")
                             }
                             // the view gone (driving, another area): its display stopped, not left drawing into a dead surface
                             override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {

@@ -109,6 +109,8 @@ internal object NaviKeep {
         var lastLogMs = startMs; var lastSaidMs = saidMs; var standingS = 0.0
         var lastTickMs = startMs; var lastRemainingM = Double.NaN; var valhallaS = 0.0; var lastDurationS = Double.NaN
         var done = false
+        /** System I-181: the shift against the start's time the last warning named (minutes). */
+        var warnedShift = 0.0
         /**
          * Navi I-091, what the drive shows of the way's time on the town's roads ([drive], NaviWayTime.Drive), and the
          * most the traffic was said to cost.

@@ -103,11 +103,20 @@ internal fun NaviKeep.noteEta(app: android.content.Context, route: Any, t: TripS
         val sinceStart = (said - e.saidMs) / 60_000.0
         net.prototux.aare.DiagLog.add("eta: arrival ${clock(said)} (%+.0f min since the start's ${clock(e.saidMs)}), %.1f km left, way ${min(routeS)} min, ".format(
             java.util.Locale.ROOT, sinceStart, t.progress.distanceRemaining / 1000) + "traffic +${min(trafficS)} min, charging +${min(chargeS)} min, stood ${min(e.standingS)} min so far",
-            if (kotlin.math.abs(sinceStart) >= 3) net.prototux.aare.DiagLog.Level.WARN else null, "NAVI")
+            if (etaWarns(sinceStart, e.warnedShift)) net.prototux.aare.DiagLog.Level.WARN else null, "NAVI")
+        if (etaWarns(sinceStart, e.warnedShift)) e.warnedShift = sinceStart
         e.lastLogMs = now; e.lastSaidMs = said
     }
 }
 
+
+/**
+ * System I-181 (log 06.12.2026: 55 of the 95 problems were the same late arrival, every two minutes): a line about the
+ * arrival is a warning when it is 3 minutes or more off the start's time and 3 minutes or more off what the last warning
+ * said - the rest are plain lines.
+ */
+internal fun etaWarns(sinceStart: Double, warned: Double): Boolean =
+    kotlin.math.abs(sinceStart) >= 3 && kotlin.math.abs(sinceStart - warned) >= 3
 
 /**
  * The trip arrived: the arrival against what was said at the start - and, Navi I-091, what the drive showed of the town's

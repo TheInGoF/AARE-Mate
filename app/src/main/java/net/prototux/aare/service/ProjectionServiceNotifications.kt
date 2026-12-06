@@ -63,8 +63,14 @@ internal fun ProjectionService.goForeground(mediaProjection: Boolean = projectio
                 val held = mic && t and micType != 0
                 if (held != micHeld) {
                     micHeld = held
-                    log(if (held) "foreground: the microphone may be used with the screen off"
-                        else "foreground: no microphone with the screen off (Android refused it: ${last?.message ?: "no permission"}) - recordings get silence")
+                    // System I-182 (log 06.12.2026, right after an update): started in the background Android refuses the
+                    // location and microphone types until Mate is in front - the car's connection asks again a few seconds
+                    // later; a plain line then, not an error
+                    val behind = last?.message?.contains("eligible state") == true
+                    if (held) log("foreground: the microphone may be used with the screen off")
+                    else if (behind) net.prototux.aare.DiagLog.add("foreground: microphone and location wait until Mate is in front " +
+                        "(started in the background, e.g. after an update) - asked again when the car connects", net.prototux.aare.DiagLog.Level.INFO)
+                    else log("foreground: no microphone with the screen off (Android refused it: ${last?.message ?: "no permission"}) - recordings get silence")
                 }
                 return@runCatching
             }

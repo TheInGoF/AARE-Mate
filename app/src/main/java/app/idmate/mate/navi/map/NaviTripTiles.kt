@@ -118,6 +118,9 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
             val routeSince = remember(guided) { android.os.SystemClock.elapsedRealtime() }
             // since when the stop is in doubt without a break (Navi I-072: not on one look)
             val doubtSince = remember(nextAt, guided) { longArrayOf(0L) }
+            // Navi I-110: since when the stop is out of reach even at the slowest step, and the level the last warning named
+            val lowSince = remember(nextAt, guided) { longArrayOf(0L) }
+            val lowSaid = remember(nextAt, guided) { doubleArrayOf(Double.NaN) }
             LaunchedEffect(tileArrival?.percent?.roundToLong(), nextAt, legsNow, guided) {
                 val l = legsNow ?: return@LaunchedEffect
                 val t = tileArrival ?: return@LaunchedEffect
@@ -137,7 +140,24 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
                 val used = car.socPercent - t.percent
                 val least = minOf(NaviCharge.chargerWarnPercent(context), ChargeSpeed.STEP_AT_PERCENT)
                 val step = ChargeSpeed.stepDown(held, least) { v -> car.socPercent - used * ChargeSpeed.energyRatio(base, v, car) }
-                if (step == null || step >= held) { doubtSince[0] = 0L; return@LaunchedEffect }
+                if (step == null || step >= held) {
+                    doubtSince[0] = 0L
+                    // Navi I-110 (log 06.12.2026: IONITY taken out at 24 %, the tile said 3 % at the next charger, 100 was
+                    // advised already - nothing more was said, the car came in at 0 %): no slower step left and still below
+                    // the least level - said and the card to plan anew, once, again 3 points lower
+                    if (t.percent >= least) { lowSince[0] = 0L; return@LaunchedEffect }
+                    if (lowSince[0] == 0L) lowSince[0] = now
+                    val lowWait = ChargeSpeed.STEP_HOLD_MS - (now - lowSince[0])
+                    if (lowWait > 0) kotlinx.coroutines.delay(lowWait)
+                    if (!lowSaid[0].isNaN() && t.percent > lowSaid[0] - LOW_AGAIN_PERCENT) return@LaunchedEffect
+                    lowSaid[0] = t.percent
+                    chargeCheck = app.idmate.mate.navi.charge.NaviChargeWatch.Result(app.idmate.mate.navi.charge.NaviChargeWatch.Verdict.TOO_LOW, t.percent)
+                    chargeLog("charging: %.1f %% on arrival at the %s even at %d km/h - below %.0f %%; said, a stop before it advised".format(java.util.Locale.ROOT,
+                        t.percent, if (nextAt != null) "next charger" else "destination", held, least), net.prototux.aare.DiagLog.Level.WARN)
+                    speaker.warn(context.getString(net.prototux.aare.R.string.mate_navi_charge_low_say, kotlin.math.round(t.percent).toInt().coerceAtLeast(0)))
+                    return@LaunchedEffect
+                }
+                lowSince[0] = 0L
                 if (doubtSince[0] == 0L) doubtSince[0] = now
                 // the rest of the hold waited out here: a level back above it (a new run of this, the tile changed) starts afresh
                 val wait = ChargeSpeed.STEP_HOLD_MS - (now - doubtSince[0])
@@ -205,3 +225,6 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
         }
     }
 }
+
+/** Navi I-110: the warning that the battery does not reach the next stop comes again when the level there fell by this. */
+private const val LOW_AGAIN_PERCENT = 3.0
