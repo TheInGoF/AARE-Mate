@@ -72,11 +72,13 @@ internal suspend fun CarRuntime.watchParked() {
         }.getOrNull()
         val (open, why) = reading?.let { runCatching { gate.check(it) }.getOrNull() } ?: (false to "error")
         ui.parkedForFilms = open
-        // System L-141: read every second, so the switch works at once
-        val free = settings.devCinemaDriving && settings.standaloneApps
+        // System L-141: read every second, so the switch works at once. System L-145 (06.12.2026: "ich aktiviere den
+        // Beifahrermodus und dann kann der Kinomodus auch während der Fahrt aktiviert werden"): the passenger mode of the
+        // car's settings is the switch, the developer's one is gone
+        val free = settings.ignoreDriving && settings.standaloneApps
         if (free != ui.filmsFree) {
             ui.filmsFree = free
-            net.prototux.aare.DiagLog.add("cinema: developer switch " + (if (free) "on - videos also while driving, small at the passenger's side" else "off - parked only"), area = "CAR")
+            net.prototux.aare.DiagLog.add("cinema: passenger mode " + (if (free) "on - videos also while driving, small at the passenger's side" else "off - parked only"), area = "CAR")
         }
         ui.parkedWhy = why
         // every change of the verdict or of its reason, with all readings and how long the last one lasted - to see

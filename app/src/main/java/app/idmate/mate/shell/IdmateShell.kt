@@ -208,7 +208,12 @@ internal fun IdmateShell(
             val player = splitMusic?.let { id -> musicList.firstOrNull { it.id == id } }
                 ?: state.app(state.activeMediaAppId)?.takeIf { it.packageName != GOOGLE_AUTO_PACKAGE }
                 ?: musicList.firstOrNull()
-            val splitOn = split && player != null
+            // System L-142: the cinema's picture in its field beside the area - the area keeps clear of it
+            val cinemaPane = state.filmsFree && cinemaApp != null && inner != Inner.CINEMA
+            // System I-178 (06.12.2026: "Jetzt habe ich quasi den Music Player und den Kinomodus, was keinen Sinn macht, weil
+            // ich nicht ein YouTube-Video gucke und gleichzeitig Musik höre"): the picture's field takes the music's place -
+            // no split while it shows; the split kept on is back when the cinema's app is closed
+            val splitOn = split && player != null && !cinemaPane
             androidx.compose.runtime.SideEffect { net.prototux.aare.media.MediaControls.split = splitOn }
             val overview = inner == null && state.screen == CarScreen.Launcher
             // Saved view (O6): once per connection, the area it names comes to the front, after the dashboard has started.
@@ -264,8 +269,6 @@ internal fun IdmateShell(
             }
             val side = if (state.driverOnRight) Alignment.BottomEnd else Alignment.BottomStart
             // The content has the whole display; nothing is reserved for a bar.
-            // System L-142: the cinema's picture in its field beside the area - the area keeps clear of it
-            val cinemaPane = state.filmsFree && cinemaApp != null && inner != Inner.CINEMA
             BoxWithConstraints(Modifier.fillMaxSize()) {
             val cinemaRoom = if (cinemaPane) cinemaRoom(maxWidth, cinemaShare) else 0.dp
             Box(Modifier.fillMaxSize().padding(start = if (cinemaRight) 0.dp else cinemaRoom, end = if (cinemaRight) cinemaRoom else 0.dp)) {

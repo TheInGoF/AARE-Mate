@@ -124,7 +124,7 @@
     <string name="setup_toggle_calendar_subtitle">Unter der Musik, mit einer Verknüpfung zur Navigation zum entsprechenden Ort</string>
     <string name="setup_section_driving">Fahren</string>
     <string name="setup_toggle_passenger_title">Beifahrermodus</string>
-    <string name="setup_toggle_passenger_subtitle">Ignoriert den Fahrstatus des Autos: Tippen, lange Listen und der Telefonbildschirm bleiben während der Fahrt für einen Beifahrer verfügbar. Der Fahrer darf den Bildschirm während der Fahrt nicht benutzen.</string>
+    <string name="setup_toggle_passenger_subtitle">Ignoriert den Fahrstatus des Autos: Tippen, lange Listen, der Telefonbildschirm, das Kino und andere Apps bleiben während der Fahrt für einen Beifahrer verfügbar. Ein Video läuft neben der Karte weiter. Der Fahrer darf den Bildschirm während der Fahrt nicht benutzen; Videos im Sichtfeld des Fahrers sind in vielen Ländern verboten.</string>
     <string name="setup_section_app_list">In der App-Liste des Autos</string>
     <string name="setup_app_list_hint">Schalte die Apps aus, die du nicht im Auto haben möchtest.</string>
     <string name="setup_app_list_loading">Apps werden gesucht…</string>
@@ -306,8 +306,6 @@
     <string name="standalone_starting">Wird gestartet…</string>
     <string name="standalone_failed">Die App ließ sich nicht starten. Zurück oder Apps tippen.</string>
     <string name="standalone_paused_driving">Nur im Stand: Wählhebel auf P, Auto steht still.</string>
-    <string name="standalone_dev_title">Entwickler: Kino während der Fahrt</string>
-    <string name="standalone_dev_subtitle">Das Kino öffnet auch während der Fahrt. Ein gestartetes Video bleibt als kleines Feld unten auf der Beifahrerseite, wenn du zum Navi oder in einen anderen Bereich wechselst. Nur für den Beifahrer: Die Verantwortung liegt beim Fahrer; Videos schauen beim Fahren ist verboten.</string>
     <!-- browser: the in-car WebView browser -->
     <string name="browser_app_label">Browser</string>
     <string name="browser_app_row_subtitle">Ein Webbrowser auf dem Autobildschirm, für wenn du geparkt bist</string>

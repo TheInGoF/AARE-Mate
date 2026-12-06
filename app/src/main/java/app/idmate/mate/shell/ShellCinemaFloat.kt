@@ -69,12 +69,19 @@ internal fun CinemaFloat(pane: Boolean, share: Float, right: Boolean, clear: Dp,
         // größer ziehe, dann soll das Vollbild von YouTube dann quasi auch größer werden"): the app keeps its display at the
         // car's whole size - its full picture stays the full picture - and is only drawn smaller: as wide as the field, in
         // the middle of the height left above Mate's bar, black above and below. Touches land where they are seen.
-        val scale = if (pane) w / maxWidth else 1f
-        val left = with(LocalDensity.current) { x.toPx() }
-        val top = with(LocalDensity.current) { if (pane) ((maxHeight - clear - maxHeight * scale) / 2).coerceAtLeast(0.dp).toPx() else 0f }
+        // System I-179 (06.12.2026: "kein gesponsert Bereich, kein Chat-Bereich, keine Kommentare, gar nichts. Nur das Video
+        // ... im Vollbild in seiner eigenen 2/3 Ansicht", "links und rechts noch 2 schwarze Balken ... er soll einfach die
+        // volle Breite nutzen"): on the car's wide display the app's full picture is the video with black at both sides, and
+        // a wide display gets the app's side column. In the field the app's display has the video's own shape (16:9): the
+        // full picture is the video alone, edge to edge, and that is drawn as wide as the field.
+        val avail = (maxHeight - clear).coerceAtLeast(1.dp)
+        val (picW, picH) = if (pane) cinemaPicture(maxWidth, maxHeight) else (maxWidth to maxHeight)
+        val scale = if (pane) minOf(w / picW, avail / picH) else 1f
+        val left = with(LocalDensity.current) { if (pane) (x + (w - picW * scale) / 2).toPx() else 0f }
+        val top = with(LocalDensity.current) { if (pane) ((avail - picH * scale) / 2).coerceAtLeast(0.dp).toPx() else 0f }
         if (pane) Box(Modifier.offset(x = x).size(w, maxHeight).background(Color.Black))
         CompositionLocalProvider(LocalCinemaMini provides pane) {
-            Box(Modifier.fillMaxSize().graphicsLayer {
+            Box(Modifier.size(picW, picH).graphicsLayer {
                 scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f)
                 translationX = left; translationY = top
             }.background(Color.Black)) { content(Modifier.fillMaxSize()) }
@@ -117,7 +124,7 @@ private fun PaneKeyButton(icon: ImageVector, label: String, onClick: () -> Unit)
 }
 
 /** The shares of the width the picture's field may take (L-142: "1/3, 1/4, 1/2"). */
-internal val CINEMA_SHARES = listOf(0.25f, 1f / 3, 0.5f)
+internal val CINEMA_SHARES = listOf(0.25f, 1f / 3, 0.5f, 2f / 3)
 internal const val CINEMA_SHARE = 1f / 3
 /** The share to take for [want]: the nearest of [CINEMA_SHARES]. */
 internal fun cinemaShare(want: Float): Float = CINEMA_SHARES.minByOrNull { kotlin.math.abs(it - want) } ?: CINEMA_SHARE
@@ -125,4 +132,13 @@ internal fun cinemaShare(want: Float): Float = CINEMA_SHARES.minByOrNull { kotli
 internal fun cinemaWidth(full: Dp, share: Float): Dp = (full - SplitGap) * cinemaShare(share)
 /** The room the shell keeps free at the picture's side. */
 internal fun cinemaRoom(full: Dp, share: Float): Dp = cinemaWidth(full, share) + SplitGap
+/**
+ * System I-179: the size of the app's display while its picture is in the field - the video's shape (16:9), as high as
+ * the screen where that fits its width, else as wide as the screen.
+ */
+internal fun cinemaPicture(fullW: Dp, fullH: Dp): Pair<Dp, Dp> {
+    val w = fullH * CINEMA_ASPECT
+    return if (w <= fullW) w to fullH else fullW to fullW / CINEMA_ASPECT
+}
+internal const val CINEMA_ASPECT = 16f / 9f
 private val PaneKey = 44.dp
