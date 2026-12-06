@@ -431,7 +431,8 @@ class Settings(context: Context) {
 
     /**
      * What a kind of app does under a prompt (System L-106: "Verhalten je Art (Musik, Podcast, Hörbuch)"): true = paused and
-     * a little back afterwards, false = on, lowered. Music lowered, podcasts and audio books paused unless chosen otherwise.
+     * a little back afterwards, false = on, lowered. Music lowered, podcasts and audio books paused unless chosen otherwise;
+     * films (System L-146) lowered as music.
      */
     fun promptPauses(kind: CarSound.Kind): Boolean =
         prefs.getBoolean("prompt_pause:${kind.key}", kind == CarSound.Kind.BOOK || kind == CarSound.Kind.PODCAST)

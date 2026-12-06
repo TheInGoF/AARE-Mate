@@ -27,9 +27,12 @@ object CarSound {
     /**
      * The kinds of app a preset follows (E-006); [NAVI]'s prompts stay unfiltered, its other sound counts as music. [PODCAST]
      * apart from [BOOK] since System L-106 (26.11.2026: "Verhalten je Art (Musik, Podcast, Hörbuch)"), with the audio book's
-     * preset unless one is chosen for it.
+     * preset unless one is chosen for it. [FILM] for the cinema apps since System L-146 (06.12.2026: "YouTube ist keine
+     * Telefon- oder Podcast-App. YouTube sollte eine ganz normale Audio-Kennlinie haben. Genauso wie alle anderen Kino-Apps
+     * auch. Also vielleicht sollte man Kino-Apps eine extra Rubrik einräumen für den Equalizer ... Oder eben, wie gesagt,
+     * eine komplett flache Equalizer-Kennlinie als Standard für die Kino-Apps."), flat unless one is chosen for it.
      */
-    enum class Kind(val key: String) { MUSIC("music"), BOOK("book"), PODCAST("podcast"), NAVI("navi");
+    enum class Kind(val key: String) { MUSIC("music"), BOOK("book"), PODCAST("podcast"), NAVI("navi"), FILM("film");
         companion object { fun of(k: String?) = entries.firstOrNull { it.key == k } }
     }
 
@@ -142,10 +145,14 @@ object CarSound {
         Kind.entries.filter { presetKey(c, it) == key }.forEach { setPreset(c, it, "flat") }
     }
 
-    /** The preset for a kind of app (L-009): music flat, audio books the audio book preset unless chosen otherwise. */
+    /**
+     * The preset for a kind of app (L-009): music flat, audio books the audio book preset unless chosen otherwise; films
+     * flat (System L-146), not the old single curve.
+     */
     fun presetKey(c: Context, kind: Kind): String = prefs(c).getString("preset:${kind.key}", null) ?: when (kind) {
         Kind.BOOK -> "book"
         Kind.PODCAST -> presetKey(c, Kind.BOOK)
+        Kind.FILM -> "flat"
         else -> prefs(c).getString("legacy_preset", null) ?: "flat"
     }
 
@@ -155,26 +162,48 @@ object CarSound {
 
     private val BOOK_APPS = Regex("audible|audiobook|h(ö|oe)rb(u|ü|ue)ch|storytel|bookbeat|librivox|nextory|bookmate", RegexOption.IGNORE_CASE)
     private val PODCAST_APPS = Regex("podcast|podimo|pocketcast|antennapod|castbox|podbean|spreaker|overcast|castro|podcastaddict", RegexOption.IGNORE_CASE)
+    /** System L-146: well-known film and video apps by package or label (YouTube Music is kept out by [MUSIC_NAMES]). */
+    private val FILM_APPS = Regex("youtube|netflix|prime ?video|amazon\\.avod|disney|joyn|zdf|mediathek|rtl ?(\\+|plus)|magentatv|waipu|" +
+        "de\\.sky\\.|skygo|sky go|paramount|dazn", RegexOption.IGNORE_CASE)
+    /** A name that says music is never a film app, whatever else it says ("com.google.android.apps.youtube.music"). */
+    private val MUSIC_NAMES = Regex("musi[ck]", RegexOption.IGNORE_CASE)
 
-    /** The kind by a name alone (package or label): audio book, podcast, or null. */
+    /** The kind by a name alone (package or label): audio book, podcast, film (System L-146), or null. */
     internal fun kindOfName(name: String): Kind? = when {
         BOOK_APPS.containsMatchIn(name) -> Kind.BOOK
         PODCAST_APPS.containsMatchIn(name) -> Kind.PODCAST
+        FILM_APPS.containsMatchIn(name) && !MUSIC_NAMES.containsMatchIn(name) -> Kind.FILM
         else -> null
     }
 
-    /** The kind Mate sees in [pkg]: an audio book or podcast app by its name, a map app by its category, else music. */
+    /**
+     * The kind Mate sees in an app from what is known of it ([category]: ApplicationInfo.category; [cinema]: chosen for
+     * the cinema): an audio book, podcast or film app by its package name, a map app by its category, the same by its
+     * label; a video app or a cinema app is a film app (System L-146) unless its name says music; else music.
+     */
+    internal fun autoKindOf(pkg: String, label: String, category: Int, cinema: Boolean): Kind {
+        kindOfName(pkg)?.let { return it }
+        if (category == android.content.pm.ApplicationInfo.CATEGORY_MAPS) return Kind.NAVI
+        kindOfName(label)?.let { return it }
+        val music = MUSIC_NAMES.containsMatchIn(pkg) || MUSIC_NAMES.containsMatchIn(label)
+        return if (!music && (category == android.content.pm.ApplicationInfo.CATEGORY_VIDEO || cinema)) Kind.FILM else Kind.MUSIC
+    }
+
+    /** The kind Mate sees in [pkg] ([autoKindOf]); the cinema's apps are the phone apps chosen for it, not those for driving. */
     fun autoKind(c: Context, pkg: String): Kind {
         kindOfName(pkg)?.let { return it }
         val pm = c.packageManager
         val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
-        if (info?.category == android.content.pm.ApplicationInfo.CATEGORY_MAPS) return Kind.NAVI
         val label = info?.let { runCatching { pm.getApplicationLabel(it).toString() }.getOrNull() }.orEmpty()
-        return kindOfName(label) ?: Kind.MUSIC
+        val cinema = pkg in net.prototux.aare.Settings(c).standaloneAppPackages && !app.idmate.mate.shell.DrivingApps.allowed(pkg)
+        return autoKindOf(pkg, label, info?.category ?: android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED, cinema)
     }
 
     /** The kind of [pkg]: the driver's choice for it (E-006: "jede App lässt sich von Hand einer anderen Art zuweisen"), else [autoKind]. */
-    fun kind(c: Context, pkg: String): Kind = Kind.of(prefs(c).getString("kind:$pkg", null)) ?: autoKind(c, pkg)
+    fun kind(c: Context, pkg: String): Kind {
+        migrateFilm(c)
+        return Kind.of(prefs(c).getString("kind:$pkg", null)) ?: autoKind(c, pkg)
+    }
     fun setKind(c: Context, pkg: String, kind: Kind?) {
         prefs(c).edit().apply { if (kind == null) remove("kind:$pkg") else putString("kind:$pkg", kind.key) }.apply()
         if (pkg == playing) apply(c, lastCar)
@@ -268,5 +297,28 @@ object CarSound {
         android.util.Log.i(TAG, "old curve of ${car.ifBlank { "any car" }} kept as a measurement: ${text(old)}")
     }
 
+    /**
+     * System L-146, once: YouTube went by the audio book's curve (log 06.12.2026: "book preset own:… playing
+     * com.google.android.youtube") - put to audio book by hand, as no rule could find it. An app Mate now sees as a film app
+     * loses a choice of audio book or podcast by hand; a choice of music stays, as does any choice made later.
+     */
+    private fun migrateFilm(c: Context) {
+        val p = prefs(c)
+        if (p.getBoolean(FILM_MIGRATED, false)) return
+        synchronized(this) {
+            if (p.getBoolean(FILM_MIGRATED, false)) return
+            val e = p.edit().putBoolean(FILM_MIGRATED, true)
+            p.all.forEach { (key, value) ->
+                if (!key.startsWith("kind:") || (value != Kind.BOOK.key && value != Kind.PODCAST.key)) return@forEach
+                val pkg = key.removePrefix("kind:")
+                if (autoKind(c, pkg) != Kind.FILM) return@forEach
+                e.remove(key)
+                net.prototux.aare.DiagLog.add("sound: $pkg is a film app now, its kind $value chosen by hand is removed", area = "AUDIO")
+            }
+            e.apply()
+        }
+    }
+
+    private const val FILM_MIGRATED = "film_migrated"
     const val KEEP_MEASURES = 10
 }

@@ -73,6 +73,7 @@
     <string name="sound_kind_music">Music</string>
     <string name="sound_kind_podcast">Podcast</string>
     <string name="sound_kind_book">Audiobook</string>
+    <string name="sound_kind_film">Film / cinema</string>
     <string name="sound_kind_navi">Navigation</string>
     <string name="sound_preset_save">Save as own preset</string>
     <string name="sound_preset_name">Name of the preset</string>

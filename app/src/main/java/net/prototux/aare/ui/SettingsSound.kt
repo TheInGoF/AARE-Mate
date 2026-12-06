@@ -153,7 +153,8 @@ internal fun SoundCard(settings: Settings) {
             Text(stringResource(R.string.sound_preset_layer_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             Choices(stringResource(R.string.sound_kind_for), listOf(SoundKind.MUSIC.key to stringResource(R.string.sound_kind_music),
-                SoundKind.PODCAST.key to stringResource(R.string.sound_kind_podcast), SoundKind.BOOK.key to stringResource(R.string.sound_kind_book)), kind.key) {
+                SoundKind.PODCAST.key to stringResource(R.string.sound_kind_podcast), SoundKind.BOOK.key to stringResource(R.string.sound_kind_book),
+                SoundKind.FILM.key to stringResource(R.string.sound_kind_film)), kind.key) {
                 kind = SoundKind.of(it) ?: SoundKind.MUSIC }
             Spacer(Modifier.height(8.dp))
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -198,14 +199,14 @@ internal fun SoundCard(settings: Settings) {
             else remember(list, version) { list.groupBy { S.kind(ctx, it.packageName) } }.toSortedMap(compareBy { it.ordinal }).forEach { (k, inKind) ->
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(when (k) { SoundKind.MUSIC -> R.string.sound_kind_music; SoundKind.BOOK -> R.string.sound_kind_book
-                    SoundKind.PODCAST -> R.string.sound_kind_podcast; SoundKind.NAVI -> R.string.sound_kind_navi }),
+                    SoundKind.PODCAST -> R.string.sound_kind_podcast; SoundKind.NAVI -> R.string.sound_kind_navi; SoundKind.FILM -> R.string.sound_kind_film }),
                     style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 inKind.sortedBy { it.label.lowercase() }.forEach { app ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(app.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         val auto = S.autoKind(ctx, app.packageName)
                         listOf(SoundKind.MUSIC to R.string.sound_kind_music, SoundKind.PODCAST to R.string.sound_kind_podcast,
-                            SoundKind.BOOK to R.string.sound_kind_book, SoundKind.NAVI to R.string.sound_kind_navi).forEach { (kk, label) ->
+                            SoundKind.BOOK to R.string.sound_kind_book, SoundKind.FILM to R.string.sound_kind_film, SoundKind.NAVI to R.string.sound_kind_navi).forEach { (kk, label) ->
                             androidx.compose.material3.FilterChip(selected = k == kk, modifier = Modifier.padding(start = 4.dp),
                                 onClick = { S.setKind(ctx, app.packageName, if (kk == auto) null else kk); changed() },
                                 label = { Text(if (kk == auto) stringResource(R.string.sound_kind_auto, stringResource(label)) else stringResource(label)) })
@@ -532,7 +533,8 @@ internal fun PromptDuckSection(settings: Settings) = Section(stringResource(R.st
         onValueChange = { level = Math.round(it / 5f) * 5 }, onValueChangeFinished = { keep(level) },
     )
     Spacer(Modifier.height(8.dp))
-    listOf(SoundKind.MUSIC to R.string.sound_kind_music, SoundKind.PODCAST to R.string.sound_kind_podcast, SoundKind.BOOK to R.string.sound_kind_book).forEach { (k, name) ->
+    listOf(SoundKind.MUSIC to R.string.sound_kind_music, SoundKind.PODCAST to R.string.sound_kind_podcast, SoundKind.BOOK to R.string.sound_kind_book,
+        SoundKind.FILM to R.string.sound_kind_film).forEach { (k, name) ->
         var pause by remember { mutableStateOf(settings.promptPauses(k)) }
         Choices(stringResource(name), listOf("duck" to stringResource(R.string.prompt_way_duck), "pause" to stringResource(R.string.prompt_way_pause)),
             if (pause) "pause" else "duck") { pause = it == "pause"; settings.setPromptPauses(k, pause) }

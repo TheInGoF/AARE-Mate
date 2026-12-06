@@ -148,7 +148,7 @@ internal fun MateEqScreen(modifier: Modifier) {
                 if (byHand) " (" + stringResource(R.string.mate_eq_by_hand) + ")" else ""),
                 style = MaterialTheme.typography.titleMedium, color = Mate.text)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (k in listOf(CarSound.Kind.MUSIC, CarSound.Kind.BOOK, CarSound.Kind.PODCAST))
+                for (k in listOf(CarSound.Kind.MUSIC, CarSound.Kind.BOOK, CarSound.Kind.PODCAST, CarSound.Kind.FILM))
                     EqButton(kindName(k), k == kind, Modifier.weight(1f)) {
                         CarSound.setHandKind(ctx, if (playing != null && CarSound.kind(ctx, playing) == k) null else k); draft = null; tick++
                     }
@@ -163,6 +163,7 @@ private fun kindName(k: CarSound.Kind) = stringResource(when (k) {
     CarSound.Kind.MUSIC, CarSound.Kind.NAVI -> R.string.sound_kind_music
     CarSound.Kind.BOOK -> R.string.sound_kind_book
     CarSound.Kind.PODCAST -> R.string.sound_kind_podcast
+    CarSound.Kind.FILM -> R.string.sound_kind_film
 })
 
 @Composable
