@@ -114,7 +114,7 @@ internal fun NaviRouteStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Doub
             Box(Modifier.offset(cx - 20.dp, y - 20.dp).size(40.dp).clip(CircleShape)
                 .background(if (r.kind == NaviTripPlan.Kind.CHARGE) Mate.accentContainer else Mate.cardSolid), contentAlignment = Alignment.Center) {
                 Icon(when (r.kind) { NaviTripPlan.Kind.CHARGE -> Icons.Rounded.EvStation; NaviTripPlan.Kind.FERRY -> Icons.Rounded.DirectionsBoat; else -> Icons.Rounded.Place }, null,
-                    tint = if (r.kind == NaviTripPlan.Kind.CHARGE) teal else Mate.text, modifier = Modifier.size(24.dp))
+                    tint = if (r.kind == NaviTripPlan.Kind.CHARGE) Mate.onAccentContainer else Mate.text, modifier = Modifier.size(24.dp))
             }
             Side(Modifier.offset(0.dp, y - 22.dp).width(cx - 28.dp), TextAlign.End,
                 duration((r.arriveAtMillis - now) / 1000.0), Clock.format(r.arriveAtMillis))
@@ -183,7 +183,7 @@ private fun SlimStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Double, Do
                 NaviTripPlan.Kind.FERRY -> Icons.Rounded.DirectionsBoat; else -> Icons.Rounded.Flag }
             Box(Modifier.offset(cx - 14.dp, y - 14.dp).size(28.dp).clip(CircleShape).background(if (charge) Mate.accentContainer else Mate.cardSolid),
                 contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = if (charge) teal else Mate.text, modifier = Modifier.size(18.dp))
+                Icon(icon, null, tint = if (charge) Mate.onAccentContainer else Mate.text, modifier = Modifier.size(18.dp))
             }
         }
     }

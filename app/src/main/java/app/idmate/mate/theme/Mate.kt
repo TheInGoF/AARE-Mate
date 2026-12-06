@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.sp
 import net.prototux.aare.R
 
@@ -115,6 +116,12 @@ object Mate {
     val accent: Color get() = picked?.let { rgb(if (night) it else MateAccent.deep(it)) } ?: c(R.color.mate_accent)
     val onAccent: Color get() = picked?.let { if (night) rgb(MateAccent.on(it)) else Color.White } ?: c(R.color.mate_on_accent)
     val accentContainer: Color get() = picked?.let { rgb(if (night) MateAccent.container(it, res!!.getColor(R.color.mate_bg, null) and 0xFFFFFF) else MateAccent.container(it, 0xFFFFFF)) } ?: c(R.color.mate_accent_container)
+    /** Writing, arrows and numbers on [accentContainer]: the picked colour where it reads there, else nearer the screen's writing (Navi I-102). */
+    val onAccentContainer: Color get() = picked?.let {
+        val ground = if (night) res!!.getColor(R.color.mate_bg, null) and 0xFFFFFF else 0xFFFFFF
+        val fg = if (night) it else MateAccent.deep(it)
+        rgb(MateAccent.onContainer(fg, MateAccent.container(it, ground), text.toArgb() and 0xFFFFFF))
+    } ?: accent
     val plate: Color get() = c(R.color.mate_plate)
     val scrim: Color get() = c(R.color.mate_scrim)
     val scrimSwitcher: Color get() = c(R.color.mate_scrim_switcher)

@@ -816,6 +816,31 @@ class CarScreenPreview {
         }
     }
 
+    /** Navi I-102: the turn card with a picked red, blue and yellow - what stands on the dark step has to read. */
+    @Test fun turnCardRed() = turnCardIn("rot", "hue:0")
+    @Test fun turnCardBlue() = turnCardIn("blau", "hue:240")
+    @Test fun turnCardYellow() = turnCardIn("gelb", "hue:60")
+
+    private fun turnCardIn(name: String, key: String) { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        fun step(name: String, type: Int) = androidx.car.app.navigation.model.Step.Builder(name)
+            .setManeuver(androidx.car.app.navigation.model.Maneuver.Builder(type).setIcon(icon).build()).setRoad(name).build()
+        val right = androidx.car.app.navigation.model.Maneuver.TYPE_TURN_NORMAL_RIGHT
+        val info = androidx.car.app.navigation.model.RoutingInfo.Builder().setCurrentStep(step("A 9 Richtung Berlin, Leipzig", right),
+            androidx.car.app.model.Distance.create(12.4, androidx.car.app.model.Distance.UNIT_KILOMETERS)).setNextStep(step("Musterstraße", right)).build()
+        try {
+            Mate.pick(key)
+            shoot("abbiegefeld-$name") {
+                CompositionLocalProvider(LocalDensity provides car(1f)) {
+                    Row(Modifier.fillMaxSize().padding(top = 140.dp, start = 20.dp)) {
+                        app.idmate.mate.navi.guide.NaviTurnCard(info, androidx.car.app.model.Distance.create(800.0, androidx.car.app.model.Distance.UNIT_METERS),
+                            Modifier.widthIn(min = 560.dp, max = 560.dp), exit = "14")
+                    }
+                }
+            }
+        } finally { Mate.pick(null) }
+    }
+
     @Test fun arrivalSpread() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         shoot("ankunft-spanne") {

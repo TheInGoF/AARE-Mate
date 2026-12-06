@@ -72,4 +72,21 @@ class MateAccentTest {
         assertEquals(0x0000FF, MateAccent.hue(240))
         for (deg in listOf(0, 30, 120, 165, 240, 300, 359)) assertEquals("hue:$deg", MateAccent.keyAt(MateAccent.position("hue:$deg") + 1e-9))
     }
+
+    /** Navi I-102: whatever is picked, what stands on its dark step reads there; a colour that already does stays. */
+    @Test
+    fun writingOnTheDarkStepOfEveryChoiceReads() {
+        val white = 0xE6EDF3
+        for (i in 0..1000) {
+            val c = MateAccent.at(i / 1000.0)
+            val box = MateAccent.container(c, ground)
+            assertTrue("place $i", MateAccent.contrast(MateAccent.onContainer(c, box, white), box) >= MateAccent.CONTAINER_CONTRAST)
+            val day = MateAccent.container(c, 0xFFFFFF)
+            assertTrue("place $i by day", MateAccent.contrast(MateAccent.onContainer(MateAccent.deep(c), day, 0x0D1117), day) >= MateAccent.CONTAINER_CONTRAST)
+        }
+        val teal = 0x1DE9B6
+        assertEquals(teal, MateAccent.onContainer(teal, MateAccent.container(teal, ground), white))
+        val red = 0xFF0000
+        assertTrue(MateAccent.onContainer(red, MateAccent.container(red, ground), white) != red)
+    }
 }

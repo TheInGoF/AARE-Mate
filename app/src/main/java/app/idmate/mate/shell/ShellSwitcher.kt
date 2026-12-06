@@ -418,7 +418,7 @@ internal fun Partners(state: CarUiState) {
                             Text(n.name.take(1).uppercase(), color = Mate.text, fontSize = Mate.title, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(n.name, color = if (on) Teal else Mate.text, fontSize = Mate.body, fontWeight = FontWeight.Medium,
+                        Text(n.name, color = if (on) Mate.onAccentContainer else Mate.text, fontSize = Mate.body, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         // from which app and when - never what was written
                         val ago = android.text.format.DateUtils.getRelativeTimeSpanString(n.timeMs, System.currentTimeMillis(),

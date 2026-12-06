@@ -93,6 +93,21 @@ object MateAccent {
     /** The dark step of the colour behind a picked tile: mostly [ground], a little of the colour. */
     fun container(rgb: Int, ground: Int): Int = mix(ground, rgb, 0.22)
 
+    /** What writing, arrows and numbers on the dark or light step of the colour ([container]) need: 7:1. */
+    const val CONTAINER_CONTRAST = 7.0
+
+    /**
+     * The colour for what stands on its own [container] (Navi I-102, 06.12.2026: red writing on the dark red of the
+     * turn card): [rgb] where it reads there, else taken towards [toward] - the screen's writing, a white-grey at
+     * night, the dark one by day - only as far as needed, so a hint of the colour stays.
+     */
+    fun onContainer(rgb: Int, container: Int, toward: Int): Int {
+        var c = rgb and 0xFFFFFF
+        var steps = 0
+        while (contrast(c, container) < CONTAINER_CONTRAST && c != toward && steps++ < 100) c = mix(c, toward, 0.06)
+        return c
+    }
+
     /** The colour for a light screen: lowered until white writing reads on it and it reads on white (4.5:1). */
     fun deep(rgb: Int): Int {
         var c = rgb and 0xFFFFFF

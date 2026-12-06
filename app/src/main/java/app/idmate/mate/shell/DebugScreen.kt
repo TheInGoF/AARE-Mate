@@ -124,7 +124,7 @@ private fun Tile(label: String, chosen: Boolean, warn: Boolean = false, onClick:
     Column(Modifier.widthIn(min = 200.dp).heightIn(min = 76.dp).clip(RoundedCornerShape(18.dp))
         .background(if (chosen) Mate.accentContainer else if (warn) (if (Mate.night) Color(0xFF4A2A1A) else Color(0xFFFBE3D0)) else Mate.surface)
         .clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.Center) {
-        Text(label, style = MaterialTheme.typography.titleMedium, color = if (chosen) Mate.accent else Mate.text)
+        Text(label, style = MaterialTheme.typography.titleMedium, color = if (chosen) Mate.onAccentContainer else Mate.text)
     }
 }
 

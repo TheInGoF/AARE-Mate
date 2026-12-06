@@ -148,7 +148,7 @@ private fun OrderRow(order: Places.Order, onOrder: (Places.Order) -> Unit) {
             Row(Modifier.weight(1f).heightIn(min = 60.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Mate.accentContainer else Mate.surface)
                 .clickable { onOrder(o) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center) {
-                Icon(icon, null, tint = if (on) Mate.accent else Mate.textDim, modifier = Modifier.size(22.dp))
+                Icon(icon, null, tint = if (on) Mate.onAccentContainer else Mate.textDim, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(label), style = MaterialTheme.typography.titleMedium, color = if (on) Mate.text else Mate.textDim,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -245,7 +245,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (sel) Mate.accentContainer else Mate.surface)
                         .clickable { onPick(i) }.padding(horizontal = 12.dp, vertical = 10.dp)) {
                         Text(stringResource(when (kind) { NaviSession.Kind.FAST -> R.string.mate_navi_route_fast; NaviSession.Kind.ECO -> R.string.mate_navi_route_eco
-                            NaviSession.Kind.ALT -> R.string.mate_navi_route_alt }), style = MaterialTheme.typography.labelLarge, color = if (sel) Mate.accent else Mate.textDim)
+                            NaviSession.Kind.ALT -> R.string.mate_navi_route_alt }), style = MaterialTheme.typography.labelLarge, color = if (sel) Mate.onAccentContainer else Mate.textDim)
                         val jam = delays[kind]
                         val m = (o.minutes + (jam ?: 0)).roundToInt().coerceAtLeast(1)
                         Text(if (m < 60) "$m min" else String.format(Locale.getDefault(), "%d h %02d", m / 60, m % 60),

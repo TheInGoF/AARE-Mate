@@ -507,7 +507,7 @@ private fun SignButton(sign: Sign, on: Boolean, label: String, onClick: () -> Un
             Sign.RAIN -> Icons.Rounded.WaterDrop
             Sign.FERRY -> Icons.Rounded.DirectionsBoat
         }
-        Icon(icon, contentDescription = label, tint = if (on) Mate.accent else Mate.text, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = label, tint = if (on) Mate.onAccentContainer else Mate.text, modifier = Modifier.size(24.dp))
     }
 }
 

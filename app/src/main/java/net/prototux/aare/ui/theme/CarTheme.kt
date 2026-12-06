@@ -117,7 +117,7 @@ private val CarShapes = Shapes(
 private fun picked(scheme: ColorScheme, night: Boolean): ColorScheme {
     if (!app.idmate.mate.theme.Mate.accentPicked) return scheme
     val m = app.idmate.mate.theme.Mate
-    return if (night) scheme.copy(primary = m.accent, onPrimary = m.onAccent, primaryContainer = m.accentContainer, onPrimaryContainer = m.accent)
+    return if (night) scheme.copy(primary = m.accent, onPrimary = m.onAccent, primaryContainer = m.accentContainer, onPrimaryContainer = m.onAccentContainer)
     else scheme.copy(primary = m.accentDeep ?: scheme.primary)
 }
 
