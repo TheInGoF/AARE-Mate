@@ -142,7 +142,7 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
                 val step = ChargeSpeed.stepDown(held, least) { v -> car.socPercent - used * ChargeSpeed.energyRatio(base, v, car) }
                 if (step == null || step >= held) {
                     doubtSince[0] = 0L
-                    // Navi I-110 (log 06.12.2026: IONITY taken out at 24 %, the tile said 3 % at the next charger, 100 was
+                    // Navi I-110 (log 06.12.2026: IONITY taken out at 21 %, the tile said 3 % at the next charger, 100 was
                     // advised already - nothing more was said, the car came in at 0 %): no slower step left and still below
                     // the least level - said and the card to plan anew, once, again 3 points lower
                     if (t.percent >= least) { lowSince[0] = 0L; return@LaunchedEffect }
