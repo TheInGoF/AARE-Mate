@@ -26,4 +26,14 @@ class SplitAgainTest {
         assertFalse("split switched off", splitAgain(false, maps, navi))
         assertFalse("music alone", splitAgain(true, music, navi))
     }
+
+    /** System I-176: a second navigation app opened with the split kept on is the one the split shows. */
+    @Test fun theSplitShowsTheNavigationOpenedLast() {
+        val second = CarAppEntry("car:app.second/x", "app.second", "Second", null, CarAppKind.PROJECTED)
+        val list = navi + second
+        org.junit.Assert.assertEquals(second, splitNaviEntry(second.id, list, maps, emptySet()))
+        org.junit.Assert.assertEquals("nothing opened yet", maps, splitNaviEntry(null, list, maps, emptySet()))
+        org.junit.Assert.assertEquals("gone from the list", maps, splitNaviEntry(second.id, navi, maps, emptySet()))
+        org.junit.Assert.assertEquals("refused this host", maps, splitNaviEntry(second.id, list, maps, setOf("app.second")))
+    }
 }

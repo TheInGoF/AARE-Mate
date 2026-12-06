@@ -136,6 +136,8 @@ internal fun IdmateShell(
     var faultNote by remember { mutableStateOf(false) }
     // the music app of the split, when one was laid in or a view named one (else what plays); kept on the device (L-115)
     var splitMusic by remember { mutableStateOf(splitKept.getString("split_music", null)) }
+    // System I-176: the navigation app opened last - the split shows this one, not always the chosen one
+    var splitNavi by remember { mutableStateOf<String?>(null) }
     // it belongs to the split it was laid into: once that is switched off, the next split shows what plays again (it kept
     // the app of an earlier split or view beside the navigation, whatever was playing by then) - another app opened for a
     // while is no switching off
@@ -170,6 +172,8 @@ internal fun IdmateShell(
         // nicht"): the dashboard is a car app of the projected kind as well - it brought the split back instead of itself;
         // only an app of the navigation list does now
         split = splitAgain(splitKept.getBoolean("split_on", false), app, naviList)
+        if (naviList.any { it.id == app.id }) splitNavi = app.id
+        if (split) android.util.Log.i("IdmateShell", "split again: ${app.label} beside the music")
         inner = null
         actions.openApp(app)
     }
@@ -273,7 +277,10 @@ internal fun IdmateShell(
                     // as well when the navigation is narrow - the music always keeps clear of them
                     Box(m.fillMaxHeight()) { appContent(player, Modifier.fillMaxSize().padding(bottom = clear)) }
                 }
-                val naviEntry = naviApp(naviList, choice)
+                // System I-176 (06.12.2026: "dann zuckt es quasi nur einmal. Er sagt, die App wäre offen ... aber sie ist nicht
+                // offen, zumindest nicht im Vordergrund"): a second navigation app brought the split back (I-154), the split
+                // drew the chosen one all the same - the one opened last is drawn now
+                val naviEntry = splitNaviEntry(splitNavi, naviList, naviApp(naviList, choice))
                 val navi: @Composable (Modifier) -> Unit = { m ->
                     Box(m.fillMaxHeight().clip(RoundedCornerShape(0.dp))) {
                         // 18.11.2026 ("Die Navigation ist in der Split-Ansicht hinter dem Bedienfeld"): the navigation is told

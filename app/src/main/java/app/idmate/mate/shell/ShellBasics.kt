@@ -27,6 +27,14 @@ internal fun isDash(app: CarAppEntry): Boolean = isDashId(app.id)
 /** System L-115, I-154: the split kept on comes back with a navigation app only - never with the dashboard or anything else. */
 internal fun splitAgain(kept: Boolean, app: CarAppEntry, naviList: List<CarAppEntry>): Boolean =
     kept && !isDash(app) && naviList.any { it.id == app.id }
+
+/**
+ * System I-176: the navigation side of the split - the navigation app opened last ([opened], an id) while it is still in
+ * the list and has not refused this host, else the chosen one.
+ */
+internal fun splitNaviEntry(opened: String?, naviList: List<CarAppEntry>, chosen: CarAppEntry?,
+    refused: Collection<String> = net.prototux.aare.host.HostRejections.packages): CarAppEntry? =
+    naviList.firstOrNull { it.id == opened && it.packageName !in refused } ?: chosen
 internal fun isDashId(id: String): Boolean {
     val component = id.removePrefix("car:")
     val cls = component.substringAfter('/')
