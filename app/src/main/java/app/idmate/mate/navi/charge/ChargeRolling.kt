@@ -264,7 +264,7 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
         chain = bestChain; proposal = null; lastMoveM = drivenM; moves++
         planSoc = soc; planM = drivenM; planUsedBefore = 0.0
         lastCurrent = best
-        return Decision(Kind.MOVE, bestChain, best, "$why; " + (if (urgent) "the next stop falls short by %.1f %%".format(java.util.Locale.ROOT, firstShort(current, drivenM))
+        return Decision(Kind.MOVE, bestChain, best, "$why; " + (if (urgent) (if (current.links.isEmpty()) "without a stop the destination falls short by %.1f %%" else "the next stop falls short by %.1f %%").format(java.util.Locale.ROOT, firstShort(current, drivenM))
             else "saves %.0f min".format(java.util.Locale.ROOT, saves)) +
             "; stops ${old.joinToString { name(it) }.ifEmpty { "none" }} -> ${bestChain.joinToString { name(it) }.ifEmpty { "none" }}", urgent)
     }

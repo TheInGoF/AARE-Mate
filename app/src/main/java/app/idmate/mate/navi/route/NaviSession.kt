@@ -88,7 +88,9 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
     )
 
     /** Valhalla's answers read for the ferries on the way (NaviFerries) before Ferrostar takes them. */
-    internal val routeHttp: okhttp3.OkHttpClient = http.newBuilder().addInterceptor(closuresIn).addInterceptor(NaviFerries.interceptor).build()
+    internal val routeHttp: okhttp3.OkHttpClient = http.newBuilder().addInterceptor(closuresIn).addInterceptor(NaviFerries.interceptor)
+        // innermost: the server's time and the download's of each slow route request, for the log
+        .addInterceptor(NaviRouteTiming.interceptor).addNetworkInterceptor(NaviRouteTiming.packing).build()
 
     /**
      * System I-090 (22.11.2026: "die Sperrung wurde angezeigt auf der Karte, aber er hat dadurch navigieren wollen"): the
@@ -329,19 +331,39 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
 
     internal fun line(r: Route) = r.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
 
-    internal suspend fun planChoicesOnce(from: Position, to: Position, via: List<Position>, o: RouteOptions): List<Choice> = coroutineScope {
-        val here = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
-        val points = via.map { p -> GeographicCoordinate(p.latitude, p.longitude).let { if (ownChargerAt(p)) chargerWaypoint(it) else Waypoint(it, WaypointKind.BREAK, null) } } +
+    private fun startAt(from: Position) = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
+    /** The own stops [via] and the destination [to] as Ferrostar's waypoints. */
+    private fun waypointsTo(to: Position, via: List<Position>) =
+        via.map { p -> GeographicCoordinate(p.latitude, p.longitude).let { if (ownChargerAt(p)) chargerWaypoint(it) else Waypoint(it, WaypointKind.BREAK, null) } } +
             Waypoint(GeographicCoordinate(to.latitude, to.longitude), WaypointKind.BREAK, null)
-        val fast = async(Dispatchers.IO) { planner(options(false, 2, o)).getRoutes(here, points) }
-        val eco = async(Dispatchers.IO) { runCatching { planner(options(true, 0, o)).getRoutes(here, points).firstOrNull() }.getOrNull() }
+
+    internal suspend fun planChoicesOnce(from: Position, to: Position, via: List<Position>, o: RouteOptions): List<Choice> = coroutineScope {
+        val here = startAt(from)
+        val points = waypointsTo(to, via)
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        var fastMs = 0L; var ecoMs = 0L
+        val fast = async(Dispatchers.IO) { planner(options(false, 2, o)).getRoutes(here, points).also { fastMs = android.os.SystemClock.elapsedRealtime() - t0 } }
+        val eco = async(Dispatchers.IO) { runCatching { planner(options(true, 0, o)).getRoutes(here, points).firstOrNull() }.getOrNull()
+            .also { ecoMs = android.os.SystemClock.elapsedRealtime() - t0 } }
         val f = fast.await()
         val out = mutableListOf(Choice(Kind.FAST, f.first()))
-        eco.await()?.let { e -> if (!same(e, f.first())) out += Choice(Kind.ECO, e) }
+        val e = eco.await()
+        e?.let { if (!same(it, f.first())) out += Choice(Kind.ECO, it) }
         f.drop(1).firstOrNull { a -> out.none { same(it.route, a) } }?.let { out += Choice(Kind.ALT, it) }
         // I-081: the driver's own stops, none a charger planned
         out.forEach { keepVias(it.route, viasFrom(via, emptyList())) }
+        // a slow planning: how long each of the two requests took in all (its "route request" lines tell the server's part)
+        if (maxOf(fastMs, ecoMs) >= NaviRouteTiming.SLOW_MS) net.prototux.aare.DiagLog.add(
+            NaviRouteTiming.planned(f.first().distance / 1000, f.size, fastMs, e?.let { it.distance / 1000 }, ecoMs), area = "NAVI")
         out
+    }
+
+    /**
+     * The fastest route alone, without alternatives and without the economical one: the route server's quickest answer,
+     * shown first on a long trip while the routes to choose from are still planned ([planChoices], Navi I-107).
+     */
+    internal suspend fun planFastest(from: Position, to: Position, via: List<Position>, o: RouteOptions): Route = withContext(Dispatchers.IO) {
+        planner(options(false, 0, o)).getRoutes(startAt(from), waypointsTo(to, via)).first().also { keepVias(it, viasFrom(via, emptyList())) }
     }
 
     /**

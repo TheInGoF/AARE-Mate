@@ -37,6 +37,8 @@ class AareApp : Application() {
         // with the tablet's time since its start: a start of the tablet itself shows (System N-040, I-136)
         if (mainProcess) DiagLog.add("Mate started: ${versionLine()}, tablet up ${android.os.SystemClock.elapsedRealtime() / 60_000} min")
         if (mainProcess) readyAfterRestart()
+        // the region packages and the map's colours read ahead of the first map (System I-153)
+        if (mainProcess) { app.idmate.mate.navi.map.RegionPacks.warm(this); Thread({ runCatching { app.idmate.mate.navi.map.warmMapStyle(this) } }, "mate-map-style").start() }
         // System L-126: settings and jobs saved under the class names before 2.5.38
         if (mainProcess) Thread {
             MovedComponents.migrate(this, reschedule = mapOf(

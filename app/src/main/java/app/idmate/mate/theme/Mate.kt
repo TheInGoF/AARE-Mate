@@ -45,13 +45,16 @@ object Mate {
     var night: Boolean by mutableStateOf(true)
 
     private val dayCache = HashMap<Int, Color>()
+    // looking a resource up by its name is slow (seconds for all at a cold start): each name once per run, kept over [init]
+    private val twins = HashMap<Int, Int>()
+    private val karteIds = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     private fun c(id: Int): Color {
         if (night) return cache.getOrPut(id) { Color(res!!.getColor(id, null)) }
         return dayCache.getOrPut(id) {
             val r = res!!
             @Suppress("DiscouragedApi")
-            val twin = r.getIdentifier(r.getResourceEntryName(id).replaceFirst("mate_", "mate_day_"), "color", r.getResourcePackageName(id))
+            val twin = twins.getOrPut(id) { r.getIdentifier(r.getResourceEntryName(id).replaceFirst("mate_", "mate_day_"), "color", r.getResourcePackageName(id)) }
             Color(r.getColor(if (twin != 0) twin else id, null))
         }
     }
@@ -100,7 +103,8 @@ object Mate {
     fun karte(context: Context, key: String, night: Boolean): Color? {
         val r = context.resources
         @Suppress("DiscouragedApi")
-        val id = r.getIdentifier("mate_karte_" + (if (night) "nacht_" else "") + key, "color", context.packageName)
+        val name = "mate_karte_" + (if (night) "nacht_" else "") + key
+        val id = karteIds.getOrPut(name) { r.getIdentifier(name, "color", context.packageName) }
         return if (id == 0) null else Color(r.getColor(id, null))
     }
 

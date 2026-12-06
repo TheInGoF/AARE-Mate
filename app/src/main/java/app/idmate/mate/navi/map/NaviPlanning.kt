@@ -263,6 +263,7 @@ internal fun NaviScreenState.switchToPlan(c: NaviSession.Choice, car: EnergyMode
         drawRoute(r)
         limits = null
         scope.launch { limits = NaviLimits.load(context, raw(r), r) }
+        net.prototux.aare.DiagLog.add("route line: drawn anew for the route over the plan's stops (%.1f km)".format(java.util.Locale.ROOT, r.distance / 1000), area = "NAVI")
         chargeLog("charging: plan done while driving - now over " + plan.stops.joinToString { NaviTripPlan.chargerName(it.charger) } +
             ", %.0f %% at the destination".format(plan.arrivePercent))
     }
@@ -373,7 +374,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
             session.planChoices(from, Position(longitude = to.lon, latitude = to.lat), via, RouteOptions.of(net.prototux.aare.Settings(context)),
                 // F2: around the closed roads (with the traffic shown and the net)
                 closuresAlong = if (trafficShown && offlineMap == null && !through) ({ line -> NaviClosures.closuresAlong(context, line) }) else null,
-                // System L-095 (22.11.2026: "dass ich die Route sage und er dann locker 30 Sekunden braucht … dass er die
+                // Navi I-107 (22.11.2026: "dass ich die Route sage und er dann locker 30 Sekunden braucht … dass er die
                 // Route so schnell wie möglich anzeigt, damit man losfahren kann. Und dass man sieht, es tut sich was"):
                 // Valhalla's routes on the map and in the panel at once; the closures and then the charging stops follow
                 onFirst = { first -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {

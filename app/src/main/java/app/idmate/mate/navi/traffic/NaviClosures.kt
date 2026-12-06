@@ -194,13 +194,28 @@ internal object NaviClosures {
      */
     fun onClosures(route: List<org.maplibre.spatialk.geojson.Position>, lines: List<List<org.maplibre.spatialk.geojson.Position>>): Double {
         if (route.size < 2 || lines.isEmpty()) return 0.0
+        // System I-153 (seconds on the screen's thread for a long route): a stretch is only measured against the points
+        // in its box - the box wider than the 12 m asked for below, so nothing near is left out - and not at all when
+        // the route never comes there
+        var w = Double.MAX_VALUE; var s = Double.MAX_VALUE; var e = -Double.MAX_VALUE; var n = -Double.MAX_VALUE
+        for (p in route) { w = minOf(w, p.longitude); e = maxOf(e, p.longitude); s = minOf(s, p.latitude); n = maxOf(n, p.latitude) }
+        val near = ArrayList<List<org.maplibre.spatialk.geojson.Position>>(); val boxes = ArrayList<DoubleArray>()
+        for (l in lines) {
+            if (l.isEmpty()) continue
+            val b = doubleArrayOf(l.minOf { it.longitude } - BOX_LON, l.minOf { it.latitude } - BOX_LAT, l.maxOf { it.longitude } + BOX_LON, l.maxOf { it.latitude } + BOX_LAT)
+            if (b[0] <= e && b[2] >= w && b[1] <= n && b[3] >= s) { near += l; boxes += b }
+        }
+        if (near.isEmpty()) return 0.0
         val cum = DoubleArray(route.size); for (i in 1 until route.size) cum[i] = cum[i - 1] + GeoMath.metres(route[i - 1], route[i])
         var on = 0.0; var last = -1e9
         for (i in route.indices) {
             if (cum[i] - last < 20 || cum[i] < FREE_ENDS_M || cum.last() - cum[i] < FREE_ENDS_M) continue
             last = cum[i]
             val p = route[i]
-            if (lines.any { l -> l.any { GeoMath.metres(it, p) < 12 } && runsAlong(p, l, route) }) on += 20
+            if (near.indices.any { k ->
+                    val b = boxes[k]; val l = near[k]
+                    p.longitude >= b[0] && p.longitude <= b[2] && p.latitude >= b[1] && p.latitude <= b[3] &&
+                        l.any { GeoMath.metres(it, p) < 12 } && runsAlong(p, l, route) }) on += 20
         }
         return on
     }
@@ -300,6 +315,9 @@ internal object NaviClosures {
     private const val DENSE_END_M = 20.0
     private const val FREE_ENDS_M = 400.0   // a start or destination in a closed block cannot be helped
     private const val CLEAR_END_M = 15.0
+    // around a stretch's box in [onClosures], in degrees: more than its 12 m anywhere (22 m north-south, east-west up to 86° of latitude)
+    private const val BOX_LAT = 0.0002
+    private const val BOX_LON = 0.002
     private const val MAX_VERTICES = 96
 
     /**

@@ -135,6 +135,12 @@ internal class ChargeRouting<R>(
             }
         }
         if (timed.shortPercent > ChargeChain.SHORT_OK) notes += "falls short by %.1f %%".format(java.util.Locale.ROOT, timed.shortPercent)
+        // Navi I-108 (log of 06.12.2026: "no stop; -43 % at the end", 0 stops shown, while the chain on the plain route had
+        // two): the plan on the route over the stops lost stops and falls short, the chain before it held - its stops stay
+        if (timed.shortPercent > ChargeChain.SHORT_OK && res.shortPercent <= ChargeChain.SHORT_OK && timed.links.size < res.links.size) {
+            notes += "the plan on the route over the stops lost %d stop(s) - the stops of the chain on the plain route kept".format(res.links.size - timed.links.size)
+            return out(r, ChargePlanner.Plan(res.stops(), res.arrivePercent), true)
+        }
         return out(r, ChargePlanner.Plan(timed.stops(), timed.arrivePercent), true)
     }
 

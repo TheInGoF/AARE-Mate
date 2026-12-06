@@ -47,14 +47,23 @@ internal fun jamSign(text: String, night: Boolean): androidx.compose.ui.graphics
     return bmp.asImageBitmap()
 }
 internal const val OSM_CREDIT = "© OpenStreetMap"
+private val STYLE_KEY = Regex("""\{k:([a-z_]+)\}""")
+@Volatile private var styleText: String? = null
+/** The style's text from the assets, read once. */
+private fun styleAsset(context: Context): String = styleText
+    ?: context.assets.open("navi/map-style-v4.json").bufferedReader().use { it.readText() }.also { styleText = it }
+/** The style's text and its colours' resources looked up ahead of the first map, off the screen's thread (System I-153). */
+internal fun warmMapStyle(context: Context) {
+    val keys = STYLE_KEY.findAll(styleAsset(context)).map { it.groupValues[1] }.toSet() + setOf("verkehr_steht", "verkehr_stau", "verkehr_zaeh", "verkehr_kontur")
+    for (k in keys) { Mate.karte(context, k, true); Mate.karte(context, k, false) }
+}
 /**
  * IDmate's map (Roundtrip, Protomaps schema v4 - the map server's tiles): assets/navi/map-style-v4.json, generated with its
  * colours from IDmate's mapstyle.js and maprules.js (projekt/werkzeuge/navi-stil.mjs); the colours themselves in
  * res/values/mate_colors.xml, by day and by night as the car says. Lettering in Noto Sans from assets/navi/glyphs.
  */
 internal fun mapStyle(context: Context, night: Boolean, offline: RegionPacks.LocalMap? = null): String {
-    val json = context.assets.open("navi/map-style-v4.json").bufferedReader().use { it.readText() }
-    val styled = Regex("""\{k:([a-z_]+)\}""").replace(json.replace("{TILES}", NaviServer.tiles(context))) { m ->
+    val styled = STYLE_KEY.replace(styleAsset(context).replace("{TILES}", NaviServer.tiles(context))) { m ->
         Mate.karte(context, m.groupValues[1], night)?.let(::hex) ?: "#FF00FF"
     }
     // the land's colour for the guiding veil, from the context (Mate's colours may not be set up yet, e.g. in the phone app)

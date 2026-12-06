@@ -33,10 +33,12 @@ internal object MainWatch {
             main.post { answered.set(SystemClock.uptimeMillis()) }
             Thread.sleep(STALL_MS)
             if (answered.get() == 0L) {
-                // where it stands now: Mate's own lines first, else the top of the stack
+                // where it stands now: the top of the stack, then Mate's own lines below it (both of its packages)
                 val stack = Looper.getMainLooper().thread.stackTrace
-                val ours = stack.filter { it.className.startsWith("net.prototux") }.take(4)
-                val at = (ours.ifEmpty { stack.take(3).toList() }).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+                fun name(e: StackTraceElement) = "${e.className.substringAfterLast('.')}.${e.methodName}:${e.lineNumber}"
+                val top = stack.take(TOP_FRAMES)
+                val ours = stack.drop(TOP_FRAMES).filter { it.className.startsWith("net.prototux") || it.className.startsWith("app.idmate") }.take(OWN_FRAMES)
+                val at = top.joinToString(" < ") { name(it) } + if (ours.isEmpty()) "" else " << " + ours.joinToString(" < ") { name(it) }
                 var waited = 0L
                 while (answered.get() == 0L && waited < 20_000 && running) { Thread.sleep(50); waited += 50 }
                 val held = (if (answered.get() != 0L) answered.get() else SystemClock.uptimeMillis()) - sent
@@ -55,4 +57,6 @@ internal object MainWatch {
     private const val EVERY_MS = 300L
     private const val STALL_MS = 700L
     private const val LOG_EVERY_MS = 30_000L
+    private const val TOP_FRAMES = 4
+    private const val OWN_FRAMES = 8
 }

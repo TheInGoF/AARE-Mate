@@ -194,7 +194,9 @@ class AapSession(
         Thread(::writeLoop, "aap-writer").apply { isDaemon = true; priority = Thread.MAX_PRIORITY - 1 }.start()
         // The head unit opens with a version request; if nothing comes at all, give up.
         schedule({
-            if (state == State.VERSION) fail("no version request from head unit", null)
+            // not a failed link: nothing was there to talk to (the car switched off, its USB port seen once more for a
+            // moment - System I-174) - said without the word, so the log does not count it as an error or a drop
+            if (state == State.VERSION) fail("no version request from head unit", null, silent = true)
         }, 15, TimeUnit.SECONDS)
         log.i("session started on ${transport.name}")
     }
@@ -545,10 +547,11 @@ class AapSession(
 
     // ------------------------------------------------------------------ teardown
 
-    private fun fail(reason: String, error: Throwable?) {
+    private fun fail(reason: String, error: Throwable?, silent: Boolean = false) {
         if (closed.get()) return
         headUnitByeBye?.let { close(it, null); return }
-        log.w("session failed: $reason (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size)})", error)
+        if (silent) log.i("session never began: $reason")
+        else log.w("session failed: $reason (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size)})", error)
         close(reason, error ?: AapException(reason))
     }
 

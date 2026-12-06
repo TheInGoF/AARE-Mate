@@ -212,8 +212,17 @@ internal class NaviScreenState(
     var controlsShown by mutableStateOf(false)
 
     /** The guided [route]'s line on the map (Navi I-083: noted with the route, so a new route is never left undrawn). */
-    fun drawRoute(route: uniffi.ferrostar.Route) { drawnLine = NaviRoute.smooth(raw(route)); NaviKeep.drawnFor = route }
+    // Navi I-109 (06.12.2026: "Die Straßenmarkierung ist gerade die Autobahn wieder geradeaus weitergefahren, während die
+    // Abbiegehinweise gesagt haben, fahr bitte ab, weil ich hier laden muss"): the line on the map ([routeJson]) is drawn
+    // here too, whoever calls - the charging plan done while driving set only the car's track, and the watch for a route
+    // not drawn (I-083) took the route for drawn; the map kept the line of the route without the stops
+    private var shownFor: uniffi.ferrostar.Route? = null
+    fun drawRoute(route: uniffi.ferrostar.Route) {
+        if (shownFor !== route || routeJson == null) show(route)
+        drawnLine = NaviRoute.smooth(raw(route)); NaviKeep.drawnFor = route
+    }
     fun show(route: uniffi.ferrostar.Route) {
+        shownFor = route
         val raw = route.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
         val drawn = NaviRoute.smooth(raw)
         routeJson = NaviRoute(drawn).geoJson()

@@ -325,6 +325,8 @@ class CarRuntime(
             // IDmate's values (the level for the navigation's arrival) fetched the whole connection long, not only while the
             // dashboard is on the screen (19.11.2026)
             DashView.carStart(context)
+            // the region packages read ahead of the first map (System I-153)
+            app.idmate.mate.navi.map.RegionPacks.warm(context)
             // the trip log and the charge log from the car's gear, GPS and the stick (System L-076/L-077)
             TripWatch.start(context)
             // Shizuku started by Mate itself when it is not running (System L-063)

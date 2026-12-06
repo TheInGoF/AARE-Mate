@@ -241,7 +241,24 @@ internal object RegionPacks {
         LocalMap(f, (0 until (bb?.length() ?: 0)).map { bb!!.getDouble(it) }, d.name, border)
     }
 
-    fun mapFor(context: Context, lon: Double, lat: Double): LocalMap? = pick(maps(context), lon, lat)
+    /**
+     * The package to draw from at [lon]/[lat]. On the screen's thread from the packages known so far - the folder and the
+     * borders are read on another thread (seconds on a memory card, System I-153); it waits only while none is known.
+     */
+    fun mapFor(context: Context, lon: Double, lat: Double): LocalMap? {
+        val known = mapsKept
+        if (known.isNotEmpty() && android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            if (android.os.SystemClock.uptimeMillis() - mapsCheckedAt >= MAPS_CHECK_MS) warm(context)
+            return pick(known, lon, lat)
+        }
+        return pick(cachedMaps(context), lon, lat)
+    }
+
+    /** Reads the packages on a thread of its own, so that the first map on the screen need not wait for them. */
+    fun warm(context: Context) {
+        val app = context.applicationContext
+        Thread({ runCatching { cachedMaps(app) } }, "mate-region-packs").apply { isDaemon = true }.start()
+    }
 
     /**
      * A tile from all packages at once (OfflineTiles, 21.11.2026 single regions again): the packages that hold the tile's
