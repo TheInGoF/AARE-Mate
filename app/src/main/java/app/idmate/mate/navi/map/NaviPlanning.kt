@@ -94,8 +94,15 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
     val settings = net.prototux.aare.Settings(context)
     // home with a wallbox: the car may arrive with the driver's value for home (O205), it charges there anyway
     val home = Places.isHomeWithWallbox(Places.load(context), to.latitude, to.longitude)
-    val rules = ChargePlanner.Rules.of(settings).let { if (home) it.copy(atDestination = settings.chargeMinAtHome.toDouble()) else it }
+    // Navi L-076 (06.12.2026: "in dem Fall ist es ein Ladestop gewesen"): the destination is a charger itself - the car
+    // charges there, so the least level of a charging stop holds, not the reserve of a journey's end
+    val destCharger = !home && index.near(to, OWN_CHARGER_M, 0).isNotEmpty()
+    val full = ChargePlanner.Rules.of(settings, trip = false).let { when {
+        home -> it.copy(atDestination = settings.chargeMinAtHome.toDouble())
+        destCharger -> it.copy(atDestination = it.atCharger)
+        else -> it } }
     if (home) chargeLog("charging: destination is home with a wallbox, at least ${settings.chargeMinAtHome} % there")
+    if (destCharger) chargeLog("charging: destination is a charger, at least ${full.atCharger.toInt()} % there as at any charging stop")
     // no buffer on the least level (Navi O-013, 19.11.2026: "Der Puffer fällt ganz weg. Das Modell soll ja selbstrechnend
     // sein"): the least level of the phone app holds as it is; the model's error is what the drive measures (ChargeRolling)
     // a note, not a fault: the word "error" in it made it an ERROR in the log's list of problems, at every route (21.11.2026)
@@ -108,6 +115,16 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
     val targeted = NaviKeep.chargeOverrides.value.map { it.first }.filter { ch ->
         (atOwn + fixed).none { GeoMath.metres(it.at, ch.at) < 60 } && NaviStops.offLineM(raw(c.route), ch.at) < TARGETED_OFF_M }
     val ownChargers = atOwn + fixed + targeted
+    // Navi L-076 ("nicht, dass er mir unbedingt einen Ladestop raussucht, nur damit ich mit 30 % ankomme … er soll erstmal
+    // nachfragen, ob ich dort mit mehr Prozent ankommen möchte"): the battery reaches the destination without a stop of the
+    // plan's, only not with the reserve - no stop for that by itself; the preview asks, and plans it when the driver says so
+    val bare = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching {
+        ChargeChain.plan(tr(c.route), car, car.socPercent, { _, _, _ -> emptyList() }, full, mandatory = ownChargers).arrivePercent }.getOrNull() }
+    val ask = !home && !destCharger && !arriveFull && bare != null && app.idmate.mate.navi.charge.reachesBelowReserve(bare, full.atCharger, full.atDestination)
+    val rules = if (ask) full.copy(atDestination = full.atCharger) else full
+    arriveRelax[c.kind] = (if (home || destCharger || ask) rules.atDestination else null) to (if (ask) bare else null)
+    if (ask) chargeLog("charging: ${c.kind} reaches the destination with %.0f %% without a stop, below the reserve of %.0f %% - no stop planned for that, the driver is asked".format(
+        java.util.Locale.ROOT, bare, full.atDestination))
     if (ownChargers.isNotEmpty()) chargeLog("charging: ${ownChargers.size} own stop(s) at a charger" + if (targeted.isNotEmpty()) ", ${targeted.size} with a level set by the driver" else "")
     val options = RouteOptions.of(settings)
     // Navi L-029 step E: the chain on the device, one request for the route over its chargers, at most three in all
@@ -140,7 +157,7 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
     // request to the map server), for the choice in the preview; beside the routing
     val styleEstimates = if (!overStops) null else scope.async(kotlinx.coroutines.Dispatchers.Default) {
         TravelSpeed.Style.entries.associateWith { st -> runCatching {
-            val r = ChargePlanner.Rules.of(settings, st).let { if (home) it.copy(atDestination = settings.chargeMinAtHome.toDouble()) else it }
+            val r = ChargePlanner.Rules.of(settings, st, trip = false).copy(atDestination = rules.atDestination)
             val a = planLimits?.let { lim -> ChargeSpeed.advise(trackAt = { fn -> ChargePlanner.track(c.route, car, heights = heights, weather = weather, speed = fn) },
                 limitFor = { lim.walker() },
                 plan = { t -> ChargeChain.plan(t, car, car.socPercent, index::near, r, mandatory = ownChargers) },
@@ -193,8 +210,10 @@ internal fun NaviScreenState.roundClosuresNow(choices: List<NaviSession.Choice>)
     val t = session.state.value.tripState as? TripState.Navigating ?: return
     val waypoints = t.remainingWaypoints.map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }
     if (waypoints.isEmpty()) return
+    val epoch = planEpoch
     scope.launch {
         val alts = runCatching { session.routesFrom(here, waypoints, chargeStops.map { it.charger.at }) }.getOrNull().orEmpty()
+        if (planEpoch != epoch) return@launch
         val free = alts.firstOrNull { NaviClosures.onClosures(raw(it), closed) == 0.0 }
         net.prototux.aare.DiagLog.add("route: the guided route runs %.0f m over a closed road (found after the start); %d route(s) from here, %s"
             .format(java.util.Locale.ROOT, onIt, alts.size, if (free != null) "taking one round it" else "none round it - stays"), area = "NAVI")
@@ -220,13 +239,14 @@ internal fun NaviScreenState.switchToPlan(c: NaviSession.Choice, car: EnergyMode
     NaviKeep.speedLegs.value?.let { chargeLog("charging: speeds per stretch ${it.describe()}") }
     if (stops.isEmpty()) { chargeStops = emptyList(); chargeLog("charging: plan done while driving - no stops needed, the route stays"); return }
     val here = carAt ?: return
+    val epoch = planEpoch
     scope.launch {
         val own = ownStops.map { it.first }
         val r = runCatching { session.planOne(c.kind, here, to, NaviStops.inOrder(raw(c.route), waypointsOver(own, stops.map { it.charger.at })), RouteOptions.of(net.prototux.aare.Settings(context)),
             stops.map { it.charger.at }) }
             .onFailure { chargeLog("charging: plan done while driving, but the route over its stops failed: ${it.message ?: it} - the plan on the way takes over") }
             .getOrNull() ?: return@launch
-        if (!guiding) return@launch
+        if (!guiding || planEpoch != epoch) return@launch
         val now = CarDataService.car(context) ?: car
         // Navi I-075 (27.11.2026: "an der Ladestation vorbei navigiert … was dann, wenn ich mit 5 % auf der Autobahn stehen
         // bleibe?"): the stops of this plan are needed - the route goes over them, however much longer than the route
@@ -303,9 +323,15 @@ internal const val JAM_SAY_MIN = 5
 
 internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Position, String>>? = null,
                                     /** Navi L-069 (b): the driver's choice to stay on the route through a closed road */
-                                    through: Boolean = false) {
+                                    through: Boolean = false,
+                                    /** Navi L-076: planned again for the same place with the choice about the reserve kept */
+                                    keepArrive: Boolean = false) {
     throughClosure = through
     if (!through) detourKept = null
+    val epoch = ++planEpoch
+    arriveRelax.clear()
+    // Navi L-076: the full reserve asked for holds for this destination only
+    if (pending?.let { it.lat != place.lat || it.lon != place.lon } != false && !keepArrive) arriveFull = false
     detourAgain = null
     // Navi I-086: an own stop being replaced (held in the trip plan) - the place picked takes its place
     val replacing = replacingStop; replacingStop = null
@@ -351,7 +377,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
                 // Route so schnell wie möglich anzeigt, damit man losfahren kann. Und dass man sieht, es tut sich was"):
                 // Valhalla's routes on the map and in the panel at once; the closures and then the charging stops follow
                 onFirst = { first -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    if (panel !is NaviStep.Preview || routeOptions.isNotEmpty()) return@withContext
+                    if (planEpoch != epoch || panel !is NaviStep.Preview || routeOptions.isNotEmpty()) return@withContext
                     val car0 = CarDataService.car(context)
                     val name0 = if (stop) "${place.name} → ${to.name}" else place.name
                     routeOptions = first.map { c -> optionOf(c, car0, name0, newOwn, to.name, pendingCharge = car0 != null) }
@@ -364,6 +390,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
                         all0.maxOf { it.longitude }, all0.maxOf { it.latitude }), 0.0, 0.0, PaddingValues(start = 640.dp, top = 80.dp, end = 80.dp, bottom = 160.dp)) } }
                 } })
         }.onFailure { e ->
+                if (planEpoch != epoch) return@onFailure
                 closuresPending = false
                 Log.w(TAG, "route: $e")
                 // said in words instead of planning for ever: token refused, server out of reach, or no way there;
@@ -374,6 +401,8 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
                     else -> net.prototux.aare.R.string.mate_navi_route_none
                 })
             }.getOrNull() ?: return@launch
+        // I-104: dropped or replaced meanwhile - nothing of it is shown
+        if (planEpoch != epoch) { net.prototux.aare.DiagLog.add("route: planned for a preview dropped meanwhile - left out", area = "NAVI"); return@launch }
         closedLines = session.closureLines
         closuresPending = false
         session.detour?.let { d ->
@@ -419,6 +448,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
                 val out = runCatching { charged(c, car, from, toPos, via, onlyOne = true) }
                     .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; chargeLog("charging: plan failed for ${c.kind}, without charging stops: ${e.message ?: e}") }
                     .getOrNull()
+                if (planEpoch != epoch) return@launch
                 if (guiding && out?.charging?.stops?.isNotEmpty() == true) { switchToPlan(out, car, toPos); return@launch }
                 chargeLog("charging: plan done while driving (after the closures) - no stops needed")
             }
@@ -455,7 +485,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
             val out = runCatching { charged(c, car, from, toPos, via, onlyOne = choices.size == 1) }
                 .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; Log.w(TAG, "charging plan failed for ${c.kind}", e); chargeLog("charging: plan failed for ${c.kind}, without charging stops: ${e.message ?: e}") }
                 .getOrElse { c }
-            if (planGen == gen) chargePlanned(c.kind, out, car, name, newOwn, to.name, toPos)
+            if (planGen == gen && planEpoch == epoch) chargePlanned(c.kind, out, car, name, newOwn, to.name, toPos)
             out
         } }.map { it.await() } }
         chargeLog("charging: from %.0f %% (%s), stops %s, planned in %.1f s".format(car.socPercent, if (CarDataService.debugSoc != null) "test" else "IDmate",
@@ -474,6 +504,7 @@ internal fun NaviScreenState.continueTrip(r: NaviResume.Saved) {
     val to = Position(longitude = r.place.lon, latitude = r.place.lat)
     val kind = r.kind?.let { k -> runCatching { NaviSession.Kind.valueOf(k) }.getOrNull() } ?: NaviSession.Kind.FAST
     val stops = r.stopsAhead(from)
+    val epoch = ++planEpoch
     scope.launch {
         val via = NaviStops.inOrder(r.line.ifEmpty { listOf(from, to) }, waypointsOver(r.own.map { it.first }, stops.map { it.charger.at }))
         // Navi I-082: the way on kept at this charging stop - there at once, no request (the server's answer can wait
@@ -485,7 +516,7 @@ internal fun NaviScreenState.continueTrip(r: NaviResume.Saved) {
         val route = kept ?: runCatching { session.planOne(kind, from, to, via, RouteOptions.of(net.prototux.aare.Settings(context)), stops.map { it.charger.at },
             like = r.line.takeIf { it.size > 2 }) }
             .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
-        if (guiding) return@launch
+        if (guiding || planEpoch != epoch) return@launch
         if (route == null) {
             net.prototux.aare.DiagLog.add("navigation: going on over the kept stops failed - planned anew from here", area = "NAVI")
             purpose = Purpose.NEW; choose(r.place, r.own); return@launch

@@ -40,6 +40,7 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
     holdStart = true
     val line = raw(o.route)
     val chargers = NaviStops.inOrder(line, chargers0.map { it.at }).map { p -> chargers0.first { it.at == p } }
+    val epoch = planEpoch
     scope.launch {
         val r = runCatching { session.planOne(o.kind, from, to, NaviStops.inOrder(line, waypointsOver(via, chargers.map { it.at })), RouteOptions.of(net.prototux.aare.Settings(context)), like = line) }
             .onFailure { e ->
@@ -59,7 +60,7 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
             wh / 1000, plan.arrivePercent, plan.arrivePercent < rules.atDestination, plan.stops,
             NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent, session.viasOf(r), car), speed?.kmh), removed, speed = speed,
             styles = prev.styles))
-        if (panel !is NaviStep.Preview) return@launch
+        if (panel !is NaviStep.Preview || planEpoch != epoch) return@launch
         planError = null
         routeOptions = routeOptions.toMutableList().also { it[chosen] = updated }
         askDelay(updated)
@@ -121,14 +122,15 @@ internal fun NaviScreenState.reorderStops(order: List<Pair<Position, String>>) {
     planFrom = Triple(from, newDest.first, newOwn.map { it.first })
     val via = keptRows.mapNotNull { it.charger?.at ?: it.at } + newOwn.drop(keptRows.count { it.kind == NaviTripPlan.Kind.OWN }).map { it.first }
     preview = null
+    val epoch = ++planEpoch
     scope.launch {
         val r = runCatching { session.planOne(o.kind, from, newDest.first, via, RouteOptions.of(net.prototux.aare.Settings(context))) }
-            .onFailure { e -> Log.w(TAG, "route: reorder: $e"); planError = context.getString(net.prototux.aare.R.string.mate_navi_route_none) }
+            .onFailure { e -> Log.w(TAG, "route: reorder: $e"); if (planEpoch == epoch) planError = context.getString(net.prototux.aare.R.string.mate_navi_route_none) }
             .getOrNull() ?: return@launch
         val c = runCatching { charged(NaviSession.Choice(o.kind, r), car, from, newDest.first, newOwn.map { it.first }, onlyOne = true, fixed = kept) }
             .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; chargeLog("charging: plan failed after the reorder: ${e.message ?: e}") }
             .getOrNull() ?: NaviSession.Choice(o.kind, r)
-        if (panel !is NaviStep.Preview) return@launch
+        if (panel !is NaviStep.Preview || planEpoch != epoch) return@launch
         routeOptions = listOf(optionOf(c, car, newDest.second, newOwn, newDest.second))
         pick(0)
         chargeLog("charging: reordered, ${kept.size} stop(s) kept from before, now " +

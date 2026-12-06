@@ -133,6 +133,18 @@ internal class NaviScreenState(
     val routeDelays = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, Int>()
     /** Counts the destinations planned: an answer for an older one is not taken ([askDelay]). */
     var delayGen = 0
+    /**
+     * Navi I-104 (06.12.2026: "dass er im Hintergrund noch irgendwelche Berechnungen ausführt, die er dann auf einmal
+     * aufruft, obwohl ich schon 1000-mal abgebrochen habe"): counts every plan begun and every one dropped (the preview
+     * closed, the trip ended). What is still being worked out for an earlier count shows nothing, sets no route and
+     * opens nothing - a preview opened again for another place no longer passes for the one it was planned for.
+     */
+    var planEpoch = 0
+    fun dropPlans() { planEpoch++; planGen++; delayGen++ }
+    /** Navi L-076: per route what the destination's least level was relaxed to (null: the driver's own) and the level asked about. */
+    val arriveRelax = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, Pair<Double?, Double?>>()
+    /** Navi L-076: the driver asked for the full reserve at this destination (a stop is planned for it). */
+    var arriveFull = false
     // F5: the fast chargers along the shown route, the planned stops apart (GeoJSON: stops, others)
     var chargerJson by mutableStateOf<Pair<String, String>?>(null)
     // System L-099: the other chargers on the map, each with its network's logo (the shown ones are what a tap picks from)
@@ -213,6 +225,8 @@ internal class NaviScreenState(
     fun pick(i: Int) {
         val o = routeOptions.getOrNull(i) ?: return
         chosen = i; planned = o.route; preview = o.preview; show(o.route)
+        // Navi L-076: the least level this route was planned with holds for the whole trip
+        arriveRelax[o.kind]?.let { NaviKeep.arriveLeast = it.first }
         altJson = routeOptions.filterIndexed { k, _ -> k != i }.takeIf { it.isNotEmpty() }?.let { others ->
             org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray(others.map { org.json.JSONObject(NaviRoute(NaviRoute.smooth(raw(it.route))).geoJson()) })).toString()
         }
@@ -306,6 +320,7 @@ internal class NaviScreenState(
      * of a new preview took the line of the running trip away), otherwise the map is empty again.
      */
     fun dropPreview() {
+        dropPlans()
         val g = session.route.value
         preview = null; routeOptions = emptyList(); altJson = null
         if (guiding && g != null) show(g) else routeJson = null
@@ -315,6 +330,7 @@ internal class NaviScreenState(
         (session.state.value.tripState as? TripState.Navigating)?.let { t ->
             if (guiding && !testDrive) { NaviKeep.notePin(context, t.progress.distanceRemaining < END_NEAR_M); pins = NaviPins.load(context) } }
         startedPending = null
+        dropPlans(); NaviKeep.arriveLeast = null
         session.stop(); guiding = false; panel = NaviStep.None; routeJson = null; drawnLine = emptyList(); NaviKeep.drawnFor = null; target = null; limits = null
         NaviKeep.rolling = null
         NaviKeep.speedLegs.value = null; NaviKeep.speedStep.value = null

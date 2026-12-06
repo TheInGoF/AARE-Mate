@@ -50,11 +50,14 @@ internal object ChargePlanner {
              * The driver's own values from the phone app (O205), shaped by the journey's travel style (Navi L-061:
              * short stops, or few long ones) - every plan of the trip, before it and on the way, goes by the same.
              */
-            fun of(s: net.prototux.aare.Settings, style: TravelSpeed.Style = TravelSpeed.planStyle(s.appContext)) = style.shape(
+            fun of(s: net.prototux.aare.Settings, style: TravelSpeed.Style = TravelSpeed.planStyle(s.appContext),
+                   /** Navi L-076: for the trip chosen - with the destination's least level as that trip was planned ([NaviKeep.arriveLeast]) */
+                   trip: Boolean = true) = style.shape(
                 Rules(s.chargeMinAtCharger.toDouble(), s.chargeMinAtDestination.toDouble(),
                 s.chargeMaxLevel.toDouble(), preferred = s.chargeNetworks, only = s.chargeNetworksOnly,
                 rating = { ch -> ChargerVisits.rating(s.appContext, ch) }, minMinutes = s.chargeMinMinutes.toDouble(),
                 targetAt = { ch -> NaviKeep.chargeTargetFor(ch) }))
+                .let { r -> NaviKeep.arriveLeast?.takeIf { trip }?.let { r.copy(atDestination = it) } ?: r }
                 .also { stopExtraMinutes = s.chargeStopExtraMin.toDouble() }
         }
     }
@@ -210,3 +213,10 @@ internal object ChargePlanner {
     private const val MARGIN = 3.0          // % on top of the destination's reserve: the model is an estimate
     private const val SAMPLE_M = 1_000.0
 }
+
+/**
+ * Navi L-076: the battery reaches the destination without a stop of the plan's ([bare] %, at least what a charging stop
+ * needs) but below the driver's reserve there - then no stop is planned for the reserve alone, the driver is asked.
+ */
+internal fun reachesBelowReserve(bare: Double?, atCharger: Double, atDestination: Double) =
+    bare != null && bare >= atCharger && bare < atDestination - 0.5

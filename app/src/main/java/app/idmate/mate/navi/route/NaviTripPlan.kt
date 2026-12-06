@@ -311,7 +311,13 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
     var dragY by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var movedPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val holdSlopPx = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
-    val sortable = shown.count { it.kind == NaviTripPlan.Kind.OWN && it.at != null } >= 2
+    // Navi L-075: a charging stop is held and drawn like an own stop; drawn, the charging stops ahead are places of the
+    // driver's from then on, in the order let go
+    fun own(x: NaviTripPlan.Row) = x.kind == NaviTripPlan.Kind.OWN && x.at != null
+    fun grabbable(x: NaviTripPlan.Row) = own(x) || (x.kind == NaviTripPlan.Kind.CHARGE && x.charger != null)
+    var withCharge by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    fun orderOf(l: List<NaviTripPlan.Row>) = l.filter { if (withCharge) grabbable(it) else own(it) }.map { (it.charger?.at ?: it.at!!) to it.name }
+    val sortable = shown.count(::grabbable) >= 2
     val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) { (88.dp + LEG_H + 4.dp).toPx() }
     // one key per row of the plan, kept while rows move (two charging stops of one network have the same name - the
     // same key brought Mate down, 17.11.2026)
@@ -322,7 +328,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
         items(list, key = { key(it) }) { r ->
             val dragging = dragKey == key(r)
             // Navi I-086: held without moving, an own stop is put another in its place (held and moved: it moves, O222)
-            val canDrag = (sortable || onReplaceOwn != null) && r.kind == NaviTripPlan.Kind.OWN && r.at != null
+            val canDrag = if (own(r)) sortable || onReplaceOwn != null else sortable && grabbable(r)
             val place = r.charger?.at ?: r.at
             val isSelected = selected != null && place != null && GeoMath.metres(selected, place) < 30
             Column(Modifier.then(if (dragging) Modifier else Modifier.animateItem()).zIndex(if (dragging) 1f else 0f)
@@ -348,15 +354,15 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                 .then(if (onPick != null && place != null) Modifier.clickable { onPick(r) } else Modifier)
                 .then(if (!canDrag) Modifier else Modifier.pointerInput(key(r), shown) {
                     detectDragGesturesAfterLongPress(
-                        onDragStart = { held = shown; dragKey = key(r); dragY = 0f; movedPx = 0f },
+                        onDragStart = { held = shown; dragKey = key(r); dragY = 0f; movedPx = 0f; withCharge = r.kind == NaviTripPlan.Kind.CHARGE },
                         onDrag = { ch, d ->
                             ch.consume()
                             dragY += d.y; movedPx += Math.abs(d.y) + Math.abs(d.x)
                             val cur = list.indexOfFirst { key(it) == key(r) }
                             // past half a row: it takes the place of the next own stop that way (charging stops are passed over)
                             val target = when {
-                                dragY > stepPx / 2 -> (cur + 1 until list.size).firstOrNull { list[it].kind == NaviTripPlan.Kind.OWN && list[it].at != null }
-                                dragY < -stepPx / 2 -> (cur - 1 downTo 0).firstOrNull { list[it].kind == NaviTripPlan.Kind.OWN && list[it].at != null }
+                                dragY > stepPx / 2 -> (cur + 1 until list.size).firstOrNull { if (withCharge) grabbable(list[it]) else own(list[it]) }
+                                dragY < -stepPx / 2 -> (cur - 1 downTo 0).firstOrNull { if (withCharge) grabbable(list[it]) else own(list[it]) }
                                 else -> null
                             }
                             if (target != null) {
@@ -366,10 +372,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                         },
                         onDragEnd = {
                             dragKey = null; dragY = 0f
-                            val order = list.filter { it.kind == NaviTripPlan.Kind.OWN && it.at != null }.map { it.at!! to it.name }
-                            val before = shown.filter { it.kind == NaviTripPlan.Kind.OWN && it.at != null }.map { it.at!! to it.name }
-                            if (order != before) onReorder(order)
-                            else if (movedPx < holdSlopPx) onReplaceOwn?.invoke(r.at!!)
+                            val order = orderOf(list)
+                            if (order != orderOf(shown)) onReorder(order)
+                            else if (movedPx < holdSlopPx && own(r)) onReplaceOwn?.invoke(r.at!!)
                         },
                         onDragCancel = { dragKey = null; dragY = 0f; list = shown })
                 })

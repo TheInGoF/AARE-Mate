@@ -260,6 +260,12 @@ internal object NaviKeep {
      */
     class ClosureNotice(val title: String, val detail: String)
     val closureNotice = mutableStateOf<ClosureNotice?>(null)
+    /**
+     * Navi L-076: the least level at the destination the chosen trip was planned with, where it is not the driver's
+     * reserve (the destination is a charger or home, or the driver was asked and no stop was planned for the reserve) -
+     * every later plan of the trip counts with it ([ChargePlanner.Rules.of]). Null: the reserve.
+     */
+    @Volatile var arriveLeast: Double? = null
     internal const val CLOSURE_NOTICE_MS = 30_000L
 
     /** F2: a faster route found while guiding (the route, minutes saved), until taken or left. */

@@ -175,6 +175,8 @@
     <string name="mate_navi_cancel">Cancel</string>
     <string name="mate_navi_route_fast">Fast</string>
     <string name="mate_navi_route_eco">Economical</string>
+    <string name="mate_navi_arrive_ask">You arrive with %1$d %%, below your reserve of %2$d %%. No charging stop is planned for that.</string>
+    <string name="mate_navi_arrive_more">Plan a stop to arrive with %1$d %%</string>
     <string name="mate_navi_route_jam">incl. %1$d min traffic</string>
     <string name="mate_navi_route_free">no traffic</string>
     <string name="mate_navi_route_alt">Alternative</string>

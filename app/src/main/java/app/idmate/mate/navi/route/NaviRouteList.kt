@@ -99,7 +99,14 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
     // the destination too (19.11.2026: "das Ziel müsste man ja wohl auch greifen können und verschieben können, dass dann
     // das Zwischenziel zum Endziel wird"): whatever stands last after the move is the destination
     fun movable(r: NaviTripPlan.Row) = (r.kind == NaviTripPlan.Kind.OWN || r.kind == NaviTripPlan.Kind.DESTINATION) && r.at != null
-    val sortable = shown.count(::movable) >= 2
+    // Navi L-075 (06.12.2026: "Ladestops und Zwischenziele per Push und Hold verschieben und neu anordnen"): a charging
+    // stop is held and drawn like an own stop. Drawn, it and the other charging stops are places of the driver's from
+    // then on, in the order let go - also last, as the destination
+    fun grabbable(r: NaviTripPlan.Row) = movable(r) || (r.kind == NaviTripPlan.Kind.CHARGE && r.charger != null)
+    fun placeOf(r: NaviTripPlan.Row) = r.charger?.at ?: r.at!!
+    var withCharge by remember { mutableStateOf(false) }
+    fun orderOf(l: List<NaviTripPlan.Row>) = l.filter { if (withCharge) grabbable(it) else movable(it) }.map { placeOf(it) to it.name }
+    val sortable = shown.count(::grabbable) >= 2
 
     Text(stringResource(R.string.mate_navi_route_list), style = MaterialTheme.typography.labelLarge, color = Mate.textDim)
     Spacer(Modifier.size(8.dp))
@@ -107,7 +114,7 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
         list.forEach { r ->
             val k = key(r)
             val dragging = dragKey == k
-            val canDrag = sortable && movable(r)
+            val canDrag = sortable && grabbable(r)
             Column(Modifier.zIndex(if (dragging) 1f else 0f)
                 .graphicsLayer { translationY = if (dragging) dragY else 0f; val sc = if (dragging) 1.03f else 1f; scaleX = sc; scaleY = sc }
                 .onSizeChanged { heights[k] = it.height }) {
@@ -117,14 +124,16 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
                         Modifier.clickable { open = if (open === r.charger) null else r.charger; onOpened() } else Modifier)
                     .then(if (!canDrag) Modifier else Modifier.pointerInput(k, shown) {
                         detectDragGesturesAfterLongPress(
-                            onDragStart = { held = shown; dragKey = k; dragY = 0f; onOpened() },
+                            onDragStart = { held = shown; dragKey = k; dragY = 0f; withCharge = r.kind == NaviTripPlan.Kind.CHARGE; onOpened() },
                             onDrag = { ch, d ->
                                 ch.consume()
                                 dragY += d.y
                                 val cur = list.indexOfFirst { key(it) == k }
                                 // past half of the next own stop that way: it takes that one's place (charging stops are passed over)
-                                val target = if (dragY > 0) (cur + 1 until list.size).firstOrNull { movable(list[it]) }
-                                    else (cur - 1 downTo 0).firstOrNull { movable(list[it]) }
+                                // a charging stop held passes every place, the other charging stops too
+                                fun stopsAt(x: NaviTripPlan.Row) = if (withCharge) grabbable(x) else movable(x)
+                                val target = if (dragY > 0) (cur + 1 until list.size).firstOrNull { stopsAt(list[it]) }
+                                    else (cur - 1 downTo 0).firstOrNull { stopsAt(list[it]) }
                                 if (target != null) {
                                     // the rows it passes (charging stops between, then the own stop it takes the place of)
                                     val passed = if (target > cur) (cur + 1..target) else (target until cur)
@@ -139,8 +148,8 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
                             },
                             onDragEnd = {
                                 dragKey = null; dragY = 0f
-                                val order = list.filter(::movable).map { it.at!! to it.name }
-                                if (order != shown.filter(::movable).map { it.at!! to it.name }) onReorder(order)
+                                val order = orderOf(list)
+                                if (order != orderOf(shown)) onReorder(order)
                             },
                             onDragCancel = { dragKey = null; dragY = 0f; list = shown })
                     })

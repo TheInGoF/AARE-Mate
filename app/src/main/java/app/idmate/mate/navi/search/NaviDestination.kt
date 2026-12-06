@@ -208,7 +208,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                          /** Navi L-068 (a): the traffic's delay now per route, minutes - counted into the times shown */
                          delays: Map<NaviSession.Kind, Int> = emptyMap(),
                          /** Navi L-069 (b): a choice below the note (its label, what it does) */
-                         noteAction: Pair<Int, () -> Unit>? = null) {
+                         noteAction: Pair<Int, () -> Unit>? = null,
+                         /** Navi L-076: reaches the destination below the reserve (level there, the reserve) - asked, and what plans a stop for it */
+                         arriveAsk: Pair<Pair<Int, Int>, () -> Unit>? = null) {
     PanelHeader(p?.name ?: if (error != null) placeName else stringResource(R.string.mate_navi_planning), onBack, onClose)
     Spacer(Modifier.size(20.dp))
     if (p == null) {
@@ -226,6 +228,15 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                 .padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
                 Text(stringResource(noteAction.first), style = MaterialTheme.typography.titleSmall, color = Mate.text, fontWeight = FontWeight.SemiBold)
             }
+        }
+        Spacer(Modifier.size(12.dp))
+    }
+    if (arriveAsk != null) {
+        Text(stringResource(R.string.mate_navi_arrive_ask, arriveAsk.first.first, arriveAsk.first.second), style = MaterialTheme.typography.titleMedium, color = Mate.text)
+        Spacer(Modifier.size(8.dp))
+        Box(Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(Mate.surface).clickable(onClick = arriveAsk.second)
+            .padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.mate_navi_arrive_more, arriveAsk.first.second), style = MaterialTheme.typography.titleSmall, color = Mate.text, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.size(12.dp))
     }

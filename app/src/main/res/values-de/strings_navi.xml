@@ -175,6 +175,8 @@
     <string name="mate_navi_cancel">Abbrechen</string>
     <string name="mate_navi_route_fast">Schnell</string>
     <string name="mate_navi_route_eco">Sparsam</string>
+    <string name="mate_navi_arrive_ask">Ankunft mit %1$d %%, unter deiner Reserve von %2$d %%. Dafür ist kein Ladestopp geplant.</string>
+    <string name="mate_navi_arrive_more">Ladestopp planen für Ankunft mit %1$d %%</string>
     <string name="mate_navi_route_jam">davon %1$d min Stau</string>
     <string name="mate_navi_route_free">frei</string>
     <string name="mate_navi_route_alt">Alternative</string>
