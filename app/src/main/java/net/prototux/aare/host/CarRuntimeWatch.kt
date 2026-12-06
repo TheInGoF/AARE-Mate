@@ -72,6 +72,12 @@ internal suspend fun CarRuntime.watchParked() {
         }.getOrNull()
         val (open, why) = reading?.let { runCatching { gate.check(it) }.getOrNull() } ?: (false to "error")
         ui.parkedForFilms = open
+        // System L-141: read every second, so the switch works at once
+        val free = settings.devCinemaDriving && settings.standaloneApps
+        if (free != ui.filmsFree) {
+            ui.filmsFree = free
+            net.prototux.aare.DiagLog.add("cinema: developer switch " + (if (free) "on - videos also while driving, small at the passenger's side" else "off - parked only"), area = "CAR")
+        }
         ui.parkedWhy = why
         // every change of the verdict or of its reason, with all readings and how long the last one lasted - to see
         // values that jump or go missing (18.11.2026), before time limits are set for them
@@ -97,7 +103,7 @@ internal suspend fun CarRuntime.watchParked() {
             loggedAt = now2; unlogged = 0
         }
         if (open != was) {
-            if (was && !open) leaveStandalone()
+            if (was && !open && !ui.filmsFree) leaveStandalone()
             was = open
         }
         kotlinx.coroutines.delay(1_000)

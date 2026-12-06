@@ -249,12 +249,14 @@ internal fun areas(
     // werden, wenn alle Bedingungen erfüllt sind")
     // parked, but no app can come (Shizuku not started, 19.11.2026): the area all the same, saying why
     val available = net.prototux.aare.launch.AppLauncher.available()
-    val missing = cinema.isEmpty() && state.parkedForFilms && state.cinemaMissing != null && !available
+    // System L-141: the developer's switch counts as parked here
+    val films = state.parkedForFilms || state.filmsFree
+    val missing = cinema.isEmpty() && films && state.cinemaMissing != null && !available
     if (missing)
         out += Area(Icons.Rounded.Movie, stringResource(R.string.cinema_title), inner == Inner.CINEMA_MISSING) { show(Inner.CINEMA_MISSING) }
     // parked and a way to show phone apps there: the cinema's app menu (any app of the tablet, the chosen ones first)
-    val canShow = cinema.isNotEmpty() || (state.parkedForFilms && state.cinemaMissing == null) || available
-    if (state.parkedForFilms && canShow && !missing)
+    val canShow = cinema.isNotEmpty() || (films && state.cinemaMissing == null) || available
+    if (films && canShow && !missing)
         out += Area(Icons.Rounded.Movie, stringResource(R.string.cinema_title), inner == Inner.CINEMA || cinema.any { it.id == shown }) { show(Inner.CINEMA) }
     return out
 }

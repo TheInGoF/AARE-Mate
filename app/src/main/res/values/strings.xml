@@ -282,6 +282,8 @@
     <string name="standalone_starting">Starting…</string>
     <string name="standalone_failed">The app could not be started. Tap back or Apps.</string>
     <string name="standalone_paused_driving">Only when parked: gear in P, the car standing still.</string>
+    <string name="standalone_dev_title">Developer: cinema while driving</string>
+    <string name="standalone_dev_subtitle">The cinema also opens while the car moves. A video you started stays as a small picture in the bottom corner at the passenger\'s side when you switch to navigation or another area. For the passenger only: the driver is responsible; watching videos while driving is forbidden.</string>
     <!-- browser: the in-car WebView browser -->
     <string name="browser_app_label">Browser</string>
     <string name="browser_app_row_subtitle">A web browser on the car screen, for when you\'re parked</string>

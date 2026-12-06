@@ -224,6 +224,12 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
         Toggle(stringResource(R.string.standalone_toggle_title), stringResource(R.string.standalone_toggle_subtitle), enabled) {
             enabled = it; settings.standaloneApps = it
         }
+        if (enabled) {
+            var dev by remember { mutableStateOf(settings.devCinemaDriving) }
+            Toggle(stringResource(R.string.standalone_dev_title), stringResource(R.string.standalone_dev_subtitle), dev) {
+                dev = it; settings.devCinemaDriving = it
+            }
+        }
         if (enabled && !available) {
             Text(stringResource(R.string.standalone_need_shizuku), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))

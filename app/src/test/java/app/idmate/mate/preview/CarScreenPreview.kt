@@ -54,6 +54,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.idmate.mate.carlink.InternetWatch
 import app.idmate.mate.navi.charge.ChargeAsk
 import app.idmate.mate.navi.charge.ChargeChain
@@ -839,6 +840,18 @@ class CarScreenPreview {
                 }
             }
         } finally { Mate.pick(null) }
+    }
+
+    /** System L-141: where the cinema's small picture lies - the bottom corner at the passenger's side. */
+    @Test fun cinemaMini() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        shoot("kino-klein") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                app.idmate.mate.shell.CinemaFloat(mini = true, passengerRight = true, expand = {}, close = {}) { m ->
+                    Box(m.background(Color(0xFF7A1F1F)), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("Video", color = Color.White, fontSize = 120.sp) }
+                }
+            }
+        }
     }
 
     @Test fun arrivalSpread() { if (System.getProperty("preview") == null) return

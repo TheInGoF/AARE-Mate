@@ -63,6 +63,9 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
     // Zurückpfeil drücken, dass er die dann schließt"): back to the menu the app was opened from - the cinema's, else the
     // Apps; leaving takes the app's display down, and the app with it (its content goes with the display)
     val cinemaMenu = LocalCinemaMenu.current
+    // System L-141: shown small beside the other areas - nothing in it is operated, no keys, the bar stays
+    val mini = LocalCinemaMini.current
+    val miniNow = androidx.compose.runtime.rememberUpdatedState(mini)
     val leave: () -> Unit = { cinemaMenu?.invoke() ?: run { runtime.ui.screen = CarScreen.Launcher } }
     // left (onDispose): a connect still waiting in its thread must not start a display nobody stops
     val cancelled = remember(packageName) { java.util.concurrent.atomic.AtomicBoolean(false) }
@@ -74,7 +77,8 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
         // Hardware / head-unit Back goes to the launched app.
         // no app shown (not started, refused): back to the menu
         val back: () -> Boolean = {
-            if (!started) { leave(); true }
+            if (miniNow.value) false
+            else if (!started) { leave(); true }
             else {
                 val t = android.os.SystemClock.uptimeMillis()
                 launcher.key(t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)
@@ -107,15 +111,14 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
     // System L-124: the keys beside Mate's bar (the shell draws them) - back in the app (held: closed, to the menu), the
     // cinema's menu, Android's home and recent apps (gestures from the screen's edge do not reach the app)
     fun press(code: Int) { val t = android.os.SystemClock.uptimeMillis(); launcher.key(t, KeyEvent.ACTION_DOWN, code); launcher.key(t, KeyEvent.ACTION_UP, code) }
-    DisposableEffect(packageName) {
-        CinemaControls.keys.value = CinemaControls.Keys(
+    DisposableEffect(packageName, mini) {
+        if (!mini) CinemaControls.set(CinemaControls.Keys(
             back = { if (!started) leave() else press(KeyEvent.KEYCODE_BACK) }, backHeld = leave, apps = leave,
-            home = { if (started) press(KeyEvent.KEYCODE_HOME) }, recents = { if (started) press(KeyEvent.KEYCODE_APP_SWITCH) })
-        CinemaControls.touched()
+            home = { if (started) press(KeyEvent.KEYCODE_HOME) }, recents = { if (started) press(KeyEvent.KEYCODE_APP_SWITCH) }))
         onDispose { CinemaControls.clear() }
     }
     // hidden after a while without a touch only while the app plays (not while it starts, failed or is held for driving)
-    androidx.compose.runtime.SideEffect { CinemaControls.mayHide = started && !failed && !driving }
+    androidx.compose.runtime.SideEffect { CinemaControls.mayHide = started && !failed && !driving && !mini }
     // every touch anywhere brings the controls back: watched by the shell over the whole car screen (System L-125)
     Box(modifier.background(Color.Black)) {
         if (!driving) {
@@ -169,7 +172,7 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
                 modifier = Modifier.fillMaxSize().padding(bottom = covered),
             )
             // Forward the car's touches to the launched app's display (single pointer for now).
-            Box(Modifier.fillMaxSize().padding(bottom = covered).pointerInput(packageName) {
+            if (!mini) Box(Modifier.fillMaxSize().padding(bottom = covered).pointerInput(packageName) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val t0 = down.uptimeMillis
@@ -197,6 +200,9 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
         }
     }
 }
+
+/** System L-141: the app is shown small beside the other areas (the shell's CinemaFloat). */
+internal val LocalCinemaMini = androidx.compose.runtime.compositionLocalOf { false }
 
 /** The cinema's app menu, given by the shell that shows the app (null: no menu). */
 internal val LocalCinemaMenu = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
@@ -237,6 +243,9 @@ internal object CinemaControls {
     @Volatile var mayHide = false
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val hide: Runnable = Runnable { if (keys.value != null && mayHide) shown.value = false else touched() }
+
+    /** The keys of the app shown now; after a [clear] still on its way (both in the main thread's order). */
+    fun set(k: Keys): Boolean = main.post { keys.value = k; touched() }
 
     /** A touch: shown, and hidden again [HIDE_MS] after the last one. Any thread. */
     fun touched(): Boolean = main.post { if (!shown.value) shown.value = true; main.removeCallbacks(hide); main.postDelayed(hide, HIDE_MS) }

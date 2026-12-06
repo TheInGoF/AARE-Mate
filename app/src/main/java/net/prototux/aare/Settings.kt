@@ -305,6 +305,14 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("standalone_apps", false)
         set(v) = prefs.edit { putBoolean("standalone_apps", v) }
 
+    /**
+     * System L-141, the developer's switch: the cinema also while the car moves - small at the passenger's side over the
+     * other areas. Off from the works; without it films stay parked-only.
+     */
+    var devCinemaDriving: Boolean
+        get() = prefs.getBoolean("dev_cinema_driving", false)
+        set(v) = prefs.edit { putBoolean("dev_cinema_driving", v) }
+
     /** The packages the user allows onto the car screen (see [standaloneApps]). */
     var standaloneAppPackages: Set<String>
         get() = prefs.getStringSet("standalone_app_pkgs", emptySet()) ?: emptySet()

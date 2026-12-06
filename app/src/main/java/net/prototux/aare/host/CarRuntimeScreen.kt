@@ -94,7 +94,7 @@ internal fun CarRuntime.Root(modifier: Modifier = Modifier) {
                                 CarAppKind.PHONE_SCREEN -> MirrorScreen(this@Root, ui.drivingRestricted, mod)
                                 // System L-114: an app the driver allowed for the drive (Claude) stays usable while the car moves
                                 CarAppKind.STANDALONE -> StandaloneAppScreen(this@Root,
-                                    !DrivingApps.allowed(app.packageName) && (ui.drivingRestricted || !ui.parkedForFilms), app.packageName, mod)
+                                    !DrivingApps.allowed(app.packageName) && !ui.filmsFree && (ui.drivingRestricted || !ui.parkedForFilms), app.packageName, mod)
                                 // from the last scan, kept per app across recompositions
                                 CarAppKind.PROJECTED -> androidx.compose.runtime.remember(app.packageName) { projectedApps[app.packageName] }?.let { p ->
                                     // a new size starts the app afresh at that size

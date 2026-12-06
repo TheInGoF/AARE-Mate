@@ -306,6 +306,8 @@
     <string name="standalone_starting">Wird gestartet…</string>
     <string name="standalone_failed">Die App ließ sich nicht starten. Zurück oder Apps tippen.</string>
     <string name="standalone_paused_driving">Nur im Stand: Wählhebel auf P, Auto steht still.</string>
+    <string name="standalone_dev_title">Entwickler: Kino während der Fahrt</string>
+    <string name="standalone_dev_subtitle">Das Kino öffnet auch während der Fahrt. Ein gestartetes Video bleibt als kleines Feld unten auf der Beifahrerseite, wenn du zum Navi oder in einen anderen Bereich wechselst. Nur für den Beifahrer: Die Verantwortung liegt beim Fahrer; Videos schauen beim Fahren ist verboten.</string>
     <!-- browser: the in-car WebView browser -->
     <string name="browser_app_label">Browser</string>
     <string name="browser_app_row_subtitle">Ein Webbrowser auf dem Autobildschirm, für wenn du geparkt bist</string>

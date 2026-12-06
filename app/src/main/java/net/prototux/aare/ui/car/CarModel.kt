@@ -106,6 +106,8 @@ class CarUiState {
     var carDriving by mutableStateOf(false)
     /** The car stands parked for sure (ParkedGate): phone apps such as videos may show; the passenger switch does not lift it. */
     var parkedForFilms by mutableStateOf(false)
+    /** System L-141: the developer's switch lifts "parked only" - the cinema also while the car moves, small beside the other areas. */
+    var filmsFree by mutableStateOf(false)
     /** Why not, in the car's words for the screen (null while open). */
     var parkedWhy by mutableStateOf<String?>(null)
     /** Why the cinema has no phone apps (shown in its area while parked), null when it has some. */

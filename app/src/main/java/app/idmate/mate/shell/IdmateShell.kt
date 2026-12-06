@@ -341,7 +341,9 @@ internal fun IdmateShell(
                         val chosen = state.apps.filter { it.kind == CarAppKind.STANDALONE && !DrivingApps.allowed(it.packageName) && runCatching {
                             pm.getApplicationInfo(it.packageName, 0).category != android.content.pm.ApplicationInfo.CATEGORY_MAPS }.getOrDefault(true) }
                         val app = cinemaApp
-                        if (app == null || !state.parkedForFilms) CinemaMenu(chosen) { cinemaApp = it }
+                        if (app == null || !(state.parkedForFilms || state.filmsFree)) CinemaMenu(chosen) { cinemaApp = it }
+                        // System L-141: with the developer's switch the app lives in one place over all areas (CinemaFloat, below)
+                        else if (state.filmsFree) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
                         else androidx.compose.runtime.CompositionLocalProvider(LocalCinemaMenu provides { cinemaApp = null }) {
                             androidx.compose.runtime.key(app.packageName) { appContent(app, Modifier.fillMaxSize()) }
                         }
@@ -377,6 +379,19 @@ internal fun IdmateShell(
                                     end = if (state.driverOnRight) CinemaRailRoom else 0.dp) else Modifier.fillMaxSize().padding(bottom = clear))
                             }
                         } ?: Drawer(state, usage, open)
+                    }
+                }
+            }
+            // System L-141: the cinema's app with the developer's switch - full in the cinema, small at the passenger's side
+            // over every other area; the car driving off makes it small by itself
+            if (state.filmsFree) {
+                LaunchedEffect(state.parkedForFilms) { if (!state.parkedForFilms && inner == Inner.CINEMA && cinemaApp != null) inner = null }
+                cinemaApp?.let { app ->
+                    androidx.compose.runtime.key(app.packageName) {
+                        androidx.compose.runtime.CompositionLocalProvider(LocalCinemaMenu provides { cinemaApp = null }) {
+                            CinemaFloat(mini = inner != Inner.CINEMA, passengerRight = !state.driverOnRight,
+                                expand = { switcher = false; inner = Inner.CINEMA }, close = { cinemaApp = null }) { m -> appContent(app, m) }
+                        }
                     }
                 }
             }
