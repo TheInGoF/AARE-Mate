@@ -109,7 +109,7 @@ internal fun CarRuntime.Root(modifier: Modifier = Modifier) {
                                 CarAppKind.MATE_NAVI -> MateNaviScreen(mod, ui.drivingRestricted, ui.headUnitName, ui.driverOnRight)
                                 CarAppKind.MATE_EQ -> MateEqScreen(mod)
                                 CarAppKind.PHONE -> PhoneScreen(this@Root, mod)
-                                CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod) { rebuildApps() }
+                                CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod)
                                 CarAppKind.NOTIFICATIONS -> NotificationsScreen(ui, mod)
                                 CarAppKind.DEBUG -> DebugScreen(mod)
                                 else -> shownConnection(app.id)?.let { CarAppScreen(it, this@Root, mod) }

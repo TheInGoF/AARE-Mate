@@ -10,20 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddLocationAlt
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Coffee
-import androidx.compose.material.icons.rounded.EditLocationAlt
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.Route
-import androidx.compose.material.icons.rounded.ShoppingCart
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Wc
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +30,6 @@ import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.guide.NaviRest
 import app.idmate.mate.navi.route.IdmatePlan
 import app.idmate.mate.navi.route.NaviResume
-import app.idmate.mate.navi.route.NaviRouteOptions
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.NaviTripPlanPanel
@@ -59,12 +44,9 @@ import app.idmate.mate.navi.search.NaviRecent
 import app.idmate.mate.navi.search.NaviResumeButton
 import app.idmate.mate.navi.search.NaviSearch
 import app.idmate.mate.navi.search.NaviSearchPanel
-import app.idmate.mate.navi.search.NaviSearchStart
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.search.Preview
-import app.idmate.mate.navi.search.placeIcon
 import app.idmate.mate.navi.vehicle.CarDataService
-import app.idmate.mate.theme.Mate
 import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
 import org.maplibre.compose.camera.CameraPosition
@@ -76,6 +58,7 @@ import uniffi.ferrostar.TripState
 internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.Route?, trip: TripState.Navigating?, here: uniffi.ferrostar.UserLocation?, stopMarks: List<NaviStops.Mark>,
     driving: Boolean, driverOnRight: Boolean) {
     with<NaviScreenState, Unit>(st) {
+        val steps = remember(st) { st.steps() }
         // destination: the button while no trip runs, the panel at the driver's side over the map
         // the chosen route starts by itself after 15 s (O180); choosing another starts the count again, leaving stops it
         LaunchedEffect(panel, planned, holdStart) {
@@ -92,10 +75,7 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
             bottom = net.prototux.aare.host.templates.LocalCarBottomInset.current + 12.dp)
         // the heading of the lists and the search says what is chosen - a stop is easily taken for the destination otherwise
         // (bauplan step 12)
-        val pickTitle = androidx.compose.ui.res.stringResource(when (purpose) {
-            Purpose.STOP -> if (replacingStop != null) net.prototux.aare.R.string.mate_navi_destination_replace else net.prototux.aare.R.string.mate_navi_destination_stop
-            Purpose.CHANGE -> net.prototux.aare.R.string.mate_navi_destination_change
-            else -> net.prototux.aare.R.string.mate_navi_destination })
+        val pickTitle = naviPickTitle(purpose, replacing = replacingStop != null)
         // the card of a place or charger picked on the map, as a panel of its own or beside the trip plan / preview (L-096)
         @Composable fun PickCard(pk: NaviStep.Pick, onDone: () -> Unit, onPicked: () -> Unit = {}) {
                 // the address of the place, asked from the map server's search; "Ort auf der Karte" until then; a charger by its name
@@ -164,22 +144,9 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                 NaviDestinationButton(Modifier) {
                     book = Places.load(context); purpose = Purpose.NEW; panel = NaviStep.Lists }
             }
-            // O228: the route's own full-screen tiles while guiding (the small menu before)
-            NaviStep.Menu -> {
-                val tiles = buildList {
-                    add(MenuTile(androidx.compose.material.icons.Icons.Rounded.Route, context.getString(net.prototux.aare.R.string.mate_navi_plan)) { panel = NaviStep.Plan })
-                    add(MenuTile(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, context.getString(net.prototux.aare.R.string.mate_navi_menu_stop)) {
-                        book = Places.load(context); purpose = Purpose.STOP; panel = NaviStep.Lists })
-                    add(MenuTile(androidx.compose.material.icons.Icons.Rounded.EditLocationAlt, context.getString(net.prototux.aare.R.string.mate_navi_menu_change)) {
-                        book = Places.load(context); purpose = Purpose.CHANGE; panel = NaviStep.Lists })
-                    add(MenuTile(androidx.compose.material.icons.Icons.Rounded.Tune, context.getString(net.prototux.aare.R.string.navi_options)) { panel = NaviStep.Options(NaviStep.Menu) })
-                    add(MenuTile(androidx.compose.material.icons.Icons.Rounded.Close, context.getString(net.prototux.aare.R.string.mate_navi_menu_end), Mate.danger) { end() })
-                }
-                NaviMenu(target?.name ?: context.getString(net.prototux.aare.R.string.mate_navi_menu), tiles, hubMod, onBack = { panel = NaviStep.Plan }, onClose = { panel = NaviStep.None },
-                    driverOnRight = driverOnRight,
-                    onKeyboard = { book = Places.load(context); purpose = Purpose.CHANGE; panel = NaviStep.Search },
-                    onMic = { purpose = Purpose.CHANGE; NaviSearchStart.voice = true; panel = NaviStep.Search })
-            }
+            // O228: the route's own full-screen tiles while guiding (System L-147 V2: the trip plan's header holds them; kept
+            // for a plan too narrow for all of it)
+            NaviStep.Menu -> NaviMenuStep(steps, hubMod, driverOnRight)
             is NaviStep.Pick -> NaviPanel(panelMod) { PickCard(st, onDone = { panel = st.fromPreview?.let { NaviStep.Preview(it) } ?: NaviStep.None }) }
             NaviStep.Plan -> NaviPanel(panelMod) {
                 val r = guided; val t = trip
@@ -203,9 +170,8 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                     altFor = null; altMarks = emptyList(); altPicked = null
                     if (planLook != null) { planLook = null; touchedAt = 0L } } }
                 NaviTripPlanPanel(rows, onBack = null, onClose = { panel = NaviStep.None },
-                    onAddStop = { book = Places.load(context); purpose = Purpose.STOP; panel = NaviStep.Lists },
-                    onChangeDestination = { book = Places.load(context); purpose = Purpose.CHANGE; panel = NaviStep.Lists },
-                    onMenu = { panel = NaviStep.Menu },
+                    // System L-147 V2 / Navi I-111: a stop, another destination, the route options, the end right here
+                    header = steps.planHeader(),
                     nowPercent = CarDataService.car(context)?.socPercent,
                     selected = planLook,
                     altFor = altFor, altCount = altMarks.size, altPicked = altPicked, altList = altMarks,
@@ -266,54 +232,13 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                     choose(Places.Place("recent", "", p.name.ifBlank { context.getString(net.prototux.aare.R.string.places_on_map) }, "", p.at.latitude, p.at.longitude)) },
                 onBack = { panel = NaviStep.Lists }, onClose = { panel = NaviStep.None }) }
             // O228: full-screen tiles instead of a small panel - where to go (or where to stop on the way)
-            NaviStep.Lists -> {
-                val home = book.places.firstOrNull { it.home }
-                val pinned = book.places.filter { it.pinned && !it.home }
-                fun category(kind: NaviCategories.Kind) { NaviSearchStart.kept = ""; NaviSearchStart.category = kind; panel = NaviStep.Search }
-                val tiles = buildList {
-                    if (pins.isNotEmpty()) add(MenuTile(androidx.compose.material.icons.Icons.Rounded.History, context.getString(net.prototux.aare.R.string.mate_navi_recent)) {
-                        panel = NaviStep.Recent
-                        // the pins in the picture beside the panel
-                        scope.launch {
-                            val pad = 0.004
-                            val b = org.maplibre.spatialk.geojson.BoundingBox(pins.minOf { it.longitude } - pad, pins.minOf { it.latitude } - pad,
-                                pins.maxOf { it.longitude } + pad, pins.maxOf { it.latitude } + pad)
-                            camera.animateTo(b, 0.0, 0.0, PaddingValues(start = 640.dp, top = 80.dp, end = 80.dp, bottom = 160.dp))
-                        }
-                    })
-                    val places = listOfNotNull(home?.let { h -> MenuTile(androidx.compose.material.icons.Icons.Rounded.Home, context.getString(net.prototux.aare.R.string.mate_navi_home)) { choose(h) } }) +
-                        pinned.map { p -> MenuTile(androidx.compose.material.icons.Icons.Rounded.PushPin, p.name) { choose(p) } }
-                    val kinds = listOf(
-                        MenuTile(androidx.compose.material.icons.Icons.Rounded.Bolt, context.getString(net.prototux.aare.R.string.mate_navi_cat_chargers)) {
-                            category(NaviCategories.Kind.CHARGER) },
-                        MenuTile(androidx.compose.material.icons.Icons.Rounded.Wc, context.getString(net.prototux.aare.R.string.mate_navi_cat_rest)) {
-                            category(NaviCategories.Kind.REST) },
-                        // Google's further kinds, the nearest by the map server's reverse search (O228)
-                        MenuTile(androidx.compose.material.icons.Icons.Rounded.Restaurant, context.getString(net.prototux.aare.R.string.mate_navi_cat_food)) {
-                            NaviSearchStart.tag = "amenity:restaurant"; panel = NaviStep.Search },
-                        MenuTile(androidx.compose.material.icons.Icons.Rounded.Coffee, context.getString(net.prototux.aare.R.string.mate_navi_cat_cafe)) {
-                            NaviSearchStart.tag = "amenity:cafe"; panel = NaviStep.Search },
-                        MenuTile(androidx.compose.material.icons.Icons.Rounded.ShoppingCart, context.getString(net.prototux.aare.R.string.mate_navi_cat_shop)) {
-                            NaviSearchStart.tag = "shop:supermarket"; panel = NaviStep.Search })
-                    // on the way the chargers and rest stops first (Google's "Hinzufügen"), else the own places
-                    if (purpose == Purpose.STOP) { addAll(kinds); addAll(places) } else { addAll(places); addAll(kinds) }
-                    book.categories.forEach { c -> add(MenuTile(placeIcon(c.icon), c.name) { panel = NaviStep.List(c) }) }
-                    if (purpose != Purpose.STOP) add(MenuTile(androidx.compose.material.icons.Icons.Rounded.Tune, context.getString(net.prototux.aare.R.string.navi_options)) {
-                        panel = NaviStep.Options(NaviStep.Lists) })
-                }
-                NaviMenu(pickTitle, tiles, hubMod, onBack = if (guiding) ({ panel = NaviStep.Plan }) else null, onClose = { panel = NaviStep.None },
-                    driverOnRight = driverOnRight,
-                    onKeyboard = { panel = NaviStep.Search }, onMic = { NaviSearchStart.voice = true; panel = NaviStep.Search })
-            }
+            NaviStep.Lists -> NaviListsStep(steps, pickTitle, hubMod, driverOnRight)
             is NaviStep.List -> NaviPanel(panelMod) { NaviPlaces(book, book.categories.firstOrNull { it.id == st.category.id } ?: st.category,
                 carAt ?: (if (testDrive) testFrom() else null), onPlace = { choose(it) },
                 onOrder = { o -> book = Places.setOrder(context, st.category.id, o) },
                 onBack = { panel = NaviStep.Lists }, onClose = { panel = NaviStep.None }) }
-            is NaviStep.Options -> NaviPanel(panelMod) { NaviRouteOptions(onBack = {
-                    val back = st.back
-                    // a preview is planned again with what is avoided now, keeping the own stops it had (Navi I-052b)
-                    if (back is NaviStep.Preview) choose(back.place, if (purpose == Purpose.STOP) null else pendingOwn) else panel = back
-                }, onClose = { panel = NaviStep.None; dropPreview() }) }
+            // System L-147 V2 / Navi I-111: while guiding a change takes effect at once (the route planned anew)
+            is NaviStep.Options -> NaviOptionsStep(steps, st, panelMod)
             is NaviStep.Preview -> NaviPanel(panelMod) { NaviPreview(preview, planError, st.place.name, routeOptions.map { it.kind to it.preview }, chosen, countdown, note = detourNote, delays = routeDelays,
                 // Navi L-069 (b): the driver's choice - stay on the route through the closed road, or the way round again
                 noteAction = if (detourKept == null) null else (if (throughClosure) net.prototux.aare.R.string.detour_take_round else net.prototux.aare.R.string.detour_stay) to {
@@ -348,6 +273,48 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                 onStyle = { holdStart = true; pickStyle(it) },
                 onBack = { panel = book.categories.firstOrNull { it.id == st.place.category }?.let { NaviStep.List(it) } ?: NaviStep.Lists; dropPreview() },
                 onClose = { panel = NaviStep.None; dropPreview() }) }
+        }
+    }
+}
+
+/**
+ * System L-147: the screen state as the panel steps see it (NaviSteps) - the same steps as before, the planning and the
+ * camera behind them.
+ */
+internal fun NaviScreenState.steps(): NaviSteps = object : NaviSteps {
+    private val st = this@steps
+    override var panel: NaviStep get() = st.panel; set(v) { st.panel = v }
+    override var purpose: Purpose get() = st.purpose; set(v) { st.purpose = v }
+    override val guiding get() = st.guiding
+    override val book get() = st.book
+    override val pins get() = st.pins
+    override val targetName get() = st.target?.name
+    override fun openLists(p: Purpose) { st.book = Places.load(st.context); st.purpose = p; st.panel = NaviStep.Lists }
+    override fun openSearch(p: Purpose) { st.book = Places.load(st.context); st.purpose = p; st.panel = NaviStep.Search }
+    override fun showRecent() {
+        st.panel = NaviStep.Recent
+        // the pins in the picture beside the panel
+        val pins = st.pins.takeIf { it.isNotEmpty() } ?: return
+        st.scope.launch {
+            val pad = 0.004
+            val b = org.maplibre.spatialk.geojson.BoundingBox(pins.minOf { it.longitude } - pad, pins.minOf { it.latitude } - pad,
+                pins.maxOf { it.longitude } + pad, pins.maxOf { it.latitude } + pad)
+            st.camera.animateTo(b, 0.0, 0.0, PaddingValues(start = 640.dp, top = 80.dp, end = 80.dp, bottom = 160.dp))
+        }
+    }
+    override fun pickPlace(place: Places.Place) = st.choose(place)
+    override fun end() = st.end()
+    override fun applyOptions(before: app.idmate.mate.navi.route.RouteOptions) = st.replanForOptions(before)
+    override fun optionsLeft(back: NaviStep, closed: Boolean) {
+        when {
+            // a preview is planned again with what is avoided now, keeping the own stops it had (Navi I-052b)
+            !closed && back is NaviStep.Preview -> st.choose(back.place, if (st.purpose == Purpose.STOP) null else st.pendingOwn)
+            !closed -> st.panel = back
+            else -> {
+                st.panel = NaviStep.None
+                // a preview behind it goes; the guided trip's plans in the works stay (dropPreview drops them)
+                if (!st.guiding || back is NaviStep.Preview) st.dropPreview()
+            }
         }
     }
 }

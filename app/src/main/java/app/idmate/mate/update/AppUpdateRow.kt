@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
@@ -42,23 +46,17 @@ internal fun AppUpdateRow() {
     val state by AppUpdater.state.collectAsState()
     val s = state
     Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().testTag("app-update")) {
-        Text(stringResource(R.string.car_settings_update_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.car_settings_update_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+            // System L-147 V4: the same dot as on the settings' tile while a new version waits
+            if (s is AppUpdater.State.Available) {
+                val said = stringResource(R.string.idmate_update_dot)
+                Box(Modifier.size(12.dp).clip(CircleShape).background(Mate.accent).semantics { contentDescription = said })
+            }
+        }
         Text(stringResource(R.string.car_settings_update_installed, AppUpdater.installed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val failed = s as? AppUpdater.State.Failed
-        val words = when (s) {
-            AppUpdater.State.Idle -> null
-            AppUpdater.State.Checking -> stringResource(R.string.car_settings_update_checking)
-            is AppUpdater.State.Current -> stringResource(R.string.car_settings_update_current)
-            is AppUpdater.State.Available -> stringResource(R.string.car_settings_update_available, s.release.version)
-            is AppUpdater.State.Downloading -> stringResource(R.string.car_settings_update_downloading, s.release.version, s.percent)
-            is AppUpdater.State.Installing -> stringResource(R.string.car_settings_update_installing, s.release.version)
-            is AppUpdater.State.Confirm -> stringResource(R.string.car_settings_update_confirm)
-            is AppUpdater.State.Failed -> stringResource(when (s.step) {
-                AppUpdater.Step.CHECK -> R.string.car_settings_update_error_check
-                AppUpdater.Step.DOWNLOAD -> R.string.car_settings_update_error_download
-                AppUpdater.Step.INSTALL -> R.string.car_settings_update_error_install
-            }, s.detail)
-        }
+        val words = updateWords(s)
         if (words != null) Text(words, style = MaterialTheme.typography.bodyLarge, color = if (failed != null) Mate.danger else MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(top = 8.dp).testTag("app-update-state"))
         if (s is AppUpdater.State.Downloading) {
@@ -78,3 +76,28 @@ internal fun AppUpdateRow() {
         }
     }
 }
+
+/** What the update's state says, in words (the car's row and the tablet's card); null while nothing was asked. */
+@Composable
+internal fun updateWords(s: AppUpdater.State): String? = when (s) {
+    AppUpdater.State.Idle -> null
+    AppUpdater.State.Checking -> stringResource(R.string.car_settings_update_checking)
+    is AppUpdater.State.Current -> stringResource(R.string.car_settings_update_current)
+    is AppUpdater.State.Available -> stringResource(R.string.car_settings_update_available, s.release.version)
+    is AppUpdater.State.Downloading -> stringResource(R.string.car_settings_update_downloading, s.release.version, s.percent)
+    is AppUpdater.State.Installing -> stringResource(R.string.car_settings_update_installing, s.release.version)
+    is AppUpdater.State.Confirm -> stringResource(R.string.car_settings_update_confirm)
+    is AppUpdater.State.Failed -> stringResource(when (s.step) {
+        AppUpdater.Step.CHECK -> R.string.car_settings_update_error_check
+        AppUpdater.Step.DOWNLOAD -> R.string.car_settings_update_error_download
+        AppUpdater.Step.INSTALL -> R.string.car_settings_update_error_install
+    }, s.detail)
+}
+
+/**
+ * System L-147 V4: whether the update wants to be seen first - a new version waits, it is on its way, or its download or
+ * installation failed and can be tried again. The car's settings then show its row at the top.
+ */
+internal val AppUpdater.State.first: Boolean
+    get() = this is AppUpdater.State.Available || this is AppUpdater.State.Downloading || this is AppUpdater.State.Installing ||
+        this is AppUpdater.State.Confirm || (this is AppUpdater.State.Failed && release != null)

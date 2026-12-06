@@ -54,7 +54,13 @@ import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
  * pictures are taken of simulated drives only.
  */
 internal class NaviSession(parent: CoroutineScope, internal val valhalla: String, internal val http: OkHttpClient = OkHttpClient(),
-                           val routeOptions: RouteOptions = RouteOptions(), val live: NaviLiveLocation? = null) {
+                           routeOptions: RouteOptions = RouteOptions(), val live: NaviLiveLocation? = null) {
+    /**
+     * The driver's route settings now. System L-147 V2 / Navi I-111: set anew when the driver changes them (at the car or
+     * on the phone) - the guidance's own new routes after leaving the guided one take them ([closuresIn]), no longer those
+     * of the session's start.
+     */
+    @Volatile var routeOptions: RouteOptions = routeOptions
     /** The session's own child of [parent]: ended by [close] when the session is made anew. */
     private val job = SupervisorJob(parent.coroutineContext.job)
     private val scope = CoroutineScope(parent.coroutineContext + job)
@@ -106,8 +112,15 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
         val deviating = offRoute.value || (core.state.value.tripState as? uniffi.ferrostar.TripState.Navigating)?.deviation is uniffi.ferrostar.RouteDeviation.Deviation
         if (!deviating || !req.url.encodedPath.endsWith("/route") || body == null) return@Interceptor chain.proceed(req)
         val text = runCatching { okio.Buffer().also { body.writeTo(it) }.readUtf8() }.getOrNull() ?: return@Interceptor chain.proceed(req)
-        val json = runCatching { org.json.JSONObject(text) }.getOrNull()
-        if (json == null || json.has("exclude_locations") || json.has("exclude_polygons")) return@Interceptor chain.proceed(req)
+        val json = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return@Interceptor chain.proceed(req)
+        // System L-147 V2 / Navi I-111: with the route options as the driver set them now - the provider below was made with
+        // those of the session's start, and a new route after leaving the guided one went on with them
+        val optionsNow = withRouteOptions(json, routeOptions)
+        if (optionsNow) android.util.Log.i(TAG, "route request: the route options now put in (avoiding ${routeOptions.describe()})")
+        fun asked(j: org.json.JSONObject) = req.newBuilder().method(req.method, j.toString().toRequestBody(body.contentType())).build()
+        // the request as it goes without closures (made now, before they are put in)
+        val plain = if (optionsNow) asked(json) else req
+        if (json.has("exclude_locations") || json.has("exclude_polygons")) return@Interceptor chain.proceed(plain)
         val from = json.optJSONArray("locations")?.optJSONObject(0)?.let { Position(longitude = it.optDouble("lon"), latitude = it.optDouble("lat")) }
         // Navi I-098: the new route before this one was left again soon after it came - the driver goes another way
         // (round a jam the route server does not know); the stretch of it he did not drive stays out for a while
@@ -127,16 +140,17 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
         if (points.isNotEmpty()) json.put("exclude_locations", org.json.JSONArray(points.map { org.json.JSONObject().put("lat", it.latitude).put("lon", it.longitude) }))
         val areas = closureAreas.filter { ring -> from == null || ring.none { GeoMath.metres(it, from) < NEAR_CAR_M } }
         if (areas.isNotEmpty()) json.put("exclude_polygons", org.json.JSONArray(areas.map { ring -> org.json.JSONArray(ring.map { org.json.JSONArray().put(it.longitude).put(it.latitude) }) }))
-        if (points.isEmpty() && areas.isEmpty()) return@Interceptor chain.proceed(req)
+        if (points.isEmpty() && areas.isEmpty()) return@Interceptor chain.proceed(plain)
         android.util.Log.i(TAG, "route request: the trip's ${points.size - away.size} closure point(s), ${away.size} of a way back not taken, ${areas.size} area(s) put in")
-        val first = chain.proceed(req.newBuilder().method(req.method, json.toString().toRequestBody(body.contentType())).build())
+        val first = chain.proceed(asked(json))
         // refused with them (a point Valhalla cannot place): once more as it was
-        if (first.code == 400) { first.close(); net.prototux.aare.DiagLog.add("reroute: refused with the trip's closures - asked without them"); refused = emptyList(); chain.proceed(req) } else first
+        if (first.code == 400) { first.close(); net.prototux.aare.DiagLog.add("reroute: refused with the trip's closures - asked without them"); refused = emptyList(); chain.proceed(plain) } else first
     }
 
     private val core = FerrostarCore(
         // German instructions (specification F-06); without it Valhalla answers in English
-        // with the driver's route settings, so that a new route after leaving it keeps them too (O181)
+        // with the driver's route settings, so that a new route after leaving it keeps them too (O181) - those of now, put in
+        // by closuresIn when they changed since (System L-147 V2)
         // up to three routes on a new route after leaving the guided one: the one with the least known jam is taken (I-080)
         WellKnownRouteProvider.Valhalla("$valhalla/route", "auto", options(false, REROUTE_ALTERNATES, routeOptions)),
         OkHttpClientProvider(routeHttp),
@@ -306,10 +320,7 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
     internal fun options(eco: Boolean, alternates: Int, o: RouteOptions,
                          points: List<Position> = closures, areas: List<List<Position>> = closureAreas): String {
         val auto = org.json.JSONObject()
-        if (o.avoidFerries) auto.put("use_ferry", 0.0)
-        if (o.avoidMotorways) auto.put("use_highways", 0.0)
-        if (o.avoidTolls) auto.put("use_tolls", 0.0)
-        if (o.avoidBorders) auto.put("country_crossing_penalty", 3600)
+        putRouteOptions(auto, o)
         if (eco) auto.put("top_speed", 120)
         // no date_time: with it Valhalla gives no alternative routes (17.11.2026, the preview had only one) - the live
         // speeds of O218 are for the map server to bring in without it (handover)
@@ -480,13 +491,6 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
         private const val REROUTE_ALTERNATES = 2
         /** How long a jam once seen counts when choosing a new route. */
         private const val JAM_KEEP_MS = 30 * 60_000L
-    }
-}
-
-/** The driver's route settings (O181), from the phone app's page Navi. */
-internal data class RouteOptions(val avoidFerries: Boolean = false, val avoidMotorways: Boolean = false, val avoidTolls: Boolean = false, val avoidBorders: Boolean = false) {
-    companion object {
-        fun of(s: net.prototux.aare.Settings) = RouteOptions(s.avoidFerries, s.avoidMotorways, s.avoidTolls, s.avoidBorders)
     }
 }
 

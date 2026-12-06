@@ -47,6 +47,9 @@ class MateViews(context: Context) {
         activate(v.name)
     }
 
+    /** System L-147 V6: saves [v] from the car (replacing one of the same name) without making it the start view. */
+    fun keep(v: View) = store(all.filter { it.name != v.name } + v)
+
     fun delete(name: String) {
         store(all.filter { it.name != name })
         if (prefs.getString("active", null) == name) prefs.edit().remove("active").apply()

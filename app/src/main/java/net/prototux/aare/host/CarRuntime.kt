@@ -305,6 +305,8 @@ class CarRuntime(
             // Apps shown or hidden from the phone: update the car's app list now - from the last scan where nothing new is to be read.
             "hidden_apps", "phone_screen", "assistant_pkg", "app_order",
             "standalone_apps", "browser", "car_data_app", "debug_app" -> main.post { rebuildApps() }
+            // the contrast colour, from the car's settings or the tablet's (System L-147 V7): Mate's logos in it
+            "mate_accent" -> main.post { Mate.pick(settings.mateAccent); rebuildApps() }
             "standalone_app_pkgs" -> main.post { refreshApps() }
         }
     }

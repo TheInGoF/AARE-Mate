@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.map
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.rounded.Route
@@ -20,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.debug.ShellDebug
@@ -124,6 +127,11 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
         var rerouteFailing by remember { mutableStateOf(false) }
         LaunchedEffect(offRoute) { while (offRoute) { rerouteFailing = NaviServer.routeFailAt > 0; kotlinx.coroutines.delay(1_000) }; rerouteFailing = false }
         if (offRoute && trip != null) NaviRerouteHint(rerouteFailing, hintMod)
+        // System L-147 V2 / Navi I-111: the route planned anew for the route options the driver changed - said for a moment
+        if (replannedAt > 0L && trip != null) {
+            LaunchedEffect(replannedAt) { kotlinx.coroutines.delay(REPLANNED_SHOWN_MS); replannedAt = 0L }
+            NaviReplannedHint(hintMod)
+        }
         // F2 step 2: the next incident on the route within 10 km, top right - not over the charging cards
         val drivenNow = guided?.let { g -> trip?.let { g.distance - it.progress.distanceRemaining } }
         val nextIncident = if (offRoute || drivenNow == null || atStop != null || fasterNow != null || panel != NaviStep.None) null
@@ -170,5 +178,31 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
             onKeep = { answerCharge(NaviChargeAskRules.Answer.KEEP) },
             onQuiet = { answerCharge(NaviChargeAskRules.Answer.QUIET) },
             onAlternative = { answerCharge(NaviChargeAskRules.Answer.TAKE) })
+    }
+}
+
+/** System L-147 V2: how long "Route neu berechnet" shows after the route options changed while guiding. */
+private const val REPLANNED_SHOWN_MS = 5_000L
+
+/** System L-147 V2 / Navi I-111: "Route neu berechnet" - with what is avoided now (the route options' own short words). */
+@Composable
+internal fun NaviReplannedHint(modifier: Modifier) {
+    val s = net.prototux.aare.Settings(androidx.compose.ui.platform.LocalContext.current)
+    val avoided = listOfNotNull(
+        androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.navi_short_motorways).takeIf { s.avoidMotorways },
+        androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.navi_short_tolls).takeIf { s.avoidTolls },
+        androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.navi_short_ferries).takeIf { s.avoidFerries },
+        androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.navi_short_borders).takeIf { s.avoidBorders })
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+    androidx.compose.foundation.layout.Row(modifier.floatEdge(shape).clip(shape).background(Mate.cardSolid)
+        .padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Route, null, tint = Mate.accent, modifier = Modifier.size(30.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
+        androidx.compose.foundation.layout.Column {
+            Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_options_replanned),
+                style = MaterialTheme.typography.titleMedium, color = Mate.text)
+            if (avoided.isNotEmpty()) Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.navi_avoiding, avoided.joinToString(", ")),
+                style = MaterialTheme.typography.bodyMedium, color = Mate.textDim)
+        }
     }
 }

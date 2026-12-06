@@ -4,32 +4,21 @@ package app.idmate.mate.shell
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Bookmarks
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.SpaceDashboard
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,9 +37,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.carlink.ProjectedInput
 import app.idmate.mate.dash.NoticeOverlay
@@ -130,8 +116,9 @@ internal fun IdmateShell(
     var cinemaRightState by remember { mutableStateOf<Boolean?>(null) }
     val cinemaRight = cinemaRightState ?: splitPrefs.getBoolean("cinema_right", !state.driverOnRight)
 
-    // the saved view called last from the switcher, marked in its list
+    // the saved view called last from the switcher, marked in its list; the one just saved in the car, named for a moment
     var lastView by remember { mutableStateOf<String?>(null) }
+    var savedView by remember { mutableStateOf<String?>(null) }
     // a fault was marked: the card that takes its description (18.11.2026)
     var faultNote by remember { mutableStateOf(false) }
     // the music app of the split, when one was laid in or a view named one (else what plays); kept on the device (L-115)
@@ -205,6 +192,10 @@ internal fun IdmateShell(
             LaunchedEffect(instead?.id) { instead?.let { actions.openApp(it) } }
             val areas = areas(state, actions, open, inner, naviList, musicList, choice) { inner = it; switcher = false; split = false; touched = true }
                 .let { all -> if (combustion) all.filter { it.icon != Icons.Rounded.SpaceDashboard } else all }
+            // System L-147 V1: the settings and the sound as fixed tiles after "Apps"
+            val tools = toolAreas(state, open, inner)
+            // System L-147 V4: once a day Mate looks for a new version by itself - parked, or on Wi-Fi with internet
+            LaunchedEffect(state.carDriving) { app.idmate.mate.update.AppUpdateDaily.maybeCheck(context, parked = !state.carDriving) }
             val player = splitMusic?.let { id -> musicList.firstOrNull { it.id == id } }
                 ?: state.app(state.activeMediaAppId)?.takeIf { it.packageName != GOOGLE_AUTO_PACKAGE }
                 ?: musicList.firstOrNull()
@@ -345,16 +336,7 @@ internal fun IdmateShell(
                 when (inner) {
                     Inner.MESSAGES -> Partners(state)
                     // parked, but no phone app can be shown: why, and what to do
-                    Inner.CINEMA_MISSING -> Box(Modifier.fillMaxSize().padding(bottom = ControlsHeight + ControlsMargin * 2), contentAlignment = Alignment.Center) {
-                        Column(Modifier.widthIn(max = 720.dp).clip(RoundedCornerShape(24.dp)).background(Mate.cardSolid).padding(32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Rounded.Movie, null, tint = Teal, modifier = Modifier.size(48.dp))
-                            Spacer(Modifier.height(16.dp))
-                            Text(stringResource(R.string.cinema_title), color = Mate.text, fontSize = Mate.title, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(8.dp))
-                            Text(state.cinemaMissing ?: "", color = TextDim, fontSize = Mate.body, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                    }
+                    Inner.CINEMA_MISSING -> CinemaMissing(state.cinemaMissing)
                     Inner.CINEMA -> {
                         val pm = LocalContext.current.packageManager
                         // the apps allowed for the drive (Claude, System L-114) are no films: in the Apps, not in the cinema
@@ -464,13 +446,21 @@ internal fun IdmateShell(
                 val settings = remember { net.prototux.aare.Settings(context) }
                 // "Fehler markieren" (test drive T1, O159): in the switcher, at its bottom right, if the phone app shows it
                 val markFault = if (settings.faultMarkButton) ({ switcher = false; actions.markFault(); faultNote = true }) else null
-                // the saved views (18.11.2026: "im Bedienfeld eine Möglichkeit, gespeicherte Ansichten aufzurufen"): a tile whose
-                // list holds them; one tapped takes its apps and its start, a split view with its side and share
-                val saved = remember(switcher) { MateViews(context).all }
-                val viewArea = if (saved.isEmpty()) emptyList() else listOf(Area(androidx.compose.material.icons.Icons.Rounded.Bookmarks, stringResource(R.string.idmate_views), false,
-                    choices = saved.map { v -> Choice(CarAppEntry("view:" + v.name, "", v.name, null, CarAppKind.TEMPLATED), v.name == lastView, draggable = false) {
-                        switcher = false; lastView = v.name; applyView(v) } }, tapShowsList = true, open = {}))
-                Switcher(areas + viewArea, overview, side, close = { switcher = false }, markFault = markFault, drag = appDrag, hidden = dragged != null) {
+                // System L-147 V6: what shows now kept as a view, under a name made from it - three taps, not the tablet's form
+                val words = ViewWords(stringResource(R.string.idmate_tab_navigation), stringResource(R.string.idmate_tab_dashboard), stringResource(R.string.idmate_tab_messages))
+                val viewArea = viewsArea(lastView, pick = { v -> switcher = false; lastView = v.name; applyView(v) }) {
+                    val front = (state.screen as? CarScreen.App)?.let { state.app(it.appId) }?.takeIf { inner == null }
+                    val v = currentView(splitOn, inner == Inner.MESSAGES, splitNaviEntry(splitNavi, naviList, naviApp(naviList, choice)), player,
+                        front?.takeIf { f -> naviList.any { it.id == f.id } }, front?.takeIf { f -> musicList.any { it.id == f.id } }, naviRight, naviShare, words)
+                    MateViews(context).keep(v)
+                    android.util.Log.i("IdmateShell", "view saved in the car: ${v.name} -> ${v.start}")
+                    switcher = false; lastView = v.name; savedView = v.name
+                }
+                // System L-147 V5: the split as a chip as well, while there is a navigation and a music app to lay side by side
+                val splitNaviApp = naviApp(naviList, choice)
+                Switcher(areas + viewArea, overview, side, close = { switcher = false }, markFault = markFault, drag = appDrag, hidden = dragged != null,
+                    tools = tools, split = if (player != null && splitNaviApp != null) splitOn else null,
+                    toggleSplit = { switcher = false; if (splitOn) keepSplit(false) else { splitNaviApp?.let(open); keepSplit(true) } }) {
                     switcher = false
                     inner = null
                     // the split view ends here as it does for every other area (19.11.2026: "Im Bedienfeld steht Apps, aber er hat
@@ -522,50 +512,21 @@ internal fun IdmateShell(
                 }
                 onDispose { VoiceAssistant.host = null }
             }
-            val vp = VoiceAssistant.phase
-            if (vp != VoiceAssistant.Phase.IDLE) {
-                val va = VoiceAssistant
-                Column(Modifier.align(side).padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2)
-                    .widthIn(max = 620.dp).clip(RoundedCornerShape(18.dp)).background(Mate.cardSolid).clickable { va.cancel() }.padding(16.dp)) {
-                    val head = when (vp) {
-                        VoiceAssistant.Phase.LISTEN -> stringResource(R.string.voice_listening)
-                        VoiceAssistant.Phase.THINK -> stringResource(R.string.voice_thinking)
-                        VoiceAssistant.Phase.ASK -> va.answer
-                        else -> if (va.heard.isNotBlank()) stringResource(R.string.quoted, va.heard.trim()) else ""
-                    }
-                    if (vp == VoiceAssistant.Phase.CONFIRM) {
-                        // a call waits: the contact's own name, the seconds left, X and "Jetzt anrufen" (18.11.2026)
-                        Text(stringResource(R.string.voice_call_confirm, va.answer), color = Mate.text, fontSize = Mate.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(if (va.secondsLeft > 0) stringResource(R.string.voice_call_in, va.secondsLeft) else stringResource(R.string.voice_call_cancel_hint),
-                            color = TextDim, fontSize = Mate.body, modifier = Modifier.padding(top = 4.dp))
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.size(72.dp).clip(CircleShape).background(Mate.callEnd).clickable { va.cancel() }, contentAlignment = Alignment.Center) {
-                                Icon(androidx.compose.material.icons.Icons.Rounded.Close, stringResource(R.string.idmate_dictate_cancel), tint = Mate.text, modifier = Modifier.size(36.dp))
-                            }
-                            Box(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(16.dp)).background(Teal).clickable { va.now() }, contentAlignment = Alignment.Center) {
-                                Text(stringResource(R.string.voice_call_now), color = Ink, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    } else if (head.isNotBlank()) Text(head, color = Mate.text, fontSize = Mate.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if ((vp == VoiceAssistant.Phase.DONE || vp == VoiceAssistant.Phase.FAILED) && va.answer.isNotBlank())
-                        Text(va.answer, color = if (vp == VoiceAssistant.Phase.DONE) Teal else TextDim, fontSize = Mate.body, maxLines = 2,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
+            VoiceCard(Modifier.align(side).padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2))
             // Navi L-001: "Wie war die Ladung?" after a charge noticed, over the controls at the driver's side; not over
             // the fault's card
             val chargeAsk = ChargeAsk.pending.value
             if (chargeAsk != null && !faultNote) ChargeAskCard(chargeAsk,
                 Modifier.align(side).padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2)) {
                 ChargeAsk.pending.value = null }
+            savedView?.let { n -> SavedViewCard(n, Modifier.align(side).padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2)) { savedView = null } }
             if (faultNote) FaultNoteCard(Modifier.align(side).padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2),
                 send = { actions.faultNote(it) }, close = { faultNote = false })
             // System L-125 (29.11.2026: "die Bedienmenüs vertikal links anordnen … Navigationsanzeige brauche ich, während ich
             // ein Video gucke, nicht"): in the cinema a rail at the driver's side instead of the bar
             val cinemaNow = (state.screen as? CarScreen.App)?.let { sc -> state.app(sc.appId)?.kind == CarAppKind.STANDALONE } == true
             if (cinemaNow) CinemaRail(state, actions, Modifier.align(if (state.driverOnRight) Alignment.CenterEnd else Alignment.CenterStart)) { switcher = !switcher }
-            else Controls(state, actions, areas, overview, switcher, Modifier.align(side), mediaFront, playingTitle,
+            else Controls(state, actions, areas + tools, overview, switcher, Modifier.align(side), mediaFront, playingTitle,
                 playing = if (player != null && state.nowPlaying != null) splitOn else null, toggleSplit = { keepSplit(!split); switcher = false },
                 showPlaying = { player?.let { net.prototux.aare.media.NowPlayingRequest.count++; if (!splitOn) open(it) } },
                 call = if (state.call?.ringing == false) ({ callOpen = !callOpen; switcher = false }) else null, naviFront = naviFront) { switcher = !switcher }

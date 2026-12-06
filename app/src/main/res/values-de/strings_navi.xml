@@ -86,9 +86,8 @@
     <string name="mate_navi_menu_change">Ziel ändern</string>
     <string name="mate_navi_menu_end">Navigation beenden</string>
     <string name="mate_navi_plan">Reiseplan</string>
-    <string name="mate_navi_plan_add_stop">Zwischenziel</string>
-    <string name="mate_navi_plan_change">Ziel ändern</string>
-    <string name="mate_navi_plan_more">Menü</string>
+    <string name="mate_navi_plan_more">Mehr</string>
+    <string name="mate_navi_plan_end">Beenden</string>
     <string name="mate_navi_plan_start">Hier, jetzt</string>
     <string name="mate_navi_plan_leg">%1$s · %2$s Fahrt</string>
     <string name="mate_navi_plan_leg_speed">Richtwert %1$d km/h</string>
@@ -291,6 +290,7 @@
     <string name="navi_short_ferries">Fähren</string>
     <string name="navi_short_borders">Grenzen</string>
     <string name="mate_navi_reroute">Route wird neu berechnet …</string>
+    <string name="mate_navi_options_replanned">Route neu berechnet</string>
     <string name="mate_navi_reroute_offline">Keine Verbindung zum Kartenserver</string>
     <string name="mate_navi_reroute_offline_more">Mate versucht es weiter – bis dahin nach Schildern fahren</string>
     <string name="places_move">Liste verschieben</string>

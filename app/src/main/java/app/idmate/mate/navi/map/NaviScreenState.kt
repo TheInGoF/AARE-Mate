@@ -186,6 +186,8 @@ internal class NaviScreenState(
     // F3: the charging plan checked against the real level every half minute while guiding (as ABRP); a hint offers to
     // plan again from here - shown once per finding until it changes
     var chargeCheck by mutableStateOf<NaviChargeWatch.Result?>(null)
+    /** System L-147 V2: when the route was last planned anew for route options the driver changed ("Route neu berechnet"), 0: not shown. */
+    var replannedAt by mutableLongStateOf(0L)
     var chargeCheckLeft by mutableStateOf<NaviChargeWatch.Verdict?>(null)
     // N-019 step 1 (E-029): warm the battery before a fast charger - the battery's readings teach the heating rate, and
     // once the next stop is a fast charger nearer than the warming takes, a hint says to start it now (once per charger)

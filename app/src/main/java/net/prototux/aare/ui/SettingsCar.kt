@@ -420,17 +420,25 @@ private fun DashTitleCard(settings: Settings) {
 }
 /**
  * Aussehen (N-039): the old pages Autobildschirm and Bedienleiste together - colours, size, foreign apps, animations,
- * the title beside the bar, the passenger mode. The phone screen is on the page Apps, the dashboard's settings on Dashboard.
+ * the title beside the bar. The phone screen and the passenger mode are on the page Apps (beside the cinema, System
+ * L-147 V7), the dashboard's settings on Dashboard. The contrast colour and the tablet following day and night are here
+ * as well as in the car's settings (V7: before, only in the car).
  */
 @Composable
 internal fun CarScreenSettings(settings: Settings) {
     var theme by remember { mutableStateOf(settings.carTheme) }
-    var passenger by remember { mutableStateOf(settings.ignoreDriving) }
+    var accent by remember { mutableStateOf(settings.mateAccent) }
+    var tabletNight by remember { mutableStateOf(settings.tabletFollowsNight) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Section(stringResource(R.string.setup_section_look)) {
             Choices(stringResource(R.string.setup_choice_colors), listOf(Settings.THEME_AUTO to stringResource(R.string.setup_choice_colors_auto), Settings.THEME_SUN to stringResource(R.string.setup_choice_colors_sun), Settings.THEME_DARK to stringResource(R.string.setup_choice_dark), Settings.THEME_LIGHT to stringResource(R.string.setup_choice_light)), theme) {
                 theme = it; settings.carTheme = it
             }
+            Toggle(stringResource(R.string.car_settings_tablet_night_title), stringResource(R.string.car_settings_tablet_night_subtitle), tabletNight) {
+                tabletNight = it; settings.tabletFollowsNight = it }
+            Spacer(Modifier.height(12.dp))
+            net.prototux.aare.ui.car.AccentChoice(accent, onLive = { app.idmate.mate.theme.Mate.pick(it) }, tablet = true) {
+                accent = it; settings.mateAccent = it; app.idmate.mate.theme.Mate.pick(it) }
             Spacer(Modifier.height(12.dp))
             SizeChoice(settings)
             Spacer(Modifier.height(12.dp))
@@ -440,11 +448,6 @@ internal fun CarScreenSettings(settings: Settings) {
             Toggle(stringResource(R.string.views_animations), stringResource(R.string.views_animations_sub), anim) { anim = it; settings.carAnimations = it }
         }
         DashTitleCard(settings)
-        Section(stringResource(R.string.setup_section_driving)) {
-            Toggle(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger) {
-                passenger = it; settings.ignoreDriving = it
-            }
-        }
     }
 }
 /**

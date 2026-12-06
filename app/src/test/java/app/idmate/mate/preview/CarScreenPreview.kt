@@ -57,38 +57,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.idmate.mate.carlink.InternetWatch
 import app.idmate.mate.navi.charge.ChargeAsk
-import app.idmate.mate.navi.charge.ChargeChain
-import app.idmate.mate.navi.charge.ChargePlanner
-import app.idmate.mate.navi.charge.ChargeSpeed
-import app.idmate.mate.navi.charge.ChargeTargetCard
 import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.charge.NaviCharge
-import app.idmate.mate.navi.charge.NaviChargeHint
-import app.idmate.mate.navi.charge.NaviChargeWatch
-import app.idmate.mate.navi.charge.NaviPreheatHint
-import app.idmate.mate.navi.charge.TravelSpeed
-import app.idmate.mate.navi.guide.NaviKeep
-import app.idmate.mate.navi.guide.NaviLimits
-import app.idmate.mate.navi.guide.NaviSpeed
-import app.idmate.mate.navi.guide.NaviSpeedSource
-import app.idmate.mate.navi.guide.NaviTravelSpeedCard
-import app.idmate.mate.navi.map.MenuTile
-import app.idmate.mate.navi.map.NaviMenu
 import app.idmate.mate.navi.route.LocalNaviShare
-import app.idmate.mate.navi.route.NaviRouteList
 import app.idmate.mate.navi.route.NaviRouteStrip
 import app.idmate.mate.navi.route.NaviTripPlan
-import app.idmate.mate.navi.route.NaviTripPlanPanel
 import app.idmate.mate.navi.search.NaviPanel
 import app.idmate.mate.navi.search.NaviPlaces
-import app.idmate.mate.navi.search.NaviPreview
-import app.idmate.mate.navi.search.NaviSearchPanelPreview
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.search.PlacesPage
-import app.idmate.mate.navi.search.Preview
-import app.idmate.mate.navi.traffic.NaviTrafficSigns
-import app.idmate.mate.navi.traffic.TrafficSign
-import app.idmate.mate.navi.vehicle.NaviPreheat
 import app.idmate.mate.shell.DebugScreen
 import app.idmate.mate.shell.IdmateShell
 import app.idmate.mate.shell.MateViews
@@ -363,68 +340,6 @@ class CarScreenPreview {
         } finally { ChargeAsk.pending.value = null }
     }
 
-    /** Navi P-041: the incidents as signs - road works now with the worker and his heap (Zeichen 123), large and small;
-     *  a lane closed as Zeichen 120 (narrows), only a closed road with the red ring. */
-    @Test fun tripPlan() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        val now = 1_795_400_000_000L
-        val tesla = Charger(org.maplibre.spatialk.geojson.Position(longitude = 10.0, latitude = 53.0), 250, 12, "Tesla")
-        val ionity = Charger(org.maplibre.spatialk.geojson.Position(longitude = 10.5, latitude = 54.0), 350, 6, "EnBW")
-        val K = NaviTripPlan.Kind.CHARGE
-        val rows = listOf(
-            NaviTripPlan.Row(K, NaviTripPlan.chargerName(tesla), now + 95 * 60_000L, 168_000.0, 12.0, 70.0, 22.0, tesla.network, tesla.at, tesla),
-            NaviTripPlan.Row(K, NaviTripPlan.chargerName(ionity), now + 225 * 60_000L, 352_000.0, 14.0, 65.0, 19.0, ionity.network, ionity.at, ionity),
-            NaviTripPlan.Row(NaviTripPlan.Kind.DESTINATION, "Ziel", now + 330 * 60_000L, 470_000.0, 21.0))
-            .let { NaviTripPlan.legSpeeds(it, listOf(140, 120, 150)) }
-        shoot("reiseplan") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Box(Modifier.fillMaxSize().background(Color(0xFF3A4A40))) {
-                    NaviPanel(Modifier.padding(start = 16.dp, top = 140.dp, bottom = 140.dp).fillMaxWidth(0.4f)) {
-                        val shell = Charger(org.maplibre.spatialk.geojson.Position(longitude = 10.01, latitude = 52.9), 300, 8, "IONITY")
-                        val pickedAlt = NaviTripPlan.Option(shell, -18_000.0, 16.0)
-                        NaviTripPlanPanel(rows, onBack = {}, onClose = {}, onDropCharge = {}, nowPercent = 51.0,
-                            selected = tesla.at, onPick = {}, altFor = tesla, altCount = 7,
-                            altPicked = pickedAlt, altList = listOf(pickedAlt,
-                                NaviTripPlan.Option(Charger(org.maplibre.spatialk.geojson.Position(longitude = 10.02, latitude = 52.95), 150, 4, "Aral pulse"), 4_000.0, 10.0)),
-                            onAlternatives = {}, onSwap = { _, _ -> }, onAddStop = {}, onChangeDestination = {}, onMenu = {})
-                    }
-                }
-            }
-        }
-    }
-
-    @Test fun speedTile() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        shoot("tempofeld") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Column(Modifier.fillMaxSize().background(Color(0xFF3A4A40)).padding(top = 160.dp, start = 60.dp), verticalArrangement = Arrangement.spacedBy(30.dp)) {
-                    NaviSpeed(118.0, 120, Modifier, NaviSpeedSource.From.GPS)
-                    NaviSpeed(123.0, 120, Modifier, NaviSpeedSource.From.CAR)
-                    NaviSpeed(48.0, 50, Modifier, null)
-                    // Navi L-056: the speed recommended, where the road allows more
-                    NaviSpeed(152.0, NaviLimits.UNLIMITED, Modifier, NaviSpeedSource.From.CAR, adviseKmh = 140)
-                    NaviSpeed(128.0, 130, Modifier, NaviSpeedSource.From.CAR, adviseKmh = 110)
-                }
-            }
-        }
-    }
-
-    /** Navi L-062: the charge target at a charging stop. */
-    @Test fun chargeTarget() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        val ionity = Charger(org.maplibre.spatialk.geojson.Position(longitude = 10.5, latitude = 54.0), 350, 6, "IONITY")
-        val stop = ChargePlanner.Stop(ionity, 100_000.0, 12.0, 70.0, 22.0)
-        val k = NaviKeep
-        shoot("ladeziel") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Column(Modifier.fillMaxSize().background(Color(0xFF3A4A40)).padding(top = 160.dp, start = 60.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                    ChargeTargetCard(k.targetFrom(41.0, 70.0, 5.0, 80.0, true, "EnBW · 300 kW", 120) { 14.0 }, stop, Modifier.size(640.dp, 110.dp)) {}
-                    ChargeTargetCard(k.targetFrom(78.0, 70.0, 5.0, 80.0, false, "Musterstadt", 130) { 0.0 }, null, Modifier.size(640.dp, 110.dp))
-                }
-            }
-        }
-    }
-
     /** System L-118: Mate EQ on the car screen. */
     @Test fun mateEq() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
@@ -432,42 +347,6 @@ class CarScreenPreview {
             CompositionLocalProvider(LocalDensity provides car(1f)) {
                 Box(Modifier.fillMaxSize().background(Mate.cardSolid)) {
                     MateEqScreen(Modifier.fillMaxSize())
-                }
-            }
-        }
-    }
-
-    /** Navi L-058: the travel speed for today. */
-    @Test fun travelSpeed() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        shoot("reisetempo") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Box(Modifier.fillMaxSize().background(Color(0xFF3A4A40))) {
-                    NaviTravelSpeedCard(null, Modifier.align(Alignment.TopEnd).padding(top = 110.dp, end = 40.dp).then(Modifier.size(560.dp, 640.dp)), {}, {},
-                        style = TravelSpeed.Style.EFFICIENT)
-                }
-            }
-        }
-    }
-
-    @Test fun trafficSigns() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        shoot("verkehrszeichen") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Column(Modifier.fillMaxSize().padding(top = 160.dp, start = 60.dp), verticalArrangement = Arrangement.spacedBy(40.dp)) {
-                    listOf(220.dp, 64.dp, 28.dp).forEach { sz ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
-                            listOf(9, 6, 1, 14, 7, 0, 8).forEach { k -> TrafficSign(k, sz) }
-                        }
-                    }
-                    // the map's bitmaps: road works on the route (40 px) beside a closure's X (30 px), at their size and enlarged
-                    Row(horizontalArrangement = Arrangement.spacedBy(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val works = NaviTrafficSigns.rememberSignImage(9, 40)
-                        val closed = androidx.compose.runtime.remember { NaviTrafficSigns.closedImage(30, false) }
-                        androidx.compose.foundation.Image(works, null)
-                        androidx.compose.foundation.Image(closed, null)
-                        androidx.compose.foundation.Image(works, null, Modifier.size(160.dp))
-                    }
                 }
             }
         }
@@ -506,45 +385,7 @@ class CarScreenPreview {
         } finally { net.prototux.aare.media.MediaControls.clear() }
     }
 
-    /** Navi L-035: the route as a list - left the preview right after the routes came (charging stops still being planned,
-     *  startable), right the list once planned: two own stops and the destination (grip), a charging stop (X), one taken out. */
-    @Test fun naviRouteList() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        fun at(lat: Double) = org.maplibre.spatialk.geojson.Position(longitude = 12.0, latitude = lat)
-        val ionity = Charger(at(51.5), 350, 6, "IONITY")
-        val enbw = Charger(at(52.0), 300, 8, "EnBW")
-        val now = System.currentTimeMillis()
-        val rows = listOf(
-            NaviTripPlan.Row(NaviTripPlan.Kind.OWN, "Bäckerei Musterweg", now + 25 * 60_000L, 31_000.0, at = at(50.9)),
-            NaviTripPlan.Row(NaviTripPlan.Kind.CHARGE, NaviTripPlan.chargerName(ionity), now + 95 * 60_000L, 158_000.0, 14.0, 62.0, 21.0, ionity.network, ionity.at, ionity),
-            NaviTripPlan.Row(NaviTripPlan.Kind.OWN, "Freunde", now + 150 * 60_000L, 236_000.0, at = at(51.8)),
-            NaviTripPlan.Row(NaviTripPlan.Kind.DESTINATION, "Musterstadt", now + 215 * 60_000L, 301_000.0, arrivePercent = 24.0, at = at(52.3)))
-        val p = Preview("Musterstadt", 301.0, 215.0, 52.3, 24.0, false,
-            plan = rows.filter { it.kind != NaviTripPlan.Kind.CHARGE }, pending = true,
-            speed = run {
-                fun res(min: Double) = ChargeChain.Result(emptyList(), 24.0, 0.0, 0.0, min, 0, 0L)
-                ChargeSpeed.Advice(listOf(130, 140), listOf(158_000.0, 301_000.0), res(215.0),
-                    listOf(ChargeSpeed.Option(130, res(216.0)), ChargeSpeed.Option(150, res(219.0))))
-            },
-            styles = mapOf(TravelSpeed.Style.EFFICIENT to (232.0 to 1),
-                TravelSpeed.Style.OPTIMAL to (215.0 to 1), TravelSpeed.Style.FAST to (221.0 to 2)))
-        shoot("navi-routenliste") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Row(Modifier.padding(start = 16.dp, top = 130.dp, bottom = 130.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    // the preview as the car shows it (scrolled to the top), and the list on its own as it scrolls into view
-                    NaviPanel(Modifier.size(560.dp, 830.dp)) {
-                        NaviPreview(p, null, "Musterstadt", emptyList(), 0, 0, onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
-                            style = TravelSpeed.Style.OPTIMAL, onStyle = {})
-                    }
-                    NaviPanel(Modifier.size(560.dp, 830.dp)) {
-                        NaviRouteList(rows, listOf(enbw), true, { emptyList() }, false, {}, { _, _ -> }, {}, {}, {}, {}, {})
-                    }
-                }
-            }
-        }
-    }
-
-    /** Navi L-070: the card for a closed road the route goes round, and the note with the routes (L-069). */
+    /** The car's settings at the car's measure, and the logos in the picked colour. */
     @Test fun carSettings() { if (System.getProperty("preview") == null) return
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         Mate.init(ctx)
@@ -564,85 +405,12 @@ class CarScreenPreview {
         Mate.pick(null)
     }
 
-    @Test fun naviClosure() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        val p = Preview("Musterstadt", 301.0, 215.0, 52.3, 24.0, false)
-        shoot("navi-sperrung") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Box(Modifier.fillMaxSize().padding(top = 130.dp, bottom = 130.dp)) {
-                    NaviPanel(Modifier.padding(start = 16.dp).size(560.dp, 830.dp)) {
-                        NaviPreview(p, null, "Musterstadt", emptyList(), 0, 0, onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
-                            note = "Sperrung A9 (Unfall) · Route führt darum herum · etwa 38 min länger")
-                    }
-                    app.idmate.mate.navi.charge.NaviClosureCard("Achtung: Sperrung A9", "Unfall · Route führt darum herum · etwa 38 min länger",
-                        Modifier.align(Alignment.TopEnd).padding(16.dp).widthIn(max = 620.dp)) {}
-                }
-            }
-        }
-    }
-
-    /** Navi L-068 (a), L-069 (b): the routes to choose with the traffic on each, and the choice at a closed road. */
-    @Test fun naviRouteChoice() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        val fast = Preview("Musterstadt", 301.0, 215.0, 52.3, 24.0, false)
-        val eco = Preview("Musterstadt", 296.0, 228.0, 48.9, 29.0, false)
-        val alt = Preview("Musterstadt", 322.0, 231.0, 55.0, 19.0, false)
-        val opts = listOf(app.idmate.mate.navi.route.NaviSession.Kind.FAST to fast, app.idmate.mate.navi.route.NaviSession.Kind.ECO to eco, app.idmate.mate.navi.route.NaviSession.Kind.ALT to alt)
-        val delays = mapOf(app.idmate.mate.navi.route.NaviSession.Kind.FAST to 38, app.idmate.mate.navi.route.NaviSession.Kind.ECO to 12, app.idmate.mate.navi.route.NaviSession.Kind.ALT to 0)
-        shoot("navi-routenwahl") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Row(Modifier.padding(start = 16.dp, top = 130.dp, bottom = 130.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    NaviPanel(Modifier.size(560.dp, 830.dp)) {
-                        NaviPreview(fast, null, "Musterstadt", opts, 0, 0, onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
-                            note = "Sperrung A9 (Unfall) · Route führt darum herum · etwa 38 min länger", delays = delays,
-                            noteAction = net.prototux.aare.R.string.detour_stay to {})
-                    }
-                    NaviPanel(Modifier.size(560.dp, 830.dp)) {
-                        NaviPreview(fast, null, "Musterstadt", opts.take(1), 0, 0, onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
-                            note = "Sperrung A9 (Unfall) · Route führt hindurch", delays = delays, noteAction = net.prototux.aare.R.string.detour_take_round to {})
-                    }
-                }
-            }
-        }
-    }
-
-    /** Navi L-071: the route options as the car shows them. */
-    @Test fun naviOptions() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        shoot("navi-routenoptionen") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Box(Modifier.fillMaxSize().padding(top = 130.dp, bottom = 130.dp)) {
-                    NaviPanel(Modifier.padding(start = 16.dp).size(560.dp, 830.dp)) { app.idmate.mate.navi.route.NaviRouteOptions(onBack = {}, onClose = {}) }
-                }
-            }
-        }
-    }
-
     /** System L-060: the debug app in the car, its audio tests. */
     @Test fun debugApp() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         shoot("debug-audio") {
             CompositionLocalProvider(LocalDensity provides car(1f)) {
                 Box(Modifier.fillMaxSize().padding(top = 122.dp, bottom = 121.dp)) { DebugScreen(Modifier.fillMaxSize()) }
-            }
-        }
-    }
-
-    /** 19.11.2026: every manoeuvre's arrow with its meaning, to check them for their sense. */
-    @Test fun maneuverArrows() { if (System.getProperty("preview") == null) return
-        val M = androidx.car.app.navigation.model.Maneuver::class.java
-        val types = M.fields.filter { it.name.startsWith("TYPE_") }.map { it.name.removePrefix("TYPE_") to it.getInt(null) }.sortedBy { it.second }
-        shoot("pfeile") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxSize().padding(start = 20.dp, top = 130.dp, end = 20.dp)) {
-                    types.forEach { (name, t) ->
-                        Column(Modifier.size(150.dp, 100.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            net.prototux.aare.host.templates.TurnGlyph(t, 0, 48.dp, Color.White)
-                            Text(name.lowercase(), color = Color.White, fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp), maxLines = 2)
-                        }
-                    }
-                }
             }
         }
     }
@@ -656,56 +424,6 @@ class CarScreenPreview {
                 Box(Modifier.fillMaxSize().padding(top = 140.dp, start = 16.dp)) { net.prototux.aare.ui.car.WaitingCard(call, noActions) }
             }
         }
-    }
-
-    /** Navi L-032: the tile menu with back, keyboard and microphone at the driver's side - left-hand drive, right-hand drive. */
-    @Test fun naviHubDriverSide() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        shoot("navi-menue-fahrerseite") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Column(Modifier.fillMaxSize().padding(top = 130.dp, bottom = 130.dp, start = 16.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    listOf(false, true).forEach { right ->
-                        val tiles = listOf(MenuTile(Icons.Rounded.Search, "Zwischenziel hinzufügen") {},
-                            MenuTile(Icons.Rounded.Search, "Ziel ändern") {})
-                        NaviMenu("Musterstadt", tiles, Modifier.weight(1f), null, {}, {}, {}, right)
-                    }
-                }
-            }
-        }
-    }
-
-    /** Navi I-033: the search keyboard while driving - typing (the count below), then resting (dimmed, the count). */
-    @Test fun naviKeyboardRest() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        rule.mainClock.autoAdvance = false
-        rule.setContent {
-            CarTheme(night = Mate.night) {
-                CompositionLocalProvider(LocalDensity provides car(1f)) {
-                    Box(Modifier.size(1920.dp, 1080.dp).background(if (Mate.night) Color(0xFF101418) else Color(0xFFDDE6DA))) {
-                        NaviPanel(Modifier.padding(16.dp).fillMaxHeight().fillMaxWidth(0.62f)) {
-                            NaviSearchPanelPreview()
-                        }
-                    }
-                }
-            }
-        }
-        rule.mainClock.advanceTimeBy(500)
-        rule.onNodeWithText("Q").performClick()
-        fun save(name: String) {
-            val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
-            File(File("build/preview").apply { mkdirs() }, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
-        var open = false; var rest = false
-        repeat(40) {
-            rule.mainClock.advanceTimeBy(500)
-            if (!open && rule.onAllNodesWithText("3 s").fetchSemanticsNodes().isNotEmpty()) { save("navi-tastatur-offen"); open = true }
-            if (!rest && rule.onAllNodesWithText("Pause", substring = true).fetchSemanticsNodes().isNotEmpty()) {
-                // a tap on the resting keyboard does nothing: the text stays "q"
-                rule.onNodeWithText("W").performClick(); rule.mainClock.advanceTimeBy(100)
-                save("navi-tastatur-pause"); rest = true
-            }
-        }
-        rule.mainClock.autoAdvance = true
     }
 
     /** Navi L-030: a list in the car by use, A to Z and by distance - side by side, the pinned ones on top. */
@@ -760,88 +478,6 @@ class CarScreenPreview {
         ))
     }
 
-    /** Navi L-029 step F: the hints of the rolling planning top right - a stop moved (no "Neu planen"), the level too low. */
-    @Test fun chargeHints() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        shoot("ladestopp-hinweise") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Box(Modifier.fillMaxSize()) {
-                    Column(Modifier.align(Alignment.TopEnd).padding(top = 120.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        val w = Modifier.size(620.dp, 76.dp)
-                        NaviChargeHint(NaviChargeWatch.Result(
-                            NaviChargeWatch.Verdict.MOVED, 12.0, "Ladestopp verlegt: IONITY · 300 kW, in 84 km"), w, {}, {})
-                        NaviChargeHint(NaviChargeWatch.Result(
-                            NaviChargeWatch.Verdict.MOVED, 15.0, "Kein weiterer Ladestopp nötig"), w, {}, {})
-                        NaviChargeHint(NaviChargeWatch.Result(
-                            NaviChargeWatch.Verdict.TOO_LOW, 6.0), w, {}, {})
-                    }
-                }
-            }
-        }
-    }
-
-    /** Navi N-019 step 1: the hint to warm the battery before a fast charger, top right. */
-    @Test fun preheatHint() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        shoot("batterie-vorheizen") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Box(Modifier.fillMaxSize()) {
-                    NaviPreheatHint(NaviPreheat.Advice(48.0, 4.0, 8.0, 20.0),
-                        Modifier.align(Alignment.TopEnd).padding(top = 120.dp, end = 16.dp).widthIn(max = 620.dp)) {}
-                    // Navi L-053: the heating seen - the same place, a statement now
-                    NaviPreheatHint(null, Modifier.align(Alignment.TopEnd).padding(top = 220.dp, end = 16.dp).widthIn(max = 620.dp),
-                        NaviPreheat.HeatingNow(9.0, 21.0, 64.0, 4.0)) {}
-                }
-            }
-        }
-    }
-
-    /** Navi N-019 step 1: the tile above the speed with how sure it is ("11 % ± 2"), at a charger and at the destination. */
-    /** Navi L-074: the turn card with the distance above the arrow in a pillar that bulges below the card. */
-    @Test fun turnCard() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        fun step(name: String, type: Int) = androidx.car.app.navigation.model.Step.Builder(name)
-            .setManeuver(androidx.car.app.navigation.model.Maneuver.Builder(type).setIcon(icon).build()).setRoad(name).build()
-        fun info(m: Double, unit: Int, a: androidx.car.app.navigation.model.Step, b: androidx.car.app.navigation.model.Step?) =
-            androidx.car.app.navigation.model.RoutingInfo.Builder().setCurrentStep(a, androidx.car.app.model.Distance.create(m, unit)).apply { b?.let { setNextStep(it) } }.build()
-        val left = androidx.car.app.navigation.model.Maneuver.TYPE_TURN_NORMAL_LEFT
-        val right = androidx.car.app.navigation.model.Maneuver.TYPE_TURN_NORMAL_RIGHT
-        shoot("abbiegefeld") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Row(Modifier.fillMaxSize().padding(top = 140.dp, start = 20.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    app.idmate.mate.navi.guide.NaviTurnCard(info(350.0, androidx.car.app.model.Distance.UNIT_METERS, step("Dr.-Friedrichs-Ring", left), null), null, Modifier.widthIn(min = 560.dp, max = 560.dp))
-                    app.idmate.mate.navi.guide.NaviTurnCard(info(12.4, androidx.car.app.model.Distance.UNIT_KILOMETERS, step("A 9 Richtung Berlin, Leipzig", right),
-                        step("Musterstraße", left)), androidx.car.app.model.Distance.create(800.0, androidx.car.app.model.Distance.UNIT_METERS), Modifier.widthIn(min = 560.dp, max = 560.dp), exit = "14")
-                }
-            }
-        }
-    }
-
-    /** Navi I-102: the turn card with a picked red, blue and yellow - what stands on the dark step has to read. */
-    @Test fun turnCardRed() = turnCardIn("rot", "hue:0")
-    @Test fun turnCardBlue() = turnCardIn("blau", "hue:240")
-    @Test fun turnCardYellow() = turnCardIn("gelb", "hue:60")
-
-    private fun turnCardIn(name: String, key: String) { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        fun step(name: String, type: Int) = androidx.car.app.navigation.model.Step.Builder(name)
-            .setManeuver(androidx.car.app.navigation.model.Maneuver.Builder(type).setIcon(icon).build()).setRoad(name).build()
-        val right = androidx.car.app.navigation.model.Maneuver.TYPE_TURN_NORMAL_RIGHT
-        val info = androidx.car.app.navigation.model.RoutingInfo.Builder().setCurrentStep(step("A 9 Richtung Berlin, Leipzig", right),
-            androidx.car.app.model.Distance.create(12.4, androidx.car.app.model.Distance.UNIT_KILOMETERS)).setNextStep(step("Musterstraße", right)).build()
-        try {
-            Mate.pick(key)
-            shoot("abbiegefeld-$name") {
-                CompositionLocalProvider(LocalDensity provides car(1f)) {
-                    Row(Modifier.fillMaxSize().padding(top = 140.dp, start = 20.dp)) {
-                        app.idmate.mate.navi.guide.NaviTurnCard(info, androidx.car.app.model.Distance.create(800.0, androidx.car.app.model.Distance.UNIT_METERS),
-                            Modifier.widthIn(min = 560.dp, max = 560.dp), exit = "14")
-                    }
-                }
-            }
-        } finally { Mate.pick(null) }
-    }
-
     /** System L-142: the cinema's picture in its field beside the area - a third at the passenger's side, its keys, the bar. */
     @Test fun cinemaMini() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
@@ -864,23 +500,6 @@ class CarScreenPreview {
                 app.idmate.mate.shell.CinemaFloat(pane = false, share = 1f / 3, right = true, clear = 96.dp, area = "Navigation", label = "Video", anim = false,
                     expand = {}, shrink = {}, close = {}, setShare = {}, swap = {}) { m ->
                     Box(m.background(Color(0xFF7A1F1F)), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("Video", color = Color.White, fontSize = 120.sp) }
-                }
-            }
-        }
-    }
-
-    @Test fun arrivalSpread() { if (System.getProperty("preview") == null) return
-        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        shoot("ankunft-spanne") {
-            CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Box(Modifier.fillMaxSize()) {
-                    Row(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 40.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        // Navi L-073: the level in the tile of what is left - at the destination, at the next charger, short of it
-                        val stop = app.idmate.mate.navi.route.NaviStops.Ahead(app.idmate.mate.navi.route.NaviStops.Mark(org.maplibre.spatialk.geojson.Position(longitude = 12.9, latitude = 50.8), 41_000.0, 1_560.0), 41_000.0, 1_560.0)
-                        app.idmate.mate.navi.guide.NaviEta(182_000.0, 7_300.0, Modifier, charge = NaviCharge.Arrival(11.0, false, spread = 2.3))
-                        app.idmate.mate.navi.guide.NaviEta(182_000.0, 7_300.0, Modifier, stop, true, charge = NaviCharge.Arrival(29.0, false, atCharger = true, spread = 2.0))
-                        app.idmate.mate.navi.guide.NaviEta(182_000.0, 7_300.0, Modifier, charge = NaviCharge.Arrival(4.0, true, spread = 3.4))
-                    }
                 }
             }
         }

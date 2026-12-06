@@ -54,6 +54,8 @@ import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -176,8 +178,12 @@ internal enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: Imag
     VEHICLE(R.string.vehicle_title, R.string.vehicle_sub, Icons.Rounded.ElectricCar, Group.SYSTEM),
     CONNECTION(R.string.setup_page_connection_title, R.string.setup_page_connection_subtitle, Icons.Rounded.Bluetooth, Group.SYSTEM),
     CAR_DATA(R.string.setup_page_car_data_title, R.string.setup_page_car_data_subtitle, Icons.Rounded.DirectionsCar, Group.SYSTEM),
+    // System L-147 V7: saving the log is a page of its own, not below four cards of Erweitert
+    LOG(R.string.log_page_title, R.string.log_page_sub, Icons.Rounded.Description, Group.SYSTEM),
     ADVANCED(R.string.setup_page_advanced_title, R.string.setup_page_advanced_subtitle, Icons.Rounded.Tune, Group.SYSTEM),
     TRANSFER(R.string.transfer_title, R.string.transfer_sub, Icons.Rounded.Bookmarks, Group.SYSTEM),
+    // System L-147 V4: updating Mate on the tablet as well, not only from the car's settings
+    APP_UPDATE(R.string.car_settings_update_title, R.string.update_page_sub, Icons.Rounded.SystemUpdate, Group.SYSTEM),
 }
 
 @Composable
@@ -335,10 +341,7 @@ private fun Home() {
                         // System L-113: trips, charges (with the chargers to rate, where the count on the panel leads, N-039)
                         // and the chargers rated, as tabs of the page
                         Page.LOGBOOK -> item { LogbookPage() }
-                        Page.DASHBOARD -> {
-                            item { DashboardCard(settings, refresh) }
-                            item { VehicleKindCard(settings) }
-                        }
+                        Page.DASHBOARD -> item { DashboardCard(settings, refresh) }
                         Page.NAVI -> {
                             item { NaviChoiceCard() }
                             // O194: the optional speed limit warning - off by default, how far over, how often, tone, volume
@@ -364,15 +367,8 @@ private fun Home() {
                                     Text(stringResource(R.string.speed_warn_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             } }
-                            // O107: charging stops in Google Maps - not for a combustion car (Fahrzeugart on the page Dashboard)
+                            // O107: charging stops in Google Maps - not for a combustion car (Fahrzeugart on the page Fahrzeug)
                             if (!settings.combustion) item { Section(stringResource(R.string.setup_section_ev_route)) { EvRouteChoice(settings) } }
-                            // O174: Mate Navi's frame rate, an even 30 by default, the video's rate for tests
-                            item { Section(stringResource(R.string.navi_fps_title)) {
-                                var fps by remember { mutableStateOf(settings.naviFps) }
-                                Choices("", listOf("30" to stringResource(R.string.navi_fps_30), "video" to stringResource(R.string.navi_fps_video)), fps) {
-                                    fps = it; settings.naviFps = it }
-                                Text(stringResource(R.string.navi_fps_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            } }
                         }
                         Page.MUSIC -> {
                             item { MusicCard(refresh) }
@@ -404,7 +400,10 @@ private fun Home() {
                         }
                         Page.CONNECTION -> item { ConnectionSettings(settings, refresh) }
                         Page.CAR_DATA -> item { CarDataCard() }
+                        Page.APP_UPDATE -> item { app.idmate.mate.update.AppUpdateCard() }
                         Page.VEHICLE -> {
+                            // the kind of car (electric or combustion) with the car, not under Dashboard (System L-147 V7)
+                            item { VehicleKindCard(settings) }
                             item { VehicleModelsPage() }
                             item { ModelDataCard() }       // System L-128: the models' data as a file
                         }
@@ -412,10 +411,11 @@ private fun Home() {
                             item { HeadUnitServerSettings(settings) }
                             item { CertificatesCard(certs, state) }
                             item { VehicleOverridesCard() }
-                            // before the log, which grows long
                             item { TestingCard(settings) }
-                            item { LogCard() }
+                            // Mate Navi's frame rate, a setting for tests (System L-147 V7: from the page Navi to Testen)
+                            item { NaviFpsCard(settings) }
                         }
+                        Page.LOG -> item { LogCard() }
                     }
                 }
             }

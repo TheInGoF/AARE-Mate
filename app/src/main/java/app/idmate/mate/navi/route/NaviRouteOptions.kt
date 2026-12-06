@@ -45,10 +45,12 @@ import net.prototux.aare.Settings
 /**
  * The route settings at the car (O188, 16.11.2026: "routen optionen sollten schon über ein zahnrad in der app sichtbar
  * sein. da will man nicht fürs grundmenü aufs tablet zurück"): the same four as on the phone's page Navi (O181), kept in
- * the same settings - a change counts for the next planning and for the next new route while guiding.
+ * the same settings - a change counts for the next planning and for the next new route while guiding. System L-147 V2 /
+ * Navi I-111: [onChanged] after each change of what is avoided - while guiding the route is planned anew with it
+ * (NaviOptionsStep).
  */
 @Composable
-internal fun NaviRouteOptions(onBack: () -> Unit, onClose: () -> Unit) {
+internal fun NaviRouteOptions(onBack: () -> Unit, onClose: () -> Unit, onChanged: () -> Unit = {}) {
     val s = Settings(LocalContext.current)
     PanelHeader(stringResource(R.string.navi_options), onBack, onClose)  // named as the button that opens it (O211)
     Spacer(Modifier.size(12.dp))
@@ -57,10 +59,10 @@ internal fun NaviRouteOptions(onBack: () -> Unit, onClose: () -> Unit) {
         var motorways by remember { mutableStateOf(s.avoidMotorways) }
         var tolls by remember { mutableStateOf(s.avoidTolls) }
         var borders by remember { mutableStateOf(s.avoidBorders) }
-        OptionRow(stringResource(R.string.navi_avoid_motorways), motorways) { motorways = it; s.avoidMotorways = it }
-        OptionRow(stringResource(R.string.navi_avoid_tolls), tolls) { tolls = it; s.avoidTolls = it }
-        OptionRow(stringResource(R.string.navi_avoid_ferries), ferries) { ferries = it; s.avoidFerries = it }
-        OptionRow(stringResource(R.string.navi_avoid_borders), borders) { borders = it; s.avoidBorders = it }
+        OptionRow(stringResource(R.string.navi_avoid_motorways), motorways) { motorways = it; s.avoidMotorways = it; onChanged() }
+        OptionRow(stringResource(R.string.navi_avoid_tolls), tolls) { tolls = it; s.avoidTolls = it; onChanged() }
+        OptionRow(stringResource(R.string.navi_avoid_ferries), ferries) { ferries = it; s.avoidFerries = it; onChanged() }
+        OptionRow(stringResource(R.string.navi_avoid_borders), borders) { borders = it; s.avoidBorders = it; onChanged() }
         // F2: the traffic on the map (TomTom through the map server)
         var traffic by remember { mutableStateOf(s.trafficShown) }
         // with the day's TomTom calls under it (TomTomBudget)

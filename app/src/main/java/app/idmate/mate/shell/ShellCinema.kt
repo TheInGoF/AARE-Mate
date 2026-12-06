@@ -9,10 +9,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,8 +23,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.SpaceDashboard
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,7 +80,8 @@ internal fun CinemaRail(state: CarUiState, actions: CarActions, modifier: Modifi
             CinemaBarKey(Icons.Rounded.Apps, stringResource(R.string.idmate_areas)) { toggleAreas() }
             Box(Modifier.width(40.dp).height(1.dp).background(Mate.textSoft.copy(alpha = 0.3f)))
             if (keys != null) {
-                CinemaBarKey(Icons.Rounded.SpaceDashboard, stringResource(R.string.cinema_apps)) { keys.apps() }
+                // System L-147 V9: "Kino-Apps" with a sign of its own - "Apps" with the dashboard's sign read as the switcher's overview
+                CinemaBarKey(Icons.Rounded.VideoLibrary, stringResource(R.string.cinema_apps)) { keys.apps() }
                 CinemaBarKey(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), onLongClick = keys.backHeld) { keys.back() }
                 CinemaBarKey(Icons.Rounded.RadioButtonUnchecked, stringResource(R.string.cinema_home)) { keys.home() }
                 CinemaBarKey(Icons.Rounded.CropSquare, stringResource(R.string.cinema_recents)) { keys.recents() }
@@ -120,4 +125,19 @@ internal fun CinemaMenu(chosen: List<CarAppEntry>, pick: (CarAppEntry) -> Unit) 
         }
     }
     AppGrid(chosen + all, pick)
+}
+/** Parked, but no phone app can be shown in the cinema: why, and what to do ([why], in the car's words). */
+@Composable
+internal fun CinemaMissing(why: String?) {
+    Box(Modifier.fillMaxSize().padding(bottom = ControlsHeight + ControlsMargin * 2), contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 720.dp).clip(RoundedCornerShape(24.dp)).background(Mate.cardSolid).padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Rounded.Movie, null, tint = Teal, modifier = Modifier.size(48.dp))
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.material3.Text(stringResource(R.string.cinema_title), color = Mate.text, fontSize = Mate.title,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.Text(why ?: "", color = TextDim, fontSize = Mate.body, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
 }

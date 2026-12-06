@@ -211,13 +211,13 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
                         // the charge at the destination and the speed, below them arrival, time and way left at the driver's side
                         // (18.11.2026: "Ankunft, Uhrzeit, Restzeit ... Restweg ... links ... dann hat man das mehr im Blick als
                         // Fahrer"; Navi L-033, 19.11.2026: "schieben wir den Balken mit den 3 Angaben unter die anderen beiden
-                        // Felder. Dann sieht das aufgeräumter aus"); a tap on the bar opens the guidance menu as before
+                        // Felder. Dann sieht das aufgeräumter aus"); a tap on the bar opens the trip plan - its key says so (System L-147 V5)
                         // a combustion car: no battery tile (18.11.2026)
                         NaviSpeed(kmh, limit, Modifier, speedFrom, adviseKmh, onAdviceHold = { speedChooser = true }) { beat }
                         NaviEta(trip.progress.distanceRemaining, NaviWayTime.leftS(trip) + chargingAheadS, Modifier,
                             ahead, aheadCharger, jamLeft,
                             // Navi L-073: the level on arrival in this tile, not in one of its own; a combustion car has none
-                            charge = tileArrival.takeIf { !net.prototux.aare.Settings(context).combustion }) { panel = NaviStep.Plan }
+                            charge = tileArrival.takeIf { !net.prototux.aare.Settings(context).combustion }, planKey = true) { panel = NaviStep.Plan }
                     }
                 }
                 // O193/O194: the tone over the limit comes from NaviKeep, shown or not

@@ -1,0 +1,56 @@
+// SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.idmate.mate.preview
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import app.idmate.mate.theme.Mate
+import java.io.File
+import net.prototux.aare.ui.theme.CarTheme
+
+/*
+ * The pictures of the car screen at the ID.7's real measure, for the preview classes beside CarScreenPreview: the
+ * 1920x1080 frame the car asks for, at the density it names (183 dpi), the car's bars over it as grey bands.
+ */
+
+/** The car's density (183 dpi) on a 160-dpi canvas of 1920x1080 px; [factor]: Mate's bar 1.3, areas 1.0. */
+internal fun carDensity(factor: Float) = Density(183f / 160f * factor, 1f)
+
+/** [content] in the car's frame, written to app/build/preview/[name].png; with -PpreviewDay by day, as <name>-tag.png. */
+internal fun ComposeContentTestRule.shootCar(name: String, content: @Composable () -> Unit) {
+    val day = System.getProperty("previewDay") != null
+    if (day) Mate.night = false
+    try {
+        setContent {
+            CarTheme(night = Mate.night) {
+                Box(Modifier.size(1920.dp, 1080.dp).background(if (Mate.night) Color(0xFF101418) else Color(0xFFDDE6DA))) {
+                    content()
+                    // the car's own bars over the picture
+                    Box(Modifier.fillMaxWidth().size(1920.dp, 122.dp).background(Color(0x99606870)).align(Alignment.TopStart))
+                    Box(Modifier.fillMaxWidth().size(1920.dp, 121.dp).background(Color(0x99606870)).align(Alignment.BottomStart))
+                }
+            }
+        }
+        savePicture(if (day && !name.startsWith("tag-")) "$name-tag" else name)
+    } finally { if (day) Mate.night = true }
+}
+
+/** What the screen shows now, as app/build/preview/[name].png. */
+internal fun ComposeContentTestRule.savePicture(name: String) {
+    waitForIdle()
+    val bmp = onRoot().captureToImage().asAndroidBitmap()
+    File(File("build/preview").apply { mkdirs() }, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+}

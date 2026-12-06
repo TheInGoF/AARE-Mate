@@ -24,13 +24,13 @@
     <string name="common_loading">Wird geladen</string>
     <!-- setup: MainActivity home/settings screens -->
     <string name="setup_page_car_screen_title">Aussehen</string>
-    <string name="setup_page_car_screen_subtitle">Farben, Größe, Animationen, Titelstreifen</string>
+    <string name="setup_page_car_screen_subtitle">Farben, Kontrastfarbe, Größe, Animationen, Titelstreifen</string>
     <string name="setup_page_apps_title">Apps</string>
-    <string name="setup_page_apps_subtitle">Welche Apps im Auto angezeigt werden</string>
+    <string name="setup_page_apps_subtitle">Welche Apps im Auto angezeigt werden, Beifahrermodus, Kino</string>
     <string name="setup_page_connection_title">Verbindung</string>
     <string name="setup_page_connection_subtitle">Kabellos, Videoqualität, deine Autos</string>
     <string name="setup_page_advanced_title">Erweitert</string>
-    <string name="setup_page_advanced_subtitle">Head-Unit-Server, Zertifikate, Protokoll, Testen</string>
+    <string name="setup_page_advanced_subtitle">Head-Unit-Server, Zertifikate, Testen, Bildrate</string>
     <string name="setup_tagline">Die Oberfläche fürs Auto</string>
     <string name="setup_status_certificate">Zertifikat: %1$s</string>
     <string name="setup_status_disconnected_hint">Stecke das Telefon in den Android-Auto-USB-Anschluss des Autos oder verbinde dich kabellos mit einem gekoppelten Auto.</string>
@@ -110,7 +110,7 @@
     <string name="car_settings_tablet_night_subtitle">Das dunkle oder helle Design des Tablets wechselt mit der Ansicht im Auto. Braucht die Kopplung von Mate mit dem kabellosen Debugging.</string>
     <string name="car_settings_group_look">Darstellung</string>
     <string name="car_settings_group_drive">Fahren</string>
-    <string name="car_settings_group_messages">Nachrichten</string>
+    <string name="car_settings_group_messages">Messenger</string>
     <string name="car_settings_group_sound">Ton</string>
     <string name="car_settings_accent">Kontrastfarbe</string>
     <string name="car_settings_accent_hint">Passend zur Fahrzeugfarbe oder zum Ambientelicht. Du wählst nur die Farbe; Mate hält sie hell genug zum Lesen.</string>
@@ -484,9 +484,9 @@
     <string name="refresh">Aktualisieren</string>
     <string name="dbg_gaps">Lücken</string>
     <string name="mate_page_dashboard">Dashboard</string>
-    <string name="mate_page_dashboard_sub">Verbindung und Stick, Fahrzeugart, Kalender</string>
+    <string name="mate_page_dashboard_sub">Verbindung und Stick, Kalender</string>
     <string name="mate_page_navi">Navi</string>
-    <string name="mate_page_navi_sub">Navi-App, Tempolimit, Ladestopps, Bildrate</string>
+    <string name="mate_page_navi_sub">Navi-App, Tempolimit, Ladestopps</string>
     <string name="mate_page_music">Musik</string>
     <string name="mate_page_music_sub">Mate Musik, Offline-Playlisten, Musik-Ordner, Musik-Apps</string>
     <string name="mate_navi_title">Navi-App</string>
@@ -663,10 +663,19 @@
     <string name="transfer_voices">Eigene Kokoro-Stimmen mitnehmen (%1$s)</string>
     <string name="setup_ev_curve_title">IDmates Verbrauchskurve an Maps geben</string>
     <string name="setup_ev_curve_sub">Aus: nur der Durchschnittsverbrauch deiner Fahrten, wie in der Testumgebung, in der Maps Ladestopps geplant hat. Zum Testen, falls Maps mit der Kurve keine Ladestopps plant. Wirkt beim nächsten Routenstart in Maps.</string>
-    <string name="cinema_apps">Apps</string>
+    <string name="cinema_apps">Kino-Apps</string>
     <string name="mate_panel_dash_start">Dashboard starten</string>
     <string name="mate_panel_dash_start_sub">Mates Autobildschirm auf diesem Gerät</string>
     <string name="idmate_views">Ansichten</string>
+    <!-- System L-147: the switcher's ways one can see (split chip, saving the view shown, counts and dots on the tiles) -->
+    <string name="idmate_split_chip">Navi + Audio</string>
+    <string name="idmate_view_save">Aktuelle Ansicht speichern</string>
+    <string name="idmate_view_saved">Ansicht „%1$s“ gespeichert</string>
+    <string name="idmate_unread_count">%1$d ungelesen</string>
+    <string name="idmate_update_dot">Neue Version</string>
+    <string name="update_page_sub">Neue Version von Mate suchen und installieren</string>
+    <string name="log_page_title">Log</string>
+    <string name="log_page_sub">Log speichern, Probleme nachsehen, ausführliches Protokoll</string>
     <string name="views_navi_app">Navi-App</string>
     <string name="views_music_app">Musik-App</string>
     <string name="views_split_side">Seite der Navi</string>
@@ -878,7 +887,7 @@
     <string name="logbook_edit_title">Fahrt im Fahrtenbuch</string>
     <string name="logbook_edit_purpose">Zweck</string>
     <string name="vehicle_title">Mein Fahrzeug</string>
-    <string name="vehicle_sub">Verbrauch, Laden, Vorheizen – so rechnet Mate</string>
+    <string name="vehicle_sub">Fahrzeugart, Verbrauch, Laden, Vorheizen – so rechnet Mate</string>
     <string name="vehicle_data_title">Modelldaten</string>
     <string name="vehicle_data_text">Alles, was die drei Modelle gelernt haben und woraus, als eine Datei zum Nachrechnen: die Werte dieser Seite, die gefahrenen Strecken und Vorheizungen mit ihren Umständen, und aus IDmate jede Fahrt mit dem, was das Modell dafür sagt. Ohne Orte und Adressen.</string>
     <string name="vehicle_data_counts">Bisher aufgezeichnet: %1$d Strecken, %2$d Vorheizungen</string>

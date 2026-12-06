@@ -186,6 +186,8 @@ internal fun MediaAppScreen(hub: DefaultMediaHub, app: MediaApp, driving: Boolea
     val source by connection.state.collectAsState()
 
     LaunchedEffect(status) { (status as? MediaConnection.Status.Ready)?.let(ui::onReady) }
+    // System L-147 V3: the tab chosen last, as soon as the tabs are there
+    LaunchedEffect(ui, ui.tabs?.size) { ui.restoreTab() }
     // subscribe to the levels the user can see, so lists refresh when the app changes them
     val watched = ui.watched
     LaunchedEffect(connection, watched) { connection.watch(watched) }

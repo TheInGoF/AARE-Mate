@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.theme.Mate
+import app.idmate.mate.update.first
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.media.Pill
@@ -52,7 +54,7 @@ import net.prototux.aare.ui.theme.LocalCarDimens
  * stays in AARE on the phone.
  */
 @Composable
-internal fun CarSettingsScreen(settings: Settings, modifier: Modifier, onAccent: () -> Unit = {}) {
+internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
     var theme by remember { mutableStateOf(settings.carTheme) }
     var banners by remember { mutableStateOf(settings.messageBanners) }
     var aloud by remember { mutableStateOf(settings.readMessagesAloud) }
@@ -60,12 +62,19 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier, onAccent:
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var accent by remember { mutableStateOf(settings.mateAccent) }
     var tabletNight by remember { mutableStateOf(settings.tabletFollowsNight) }
+    // System L-147 V4: a new version found (by the daily look too) - its row first, where it is seen at once
+    val update by app.idmate.mate.update.AppUpdater.state.collectAsState()
+    val updateFirst = update.first
     LazyColumn(
         modifier.background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item { Text(stringResource(R.string.setup_app_entry_settings), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground) }
+        if (updateFirst) {
+            item(key = "app-group") { Group(stringResource(R.string.car_settings_group_app)) }
+            item(key = "app-update") { app.idmate.mate.update.AppUpdateRow() }
+        }
         // in groups, what is looked at first (System L-137): the look, the drive, messages, sound
         item { Group(stringResource(R.string.car_settings_group_look)) }
         item {
@@ -74,7 +83,8 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier, onAccent:
             }
         }
         item { SwitchRow(stringResource(R.string.car_settings_tablet_night_title), stringResource(R.string.car_settings_tablet_night_subtitle), tabletNight) { tabletNight = it; settings.tabletFollowsNight = it } }
-        item { AccentChoice(accent, onLive = { Mate.pick(it) }) { accent = it; settings.mateAccent = it; Mate.pick(it); onAccent() } }
+        // the car's apps take the new colour through the settings' listener (CarRuntime), from here and from the tablet
+        item { AccentChoice(accent, onLive = { Mate.pick(it) }) { accent = it; settings.mateAccent = it; Mate.pick(it) } }
         item { Group(stringResource(R.string.car_settings_group_drive)) }
         // the same words as the phone app's settings (System N-039), not wordings of the car's own
         item { SwitchRow(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger) { passenger = it; settings.ignoreDriving = it } }
@@ -85,8 +95,10 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier, onAccent:
         item { SwitchRow(stringResource(R.string.audio_toggle_enable_title), stringResource(R.string.audio_toggle_enable_subtitle), audio) { audio = it; settings.carAudio = it } }
         // System L-144: Mate updates itself from here (06.12.2026: "wenn ich da einfach sagen kann, ich möchte die App
         // aktualisieren. Dass ich nicht jedes Mal das über Android machen muss")
-        item { Group(stringResource(R.string.car_settings_group_app)) }
-        item { app.idmate.mate.update.AppUpdateRow() }
+        if (!updateFirst) {
+            item(key = "app-group") { Group(stringResource(R.string.car_settings_group_app)) }
+            item(key = "app-update") { app.idmate.mate.update.AppUpdateRow() }
+        }
     }
 }
 
@@ -102,11 +114,12 @@ private fun Group(title: String) {
 /**
  * The contrast colour (System L-137), as the car sets its ambient light: one dark, round bar, in it a thin rainbow
  * line - white at the left, then every hue - and a round dot where the choice is. Only the colour is picked; how
- * bright it is drawn is Mate's part, so it always reads.
+ * bright it is drawn is Mate's part, so it always reads. [tablet]: the same bar, smaller, on the tablet's settings
+ * page Aussehen (System L-147 V7).
  */
 @Composable
-private fun AccentChoice(selected: String, onLive: (String) -> Unit, onSelect: (String) -> Unit) {
-    val touch = LocalCarDimens.current.touchTarget
+internal fun AccentChoice(selected: String, onLive: (String) -> Unit, tablet: Boolean = false, onSelect: (String) -> Unit) {
+    val touch = if (tablet) 48.dp else LocalCarDimens.current.touchTarget
     var key by remember { mutableStateOf(selected) }
     fun rgb(c: Int) = Color(0xFF000000.toInt() or c)
     val line = remember { androidx.compose.ui.graphics.Brush.horizontalGradient((0..72).map { rgb(MateAccent.at(it / 72.0)) }) }
@@ -117,7 +130,9 @@ private fun AccentChoice(selected: String, onLive: (String) -> Unit, onSelect: (
                 Text(stringResource(R.string.car_settings_accent), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                 Text(stringResource(R.string.car_settings_accent_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Pill(stringResource(R.string.car_settings_accent_own), selected = selected == MateAccent.DEFAULT, onClick = { key = MateAccent.DEFAULT; onSelect(MateAccent.DEFAULT) })
+            val own = { key = MateAccent.DEFAULT; onSelect(MateAccent.DEFAULT) }
+            if (tablet) androidx.compose.material3.FilterChip(selected == MateAccent.DEFAULT, own, { Text(stringResource(R.string.car_settings_accent_own)) })
+            else Pill(stringResource(R.string.car_settings_accent_own), selected = selected == MateAccent.DEFAULT, onClick = own)
         }
         Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(touch).testTag("accent-slider").clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))

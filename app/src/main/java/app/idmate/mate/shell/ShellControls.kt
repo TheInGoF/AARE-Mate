@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.Forward30
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Navigation
@@ -34,7 +35,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -118,11 +118,14 @@ internal fun Controls(
             val front = (state.screen as? CarScreen.App)?.let { state.app(it.appId) }
                 ?.takeIf { current != null && (current.icon == Icons.Rounded.Navigation || current.icon == Icons.Rounded.MusicNote) }
             val logo = front?.icon ?: current?.logo
+            // System L-147 V5: the button shows the grid sign of "Bereiche" - in front where no area is, else after the name
+            val gridFirst = logo == null && current == null && !overview
             if (logo != null) Image(logo.asImageBitmap(), null, Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
-            else Icon(current?.icon ?: if (overview) Icons.Rounded.Apps else Icons.Rounded.SpaceDashboard, null, tint = Teal, modifier = Modifier.size(20.dp))
+            else Icon(current?.icon ?: if (overview) Icons.Rounded.Apps else Icons.Rounded.GridView, null, tint = Teal, modifier = Modifier.size(20.dp))
             Text(front?.label ?: current?.label ?: stringResource(if (overview) R.string.idmate_apps else R.string.idmate_areas), color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.Medium, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
-            Icon(Icons.Rounded.ExpandLess, null, tint = Mate.textSoft, modifier = Modifier.size(18.dp))
+            if (gridFirst) Icon(Icons.Rounded.ExpandLess, null, tint = Mate.textSoft, modifier = Modifier.size(18.dp))
+            else Icon(Icons.Rounded.GridView, stringResource(R.string.idmate_areas), tint = Mate.textSoft, modifier = Modifier.size(18.dp))
         } }
     }
     // Something is playing: its sign in the controls. A tap opens what is playing, a long press puts it next to the navigation.

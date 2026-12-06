@@ -21,6 +21,7 @@ import app.idmate.mate.navi.route.planOne
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.RouteOptions
+import app.idmate.mate.navi.route.optionsReplanNeeded
 import app.idmate.mate.navi.search.Preview
 import app.idmate.mate.navi.vehicle.CarDataService
 import kotlinx.coroutines.launch
@@ -242,4 +243,55 @@ internal fun NaviScreenState.takeFaster(r: uniffi.ferrostar.Route, why: String) 
     show(r); drawRoute(r); limits = null
     scope.launch { limits = NaviLimits.load(context, raw(r), r) }
     net.prototux.aare.DiagLog.add("route: %s taken: %.1f km".format(java.util.Locale.ROOT, why, r.distance / 1000), area = "NAVI")
+}
+
+/**
+ * System L-147 V2 / Navi I-111 (06.12.2026, review of the operation: the route options changed while guiding led nowhere -
+ * "die laufende Route wird nicht neu berechnet"): route options the driver changed while guiding take effect at once. Only
+ * when one really changed against [before]: the guided route is planned anew from here - the same destination, the own
+ * stops ahead, the charging stops kept as they are (timed again on the new way) - not along the road chosen before (that
+ * may be the motorway now avoided); the new route is the road kept from then on (Navi L-068). The driver's own action, so
+ * no silent replan in the background (Navi L-077). "Route neu berechnet" shows for a moment ([replannedAt]). The session
+ * takes the options in any case, so its new routes after leaving the guided one keep to them. Returns whether it plans.
+ */
+internal fun NaviScreenState.replanForOptions(before: RouteOptions): Boolean {
+    val now = RouteOptions.of(net.prototux.aare.Settings(context))
+    session.routeOptions = now
+    if (!optionsReplanNeeded(before, now, guiding)) return false
+    val r = guided ?: return false
+    val t = session.state.value.tripState as? TripState.Navigating ?: return false
+    val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
+    val end = t.remainingWaypoints.lastOrNull()?.let { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) } ?: return false
+    fun ahead(p: Position, m: Double) = t.remainingWaypoints.any { w -> GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < m }
+    val ownAhead = ownStops.map { it.first }.filter { ahead(it, OWN_SNAP_M) }
+    val keep = chargeStops.filter { s -> s.charger !in NaviKeep.visited && ahead(s.charger.at, NaviStops.STOP_MATCH_M) }
+    val via = NaviStops.inOrder(raw(r), waypointsOver(ownAhead, keep.map { it.charger.at }))
+    val kind = tripKind ?: NaviSession.Kind.FAST
+    net.prototux.aare.DiagLog.add("route: route options changed by the driver while guiding (avoiding ${before.describe()} -> ${now.describe()}) - " +
+        "planned anew from here, ${ownAhead.size} own stop(s) and ${keep.size} charging stop(s) kept", area = "NAVI")
+    scope.launch {
+        val nr = runCatching { session.planOne(kind, here, end, via, now, keep.map { it.charger.at }, like = null) }
+            .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e
+                net.prototux.aare.DiagLog.add("route: planning anew with the new route options failed (${e.message ?: e}) - the route stays as it was", area = "NAVI") }
+            .getOrNull() ?: return@launch
+        // ended, or another route put in meanwhile (a new trip, a stop changed, a new route after leaving it - asked with
+        // the new options too): this one is not taken
+        if (!guiding || session.route.value !== r) {
+            net.prototux.aare.DiagLog.add("route: planned anew with the new route options, but the trip changed meanwhile - left out", area = "NAVI"); return@launch }
+        val car = CarDataService.car(context)
+        chargeStops = if (car != null && keep.isNotEmpty()) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            ChargePlanner.replay(guidedTrack(nr, car), car, car.socPercent, keep.map { it.charger }, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)))
+        }.stops else keep
+        session.direction = raw(nr)
+        session.go(nr, simulate = testDrive)
+        show(nr); drawRoute(nr); limits = null
+        scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
+        startRolling(nr)
+        chargeCheck = null; chargeCheckLeft = null
+        saveTrip()
+        replannedAt = android.os.SystemClock.uptimeMillis()
+        net.prototux.aare.DiagLog.add("route: planned anew with the new route options - %.1f km (was %.1f km to go), %d charging stop(s)".format(java.util.Locale.ROOT,
+            nr.distance / 1000, t.progress.distanceRemaining / 1000, chargeStops.size), area = "NAVI")
+    }
+    return true
 }

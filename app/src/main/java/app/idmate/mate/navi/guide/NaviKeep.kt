@@ -53,12 +53,10 @@ internal object NaviKeep {
 
     /** The session, its live position and voice - made once with what the screen gives the first time. */
     fun parts(context: Context, options: RouteOptions, makeSession: (CoroutineScope, NaviLiveLocation) -> NaviSession): Triple<NaviSession, NaviLiveLocation, NaviSpeaker> {
-        // the route settings go into the session when it is made (a new route after leaving one keeps them): changed in
-        // the meantime and no trip running, it is made anew
-        made?.let { m -> if (!guiding.value && m.first.routeOptions != options) {
-            m.first.close()
-            made = Triple(makeSession(scope, m.second), m.second, m.third).also { watch(context.applicationContext, it.first, it.third) }
-        } }
+        // the route settings changed in the meantime (the phone app's page Navi): the session takes them as they are now,
+        // during a trip too - a new route after leaving the guided one asks with them (System L-147 V2 / Navi I-111; the
+        // session was made anew only while no trip ran, a trip kept the settings of its start)
+        made?.let { m -> if (m.first.routeOptions != options) m.first.routeOptions = options }
         return made ?: run {
             val app = context.applicationContext
             val live = NaviLiveLocation(app)

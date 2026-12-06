@@ -13,6 +13,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
+/** Where the tab chosen last of our own music is kept (System L-147 V3). */
+internal const val TAB_PREFS = "media_tabs"
+
+/** System L-147 V3: the place of the kept tab [wanted] among the tabs [ids] now, null when it is gone. */
+internal fun keptTab(ids: List<String>, wanted: String?): Int? = wanted?.let { w -> ids.indexOf(w).takeIf { it >= 0 } }
+
 /** Which part of the media screen is shown. */
 internal enum class MediaView { BROWSE, NOW_PLAYING, QUEUE, SEARCH }
 
@@ -143,7 +149,25 @@ internal class MediaUi(val connection: MediaConnection, private val scope: Corou
         tabLevels.clear()
         stack.clear()
         tab = 0
+        wantedTab = if (keepsTab) tabPrefs?.getString(connection.app.packageName, null) else null
         rootLevel = level(ready.root.mediaId, connection.app.label, ready.hints).also { it.loader.loadMore() }
+    }
+
+    /**
+     * System L-147 V3: our own music opens its lists ("Durchsuchen") on the tab chosen last, also after a new start -
+     * an album found again without choosing "Alben" first. Other apps start on their first tab as before.
+     */
+    private val keepsTab: Boolean get() = connection.canEnqueue
+    private val tabPrefs get() = runCatching { connection.context.getSharedPreferences(TAB_PREFS, android.content.Context.MODE_PRIVATE) }.getOrNull()
+    private var wantedTab: String? = null
+
+    /** Goes to the tab kept from before, once the tabs are known; called whenever they change. */
+    fun restoreTab() {
+        val t = tabs ?: return
+        val want = wantedTab ?: return
+        wantedTab = null
+        val i = keptTab(t.map { it.mediaId }, want) ?: return
+        if (stack.isEmpty()) tab = i
     }
 
     /**
@@ -208,6 +232,8 @@ internal class MediaUi(val connection: MediaConnection, private val scope: Corou
         tab = i
         stack.clear()
         view = MediaView.BROWSE
+        wantedTab = null
+        if (keepsTab) tabs?.getOrNull(i)?.let { tabPrefs?.edit()?.putString(connection.app.packageName, it.mediaId)?.apply() }
     }
 
     /**

@@ -21,7 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.SatelliteAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.BatteryStd
@@ -149,12 +149,14 @@ internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier
                      /** O237: inside a jam, the seconds to its end and the metres it still goes */
                      jamLeft: Pair<Double, Double>? = null,
                      /** Navi L-073: the battery's level on arrival, in the line of the stop it is counted for (was a tile of its own) */
-                     charge: app.idmate.mate.navi.charge.NaviCharge.Arrival? = null, onClick: () -> Unit = {}) {
+                     charge: app.idmate.mate.navi.charge.NaviCharge.Arrival? = null,
+                     /** System L-147 V5: the key "Reiseplan ›" on the tile (a tap anywhere on it opens the plan) */
+                     planKey: Boolean = false, onClick: () -> Unit = {}) {
     val spreadText = charge?.spread?.let { androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_charge_spread, maxOf(1, it.roundToInt())) }
     val levelText = charge?.let { "${it.percent.coerceAtLeast(0.0).roundToInt()} %" }
     // at the next charger: in the charger's line; at the destination (or with no line for the stop): with the destination's figures
     val inStopLine = charge != null && charge.atCharger && next != null
-    // a tap opens the guidance menu (end, change, a stop): the small arrow says so
+    // a tap opens the trip plan (a stop, another destination, the route options, the end): the key "Reiseplan ›" says so
     // as wide as its widest row (the line between them must not stretch the tile over the screen)
     Column(modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).floatEdge(RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Mate.cardSolid)
         .clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp)) {
@@ -209,7 +211,14 @@ internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier
                     if (charge.needsCharge && !charge.atCharger) app.idmate.mate.navi.charge.PlusPole(Modifier.padding(start = 8.dp).size(26.dp))
                 }
             }
-            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.KeyboardArrowUp, null, tint = Mate.textDim)
+            // System L-147 V5 (06.12.2026, review of the operation: the tile opens the trip plan, but did not look like a
+            // button - only a small arrow): its word and a chevron, as a key on the tile
+            if (planKey) Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Mate.surface).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_plan), style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold, color = Mate.accent)
+                androidx.compose.material3.Icon(Icons.Rounded.ChevronRight, null, tint = Mate.accent, modifier = Modifier.size(22.dp))
+            }
         }
     }
 }

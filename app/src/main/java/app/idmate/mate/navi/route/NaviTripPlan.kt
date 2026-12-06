@@ -20,12 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddLocationAlt
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsBoat
 import androidx.compose.material.icons.rounded.DragIndicator
-import androidx.compose.material.icons.rounded.EditLocationAlt
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material3.Icon
@@ -65,7 +62,8 @@ import org.maplibre.spatialk.geojson.Position
  * The trip plan (O209, 16.11.2026: "zwischenhalte und ladestops wie beim tesla überblicken ... wo man überall anhält und
  * das auch ich während der navigation den plan wieder auf machen kann"): every stop still ahead in order - charging stops
  * with the level on arrival, the minutes charging and the level leaving, the driver's own stops - and the destination
- * with its level, each with the clock time of arrival and the way from here. Opened from the menu while guiding.
+ * with its level, each with the clock time of arrival and the way from here. Opened from the tile of what is left while
+ * guiding (its word "Reiseplan" says so, System L-147 V5).
  */
 internal object NaviTripPlan {
     enum class Kind { CHARGE, OWN, DESTINATION, FERRY }
@@ -264,8 +262,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                                altList: List<NaviTripPlan.Option> = emptyList(), onAltPick: (NaviTripPlan.Option) -> Unit = {},
                                onAlternatives: ((Charger) -> Unit)? = null, onAltClose: () -> Unit = {},
                                onSwap: ((Charger, Charger) -> Unit)? = null,
-                               /** System L-097: the plan is the first thing while guiding - a stop, another destination, the menu */
-                               onAddStop: (() -> Unit)? = null, onChangeDestination: (() -> Unit)? = null, onMenu: (() -> Unit)? = null,
+                               /** System L-097: the plan is the first thing while guiding - a stop, another destination, the route
+                                *  options, the end right at its top (System L-147 V2: the menu below it folded in) */
+                               header: PlanHeader? = null,
                                /** Navi I-086: an own stop taken out - the own stops left, in their order */
                                onDropOwn: ((List<Pair<Position, String>>) -> Unit)? = null,
                                /** Navi I-086: an own stop held (not moved) - put another in its place */
@@ -275,20 +274,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
     PanelHeader(stringResource(R.string.mate_navi_plan), onBack, onClose)
     // System L-097 (22.11.2026: "wenn wir unten auf das Ziel und das Zwischenziel drücken, dann geht erst der Routenplaner auf
     // und von dem Routenplaner aus kommen wir auf den Auswahlpanel … wie bei Tesla"): the usual steps right at the top
-    if (onAddStop != null || onChangeDestination != null || onMenu != null) {
+    if (header != null) {
         Spacer(Modifier.size(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            @Composable fun Act(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, go: () -> Unit) =
-                Row(modifier.heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(Mate.surface).clickable(onClick = go)
-                    .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Icon(icon, null, tint = Mate.accent, modifier = Modifier.size(26.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(label, style = MaterialTheme.typography.titleSmall, color = Mate.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            onAddStop?.let { Act(Icons.Rounded.AddLocationAlt, stringResource(R.string.mate_navi_plan_add_stop), Modifier.weight(1f), it) }
-            onChangeDestination?.let { Act(Icons.Rounded.EditLocationAlt, stringResource(R.string.mate_navi_plan_change), Modifier.weight(1f), it) }
-            onMenu?.let { Act(Icons.Rounded.Apps, stringResource(R.string.mate_navi_plan_more), Modifier, it) }
-        }
+        NaviTripPlanHeader(header)
     }
     Spacer(Modifier.size(12.dp))
     // System L-089 (22.11.2026: "dass wir angezeigt bekommen, wie viele Kilometer fahren wir gerade, dann kommt ein

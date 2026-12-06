@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.debug.FaultNote
 import app.idmate.mate.speech.LongDictation
+import app.idmate.mate.speech.VoiceAssistant
 import app.idmate.mate.theme.Mate
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
@@ -149,6 +150,41 @@ internal fun DictateCard(modifier: Modifier, title: String, send: (String) -> Un
                 }.padding(horizontal = 30.dp), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.fault_note_send), color = if (sendable) Ink else TextDim, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold)
             }
+        }
+    }
+}
+/** What the voice heard and did, above the controls at the driver's side; a tap closes it (a call waiting: X and "Jetzt anrufen"). */
+@Composable
+internal fun VoiceCard(modifier: Modifier) {
+    val vp = VoiceAssistant.phase
+    if (vp != VoiceAssistant.Phase.IDLE) {
+        val va = VoiceAssistant
+        Column(modifier
+            .widthIn(max = 620.dp).clip(RoundedCornerShape(18.dp)).background(Mate.cardSolid).clickable { va.cancel() }.padding(16.dp)) {
+            val head = when (vp) {
+                VoiceAssistant.Phase.LISTEN -> stringResource(R.string.voice_listening)
+                VoiceAssistant.Phase.THINK -> stringResource(R.string.voice_thinking)
+                VoiceAssistant.Phase.ASK -> va.answer
+                else -> if (va.heard.isNotBlank()) stringResource(R.string.quoted, va.heard.trim()) else ""
+            }
+            if (vp == VoiceAssistant.Phase.CONFIRM) {
+                // a call waits: the contact's own name, the seconds left, X and "Jetzt anrufen" (18.11.2026)
+                Text(stringResource(R.string.voice_call_confirm, va.answer), color = Mate.text, fontSize = Mate.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(if (va.secondsLeft > 0) stringResource(R.string.voice_call_in, va.secondsLeft) else stringResource(R.string.voice_call_cancel_hint),
+                    color = TextDim, fontSize = Mate.body, modifier = Modifier.padding(top = 4.dp))
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(72.dp).clip(CircleShape).background(Mate.callEnd).clickable { va.cancel() }, contentAlignment = Alignment.Center) {
+                        Icon(androidx.compose.material.icons.Icons.Rounded.Close, stringResource(R.string.idmate_dictate_cancel), tint = Mate.text, modifier = Modifier.size(36.dp))
+                    }
+                    Box(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(16.dp)).background(Teal).clickable { va.now() }, contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.voice_call_now), color = Ink, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            } else if (head.isNotBlank()) Text(head, color = Mate.text, fontSize = Mate.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if ((vp == VoiceAssistant.Phase.DONE || vp == VoiceAssistant.Phase.FAILED) && va.answer.isNotBlank())
+                Text(va.answer, color = if (vp == VoiceAssistant.Phase.DONE) Teal else TextDim, fontSize = Mate.body, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

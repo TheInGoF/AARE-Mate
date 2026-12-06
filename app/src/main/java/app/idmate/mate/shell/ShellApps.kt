@@ -7,14 +7,19 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,9 +56,12 @@ internal class AppUsage(context: Context) {
         version++
     }
 }
-/** One of several apps that can fill an area: offered above the area's tile in the switcher. */
+/**
+ * One of several apps that can fill an area: offered above the area's tile in the switcher. [glyph]: not an app but
+ * something to play or do (System L-147: a list heard last, "Aktuelle Ansicht speichern"), drawn with this sign.
+ */
 internal class Choice(val app: CarAppEntry, val selected: Boolean, val pinned: Boolean? = null, val togglePin: () -> Unit = {},
-                     val draggable: Boolean = true, val pick: () -> Unit)
+                     val draggable: Boolean = true, val glyph: ImageVector? = null, val pick: () -> Unit)
 /**
  * An area of the switcher. [choices] always stand above its tile (the apps pinned beside the default one);
  * [all] every app that can fill the area; a swipe up on the tile shows the pinned ones, or all of them.
@@ -71,8 +79,18 @@ internal class Area(
     val half: Area? = null,
     /** People to call from the swipe up of a split tile: name and the call. */
     val people: List<Pair<String, () -> Unit>> = emptyList(),
+    /** System L-147 V5: a count at the sign (the messages not read yet), also while the navigation is in front. */
+    val badge: Int = 0,
+    /** System L-147 V4: a dot at the sign (a new version of Mate waits). */
+    val dot: Boolean = false,
+    /** System L-147 V3: what can be played at once, below the apps of the swipe up (the lists of Mate Musik heard last). */
+    val lists: List<Choice> = emptyList(),
     val open: () -> Unit,
-)
+) {
+    /** The same area as the switcher shows it: nothing is selected while the app overview is in front. */
+    fun shownIn(overview: Boolean): Area = if (!overview) this else Area(icon, label, false, choices, all, logo, tapShowsList, dragApp,
+        half?.shownIn(true), people, badge, dot, lists, open)
+}
 /** An app held in the hand from the switcher (18.11.2026): where it is, in the shell's own coordinates. */
 internal class AppDrag(val start: (CarAppEntry, Offset) -> Unit, val move: (Offset) -> Unit, val end: () -> Unit, val cancel: () -> Unit)
 /** A long press takes [app] in the hand; then it follows the finger until let go. */
@@ -225,7 +243,8 @@ internal fun areas(
             choice.pickMusic(app.packageName); open(app)
         }
     }
-    if (media != null) out += Area(Icons.Rounded.MusicNote, stringResource(R.string.idmate_tab_music), musicList.any { it.id == shown }, musicPinned, musicAll, musicNow?.icon, dragApp = musicNow ?: media) { open(musicNow ?: media) }
+    if (media != null) out += Area(Icons.Rounded.MusicNote, stringResource(R.string.idmate_tab_music), musicList.any { it.id == shown }, musicPinned, musicAll, musicNow?.icon,
+        dragApp = musicNow ?: media, lists = recentLists(musicList, open)) { open(musicNow ?: media) }
     // System L-094 (22.11.2026: "den Button Messenger teilen in Messenger und Telefon, damit ich nicht jedes Mal auf Apps
     // gehen muss … Wenn ich dann nach oben wische … zeigt er mir meine Favoriten an. Maria, anrufen"): one tile, two halves
     val ctx = LocalContext.current
@@ -237,9 +256,10 @@ internal fun areas(
         value = if (phoneApp == null || !allowed) emptyList()
             else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { phoneFavourites(ctx) }
     }
+    // System L-147 V5: the messages not read yet counted on the tile - the bar hides its sign while the navigation is in front
     out += Area(Icons.Rounded.Chat, stringResource(R.string.idmate_tab_messages), inner == Inner.MESSAGES,
         half = phoneApp?.let { p -> Area(Icons.Rounded.Call, stringResource(R.string.idmate_tab_phone), shown == p.id) { show(null); open(p) } },
-        people = people.map { (name, number) -> name to { actions.placeCall(number) } }) { show(Inner.MESSAGES) }
+        people = people.map { (name, number) -> name to { actions.placeCall(number) } }, badge = state.unseen) { show(Inner.MESSAGES) }
     // Kino (18.11.2026: "dass ich die YouTube-App dann quasi einfasse in das Mate-System"): the phone apps allowed onto the
     // car screen that are no map apps - shown only while the car stands parked for sure (ParkedGate, CarRuntime)
     val pm = LocalContext.current.packageManager
@@ -258,5 +278,40 @@ internal fun areas(
     val canShow = cinema.isNotEmpty() || (films && state.cinemaMissing == null) || available
     if (films && canShow && !missing)
         out += Area(Icons.Rounded.Movie, stringResource(R.string.cinema_title), inner == Inner.CINEMA || cinema.any { it.id == shown }) { show(Inner.CINEMA) }
+    return out
+}
+/**
+ * System L-147 V3: the playlists and albums of Mate Musik heard last, to play again with one tap from the swipe up on the
+ * audio tile (three taps instead of six). Only with Mate Musik among the music apps; other apps tell nothing reliable.
+ */
+@Composable
+private fun recentLists(musicList: List<CarAppEntry>, open: (CarAppEntry) -> Unit): List<Choice> {
+    val ctx = LocalContext.current
+    val own = musicList.firstOrNull { it.packageName == ctx.packageName } ?: return emptyList()
+    val recent by app.idmate.mate.music.MusicRecent.lists(ctx).collectAsState()
+    return recent.take(app.idmate.mate.music.MusicRecent.SHOWN).map { item ->
+        Choice(CarAppEntry("list:" + item.id, own.packageName, item.title, null, CarAppKind.MEDIA), false, draggable = false,
+            glyph = if (item.album) Icons.Rounded.Album else Icons.AutoMirrored.Rounded.QueueMusic) {
+            app.idmate.mate.music.MusicRecent.play(ctx, item) { open(own) }
+        }
+    }
+}
+/**
+ * System L-147 V1 (06.12.2026: "jede Bedienung in höchstens 3–5 Taps"): the car's settings and Mate EQ ("Klang") as fixed
+ * tiles after "Apps" - every setting in the car three taps away, not on a page of the overview sorted by use. Both stay
+ * in the app overview too. V4: the settings' tile carries a dot while a new version of Mate waits.
+ */
+@Composable
+internal fun toolAreas(state: CarUiState, open: (CarAppEntry) -> Unit, inner: Inner?): List<Area> {
+    val shown = if (inner == null) (state.screen as? CarScreen.App)?.appId else null
+    val update by app.idmate.mate.update.AppUpdater.state.collectAsState()
+    val out = ArrayList<Area>(2)
+    state.apps.firstOrNull { it.kind == CarAppKind.SETTINGS }?.let { s ->
+        out += Area(Icons.Rounded.Settings, stringResource(R.string.setup_app_entry_settings), shown == s.id,
+            dot = update is app.idmate.mate.update.AppUpdater.State.Available) { open(s) }
+    }
+    state.apps.firstOrNull { it.kind == CarAppKind.MATE_EQ }?.let { eq ->
+        out += Area(Icons.Rounded.Equalizer, stringResource(R.string.mate_page_sound), shown == eq.id) { open(eq) }
+    }
     return out
 }

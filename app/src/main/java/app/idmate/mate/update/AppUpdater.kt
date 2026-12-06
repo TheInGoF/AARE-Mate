@@ -53,14 +53,42 @@ object AppUpdater {
     val installed: String get() = BuildConfig.VERSION_NAME
 
     // a client of its own: the one of the map server carries Mate's map token and its traffic budget, neither belongs here
-    private val http by lazy {
+    private val ownHttp by lazy {
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
     }
 
-    /** Asks the releases for the newest version. */
-    fun check(context: Context) {
+    /** System L-147: the tests' client with fixed answers (null: Mate's own). */
+    @androidx.annotation.VisibleForTesting
+    internal var testHttp: OkHttpClient? = null
+    private val http: OkHttpClient get() = testHttp ?: ownHttp
+
+    /** System L-147: each test starts with nothing asked and nothing on its way. */
+    @androidx.annotation.VisibleForTesting
+    internal fun reset() { _state.value = State.Idle; busy.set(false) }
+
+    /**
+     * System L-147 V4: a newer version found earlier, kept on the device - the dot on the settings' tile and the row at
+     * the top come again after a restart, not only after the next day's look. Only while nothing else is shown.
+     */
+    fun restore(context: Context) {
+        if (_state.value != State.Idle) return
+        val p = prefs(context)
+        val v = p.getString("available", null) ?: return
+        val release = AppRelease(v, p.getString("available_url", null) ?: return, p.getLong("available_size", 0L))
+        if (AppReleases.isNewer(release.version, installed)) _state.value = State.Available(release)
+        else p.edit().remove("available").apply()
+    }
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("mate_update", Context.MODE_PRIVATE)
+
+    /**
+     * Asks the releases for the newest version. [quiet] (System L-147 V4, the daily look of its own): a failure is only
+     * logged - nobody asked, so no error stands in the settings. True when the look started.
+     */
+    fun check(context: Context, quiet: Boolean = false): Boolean {
         val app = context.applicationContext
-        if (!busy.compareAndSet(false, true)) return
+        if (!busy.compareAndSet(false, true)) return false
+        val before = _state.value
         _state.value = State.Checking
         scope.launch {
             try {
@@ -72,13 +100,19 @@ object AppUpdater {
                 }
                 val release = AppReleases.parse(text) ?: throw IOException("no version with an APK in the answer")
                 val newer = AppReleases.isNewer(release.version, installed)
-                DiagLog.add("update: check - installed $installed, latest ${release.version}, ${if (newer) "newer" else "nothing new"}", area = AREA)
+                DiagLog.add("update: check${if (quiet) " (daily)" else ""} - installed $installed, latest ${release.version}, ${if (newer) "newer" else "nothing new"}", area = AREA)
+                prefs(app).edit().apply {
+                    if (newer) putString("available", release.version).putString("available_url", release.apkUrl).putLong("available_size", release.size)
+                    else remove("available")
+                    putLong(AppUpdateDaily.CHECKED_AT, AppUpdateDaily.now())
+                }.apply()
                 _state.value = if (newer) State.Available(release) else State.Current(release.version)
             } catch (e: Exception) {
-                DiagLog.add("update: check failed - ${say(e)}", area = AREA)
-                _state.value = State.Failed(Step.CHECK, say(e), null)
+                DiagLog.add("update: check${if (quiet) " (daily)" else ""} failed - ${say(e)}", area = AREA)
+                _state.value = if (quiet) before else State.Failed(Step.CHECK, say(e), null)
             } finally { busy.set(false) }
         }
+        return true
     }
 
     /** Downloads [release] and installs it. */

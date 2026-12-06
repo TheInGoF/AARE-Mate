@@ -20,10 +20,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -32,17 +34,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VerticalSplit
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Chat
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,8 +55,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +75,9 @@ import net.prototux.aare.ui.car.CarUiState
 
 /** The switcher's tiles: square, of a size a hand reaches (O196); an area's app list is wider for the names. */
 private val SwitcherTile = 128.dp
+/** System L-147 V1: with more tiles than the width holds they grow narrower, down to this; the names still fit. */
+private val SwitcherTileMin = 112.dp
+private val SwitcherGap = 12.dp
 private val SwitcherList = 230.dp
 /** The strip that names what plays, beside the controls on the dashboard: its height and the rounded step up to the bar. */
 internal val TitleHeight = 30.dp
@@ -82,21 +86,25 @@ internal val AUDIO_BOOK_APPS = Regex("audible|audiobook|storytel|bookbeat|libriv
 internal val PODCAST_APPS = Regex("podcast|podimo|pocketcast|antennapod|castbox", RegexOption.IGNORE_CASE)
 /**
  * The switcher: the areas and the entry to the app overview as large tiles over the content, just
- * above the controls. A tap beside them closes it.
+ * above the controls. A tap beside them closes it. [tools]: the fixed tiles after "Apps" (System L-147 V1: settings,
+ * sound); [split]: the chip "Navi + Audio" above the tiles (V5, null: none) - on when the split is shown.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, close: () -> Unit, markFault: (() -> Unit)? = null,
-                     drag: AppDrag? = null, hidden: Boolean = false, openOverview: () -> Unit) {
+                     drag: AppDrag? = null, hidden: Boolean = false, tools: List<Area> = emptyList(), split: Boolean? = null,
+                     toggleSplit: () -> Unit = {}, openOverview: () -> Unit) {
     BoxWithConstraints(
         // while an app is held the switcher stays (its finger is on it) but is not seen: the screen is where it goes
         Modifier.fillMaxSize().graphicsLayer { alpha = if (hidden) 0f else 1f }.background(Mate.scrimSwitcher)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = close),
         contentAlignment = side,
     ) {
-        val tiles = areas.map { Area(it.icon, it.label, it.selected && !inOverview, it.choices, it.all, it.logo, it.tapShowsList, it.dragApp,
-            it.half?.let { h -> Area(h.icon, h.label, h.selected && !inOverview, open = h.open) }, it.people, it.open) } +
-            Area(Icons.Rounded.Apps, stringResource(R.string.idmate_apps), inOverview, open = openOverview)
+        val tiles = (areas + Area(Icons.Rounded.Apps, stringResource(R.string.idmate_apps), inOverview, open = openOverview) + tools)
+            .map { it.shownIn(inOverview) }
+        // System L-147 V1: the tiles in one row as wide as the screen allows (two more since the settings and the sound)
+        val units = tiles.sumOf { if (it.half != null) 1.5 else 1.0 }.toFloat()
+        val tileW = ((maxWidth - ControlsMargin * 2 - SwitcherGap * (tiles.size - 1)) / units).coerceIn(SwitcherTileMin, SwitcherTile)
         // What a list of apps may take of the height: the screen less the controls, the tile and the hint. Longer lists scroll.
         val listMax = (maxHeight - ControlsHeight - ControlsMargin * 2 - 200.dp).coerceAtLeast(120.dp)
         if (markFault != null) {
@@ -112,17 +120,26 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
         }
         // The area whose apps are out (swiped up on its tile).
         var large by remember { mutableStateOf<String?>(null) }
+        // System L-147 V5: the split one can see - a chip right above the tiles (the long press on the music sign stays);
+        // away while a list is out, which takes that room
+        if (split != null && large == null) {
+            Row(Modifier.padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2 + SwitcherTile + SwitcherGap)) {
+                SwitcherChip(Icons.Rounded.VerticalSplit, stringResource(R.string.idmate_split_chip), split, toggleSplit)
+            }
+        }
         Row(
             Modifier.padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(SwitcherGap),
             verticalAlignment = Alignment.Bottom,
         ) {
             (if (side == Alignment.BottomEnd) tiles.reversed() else tiles).forEach { tile ->
                 // The apps of an area come out with a swipe up on its tile - marked by a grabber, as on a phone's
                 // home bar - and go back with a swipe down; no long press, nothing open all the time (O164). They are
                 // the apps chosen for the area in the phone app (its pins), all of them when none is chosen; the
-                // pinning itself is done there, not here.
-                val list = (tile.choices.ifEmpty { tile.all }).map { Choice(it.app, it.selected, pick = it.pick, draggable = it.draggable) }
+                // pinning itself is done there, not here. Below them what plays at once (L-147 V3: the lists heard last).
+                // a list heard last plays where the screen is: the switcher folds away, as it does for an app
+                val list = (tile.choices.ifEmpty { tile.all }).map { Choice(it.app, it.selected, pick = it.pick, draggable = it.draggable, glyph = it.glyph) } +
+                    tile.lists.map { c -> Choice(c.app, c.selected, draggable = false, glyph = c.glyph) { large = null; close(); c.pick() } }
                 val split = tile.half
                 val hasList = list.isNotEmpty() || (split != null && tile.people.isNotEmpty())
                 val open = large == tile.label && hasList
@@ -130,7 +147,7 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
                 val swipe = with(density) { 36.dp.toPx() }
                 // one width, open or not: the other tiles stay where they are. Square and of a reachable size, lined up
                 // from the driver's side - not stretched over the whole width of ever wider car screens (O196)
-                Column(Modifier.width(if (split != null) SwitcherTile * 1.5f else SwitcherTile), verticalArrangement = Arrangement.spacedBy(8.dp),
+                Column(Modifier.width(if (split != null) tileW * 1.5f else tileW), verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = if (side == Alignment.BottomEnd) Alignment.End else Alignment.Start) {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = open,
@@ -154,7 +171,7 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
                     }
                     Box {
                         if (split != null) Column(
-                            Modifier.size(SwitcherTile * 1.5f, SwitcherTile).clip(RoundedCornerShape(18.dp)).background(if (open) PanelHigh else Panel)
+                            Modifier.size(tileW * 1.5f, SwitcherTile).clip(RoundedCornerShape(18.dp)).background(if (open) PanelHigh else Panel)
                                 .then(if (!hasList) Modifier else Modifier.pointerInput(tile.label) {
                                     var dy = 0f
                                     detectVerticalDragGestures(
@@ -176,7 +193,7 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
                                     Column(Modifier.weight(1f).fillMaxHeight().background(if (part.selected) PanelHigh else Color.Transparent)
                                         .clickable(onClick = part.open).padding(top = 10.dp, bottom = 18.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
-                                        Icon(part.icon, null, tint = if (part.selected) Teal else Mate.text, modifier = Modifier.size(34.dp))
+                                        TileSign(part.badge, part.dot) { Icon(part.icon, null, tint = if (part.selected) Teal else Mate.text, modifier = Modifier.size(34.dp)) }
                                         Spacer(Modifier.height(10.dp))
                                         Text(part.label, color = Mate.text, fontSize = Mate.body, fontWeight = if (part.selected) FontWeight.SemiBold else FontWeight.Normal,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
@@ -184,7 +201,7 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
                                 }
                             }
                         } else Column(
-                            Modifier.size(SwitcherTile).dragApp(tile.dragApp, drag).clip(RoundedCornerShape(18.dp)).background(if (tile.selected || open) PanelHigh else Panel)
+                            Modifier.size(tileW, SwitcherTile).dragApp(tile.dragApp, drag).clip(RoundedCornerShape(18.dp)).background(if (tile.selected || open) PanelHigh else Panel)
                                 .then(if (list.isEmpty()) Modifier else Modifier.pointerInput(tile.label) {
                                     var dy = 0f
                                     detectVerticalDragGestures(
@@ -204,8 +221,10 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
                                 .background(if (list.isEmpty()) Color.Transparent else if (open) Teal else TextDim))
                             Spacer(Modifier.height(10.dp))
                             val logo = tile.logo
-                            if (logo != null) Image(logo.asImageBitmap(), null, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
-                            else Icon(tile.icon, null, tint = if (tile.selected) Teal else Mate.text, modifier = Modifier.size(34.dp))
+                            TileSign(tile.badge, tile.dot) {
+                                if (logo != null) Image(logo.asImageBitmap(), null, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
+                                else Icon(tile.icon, null, tint = if (tile.selected) Teal else Mate.text, modifier = Modifier.size(34.dp))
+                            }
                             Spacer(Modifier.height(10.dp))
                             Text(tile.label, color = Mate.text, fontSize = Mate.body, fontWeight = if (tile.selected) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
@@ -214,6 +233,39 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
                 }
             }
         }
+    }
+}
+/**
+ * A tile's sign with what waits behind it (System L-147): a count of messages not read ([badge]), or a dot ([dot]: a new
+ * version of Mate). Its words go to the screen reader and to the tests ("2 ungelesen", "Neue Version").
+ */
+@Composable
+private fun TileSign(badge: Int, dot: Boolean, sign: @Composable () -> Unit) {
+    Box {
+        sign()
+        if (badge > 0) {
+            val said = stringResource(R.string.idmate_unread_count, badge)
+            Box(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp).heightIn(min = 20.dp).widthIn(min = 20.dp)
+                .clip(CircleShape).background(Teal).semantics { contentDescription = said }.padding(horizontal = 5.dp),
+                contentAlignment = Alignment.Center) {
+                Text(if (badge > 99) "99+" else badge.toString(), color = Ink, fontSize = Mate.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        } else if (dot) {
+            val said = stringResource(R.string.idmate_update_dot)
+            Box(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp).size(12.dp).clip(CircleShape).background(Teal)
+                .semantics { contentDescription = said })
+        }
+    }
+}
+/** A chip of the switcher above its tiles (System L-147 V5: "Navi + Audio"), marked while what it does is on. */
+@Composable
+private fun SwitcherChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(Modifier.height(52.dp).clip(shape).background(if (on) PanelHigh else Panel).then(if (on) Modifier.border(1.5.dp, Teal, shape) else Modifier)
+        .clickable(onClick = onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(icon, null, tint = if (on) Teal else Mate.text, modifier = Modifier.size(24.dp))
+        Text(label, color = Mate.text, fontSize = Mate.body, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
     }
 }
 /** A favourite of the phone half (System L-094): the name and a green call button over the whole row. */
@@ -239,7 +291,12 @@ private fun ChoiceChip(c: Choice, drag: AppDrag? = null) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val icon = c.app.icon
-        if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
+        val glyph = c.glyph
+        // System L-147: something to play or do, not an app - its sign in the accent colour
+        if (glyph != null) Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Mate.accentContainer), contentAlignment = Alignment.Center) {
+            Icon(glyph, null, tint = Mate.onAccentContainer, modifier = Modifier.size(20.dp))
+        }
+        else if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
         else Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Line), contentAlignment = Alignment.Center) {
             Text(c.app.label.take(1), color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.SemiBold)
         }
@@ -355,113 +412,5 @@ private fun Tile(app: CarAppEntry, modifier: Modifier, onClick: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(app.label, color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.Medium, maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-    }
-}
-/**
- * Messages, reduced to what works at the wheel (System L-057, 19.11.2026: "die Chats aus allen Apps ... die Konversationen,
- * die Personen, keine Inhalte ... auch eine Antwortfunktion ... mit Textvoransicht, wie beim Debug Report"): every
- * conversation the phone shows now, of any app, and those of the drive ([MessagePeople]) as large
- * tiles - who, from which app, how long ago; no texts. A tap selects a person and offers what the conversation allows:
- * answer (said, with the words shown as they are worked out, as the fault note), read aloud, mark read. Without access to
- * the notifications the area says so - then no message can arrive.
- */
-@Composable
-internal fun Partners(state: CarUiState) {
-    // Looking at the messages is having seen them, those too that come in meanwhile.
-    LaunchedEffect(state.history.size) { state.unseen = 0 }
-    val context = LocalContext.current
-    val listener = net.prototux.aare.notify.CarNotificationListener.instance
-    val changes by net.prototux.aare.notify.CarNotificationListener.changes.collectAsState()
-    val people = remember(changes, state.history.toList(), listener) {
-        val pm = context.packageManager
-        fun appName(pkg: String) = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-        MessagePeople.of(listener?.conversations().orEmpty(),
-            state.history.map { MessagePeople.Seen(it.key, it.title, it.icon, it.timeMs, it.reply, it.actions) }, ::appName)
-    }
-    var chosen by remember { mutableStateOf<String?>(null) }
-    val person = people.firstOrNull { it.key == chosen }
-    var answering by remember { mutableStateOf<MessagePeople.Person?>(null) }
-    LaunchedEffect(chosen) { answering = null }
-    fun say(text: String) = net.prototux.aare.notify.CarNotificationListener.instance?.speak(text)
-    Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = ControlsHeight + ControlsMargin * 2)) {
-        if (people.isEmpty()) {
-            // an empty page says what will come here, with its sign (O211: one small grey line on black looked broken);
-            // without notification access nothing can come - said so
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(Icons.Rounded.Chat, null, tint = Teal, modifier = Modifier.size(64.dp))
-                Spacer(Modifier.height(16.dp))
-                Text(stringResource(if (listener == null) R.string.idmate_messages_no_access else R.string.idmate_messages_empty), color = Mate.text, fontSize = Mate.title)
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(if (listener == null) R.string.idmate_messages_no_access_hint else R.string.idmate_messages_empty_hint), color = TextDim,
-                    fontSize = Mate.body, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-            return@Column
-        }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val gap = 12.dp
-            val columns = maxOf(2, ((maxWidth + gap) / (220.dp + gap)).toInt())
-            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
-                horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
-                items(people.size, key = { people[it].key }) { i ->
-                    val n = people[i]
-                    val on = n.key == chosen
-                    Column(
-                        Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(18.dp))
-                            .background(if (on) Mate.accentContainer else Panel)
-                            .clickable { chosen = if (on) null else n.key }.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                    ) {
-                        val icon = n.icon
-                        if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(56.dp).clip(CircleShape))
-                        else Box(Modifier.size(56.dp).clip(CircleShape).background(PanelHigh), contentAlignment = Alignment.Center) {
-                            Text(n.name.take(1).uppercase(), color = Mate.text, fontSize = Mate.title, fontWeight = FontWeight.SemiBold)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(n.name, color = if (on) Mate.onAccentContainer else Mate.text, fontSize = Mate.body, fontWeight = FontWeight.Medium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                        // from which app and when - never what was written
-                        val ago = android.text.format.DateUtils.getRelativeTimeSpanString(n.timeMs, System.currentTimeMillis(),
-                            android.text.format.DateUtils.MINUTE_IN_MILLIS, android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE).toString()
-                        Text(listOf(n.app, ago).filter { it.isNotBlank() }.joinToString(" · "), color = TextDim, fontSize = Mate.caption,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                    }
-                }
-            }
-        }
-        // what the chosen person's conversation allows, as buttons one cannot miss; answering first, at the driver's side
-        if (person != null && answering == null) {
-            val c = person.conversation
-            val actions: List<Pair<String, () -> Unit>> = if (c != null) buildList {
-                add(stringResource(R.string.msg_action_read_aloud) to { listener?.readAloud(c); Unit })
-                c.markRead?.let { pi -> add(stringResource(R.string.msg_action_mark_read) to { runCatching { pi.send() }; Unit }) }
-            } else person.actions
-            if (person.canReply || actions.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (person.canReply) Row(
-                    Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(18.dp)).background(Teal).clickable { answering = person },
-                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.Mic, null, tint = Ink, modifier = Modifier.size(28.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.idmate_dictate_answer), color = Ink, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
-                actions.forEach { (label, act) ->
-                    Box(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(18.dp)).background(PanelHigh).clickable(onClick = act),
-                        contentAlignment = Alignment.Center) {
-                        Text(label, color = Mate.text, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
-    // the answer: said to Mate, the words shown as they are worked out, sent with "Senden" (as the fault note)
-    answering?.let { p ->
-        DictateCard(Modifier.align(Alignment.BottomStart).padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2),
-            stringResource(R.string.idmate_messages_reply_to, p.name), send = { text ->
-                val ok = p.conversation?.let { c -> listener?.reply(c, text) } ?: p.replyTo?.invoke(text) ?: false
-                android.util.Log.i("MateMessages", "answer to a conversation of ${p.app.ifBlank { "the drive" }}: " + if (ok) "sent" else "not sent")
-                say(context.getString(if (ok) R.string.idmate_dictate_sent else R.string.idmate_dictate_not_sent))
-            }, close = { answering = null })
-    }
     }
 }

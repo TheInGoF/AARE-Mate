@@ -149,6 +149,7 @@ internal fun AppsCard(settings: Settings, refresh: Int) {
             }
         }
         if (l != null) AppOrder(settings, l, hidden, phoneScreen, browser, carData)
+        PassengerSection(settings)
         StandaloneAppsSection(settings, ctx)
         val unsupported by produceState(emptyList<UnsupportedCarApp>(), l) {
             if (l != null) value = withContext(Dispatchers.IO) { AndroidAutoApps.unsupported(ctx, l.carApps.map { it.packageName }) }
@@ -211,6 +212,16 @@ private fun AppOrder(settings: Settings, l: LauncherLists, hidden: Set<String>, 
 @Composable
 private fun AppGroup(title: String) {
     Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+}
+/** The passenger mode (System L-145), on the page Apps above the cinema it frees while driving (System L-147 V7). */
+@Composable
+private fun PassengerSection(settings: Settings) {
+    var passenger by remember { mutableStateOf(settings.ignoreDriving) }
+    Section(stringResource(R.string.setup_section_driving)) {
+        Toggle(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger) {
+            passenger = it; settings.ignoreDriving = it
+        }
+    }
 }
 /** Opt-in: launch ordinary phone apps on the car screen (parked only; needs Shizuku). */
 @Composable

@@ -3,12 +3,15 @@
 package app.idmate.mate.navi.route
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.search.NaviMapPick
 import app.idmate.mate.theme.Mate
@@ -44,16 +47,41 @@ class NaviPlanUiTest {
         NaviTripPlan.Row(NaviTripPlan.Kind.DESTINATION, "mate-test Ziel", now + 330 * 60_000L, 470_000.0, 21.0))
 
     @Test fun planShowsTheStretchesAndItsButtons() {
-        var stop = 0; var change = 0; var menu = 0
-        rule.setContent { Column { NaviTripPlanPanel(rows(), onBack = null, onClose = {}, nowPercent = 51.0,
-            onAddStop = { stop++ }, onChangeDestination = { change++ }, onMenu = { menu++ }) } }
+        var stop = 0; var change = 0; var options = 0; var end = 0; var more = 0
+        rule.setContent { Column(Modifier.width(520.dp)) { NaviTripPlanPanel(rows(), onBack = null, onClose = {}, nowPercent = 51.0,
+            header = PlanHeader({ stop++ }, { change++ }, { options++ }, { end++ }, { more++ })) } }
         rule.onNodeWithText("Hier, jetzt").assertIsDisplayed()
         // the stretch between the two stops: 352 - 168 = 184 km
         rule.onNodeWithText("184 km", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Zwischenziel").performClick()
+        // System L-147 V2 / V9: the menu folded into the header, one wording for the stop
+        rule.onNodeWithText("Zwischenziel hinzufügen").performClick()
         rule.onNodeWithText("Ziel ändern").performClick()
-        rule.onNodeWithText("Menü").performClick()
-        assertEquals(listOf(1, 1, 1), listOf(stop, change, menu))
+        rule.onNodeWithText("Routenoptionen").performClick()
+        rule.onNodeWithText("Beenden").performClick()
+        assertTrue(rule.onAllNodesWithText("Mehr").fetchSemanticsNodes().isEmpty())
+        assertEquals(listOf(1, 1, 1, 1, 0), listOf(stop, change, options, end, more))
+    }
+
+    /** System L-147 V2: in a quarter split (about 364 dp) all four still, two by two, every word whole. */
+    @Test fun quarterSplitPlanHoldsAllFour() {
+        var options = 0
+        rule.setContent { Column(Modifier.width(364.dp)) { NaviTripPlanPanel(rows(), onBack = null, onClose = {},
+            header = PlanHeader({}, {}, { options++ }, {}, {})) } }
+        listOf("Zwischenziel hinzufügen", "Ziel ändern", "Beenden").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
+        rule.onNodeWithText("Routenoptionen").performClick()
+        assertTrue(rule.onAllNodesWithText("Mehr").fetchSemanticsNodes().isEmpty())
+        assertEquals(1, options)
+    }
+
+    /** System L-147 V2: narrower than any of the car's splits - the stop and "Mehr", the menu holds the rest. */
+    @Test fun tooNarrowPlanKeepsTheMenuAsMore() {
+        var more = 0
+        rule.setContent { Column(Modifier.width(280.dp)) { NaviTripPlanPanel(rows(), onBack = null, onClose = {},
+            header = PlanHeader({}, {}, {}, {}, { more++ })) } }
+        rule.onNodeWithText("Zwischenziel hinzufügen").assertIsDisplayed()
+        assertTrue(rule.onAllNodesWithText("Routenoptionen").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithText("Mehr").performClick()
+        assertEquals(1, more)
     }
 
     @Test fun aStopTappedOffersAlternativesOnlyOnRequestAndSwapsJustThatOne() {

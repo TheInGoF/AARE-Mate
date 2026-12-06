@@ -96,6 +96,16 @@ internal fun RecorderCard() {
             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f), modifier = Modifier.padding(top = 8.dp))
     }
 }
+/** Mate Navi's frame rate (O174): an even 30 by default, the video's rate for tests. */
+@Composable
+internal fun NaviFpsCard(settings: Settings) {
+    Section(stringResource(R.string.navi_fps_title)) {
+        var fps by remember { mutableStateOf(settings.naviFps) }
+        Choices("", listOf("30" to stringResource(R.string.navi_fps_30), "video" to stringResource(R.string.navi_fps_video)), fps) {
+            fps = it; settings.naviFps = it }
+        Text(stringResource(R.string.navi_fps_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 @Composable
 internal fun LogCard() {
     val ctx = LocalContext.current
@@ -142,6 +152,20 @@ internal fun LogCard() {
         }
         if (log.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
+            // System L-147 V7: saving first, where it is seen at once; the lines below
+            Text(if (savedAt == 0L) stringResource(R.string.setup_log_new_never, fresh.size)
+                else stringResource(R.string.setup_log_new_since, fresh.size,
+                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(savedAt))),
+                style = MaterialTheme.typography.bodyMedium)
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.FilledTonalButton(onClick = { saveAs(false) }, enabled = fresh.isNotEmpty()) { Text(stringResource(R.string.setup_log_save_file)) }
+                androidx.compose.material3.OutlinedButton(onClick = { saveAs(false, all = true) }) { Text(stringResource(R.string.setup_log_save_full)) }
+                androidx.compose.material3.OutlinedButton(onClick = { saveAs(true) }, enabled = fresh.isNotEmpty()) { Text(stringResource(R.string.setup_log_save_issue)) }
+            }
+            Text(stringResource(R.string.setup_log_save_issue_hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            Spacer(Modifier.height(12.dp))
             // by level and area (19.11.2026: "... damit man die besser überblicken kann ... zum Filtern nach Problemen ...
             // Audio-Tags, Navi-Tags, damit man danach suchen kann"): all, the problems (warnings and errors), or one area
             val entries = remember(log) { log.map(DiagLog::parse) }
@@ -162,18 +186,6 @@ internal fun LogCard() {
                         DiagLog.Level.WARN -> androidx.compose.ui.graphics.Color(0xFFB26A00)
                         else -> MaterialTheme.colorScheme.onSurfaceVariant })
             }
-            Text(if (savedAt == 0L) stringResource(R.string.setup_log_new_never, fresh.size)
-                else stringResource(R.string.setup_log_new_since, fresh.size,
-                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(savedAt))),
-                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
-            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-            androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.FilledTonalButton(onClick = { saveAs(false) }, enabled = fresh.isNotEmpty()) { Text(stringResource(R.string.setup_log_save_file)) }
-                androidx.compose.material3.OutlinedButton(onClick = { saveAs(false, all = true) }) { Text(stringResource(R.string.setup_log_save_full)) }
-                androidx.compose.material3.OutlinedButton(onClick = { saveAs(true) }, enabled = fresh.isNotEmpty()) { Text(stringResource(R.string.setup_log_save_issue)) }
-            }
-            Text(stringResource(R.string.setup_log_save_issue_hint), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             Row {
                 TextButton(onClick = { DiagLog.clear() }) { Text(stringResource(R.string.common_clear)) }
             }
