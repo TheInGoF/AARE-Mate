@@ -431,7 +431,9 @@ private fun TripDetail(item0: ServerLogbook.Item, edit: Boolean, options: Server
                         r != null -> Text(stringResource(R.string.logbook_route_none), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else -> Text(stringResource(R.string.logbook_route_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (route != null) androidx.compose.material3.FilledTonalButton(onClick = { big = !big },
+                    // only with a map to make bigger (I-189: it stood on "no route recorded" too)
+                    val r2 = route
+                    if (r2 != null && (r2.points.size >= 2 || r2.start != null || r2.end != null)) androidx.compose.material3.FilledTonalButton(onClick = { big = !big },
                         modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
                         Text(stringResource(if (big) R.string.logbook_map_smaller else R.string.logbook_map_bigger))
                     }
@@ -466,7 +468,9 @@ internal fun TripValues(item: ServerLogbook.Item) {
         line(stringResource(R.string.logbook_detail_duration), min?.let { if (it >= 60) "%d:%02d h".format(Locale.ROOT, it / 60, it % 60) else "$it min" } ?: "–")
         line(stringResource(R.string.logbook_detail_distance), logNum(item.distance, 1) + " km")
         line(stringResource(R.string.logbook_detail_odo), logNum(item.odoStart, 0) + " – " + logNum(item.odoEnd, 0))
-        line(stringResource(R.string.logbook_detail_soc), logNum(item.socStart, 0) + " → " + logNum(item.socEnd, 0) + " %")
+        // each level with its sign, the line left out when neither is known (I-189: "– → – %")
+        if (item.socStart != null || item.socEnd != null)
+            line(stringResource(R.string.logbook_detail_soc), listOf(item.socStart, item.socEnd).joinToString(" → ") { v -> v?.let { logNum(it, 0) + " %" } ?: "–" })
         line(stringResource(R.string.logbook_detail_energy), logNum(item.energy, 2) + " kWh")
         line(stringResource(R.string.logbook_detail_consumption), logNum(item.consumption, 1) + " kWh/100 km")
         item.tExt?.let { line(stringResource(R.string.logbook_detail_outside), logNum(it, 0) + " °C") }
