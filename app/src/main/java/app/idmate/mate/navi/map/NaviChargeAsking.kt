@@ -160,7 +160,7 @@ internal suspend fun NaviScreenState.takeChargeMove(d: ChargeRolling.Decision, b
             .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
         if (!guiding) return     // Navi I-090: ended while the route was asked for
         if (nr == null) {
-            roll.refuse(chain.filter { it !in before })
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { roll.refuse(chain.filter { it !in before }) }
             chargeLog("charging on the way: the route over the new stops was refused, the stops stay as they were")
             notTaken(roll)
             return
@@ -179,15 +179,16 @@ internal suspend fun NaviScreenState.takeChargeMove(d: ChargeRolling.Decision, b
         if (d.urgent && newS - nowS > allowedS) chargeLog("charging on the way: the route over the new stops %.0f min longer than the route now (allowed %.0f) - taken all the same, the stop ahead is out of reach"
             .format(java.util.Locale.ROOT, (newS - nowS) / 60, allowedS / 60))
         if (!d.urgent && newS - nowS > allowedS) {
-            roll.refuse(chain.filter { it !in before })
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { roll.refuse(chain.filter { it !in before }) }
             chargeLog("charging on the way: the route over the new stops %.0f min longer than the route now (allowed %.0f) - the route and its stops stay"
                 .format(java.util.Locale.ROOT, (newS - nowS) / 60, allowedS / 60))
             notTaken(roll)
             return
         }
-        val nt = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { guidedTrack(nr, car) }
-        roll.retrack(nt, driven, chain)
-        roll.taken(before, soc, 0.0)
+        // I-189: off the screen's thread - a check planning holds the plan for a while, the map stood still meanwhile
+        val nt = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            guidedTrack(nr, car).also { roll.retrack(it, driven, chain); roll.taken(before, soc, 0.0) }
+        }
         NaviKeep.rollingRoute = nr; NaviKeep.rollingDriven = 0.0
         val timed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context))

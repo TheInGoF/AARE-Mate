@@ -189,4 +189,45 @@ class ChargeRollingTest {
         val roll = ChargeRolling(track, car, ChargePlanner.Rules(), w.near(emptyList()), 80.0, emptyList(), learnedMissPer100 = 1.0)
         assertEquals(Math.sqrt(0.36 + 2.0 * 2.0), roll.spreadAt(0.0, 80.0, roll.endM), 1e-6)
     }
+
+    /** The trip of [aMoveUndoneLeavesThePlanAsItWas] (30 % more use) up to its first move; the plan and the move. */
+    private fun firstMove(): Triple<ChargeRolling, ChargeRolling.Decision, Pair<Double, Double>> {
+        val track = w.track(400)
+        val all = (1..19).map { w.charger(it * 20.0, 300) }
+        val rules = ChargePlanner.Rules()
+        val chain = ChargeChain.plan(track, car, 70.0, w.near(all), rules).links.map { it.cand.charger }
+        val roll = ChargeRolling(track, car, rules, w.near(all), 70.0, chain)
+        var soc = 70.0
+        for (i in 1..400) {
+            soc -= (track.wh[i] - track.wh[i - 1]) * 1.3 / car.capacityWh * 100
+            val d = roll.check(i * 1000.0, soc) ?: continue
+            if (d.kind == ChargeRolling.Kind.MOVE) return Triple(roll, d, i * 1000.0 to soc)
+        }
+        error("no move with 30 % more use")
+    }
+
+    /**
+     * I-189: the driver's "Alternative vorschlagen" taken while a check was planning - the check's move undone after it
+     * put the stops of before back (the route went over the driver's new ones, the next check planned with the old).
+     */
+    @Test fun aMoveUndoneKeepsTheDriversChoiceTakenMeanwhile() {
+        val (roll, d, at) = firstMove()
+        val (driven, soc) = at
+        val was = d.was!!
+        val choice = was.drop(1)
+        // taken as takeChargeMove does it: the route over the driver's stops in, then the move of the check undone
+        roll.retrack(w.track(400), driven, choice)
+        roll.taken(was, soc, 0.0)
+        roll.undo(d)
+        assertTrue("the driver's stops stay", roll.chain === choice)
+    }
+
+    /** I-189: undone by itself, a move puts back the stops the check found. */
+    @Test fun aMoveUndonePutsBackTheStopsItFound() {
+        val (roll, d, _) = firstMove()
+        assertTrue(roll.chain === d.chain)
+        roll.undo(d)
+        assertEquals(d.was, roll.chain)
+        assertEquals(0, roll.moves)
+    }
 }

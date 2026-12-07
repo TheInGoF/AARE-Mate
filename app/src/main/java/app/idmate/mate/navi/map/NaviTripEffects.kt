@@ -219,7 +219,8 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
             // kann ich dann aber auch gleich sagen, okay, ja, dann schlag mir eine bessere Alternative vor. Aber nicht dieses
             // im Hintergrund immer wieder neu berechnen."): the plan on the way changes no route by itself - a move is undone
             // at once and kept as the proposal of a question in the middle of the navigation (askCharge)
-            if (d.kind == ChargeRolling.Kind.MOVE) roll.undo(before)
+            // I-189: by this move alone - not when the driver's choice was taken meanwhile
+            if (d.kind == ChargeRolling.Kind.MOVE) roll.undo(d)
             val ask = NaviChargeAskRules.kindOf(d.kind, d.urgent)
             val afterDrop = askAfterDrop.also { askAfterDrop = false }
             // the driver took stops out for this trip: no stop proposed to save time, said once in the log (Navi I-106: a

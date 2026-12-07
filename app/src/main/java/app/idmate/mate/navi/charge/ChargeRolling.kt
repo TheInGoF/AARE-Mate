@@ -57,7 +57,9 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
      * plan over the stops as they are (the figures the driver is asked with), [saves] the minutes another chain saves.
      */
     class Decision(val kind: Kind, val chain: List<Charger>, val result: ChargeChain.Result?, val why: String, val urgent: Boolean = false,
-                   val asIs: ChargeChain.Result? = null, val saves: Double = 0.0)
+                   val asIs: ChargeChain.Result? = null, val saves: Double = 0.0,
+                   /** [Kind.MOVE]: the stops as the check found them, put back by [undo]. */
+                   val was: List<Charger>? = null)
 
     /**
      * Navi L-077 (e): what the car took against the model on this trip so far - the percent it took, the percent the model
@@ -219,6 +221,16 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
     }
 
     /**
+     * The move [d] undone, as the screen does with each one (Navi L-077: asked about, never taken by itself) - unless the
+     * stops changed since the check (I-189: the driver's "Alternative vorschlagen" taken while the check was planning;
+     * the stops of before came back in the plan while the route went over the new ones).
+     */
+    @Synchronized fun undo(d: Decision) {
+        val was = d.was ?: return
+        if (d.kind == Kind.MOVE && chain === d.chain) undo(was)
+    }
+
+    /**
      * Navi L-077: a move asked about and taken by the driver later on (the route over its stops is in, [retrack] put them
      * in [chain]): counted, the stop of [old] it gives up counts as left, and the plan starts here - its level [soc] at
      * [drivenM] along the present track (0 right after [retrack]), the calm after a change from here on.
@@ -330,7 +342,7 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
         return Decision(Kind.MOVE, bestChain, best, "$why; " + (if (urgent) (if (current.links.isEmpty()) "without a stop the destination falls short by %.1f %%" else "the next stop falls short by %.1f %%").format(java.util.Locale.ROOT, firstShort(current, drivenM))
             else "saves %.0f min".format(java.util.Locale.ROOT, saves)) +
             "; stops ${old.joinToString { name(it) }.ifEmpty { "none" }} -> ${bestChain.joinToString { name(it) }.ifEmpty { "none" }}", urgent,
-            asIs = current, saves = saves)
+            asIs = current, saves = saves, was = old)
     }
 
     /** The plan over [stops] (and the driver's [ownAhead]) from track index [from]: each stop may be left out. */
