@@ -155,7 +155,8 @@ internal fun NaviTrafficHint(a: NaviTraffic.Ahead, metres: Double, modifier: and
         TrafficSign(NaviTraffic.shownKind(a), 36.dp)
         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(14.dp))
         androidx.compose.foundation.layout.Column {
-            val where = if (metres >= 1000) "%.1f km".format(metres / 1000) else "${(Math.round(metres / 50.0) * 50).coerceAtLeast(50)} m"
+            // I-188: as all of Mate's distances (990 m showed "1000 m", 12 km "12,0 km")
+            val where = app.idmate.mate.core.Distances.text(ctx.resources, metres.coerceAtLeast(50.0), 50)
             androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_hint, NaviTrafficSigns.word(ctx, NaviTraffic.shownKind(a)), where),
                     style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = Mate.text)
