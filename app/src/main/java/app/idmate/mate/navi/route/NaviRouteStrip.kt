@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
+import app.idmate.mate.core.distance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -120,7 +121,7 @@ internal fun NaviRouteStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Doub
                 duration((r.arriveAtMillis - now) / 1000.0), Clock.format(r.arriveAtMillis))
             val soc = if (r.arrivePercent != null && r.leavePercent != null)
                 "${r.arrivePercent.roundToInt()} → ${r.leavePercent.roundToInt()} %" else null
-            Side(Modifier.offset(cx + 28.dp, y - 22.dp).width(cx - 28.dp), TextAlign.Start, km(r.metresLeft), soc)
+            Side(Modifier.offset(cx + 28.dp, y - 22.dp).width(cx - 28.dp), TextAlign.Start, distance(r.metresLeft), soc)
         }
         // the destination: a flag at the top end, its level, the clock time and how long until then
         Box(Modifier.offset(cx - 22.dp, yOf(leftM) - 22.dp).size(44.dp).clip(CircleShape).background(Mate.cardSolid), contentAlignment = Alignment.Center) {
@@ -129,7 +130,7 @@ internal fun NaviRouteStrip(rows: List<NaviTripPlan.Row>, jams: List<Triple<Doub
         Column(Modifier.align(Alignment.TopCenter).padding(top = 12.dp, start = 8.dp, end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val at = dest?.arriveAtMillis ?: (now + (leftS * 1000).toLong())
             Text(Clock.format(at), color = teal, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(duration(leftS) + " · " + km(leftM), color = Mate.text, fontSize = 20.sp, maxLines = 1)
+            Text(duration(leftS) + " · " + distance(leftM), color = Mate.text, fontSize = 20.sp, maxLines = 1)
             dest?.arrivePercent?.let { Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_plan_destination, "${it.roundToInt()} %"), color = Mate.textDim, fontSize = 18.sp, maxLines = 1) }
         }
     }
@@ -211,8 +212,6 @@ private fun Side(modifier: Modifier, align: TextAlign, first: String, second: St
         if (second != null) Text(second, color = Mate.textDim, fontSize = 16.sp, maxLines = 1, textAlign = align)
     }
 }
-
-private fun km(m: Double): String = if (m < 10_000) "%.1f km".format(m / 1000) else "${(m / 1000).roundToInt()} km"
 
 private fun duration(s: Double): String {
     val min = (s / 60).roundToInt().coerceAtLeast(0)

@@ -60,8 +60,8 @@ class TemplatesPreview {
         override fun mapClick(x: Float, y: Float) {}
     }
 
-    private fun action(title: String, primary: Boolean = false) = Action.Builder().setTitle(title).setOnClickListener {}
-        .apply { if (primary) setFlags(Action.FLAG_PRIMARY) }.build()
+    private fun action(title: String, primary: Boolean = false, enabled: Boolean = true) = Action.Builder().setTitle(title).setOnClickListener {}
+        .apply { if (primary) setFlags(Action.FLAG_PRIMARY) }.setEnabled(enabled).build()
 
     private fun shot(name: String, template: Template) {
         Mate.init(ApplicationProvider.getApplicationContext())
@@ -76,6 +76,16 @@ class TemplatesPreview {
             .build()
         shot("i187-vorlage-pane", PaneTemplate.Builder(pane)
             .setHeader(Header.Builder().setTitle("Ladestopp").setStartHeaderAction(Action.BACK).addEndHeaderAction(action("Mehr")).build()).build())
+    }
+
+    /** I-187 (f): an off primary key fades as a whole, not only its text. */
+    @Test fun paneOff() { if (System.getProperty("preview") == null) return
+        val pane = Pane.Builder()
+            .addRow(Row.Builder().setTitle("Ionity Hilden").addText("Belegt").build())
+            .addAction(action("Route starten", primary = true, enabled = false)).addAction(action("Später"))
+            .build()
+        shot("i187-vorlage-taste-aus", PaneTemplate.Builder(pane)
+            .setHeader(Header.Builder().setTitle("Ladestopp").setStartHeaderAction(Action.BACK).build()).build())
     }
 
     @Test fun list() { if (System.getProperty("preview") == null) return

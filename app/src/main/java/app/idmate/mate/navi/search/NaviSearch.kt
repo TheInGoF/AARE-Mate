@@ -30,14 +30,6 @@ internal object NaviSearch {
             ?: DEV_PHOTON.takeIf { net.prototux.aare.BuildConfig.DEBUG }
 
     /**
-     * How far, as the hits' lines show it: metres in [step]s below a kilometre (cut down, or to the nearest step when
-     * [rounded]), else kilometres with one decimal.
-     */
-    internal fun distanceText(m: Double, step: Int, rounded: Boolean = false): String =
-        if (m < 1000) "${(if (rounded) (m / step).roundToInt() else (m / step).toInt()) * step} m"
-        else String.format(java.util.Locale.getDefault(), "%.1f km", m / 1000)
-
-    /**
      * The address of [at] as the car's lists show it (O172, 16.11.2026: "Ort - Straße Hausnummer"), e.g.
      * "Berlin – Potsdamer Platz 1"; null when the server cannot be reached or knows nothing there.
      */
@@ -248,7 +240,7 @@ internal object NaviSearch {
                     val name = s("name") ?: return@mapNotNull null
                     val street = s("street")?.let { listOfNotNull(it, s("housenumber")).joinToString(" ") }
                     val m = GeoMath.metres(near, at)
-                    val far = distanceText(m, 50)
+                    val far = app.idmate.mate.core.Distances.text(context.resources, m, 50, rounded = false)
                     Hit(name, listOfNotNull(far, street).joinToString(" · "), at)
                 }.sortedBy { GeoMath.metres(near, it.at) }
             }

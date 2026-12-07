@@ -570,6 +570,7 @@
     <string name="rec_stop">Stop</string>
     <string name="rec_hint">Press Record, then do the steps in the car window, \u201cPhoto\u201d after each step, \u201cStop\u201d at the end. Recorded are touches on the car screen, keys and what the apps answer.</string>
     <string name="speech_model_failed">Loading failed – check the network and try again</string>
+    <string name="speech_no_space">Not enough storage – free up %1$d MB and try again</string>
     <string name="idmate_mic_in_use">Microphone in use</string>
     <string name="mate_panel_places">Places</string>
     <string name="mate_panel_places_sub">Address lists for the navigation: work, home and your own</string>
@@ -912,4 +913,6 @@
     <string name="cinema_beside">Beside the map</string>
     <string name="cinema_home">Home</string>
     <string name="cinema_recents">Recent apps</string>
+    <string name="distance_m">%1$d m</string>
+    <string name="distance_km">%1$s km</string>
 </resources>

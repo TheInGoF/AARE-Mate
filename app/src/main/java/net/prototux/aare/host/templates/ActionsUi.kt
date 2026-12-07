@@ -126,13 +126,11 @@ internal fun ActionView(
         look == ActionLook.Header && !titled -> Color.Transparent to scheme.onSurface
         look == ActionLook.Fab -> scheme.primaryContainer to scheme.onPrimaryContainer
         look == ActionLook.Button -> scheme.surfaceContainerHighest to scheme.onSurface
-        look == ActionLook.MapStrip -> scheme.surfaceContainerHigh to scheme.onSurface
         else -> scheme.surfaceContainerHigh to scheme.onSurface
     }
     val height: Dp = when (look) {
         // 18.11.2026 (car with 183 dpi): 64 and 68 dp were 10 mm and less at the smaller app sizes - now 72 / 76 dp
-        ActionLook.Header, ActionLook.Strip -> if (titled) 72.dp else d.touchTarget
-        ActionLook.MapStrip -> if (titled) 72.dp else d.touchTarget
+        ActionLook.Header, ActionLook.Strip, ActionLook.MapStrip -> if (titled) 72.dp else d.touchTarget
         ActionLook.Button, ActionLook.Fab -> d.touchTarget
     }
     val minWidth = when {
@@ -183,13 +181,14 @@ private fun ActionSurface(
     val shape = RoundedCornerShape(percent = 50)
     Row(
         modifier
+            // the whole key fades when off, its colour too (I-187: an off primary key stayed bright, only its text faded)
+            .alpha(if (enabled) 1f else 0.38f)
             .then(if (elevated) Modifier.shadow(6.dp, shape) else Modifier)
             .height(height)
             .widthIn(min = minWidth)
             .clip(shape)
             .background(bg)
             .then(if (onClick != null && enabled) Modifier.carFocusHighlight(shape).clickable(onClick = onClick) else Modifier)
-            .alpha(if (enabled) 1f else 0.38f)
             .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,

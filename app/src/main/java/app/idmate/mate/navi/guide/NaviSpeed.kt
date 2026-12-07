@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.guide
 
+import app.idmate.mate.core.distance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -169,7 +170,7 @@ internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier
                 androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
                 Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_jam_left, duration(jamLeft.first)),
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Mate.warn)
-                Text(" · " + NaviSearch.distanceText(jamLeft.second, 10, rounded = true), style = MaterialTheme.typography.titleSmall, color = Mate.text)
+                Text(" · " + distance(jamLeft.second), style = MaterialTheme.typography.titleSmall, color = Mate.text)
             }
             androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Mate.textFaint.copy(alpha = 0.4f)))
@@ -181,7 +182,7 @@ internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier
                     null, tint = Mate.accent, modifier = Modifier.size(20.dp))
                 androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
                 Text(clock(next.secondsLeft), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Mate.accent)
-                Text(" · " + duration(next.secondsLeft) + " · " + NaviSearch.distanceText(next.metresLeft, 10, rounded = true), style = MaterialTheme.typography.titleSmall, color = Mate.text)
+                Text(" · " + duration(next.secondsLeft) + " · " + distance(next.metresLeft), style = MaterialTheme.typography.titleSmall, color = Mate.text)
                 if (inStopLine && levelText != null) {
                     Text(" · ", style = MaterialTheme.typography.titleSmall, color = Mate.text)
                     androidx.compose.material3.Icon(Icons.Rounded.BatteryStd, null, tint = if (charge!!.needsCharge) Mate.warn else Mate.textSoft, modifier = Modifier.size(18.dp))
@@ -196,7 +197,7 @@ internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
             EtaValue(clock(secondsLeft), androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_eta_arrival), Mate.accent)
             EtaValue(duration(secondsLeft), androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_eta_time), Mate.text)
-            EtaValue(NaviSearch.distanceText(metersLeft, 10, rounded = true), androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_eta_distance), Mate.text)
+            EtaValue(distance(metersLeft), androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_eta_distance), Mate.text)
             if (charge != null && !inStopLine && levelText != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {

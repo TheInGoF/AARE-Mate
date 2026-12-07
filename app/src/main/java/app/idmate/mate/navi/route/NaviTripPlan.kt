@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
+import app.idmate.mate.core.distance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -332,7 +333,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                     androidx.compose.foundation.layout.Box(Modifier.size(4.dp, LEG_H).clip(RoundedCornerShape(2.dp)).background(Mate.textFaint))
                 }
                 Spacer(Modifier.width(16.dp))
-                Text(stringResource(R.string.mate_navi_plan_leg, if (legM >= 10_000) "%d km".format((legM / 1000).roundToInt()) else NaviSearch.distanceText(legM, 10, rounded = true), duration(legMin)) +
+                Text(stringResource(R.string.mate_navi_plan_leg, distance(legM), duration(legMin)) +
                     (r.legKmh?.let { " · " + androidx.compose.ui.res.stringResource(R.string.mate_navi_plan_leg_speed, it) } ?: ""), style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold, color = Mate.textDim)
             }
@@ -395,7 +396,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                 Column(horizontalAlignment = Alignment.End) {
                     Text(Clock.format(r.arriveAtMillis), style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold, color = Mate.accent)
-                    Text(NaviSearch.distanceText(r.metresLeft, 10, rounded = true), style = MaterialTheme.typography.bodyMedium, color = Mate.textDim)
+                    Text(distance(r.metresLeft), style = MaterialTheme.typography.bodyMedium, color = Mate.textDim)
                 }
                 // 19.11.2026 ("Im Reiseplan der Navi-App möchte ich Ladestationen entfernen, damit ich auch ohne festgelegte
                 // Ladestops reisen kann"): a charging stop taken out right here, the route goes on without it

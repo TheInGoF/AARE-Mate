@@ -93,7 +93,13 @@ object Places {
             } })
         val f = file(context)
         val tmp = File(f.parentFile, "$FILE.tmp")
-        tmp.writeText(o.toString(1))
+        // a full storage must not stop the app at the destination (I-187: noteArrival runs there, NaviResume stayed)
+        val written = runCatching { tmp.writeText(o.toString(1)) }
+        if (written.isFailure) {
+            net.prototux.aare.DiagLog.error("places: $FILE not saved: ${written.exceptionOrNull()}")
+            tmp.delete()
+            return
+        }
         if (!tmp.renameTo(f)) { net.prototux.aare.DiagLog.error("places: $FILE.tmp could not replace $FILE"); return }
         PlacesToIdmate.soon(context)       // Navi L-065: IDmate's route planner offers them
     }
@@ -200,10 +206,6 @@ object Places {
         }
         return Sorted(inCat.filter { it.pinned }.sortedWith(cmp), inCat.filter { !it.pinned }.sortedWith(cmp), used)
     }
-
-    /** A distance in km as the device's language writes numbers (one decimal below 10 km). */
-    fun distanceText(km: Double, locale: java.util.Locale = java.util.Locale.getDefault()): String =
-        if (km < 10) String.format(locale, "%.1f km", km) else String.format(locale, "%d km", Math.round(km))
 
     fun metres(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val k = 111_320.0

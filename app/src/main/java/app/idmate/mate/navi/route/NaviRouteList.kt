@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
+import app.idmate.mate.core.distance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -179,7 +180,7 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
                     Column(horizontalAlignment = Alignment.End) {
                         Text(Clock.format(r.arriveAtMillis), style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold, color = Mate.accent)
-                        Text(NaviSearch.distanceText(r.metresLeft, 10, rounded = true), style = MaterialTheme.typography.bodySmall, color = Mate.textDim)
+                        Text(distance(r.metresLeft), style = MaterialTheme.typography.bodySmall, color = Mate.textDim)
                     }
                     when {
                         r.kind == NaviTripPlan.Kind.CHARGE && r.charger != null ->

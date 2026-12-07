@@ -173,7 +173,7 @@ internal fun FirstStartCard() {
         running.forEach { (label, key, _) ->
             val p = progress[key]
             Spacer(Modifier.height(10.dp))
-            Text(label + " – " + when { p == -1f -> stringResource(R.string.speech_model_failed); p != null -> "${(p * 100).toInt()} %"; else -> stringResource(R.string.first_packages_waiting) },
+            Text(label + " – " + when { p == -1f -> ModelDownload.failure(ctx, key); p != null -> "${(p * 100).toInt()} %"; else -> stringResource(R.string.first_packages_waiting) },
                 style = MaterialTheme.typography.bodyLarge)
             if (p != null && p >= 0f) androidx.compose.material3.LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             if (p == -1f) androidx.compose.material3.TextButton(onClick = { load(key) }) { Text(stringResource(R.string.first_packages_retry)) }

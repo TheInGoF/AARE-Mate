@@ -64,12 +64,6 @@ class PlacesSortTest {
         assertEquals("Kita", s.others.first().name)
     }
 
-    @Test fun distanceAsTheLanguageWritesNumbers() {
-        assertEquals("2,6 km", Places.distanceText(2.62, java.util.Locale.GERMAN))
-        assertEquals("2.6 km", Places.distanceText(2.62, java.util.Locale.UK))
-        assertEquals("13 km", Places.distanceText(12.6, java.util.Locale.forLanguageTag("sv-SE")))
-    }
-
     @Test fun orderKeys() {
         assertEquals(Places.Order.DISTANCE, Places.Order.of("distance"))
         assertEquals(Places.Order.USE, Places.Order.of(null))

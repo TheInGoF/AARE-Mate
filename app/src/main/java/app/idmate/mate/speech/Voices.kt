@@ -65,13 +65,22 @@ object Voices {
     fun dir(context: Context, v: Voice): File =
         if (v.id == "piper") LocalTts.dir(context) else File(Storage.dir(context, Storage.SPEECH), v.id)
 
-    /** The pronunciation rules: the Piper voice's, or loaded on their own. */
-    fun espeak(context: Context): File = File(LocalTts.dir(context), "espeak-ng-data").takeIf { it.isDirectory }
-        ?: File(Storage.dir(context, Storage.SPEECH), "espeak-ng-data")
+    /** The pronunciation rules: the Piper voice's, or loaded on their own; only a complete folder counts (I-187). */
+    fun espeak(context: Context): File = File(LocalTts.dir(context), "espeak-ng-data").takeIf { espeakComplete(it) }
+        ?: espeakShared(context)
+
+    /** Where the pronunciation rules are loaded to now, for all voices. */
+    fun espeakShared(context: Context): File = File(Storage.dir(context, Storage.SPEECH), "espeak-ng-data")
+
+    /**
+     * Whether the folder holds what espeak needs to start (a voice with half of them stops the app): a download broken
+     * off before I-187 left a folder without these, which counted as there.
+     */
+    fun espeakComplete(dir: File): Boolean = listOf("phontab", "phonindex", "phondata", "intonations").all { File(dir, it).isFile }
 
     fun available(context: Context, v: Voice): Boolean {
         val d = dir(context, v)
-        return File(d, v.model).isFile && File(d, v.tokens).isFile && espeak(context).isDirectory &&
+        return File(d, v.model).isFile && File(d, v.tokens).isFile && espeakComplete(espeak(context)) &&
             (v.kind == Kind.PIPER || File(d, v.voices).isFile)
     }
 

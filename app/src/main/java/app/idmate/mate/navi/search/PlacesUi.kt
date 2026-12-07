@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
+import app.idmate.mate.core.distance
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -197,7 +198,7 @@ internal fun PlacesPage() {
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         // by distance: how far from here
-                        if (sorted.order == Places.Order.DISTANCE && here != null) Text(Places.distanceText(Places.metres(here.first, here.second, p.lat, p.lon) / 1000),
+                        if (sorted.order == Places.Order.DISTANCE && here != null) Text(distance(Places.metres(here.first, here.second, p.lat, p.lon)),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // the home, in the private list only (O205: "zuhause muss bei privat extra gesetzt werden")
                         if (cat.id == HOME_LIST) IconButton(onClick = { book = Places.setHome(ctx, p.id, !p.home) }) {

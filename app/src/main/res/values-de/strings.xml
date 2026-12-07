@@ -528,6 +528,7 @@
     <string name="rec_stop">Stopp</string>
     <string name="rec_hint">Aufnehmen drücken, dann die Schritte im Autofenster ausführen, nach jedem Schritt „Foto“, am Ende „Stopp“. Aufgezeichnet werden Tipps am Autobildschirm, Tasten und die Rückmeldungen der Apps.</string>
     <string name="speech_model_failed">Laden fehlgeschlagen – Netz prüfen und erneut versuchen</string>
+    <string name="speech_no_space">Zu wenig Speicher – %1$d MB freimachen und erneut versuchen</string>
     <string name="idmate_mic_in_use">Mikrofon aktiv</string>
     <string name="car_data_app_label">Fahrzeugdaten</string>
     <string name="car_data_show_in_car_subtitle">Fügt im Auto eine Diagnose-App mit diesen Live-Daten hinzu</string>
@@ -903,4 +904,6 @@
     <string name="cinema_beside">Neben die Karte</string>
     <string name="cinema_home">Startseite</string>
     <string name="cinema_recents">Letzte Apps</string>
+    <string name="distance_m">%1$d m</string>
+    <string name="distance_km">%1$s km</string>
 </resources>

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
+import app.idmate.mate.core.distance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -171,7 +172,7 @@ private fun PlaceRow(p: Places.Place, color: Color, km: Double? = null, onClick:
             if (p.address.isNotBlank()) Text(p.address, style = MaterialTheme.typography.bodyMedium, color = Mate.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // by distance: how far, as the crow flies
-        if (km != null) Text(Places.distanceText(km),
+        if (km != null) Text(distance(km * 1000),
             Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium, color = Mate.textDim)
     }
 }

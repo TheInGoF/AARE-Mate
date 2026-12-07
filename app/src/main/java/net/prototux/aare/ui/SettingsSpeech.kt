@@ -139,7 +139,7 @@ internal fun SpeechCard() {
                         Text(stringResource(R.string.speech_model_row, size, mb), style = MaterialTheme.typography.bodyLarge)
                         Text(stringResource(if (size.endsWith(".en")) R.string.speech_model_english_only else R.string.speech_model_multilingual),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(stringResource(when { there -> R.string.speech_model_there; p == -1f -> R.string.speech_model_failed
+                        Text(if (!there && p == -1f) ModelDownload.failure(ctx, size) else stringResource(when { there -> R.string.speech_model_there
                             p != null -> R.string.speech_model_loading; else -> R.string.speech_model_absent }),
                             style = MaterialTheme.typography.bodySmall, color = if (p == -1f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                         if (p != null && p in 0f..0.999f) androidx.compose.material3.LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
@@ -336,6 +336,8 @@ private fun PiperChoice(settings: Settings) {
                     Text(stringResource(if (v.female) R.string.voice_female else R.string.voice_male) + " · " +
                         (if (v.kind == Voices.Kind.KOKORO) "Kokoro" else "Piper") + " · ${v.sizeMb} MB",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!there && loading == -1f) Text(ModelDownload.failure(ctx, v.id), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error)
                 }
                 when {
                     loading != null && loading in 0f..0.999f -> androidx.compose.material3.CircularProgressIndicator(progress = { loading }, modifier = Modifier.size(28.dp))

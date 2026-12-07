@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
+import app.idmate.mate.core.distance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -204,7 +205,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviSearchPanel(near
                         Column(Modifier.weight(1f)) {
                             Text(h.name, style = MaterialTheme.typography.titleMedium, color = Mate.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             // Navi I-076: how far, beside the address - the nearest are first
-                            val far = near?.takeIf { !h.charger }?.let { n -> NaviSearch.distanceText(GeoMath.metres(n, h.at), 100) }
+                            val far = near?.takeIf { !h.charger }?.let { n -> distance(GeoMath.metres(n, h.at), 100, rounded = false) }
                             val line = listOfNotNull(far, h.address.ifBlank { null }).joinToString(" · ")
                             if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodySmall, color = Mate.textDim,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -243,7 +244,7 @@ private fun CategoryButton(icon: androidx.compose.ui.graphics.vector.ImageVector
 
 /** A category's find as a hit: who and how strong / what it is called, how far (ahead on the route or around). */
 private fun categoryHit(context: android.content.Context, f: NaviCategories.Found, along: Boolean): NaviSearch.Hit {
-    val km = NaviSearch.distanceText(f.metres, 100)
+    val km = app.idmate.mate.core.Distances.text(context.resources, f.metres, 100, rounded = false)
     val far = context.getString(if (along) R.string.mate_navi_cat_ahead else R.string.mate_navi_cat_away, km)
     val name = f.charger?.let { c -> (ChargeNetworks.name(c.network) ?: c.operator.ifBlank { context.getString(R.string.mate_navi_charger) }) + " · ${c.kw} kW" }
         ?: f.rest?.let { r -> r.name.ifBlank { context.getString(if (r.services) R.string.mate_navi_cat_services else R.string.mate_navi_cat_rest_area) } }
