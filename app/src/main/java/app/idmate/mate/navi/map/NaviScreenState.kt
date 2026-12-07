@@ -35,7 +35,7 @@ import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.search.Places
-import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.route.Preview
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.vehicle.CarDataService
 import app.idmate.mate.navi.vehicle.ChargeBuffer

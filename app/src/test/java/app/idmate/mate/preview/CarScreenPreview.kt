@@ -62,7 +62,7 @@ import app.idmate.mate.navi.charge.NaviCharge
 import app.idmate.mate.navi.route.LocalNaviShare
 import app.idmate.mate.navi.route.NaviRouteStrip
 import app.idmate.mate.navi.route.NaviTripPlan
-import app.idmate.mate.navi.search.NaviPanel
+import app.idmate.mate.navi.map.NaviPanel
 import app.idmate.mate.navi.search.NaviPlaces
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.search.PlacesPage

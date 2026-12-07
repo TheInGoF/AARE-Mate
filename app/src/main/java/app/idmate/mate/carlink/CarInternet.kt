@@ -33,7 +33,7 @@ object CarInternet {
         when (status) {
             WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS, WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE -> {
                 prefs(context).edit().putString("ssid", c.ssid).putString("pass", c.password).putString("sec", c.security.name).apply()
-                DiagLog.add("car internet: \"${c.ssid}\" suggested to Android - the tablet joins it from now on and takes its internet where it has some (Android may ask once to allow Mate's suggestions)")
+                DiagLog.add("car internet: ${DiagLog.wifi(c.ssid)} suggested to Android - the tablet joins it from now on and takes its internet where it has some (Android may ask once to allow Mate's suggestions)")
                 approval(wm)
             }
             else -> DiagLog.add("car internet: Android refused the suggestion (status $status)")
@@ -82,7 +82,7 @@ object CarInternet {
             runCatching { WifiSecurity.valueOf(p.getString("sec", "") ?: "") }.getOrDefault(WifiSecurity.WPA2_PERSONAL), 0, null)
         runCatching { build(c)?.let { context.getSystemService(WifiManager::class.java)?.removeNetworkSuggestions(listOf(it)) } }
         p.edit().clear().apply()
-        DiagLog.add("car internet: the suggestion of \"$ssid\" was taken back")
+        DiagLog.add("car internet: the suggestion of ${DiagLog.wifi(ssid)} was taken back")
     }
 
     /**

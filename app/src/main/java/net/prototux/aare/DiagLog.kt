@@ -53,7 +53,9 @@ object DiagLog {
      * [area] from how the line begins ([area]).
      */
     @JvmOverloads @JvmStatic @Synchronized
-    fun add(line: String, level: Level? = null, area: String? = null) {
+    fun add(text: String, level: Level? = null, area: String? = null) {
+        // one entry, one line in the file (I-188: an error's text over several lines fell apart after a restart)
+        val line = text.replace(LINE_BREAKS, " ")
         val lv = level ?: levelOf(line)
         val ar = area ?: area(line)
         when (lv) { Level.ERROR -> Log.e(TAG, "[$ar] $line"); Level.WARN -> Log.w(TAG, "[$ar] $line"); Level.INFO -> Log.i(TAG, "[$ar] $line") }
@@ -73,6 +75,12 @@ object DiagLog {
         }
     }
     fun warn(line: String, area: String? = null) = add(line, Level.WARN, area)
+
+    /**
+     * A Wi-Fi as the log names it: a short mark in place of its name (I-188: the car's Wi-Fi name stood in every saved
+     * log); the same network gets the same mark, so a changed name still shows.
+     */
+    fun wifi(ssid: String): String = "Wi-Fi #%04x".format(Locale.ROOT, ssid.hashCode() and 0xffff)
     fun error(line: String, area: String? = null) = add(line, Level.ERROR, area)
 
     /** The level a line without one is given, by its words. */
@@ -88,8 +96,8 @@ object DiagLog {
     private val WARN_WORDS = listOf("tight", "lost", "not ready", "falls short", "still low", "stayed low", "disconnected", "dropped",
         "timed out", "not in ", "no route", "may be slowed", "throttling", "too long", "late by", "missing", "gave up", "without charging", "broken off")
 
-    /** A stored line taken apart: its time, level and area (null for lines from before 19.11.2026) and its words. */
-    class Entry(val stamp: String, val level: Level?, val area: String, val text: String)
+    /** A stored line taken apart: its time, level and area (read from the words for lines from before 19.11.2026), its words. */
+    class Entry(val stamp: String, val level: Level, val area: String, val text: String)
 
     private val TAGGED = Regex("""^(INFO|WARN|ERROR) +([A-Z]+) +(.*)$""")
 
@@ -98,7 +106,7 @@ object DiagLog {
         val rest = line.drop(STAMP).trim()
         val m = TAGGED.find(rest)
         return if (m != null) Entry(stamp, Level.valueOf(m.groupValues[1]), m.groupValues[2], m.groupValues[3])
-        else Entry(stamp, null, area(rest), rest).let { e -> Entry(e.stamp, levelOf(rest), e.area, rest) }
+        else Entry(stamp, levelOf(rest), area(rest), rest)
     }
 
     /**
@@ -114,7 +122,9 @@ object DiagLog {
         val out = StringBuilder()
         out.append("Mate ").append(version).append(if (clean == null) " · Diagnostic log" else " · Issue log (anonymised)")
         if (kept.isNotEmpty()) out.append(" ").append(kept.first().take(STAMP - 2)).append(" to ").append(kept.last().take(STAMP - 2))
-        out.append(" · ").append(kept.size).append(" lines (").append(lines.size - kept.size).append(" pings left out)")
+        out.append(" · ").append(kept.size).append(" lines")
+        // the pings no longer reach the log (SessionAapLog); only an older log still has them
+        if (lines.size > kept.size) out.append(" (").append(lines.size - kept.size).append(" pings left out)")
         // which part of the kept log this is (System L-109): new since the last save, or the whole
         if (part != null) out.append(" · ").append(part)
         out.append("\n")
@@ -137,13 +147,15 @@ object DiagLog {
         return out.toString()
     }
 
-    private fun line(e: Entry) = "${e.stamp}${(e.level ?: Level.INFO).tag} ${e.area.padEnd(AREA_WIDTH)} ${e.text}"
+    private fun line(e: Entry) = "${e.stamp}${e.level.tag} ${e.area.padEnd(AREA_WIDTH)} ${e.text}"
     private const val MAX_PROBLEMS = 150
     private const val AREA_WIDTH = 6
 
     /** "dd/MM HH:mm:ss  " in front of every line. */
     private const val STAMP = 16
+    /** The protocol's pings, in logs from before 18.11.2026. */
     private val NOISE = Regex("""rx AapMessage\(ch=0, id=0xb\b""")
+    private val LINE_BREAKS = Regex("""\s*[\r\n]+\s*""")
 
     /** The area a line belongs to, by what it says: a short tag to filter by. */
     fun area(text: String): String = when {
@@ -156,10 +168,10 @@ object DiagLog {
         text.startsWith("wireless") || text.startsWith("car Wi-Fi") || text.startsWith("car internet") || text.startsWith("internet") -> "NET"
         text.startsWith("charging") || text.startsWith("charge ") -> "CHARGE"
         text.startsWith("turn to the car") || text.startsWith("arrived") || text.startsWith("speed limit") || text.startsWith("nav focus") ||
-            text.startsWith("head-up display") || text.startsWith("route") || text.startsWith("closures") || text.startsWith("strip") ||
+            text.startsWith("head-up display") || text.startsWith("route") || text.startsWith("reroute") || text.startsWith("closures") || text.startsWith("strip") ||
             text.startsWith("stops ") || text.startsWith("trip") || text.startsWith("map source") || text.startsWith("navi") ||
             text.startsWith("eta") || text.startsWith("guidance ended") -> "NAVI"
-        text.startsWith("voice") -> "VOICE"
+        text.startsWith("voice") || text.startsWith("speech") -> "VOICE"
         text.startsWith("audio") || text.startsWith("guidance focus") || text.startsWith("music") || text.startsWith("navigation sound") ||
             text.startsWith("level") || text.startsWith("car audio") || text.startsWith("resume music") || text.startsWith("sound") -> "AUDIO"
         text.startsWith("apps") -> "APPS"
@@ -167,7 +179,6 @@ object DiagLog {
         else -> "CONN"
     }
 
-    @Synchronized
     /*
      * Only what is new (System L-109, 26.11.2026: "standardmäßig nur ausgibt vom letzten Speichern bis zu diesem Speichern.
      * Dass der Log nicht riesig wird. Den Full Log … nur …, wenn man sagt, ich will den Full Log downloaden"): the last line
@@ -187,11 +198,14 @@ object DiagLog {
     fun savedAt(): Long = prefs?.getLong("saved_at", 0L) ?: 0L
 
     /** [lines] were saved: the next save starts after their last one. */
+    @Synchronized
     fun saved(lines: List<String>) {
         val last = lines.lastOrNull() ?: return
         prefs?.edit()?.putString("saved_line", last)?.putLong("saved_at", System.currentTimeMillis())?.apply()
     }
 
+    /** Synchronized with [add] (I-188: a line added meanwhile brought the cleared log back on the screen). */
+    @Synchronized
     fun clear() {
         prefs?.edit()?.remove("saved_line")?.apply()
         _lines.value = emptyList()

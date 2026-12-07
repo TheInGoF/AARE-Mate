@@ -213,10 +213,8 @@ private fun Side(modifier: Modifier, align: TextAlign, first: String, second: St
     }
 }
 
-private fun duration(s: Double): String {
-    val min = (s / 60).roundToInt().coerceAtLeast(0)
-    return if (min < 60) "$min min" else "${min / 60} h ${"%02d".format(min % 60)}"
-}
+@Composable
+private fun duration(s: Double): String = app.idmate.mate.core.duration(s / 60, short = true, atLeast = 0)
 
 /** An incident on the strip: its road sign, as on the hint card. */
 @Composable

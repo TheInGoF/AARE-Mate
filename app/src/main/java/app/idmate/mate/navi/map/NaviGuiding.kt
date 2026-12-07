@@ -22,7 +22,7 @@ import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.route.optionsReplanNeeded
-import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.route.Preview
 import app.idmate.mate.navi.vehicle.CarDataService
 import kotlinx.coroutines.launch
 import org.maplibre.spatialk.geojson.Position

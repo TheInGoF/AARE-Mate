@@ -115,11 +115,13 @@ internal fun LogCard() {
     // Saves the log as a file the user picks (20.11.2026: "Die teilen Funktion für den log kann raus ... bei android kann
     // man darüber gar nicht kopieren. Nicht mal speichern ... der herkömmliche Weg über speichern. Dann kann Kopie ganz
     // raus."): the version for reading through (DiagLog.digest); the issue log is the same without private data (LogScrub)
-    var issue by remember { mutableStateOf(false) }
+    // kept over a turn of the device or a day/night change while the save dialog is open (I-188: the issue log came out
+    // unfiltered, with positions and Wi-Fi names, and moved the mark)
+    var issue by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // System L-109 (26.11.2026: "standardmäßig nur … vom letzten Speichern bis zu diesem Speichern … Den Full Log … nur …,
     // wenn man sagt, ich will den Full Log downloaden"): "Log speichern" takes what is new since the last save, "Ganzes Log"
     // everything kept; either one sets the mark for the next
-    var whole by remember { mutableStateOf(false) }
+    var whole by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var savedAt by remember { mutableStateOf(DiagLog.savedAt()) }
     val fresh = remember(log, savedAt) { DiagLog.sinceSaved() }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -180,7 +182,7 @@ internal fun LogCard() {
             }
             val shown = entries.filter { e -> when (filter) { null -> true; "!" -> e.level != DiagLog.Level.INFO; else -> e.area == filter } }
             shown.takeLast(60).forEach { e ->
-                Text("${e.stamp}${(e.level ?: DiagLog.Level.INFO).tag} ${e.area.padEnd(6)} ${e.text}",
+                Text("${e.stamp}${e.level.tag} ${e.area.padEnd(6)} ${e.text}",
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
                     color = when (e.level) { DiagLog.Level.ERROR -> MaterialTheme.colorScheme.error
                         DiagLog.Level.WARN -> androidx.compose.ui.graphics.Color(0xFFB26A00)

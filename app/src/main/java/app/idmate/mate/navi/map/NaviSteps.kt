@@ -30,7 +30,6 @@ import app.idmate.mate.navi.route.NaviRouteOptions
 import app.idmate.mate.navi.route.PlanHeader
 import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.search.NaviCategories
-import app.idmate.mate.navi.search.NaviPanel
 import app.idmate.mate.navi.search.NaviSearchStart
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.search.placeIcon

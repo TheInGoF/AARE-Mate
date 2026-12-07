@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
+import app.idmate.mate.navi.map.PanelHeader
 import app.idmate.mate.core.distance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

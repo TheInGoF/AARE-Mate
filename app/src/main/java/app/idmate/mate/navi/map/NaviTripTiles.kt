@@ -31,7 +31,6 @@ import app.idmate.mate.navi.guide.NaviSpeed
 import app.idmate.mate.navi.guide.NaviSpeedSource
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviWayTime
-import app.idmate.mate.navi.search.CancelButton
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.vehicle.CarDataService
 import kotlin.math.roundToLong
@@ -200,8 +199,8 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
                 LaunchedEffect(limit) {
                     Log.i(TAG, "speed limit: ${limit ?: "none"} at %.0f m".format(driven ?: 0.0))
                     if (driven != null) net.prototux.aare.DiagLog.add("speed limit: now ${when (limit) { null -> "unknown"; NaviLimits.UNLIMITED -> "none (motorway)"; else -> "$limit km/h" }}" +
-                        " at %.2f km of the route%s, the car at %s".format(java.util.Locale.ROOT, driven / 1000,
-                            trip.userLocation.coordinates.let { c -> " (%.5f, %.5f)".format(java.util.Locale.ROOT, c.lat, c.lng) },
+                        // no position (I-188: 272 lines of it made the whole drive's track): the route's km tell where
+                        " at %.2f km of the route, the car at %s".format(java.util.Locale.ROOT, driven / 1000,
                             kmh?.let { "%.0f km/h".format(java.util.Locale.ROOT, it) } ?: "unknown speed"))
                 }
                 // not under an open panel (16.11.2026, a new preview while guiding: the tiles covered "Abbrechen", and

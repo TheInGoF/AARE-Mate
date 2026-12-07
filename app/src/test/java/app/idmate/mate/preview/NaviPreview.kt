@@ -42,10 +42,10 @@ import app.idmate.mate.navi.route.NaviRouteList
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.NaviTripPlanPanel
 import app.idmate.mate.navi.route.PlanHeader
-import app.idmate.mate.navi.search.NaviPanel
-import app.idmate.mate.navi.search.NaviPreview as NaviRoutePreview
+import app.idmate.mate.navi.map.NaviPanel
+import app.idmate.mate.navi.route.NaviPreview as NaviRoutePreview
 import app.idmate.mate.navi.search.NaviSearchPanelPreview
-import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.route.Preview
 import app.idmate.mate.theme.Mate
 import app.idmate.mate.ux.Taps
 import app.idmate.mate.ux.navi.FakeNaviSteps

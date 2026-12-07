@@ -21,7 +21,7 @@ import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.route.optionsReplanNeeded
 import app.idmate.mate.navi.search.NaviCategories
 import app.idmate.mate.navi.search.Places
-import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.route.Preview
 import net.prototux.aare.Settings
 import org.maplibre.spatialk.geojson.Position
 

@@ -13,7 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.navi.charge.Charger
-import app.idmate.mate.navi.search.NaviMapPick
+import app.idmate.mate.navi.map.NaviMapPick
 import app.idmate.mate.theme.Mate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame

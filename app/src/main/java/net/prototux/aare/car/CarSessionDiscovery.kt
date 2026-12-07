@@ -87,7 +87,7 @@ internal fun CarSession.discoverServices(response: ServiceDiscoveryResponse): Li
             s.hasWifiProjectionService() -> channels += net.prototux.aare.aap.channels.WifiProjectionChannel(s) { ssid, pass, mode ->
                 // the car's Wi-Fi learnt over the cable: suggested to Android at once, so the tablet joins it (and takes its
                 // internet) without a wireless start first (18.11.2026)
-                DiagLog.add("car Wi-Fi: the car named its Wi-Fi \"$ssid\" ($mode) over the cable")
+                DiagLog.add("car Wi-Fi: the car named its Wi-Fi (${DiagLog.wifi(ssid)}, $mode) over the cable")
                 val security = when (mode) {
                     "OPEN" -> net.prototux.aare.aap.wireless.WifiSecurity.OPEN
                     "WPA_PERSONAL", "WPA2_PERSONAL", "WPA_WPA2_PERSONAL" -> net.prototux.aare.aap.wireless.WifiSecurity.WPA2_PERSONAL

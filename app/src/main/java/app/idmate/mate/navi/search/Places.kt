@@ -76,7 +76,9 @@ object Places {
             // kept as places.json.bad: from then on saving may go on (what is added is not lost); only when even the copy
             // fails, saving stays stopped, so the unreadable file is not written over
             val kept = runCatching { f.copyTo(File(f.parentFile, "$FILE.bad"), overwrite = true) }.isSuccess
-            net.prototux.aare.DiagLog.error("places: $FILE not readable, " + (if (kept) "kept as $FILE.bad" else "could not be kept, saving stopped") + " - $e")
+            net.prototux.aare.DiagLog.error("places: $FILE not readable, " + (if (kept) "kept as $FILE.bad" else "could not be kept, saving stopped") +
+                // the kind only (I-188): a JSON error's text holds the whole file - every place with its address and position
+                " - ${e.javaClass.simpleName}")
             broken = !kept
             Book(defaultCategories(context), emptyList())
         }

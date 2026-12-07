@@ -66,7 +66,7 @@
     <string name="mate_navi_pick_go">Dahin navigieren</string>
     <string name="mate_navi_pick_stop">Als Zwischenziel</string>
     <string name="mate_navi_pick_charge_here">Hier laden (fester Ladestopp)</string>
-    <string name="mate_navi_pick_charger_info">%1$d kW · %2$d Ladepunkte</string>
+    <plurals name="mate_navi_pick_charger_info"><item quantity="one">%1$d kW · %2$d Ladepunkt</item><item quantity="other">%1$d kW · %2$d Ladepunkte</item></plurals>
     <string name="mate_navi_home">Zuhause</string>
     <string name="mate_navi_resume">Fortsetzen</string>
     <string name="mate_navi_resume_forget">Fortsetzen verwerfen</string>
@@ -104,7 +104,7 @@
     <string name="mate_navi_style_short_fast">Schnell</string>
     <string name="mate_navi_speed_chosen">Reisetempo: %1$d km/h (gewählt)</string>
     <string name="mate_navi_speed_advice_faster">Mit %1$d km/h: %2$s min%3$s</string>
-    <string name="mate_navi_speed_advice_stops">, %1$s Ladestopp</string>
+    <plurals name="mate_navi_speed_advice_stops"><item quantity="one">, %1$s Ladestopp</item><item quantity="other">, %1$s Ladestopps</item></plurals>
     <string name="mate_navi_speed_step_down_say">Bitte etwas langsamer, etwa %1$d, damit der Akku bis zum nächsten Stopp reicht.</string>
     <string name="mate_navi_speed_next_say">Richtwert bis zum nächsten Ladestopp jetzt %1$d.</string>
     <string name="mate_navi_speed_end_say">Richtwert bis zum Ziel jetzt %1$d.</string>

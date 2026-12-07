@@ -21,7 +21,7 @@ import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.NaviChargers
 import app.idmate.mate.navi.charge.NetworkLogos
 import app.idmate.mate.navi.guide.NaviRest
-import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.route.Preview
 import app.idmate.mate.navi.traffic.NaviClosures
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.traffic.NaviTrafficSigns

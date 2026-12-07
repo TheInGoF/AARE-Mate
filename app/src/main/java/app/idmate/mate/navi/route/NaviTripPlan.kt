@@ -53,7 +53,7 @@ import app.idmate.mate.navi.charge.ChargerPlaces
 import app.idmate.mate.navi.charge.NetworkLogo
 import app.idmate.mate.navi.map.OWN_SNAP_M
 import app.idmate.mate.navi.search.NaviSearch
-import app.idmate.mate.navi.search.PanelHeader
+import app.idmate.mate.navi.map.PanelHeader
 import app.idmate.mate.theme.Mate
 import kotlin.math.roundToInt
 import net.prototux.aare.R
@@ -534,7 +534,8 @@ private val LEVEL_CHOICES = listOf(70, 80, 90, 100)
 private const val ALT_LIST_MAX = 8
 /** The height of a stretch's line between two stops. */
 private val LEG_H = 40.dp
-private fun duration(min: Double): String { val m = min.roundToInt(); return if (m >= 60) "%d h %02d min".format(m / 60, m % 60) else "$m min" }
+@Composable
+private fun duration(min: Double): String = app.idmate.mate.core.duration(min, atLeast = 0)
 /** A ferry's line in the plan: the sea and the ride, without energy (as IDmate counts it). */
 @Composable
 internal fun ferryDetail(r: NaviTripPlan.Row): String {

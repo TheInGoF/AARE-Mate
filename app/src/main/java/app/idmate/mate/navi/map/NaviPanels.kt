@@ -35,17 +35,13 @@ import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.NaviTripPlanPanel
 import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.search.NaviCategories
-import app.idmate.mate.navi.search.NaviDestinationButton
-import app.idmate.mate.navi.search.NaviMapPick
-import app.idmate.mate.navi.search.NaviPanel
 import app.idmate.mate.navi.search.NaviPlaces
-import app.idmate.mate.navi.search.NaviPreview
+import app.idmate.mate.navi.route.NaviPreview
 import app.idmate.mate.navi.search.NaviRecent
-import app.idmate.mate.navi.search.NaviResumeButton
 import app.idmate.mate.navi.search.NaviSearch
 import app.idmate.mate.navi.search.NaviSearchPanel
 import app.idmate.mate.navi.search.Places
-import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.route.Preview
 import app.idmate.mate.navi.vehicle.CarDataService
 import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
@@ -269,7 +265,7 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                     chargeLog("charging: level at ${NaviTripPlan.chargerName(ch)} set in the preview: " + (pct?.let { "%.0f %%".format(java.util.Locale.ROOT, it) } ?: "as planned"))
                     recalcStops() }, levelFor = { NaviKeep.chargeTargetFor(it) },
                 onOptions = { panel = NaviStep.Options(st) }, onPick = { pick(it) }, onStart = { start() },
-                onSpeed = { speedChooser = true }, style = styleNow.takeIf { TravelSpeed.today(context) == null },
+                onSpeed = { holdStart = true; speedChooser = true }, style = styleNow.takeIf { TravelSpeed.today(context) == null },
                 onStyle = { holdStart = true; pickStyle(it) },
                 onBack = { panel = book.categories.firstOrNull { it.id == st.place.category }?.let { NaviStep.List(it) } ?: NaviStep.Lists; dropPreview() },
                 onClose = { panel = NaviStep.None; dropPreview() }) }

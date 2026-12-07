@@ -12,6 +12,7 @@ import com.google.protobuf.ByteString
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.prototux.aare.aap.AapSession
@@ -55,8 +56,9 @@ internal fun CarSession.png(bmp: Bitmap, w: Int, h: Int): ByteArray? = runCatchi
  */
 internal fun CarSession.startPlayingMemory() {
     scope.launch {
-        media.playback.map { it?.playing }.distinctUntilChanged().collectLatest { playing ->
-            if (playing == null) return@collectLatest
+        // no session (the app let it go) is no news: it must not break off the 3 s a pause waits (I-188: the driver
+        // paused, the app let its session go at once, and the music started by itself at the next connection)
+        media.playback.map { it?.playing }.filterNotNull().distinctUntilChanged().collectLatest { playing ->
             if (playing) {
                 carTookAudio = false
                 settings.mediaWasPlaying = true
@@ -75,7 +77,16 @@ internal fun CarSession.startPlaybackStatus() {
         var lastTrack: List<Any?>? = null
         var lastArt: Bitmap? = null
         media.playback.collectLatest { p ->
-            if (p == null) return@collectLatest
+            // the music app gone (ended for memory, or let its session go): the car is told once that nothing plays -
+            // it showed the last track as playing (I-188)
+            if (p == null) {
+                if (lastTrack != null) {
+                    lastTrack = null
+                    lastArt = null
+                    ch.status(MediaPlaybackStatus.newBuilder().setState(MediaPlaybackStatus.State.STOPPED).build())
+                }
+                return@collectLatest
+            }
             // Not just the title: the art (often loaded after the rest), the artist or the
             // duration can come in a later update of the same track. The art compares by
             // content: a platform session hands out a new Bitmap on every update, and the

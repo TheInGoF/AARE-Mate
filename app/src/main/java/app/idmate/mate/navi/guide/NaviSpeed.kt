@@ -224,10 +224,8 @@ internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier
     }
 }
 
-private fun duration(s: Double): String {
-    val min = (s / 60).roundToInt().coerceAtLeast(1)
-    return if (min < 60) "$min min" else String.format(java.util.Locale.getDefault(), "%d h %02d min", min / 60, min % 60)
-}
+@Composable
+private fun duration(s: Double): String = app.idmate.mate.core.duration(s / 60)
 
 private fun clock(s: Double): String = Clock.format(System.currentTimeMillis() + (s * 1000).toLong())
 

@@ -28,7 +28,7 @@ import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTrack
 import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.route.RouteOptions
-import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.route.Preview
 import app.idmate.mate.navi.traffic.NaviJams
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.theme.Mate

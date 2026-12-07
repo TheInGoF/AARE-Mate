@@ -66,7 +66,7 @@
     <string name="mate_navi_pick_go">Navigate there</string>
     <string name="mate_navi_pick_stop">As a waypoint</string>
     <string name="mate_navi_pick_charge_here">Charge here (fixed charging stop)</string>
-    <string name="mate_navi_pick_charger_info">%1$d kW · %2$d points</string>
+    <plurals name="mate_navi_pick_charger_info"><item quantity="one">%1$d kW · %2$d point</item><item quantity="other">%1$d kW · %2$d points</item></plurals>
     <string name="mate_navi_home">Home</string>
     <string name="mate_navi_resume">Continue</string>
     <string name="mate_navi_resume_forget">Forget the trip</string>
@@ -104,7 +104,7 @@
     <string name="mate_navi_style_short_fast">Fast</string>
     <string name="mate_navi_speed_chosen">Travel speed: %1$d km/h (chosen)</string>
     <string name="mate_navi_speed_advice_faster">At %1$d km/h: %2$s min%3$s</string>
-    <string name="mate_navi_speed_advice_stops">, %1$s charging stop</string>
+    <plurals name="mate_navi_speed_advice_stops"><item quantity="one">, %1$s charging stop</item><item quantity="other">, %1$s charging stops</item></plurals>
     <string name="mate_navi_speed_step_down_say">Please slow down to about %1$d, so the battery reaches the next stop.</string>
     <string name="mate_navi_speed_next_say">Advised speed to the next charging stop now %1$d.</string>
     <string name="mate_navi_speed_end_say">Advised speed to the destination now %1$d.</string>

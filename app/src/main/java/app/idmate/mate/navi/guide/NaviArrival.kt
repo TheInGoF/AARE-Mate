@@ -185,8 +185,6 @@ private fun Small(value: String, label: String) {
     }
 }
 
-internal fun minutesText(min: Double): String {
-    val m = min.roundToInt().coerceAtLeast(1)
-    return if (m < 60) "$m min" else "%d h %02d min".format(m / 60, m % 60)
-}
+@Composable
+internal fun minutesText(min: Double): String = app.idmate.mate.core.duration(min)
 

@@ -6,7 +6,7 @@ import androidx.compose.material.icons.rounded.Route
 import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.search.Places
-import app.idmate.mate.navi.search.Preview
+import app.idmate.mate.navi.route.Preview
 import org.maplibre.spatialk.geojson.Position
 
 // What Mate Navi's screen works with: the panel shown (NaviStep), what a chosen place is for (Purpose), a route of the preview (RouteOption).
