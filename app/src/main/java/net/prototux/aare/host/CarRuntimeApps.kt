@@ -52,6 +52,7 @@ internal fun CarRuntime.refreshApps() {
         }
         lastScan = scan
         applyApps(scan)
+        resumeTrip()
         // I-013: which apps with Android Auto support are missing in the list and why - into the diagnosis log,
         // once and again when it changes (a new app, an app that refused Mate)
         val listed = ui.apps.map { it.packageName }

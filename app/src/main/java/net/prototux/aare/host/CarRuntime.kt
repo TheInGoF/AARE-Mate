@@ -338,14 +338,8 @@ class CarRuntime(
         CarNotificationListener.rebind(context)
         applyScreenSettings()
         settings.registerListener(settingsListener)
-        refreshApps()
-        // a trip lost with the connection (switched off at a charging stop): Mate Navi comes to the front and goes on with it
-        NaviResume.load(context)?.takeIf { System.currentTimeMillis() - it.atMillis < 3 * 60 * 60_000L &&
-            ui.apps.any { a -> a.kind == CarAppKind.MATE_NAVI } }?.let {
-            ui.activeNavAppId = MATE_NAVI_ID
-            ui.screen = CarScreen.App(MATE_NAVI_ID)
-            DiagLog.add("navigation: a trip of ${(System.currentTimeMillis() - it.atMillis) / 60_000} min ago goes on - Mate Navi in front", area = "NAVI")
-        }
+        resumeLooked = false
+        refreshApps()   // then resumeTrip
         context.registerReceiver(packageReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_CHANGED)
             addDataScheme("package")
@@ -377,6 +371,25 @@ class CarRuntime(
                 }
                 if (p != null && ui.activeMediaAppId == null) ui.activeMediaAppId = mediaId(p.packageName)
             }
+        }
+    }
+
+    /** [resumeTrip] has looked at the trip of this connection. Main thread. */
+    private var resumeLooked = false
+
+    /**
+     * A trip lost with the connection (switched off at a charging stop): Mate Navi comes to the front and goes on with it.
+     * Once per connection, after the first look at the apps (I-189: looked at before it, the list was still empty and
+     * Mate Navi never came). Main thread.
+     */
+    internal fun resumeTrip() {
+        if (resumeLooked) return
+        resumeLooked = true
+        NaviResume.load(context)?.takeIf { System.currentTimeMillis() - it.atMillis < 3 * 60 * 60_000L &&
+            ui.apps.any { a -> a.kind == CarAppKind.MATE_NAVI } }?.let {
+            ui.activeNavAppId = MATE_NAVI_ID
+            ui.screen = CarScreen.App(MATE_NAVI_ID)
+            DiagLog.add("navigation: a trip of ${(System.currentTimeMillis() - it.atMillis) / 60_000} min ago goes on - Mate Navi in front", area = "NAVI")
         }
     }
 
