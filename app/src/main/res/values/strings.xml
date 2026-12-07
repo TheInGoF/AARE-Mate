@@ -676,6 +676,7 @@
     <string name="mate_panel_dash_start">Start dashboard</string>
     <string name="mate_panel_dash_start_sub">Mate\'s car screen on this device</string>
     <!-- System L-147: the switcher's ways one can see (split chip, saving the view shown, counts and dots on the tiles) -->
+    <string name="idmate_views">Views</string>
     <string name="idmate_split_chip">Navi + Audio</string>
     <string name="idmate_view_save">Save view</string>
     <string name="idmate_view_saved">View “%1$s” saved</string>

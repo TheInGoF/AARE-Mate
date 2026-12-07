@@ -52,8 +52,8 @@ class AreasUxTest {
         }
         assertTrue("in this order: $tiles - $lefts", lefts.zipWithNext().all { (a, b) -> a < b })
         assertEquals("no settings, no sound in Bereiche", 0, rule.onAllNodes(hasText("Einstellungen") or hasText("Klang")).fetchSemanticsNodes().size)
-        // the split's chip and the fault's chip stand there as well
-        rule.onNode(hasText("Navi + Audio")).assertIsDisplayed()
+        // the bookmark of the views (L-152, "Navi + Audio" in its menu) and the fault's chip stand there as well
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Ansichten")).assertIsDisplayed()
         rule.onNode(hasText("Fehler markieren")).assertIsDisplayed()
     }
 

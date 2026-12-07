@@ -67,11 +67,12 @@ class BarUxTest {
         assertEquals(listOf("next", "play/pause"), car.actions.log)
     }
 
-    /** A21 (V5): the split one can see - "Navi + Audio" above the tiles; tapped again, it ends. */
+    /** A21 (V5, L-152): the split one can see - "Navi + Audio" in the bookmark's menu; tapped again, it ends. */
     @Test fun a21SplitChip() {
         val car = rule.showCar()
         val t = car.task()
         t.bereiche()
+        t.tap("Ansichten")
         t.tap("Navi + Audio")
         rule.onAllNodesWithTag("split-bar").assertCountEquals(1)
         car.shows(shownMap("Mate Navi"))
@@ -80,6 +81,7 @@ class BarUxTest {
         // the chip is marked while the split is on, and ends it
         val off = car.task()
         off.bereiche()
+        off.tap("Ansichten")
         off.tap("Navi + Audio")
         rule.onAllNodesWithTag("split-bar").assertCountEquals(0)
         car.shows(shownMap("Mate Navi"))

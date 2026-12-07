@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,9 +34,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.VerticalSplit
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Call
@@ -90,9 +86,9 @@ internal val AUDIO_BOOK_APPS = Regex("audible|audiobook|storytel|bookbeat|libriv
 internal val PODCAST_APPS = Regex("podcast|podimo|pocketcast|antennapod|castbox", RegexOption.IGNORE_CASE)
 /**
  * The switcher: the areas and the entry to the app overview as large tiles over the content, just
- * above the controls. A tap beside them closes it. [split]: the chip "Navi + Audio" above the tiles (System L-147 V5,
- * null: none) - on when the split is shown. [views]: the saved views as chips beside it and the chip that saves the view
- * shown (System L-151: no tile of their own any more). "Apps" carries a dot while a new version of Mate waits (V4; System L-148:
+ * above the controls. A tap beside them closes it. [split]: "Navi + Audio" in the bookmark's menu (System L-147 V5,
+ * null: none) - on when the split is shown. [views]: the saved views and the key that saves the view shown. Both fold
+ * out of the bookmark above the first tile (System L-152), no tile of their own (L-151). "Apps" carries a dot while a new version of Mate waits (V4; System L-148:
  * the settings and the sound are no tiles here any more, they lead the app overview).
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -128,19 +124,13 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
         }
         // The area whose apps are out (swiped up on its tile).
         var large by remember { mutableStateOf<String?>(null) }
-        // System L-147 V5: the split one can see - a chip right above the tiles (the long press on the music sign stays);
-        // System L-151: the saved views beside it as chips, a tap each, and "Ansicht speichern" last. Away while a list is
-        // out, which takes that room; many views scroll sideways.
+        // System L-152: one bookmark above the first tile (Dashboard); a tap folds out the saved views, "Navi + Audio"
+        // (L-147 V5, the long press on the music sign stays) and the bookmark with the plus that saves the view shown.
+        // Away while a list of an area is out, which takes that room.
+        var marks by remember { mutableStateOf(false) }
         if ((split != null || views != null) && large == null) {
-            Row(Modifier.padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2 + SwitcherTile + SwitcherGap)
-                .horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (split != null) SwitcherChip(Icons.Rounded.VerticalSplit, stringResource(R.string.idmate_split_chip), split, toggleSplit)
-                if (views != null) {
-                    if (split != null) Box(Modifier.padding(horizontal = 4.dp).width(1.5.dp).height(32.dp).background(TextDim.copy(alpha = 0.5f)))
-                    views.saved.forEach { v -> SwitcherChip(Icons.Rounded.Bookmark, v.name, v.name == views.last) { views.pick(v) } }
-                    SwitcherChip(Icons.Rounded.BookmarkAdd, stringResource(R.string.idmate_view_save), false, views.save)
-                }
-            }
+            ViewsMenu(marks, { marks = !marks }, split, toggleSplit, views, side == Alignment.BottomEnd, listMax,
+                Modifier.padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2 + SwitcherTile + SwitcherGap))
         }
         Row(
             Modifier.padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2),
@@ -270,17 +260,6 @@ private fun TileSign(badge: Int, dot: Boolean, sign: @Composable () -> Unit) {
             Box(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp).size(12.dp).clip(CircleShape).background(Teal)
                 .semantics { contentDescription = said })
         }
-    }
-}
-/** A chip of the switcher above its tiles ("Navi + Audio", a saved view, "Ansicht speichern"), marked while what it does is on. */
-@Composable
-private fun SwitcherChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
-    Row(Modifier.height(52.dp).clip(shape).background(if (on) PanelHigh else Panel).then(if (on) Modifier.border(1.5.dp, Teal, shape) else Modifier)
-        .clickable(onClick = onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(icon, null, tint = if (on) Teal else Mate.text, modifier = Modifier.size(24.dp))
-        Text(label, color = Mate.text, fontSize = Mate.body, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
     }
 }
 /** A favourite of the phone half (System L-094): the name and a green call button over the whole row. */

@@ -25,7 +25,7 @@ import java.io.File
 
 /**
  * System L-147, L-148: pictures of the switcher after the review - "Apps" with the dot of a new version (the settings and
- * the sound lead the app overview, no tiles of their own any more), the chip "Navi + Audio", the count at the messenger, the lists heard last above "Audio", the
+ * the sound lead the app overview, no tiles of their own any more), "Navi + Audio" (L-152: in the bookmark's menu), the count at the messenger, the lists heard last above "Audio", the
  * settings with the update at the top, a view saved in the car. Written to app/build/preview/, only with -Ppreview.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -77,10 +77,12 @@ class SwitcherToolsPreview {
     @Test fun saveTheView() { if (System.getProperty("preview") == null) return
         car(parked = false)
         Taps(rule).apply { longPress("Musik neben die Navigation"); bereiche() }
-        save("l151-ansichten-als-chips")
+        save("l152-lesezeichen-zu")
+        Taps(rule).tap("Ansichten")
+        save("l152-lesezeichen-offen")
         Taps(rule).tap("Ansicht speichern")
         save("l147-ansicht-gespeichert")
-        Taps(rule).bereiche()
-        save("l151-ansichten-chips-mit-gespeicherter")
+        Taps(rule).apply { bereiche(); tap("Ansichten") }
+        save("l152-lesezeichen-mit-gespeicherter")
     }
 }

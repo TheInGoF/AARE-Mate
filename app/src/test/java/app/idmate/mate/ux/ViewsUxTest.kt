@@ -5,6 +5,7 @@ package app.idmate.mate.ux
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import app.idmate.mate.shell.MateViews
@@ -25,8 +26,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * System L-147 V6: saved views - called in the car, and what shows now saved there under a name made from it
- * ("Navi + Spotify") instead of the tablet's form of seven steps. System L-151: no tile "Ansichten" any more, the views
- * are chips above the tiles beside "Navi + Audio" - two taps each.
+ * ("Navi + Spotify") instead of the tablet's form of seven steps. System L-151/L-152: no tile "Ansichten" any more - the
+ * views fold out of the bookmark above the first tile, three taps each.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -46,6 +47,7 @@ class ViewsUxTest {
         val car = rule.showCar()
         val t = car.task()
         t.bereiche()
+        t.tap("Ansichten")
         t.tap("Pendeln")
         rule.onAllNodesWithTag("split-bar").assertCountEquals(1)
         car.shows(shownMap("Mate Navi"))
@@ -59,6 +61,7 @@ class ViewsUxTest {
         car.task().longPress("Musik neben die Navigation")
         val t = car.task()
         t.bereiche()
+        t.tap("Ansichten")
         t.tap("Ansicht speichern")
         car.shows("Ansicht „Navi + Spotify“ gespeichert")
         val views = MateViews(context)
@@ -72,21 +75,34 @@ class ViewsUxTest {
         // it is in the list at once, and calling it keeps the split
         val again = car.task()
         again.bereiche()
+        again.tap("Ansichten")
         car.shows("Navi + Spotify")
     }
 
-    /** L-151: no tile "Ansichten" - the views and "Ansicht speichern" are chips beside "Navi + Audio" above the tiles. */
-    @Test fun theViewsAreChipsNotATile() {
+    /**
+     * L-152: one bookmark above the first tile (Dashboard), no words beside it; a tap folds out "Navi + Audio" and the saved
+     * views above it and the bookmark with the plus beside it - "Ansicht speichern" only as a sign. A second tap folds it in.
+     */
+    @Test fun theViewsFoldOutOfTheBookmark() {
         MateViews(context).apply { save(MateViews.View("Pendeln", MateViews.START_NAVI, context.packageName, null)); activate(null) }
         val car = rule.showCar()
         car.task().longPress("Musik neben die Navigation")
-        car.task().bereiche()
-        assertEquals(0, rule.onAllNodes(hasText("Ansichten")).fetchSemanticsNodes().size)
-        val chips = listOf("Navi + Audio", "Pendeln", "Ansicht speichern").map { rule.onNode(hasText(it)).fetchSemanticsNode().boundsInRoot }
+        val t = car.task()
+        t.bereiche()
+        fun count(label: String) = rule.onAllNodes(hasText(label) or hasContentDescription(label)).fetchSemanticsNodes().size
+        listOf("Navi + Audio", "Pendeln", "Ansicht speichern").forEach { assertEquals("$it folded in", 0, count(it)) }
+        val key = rule.onNode(hasContentDescription("Ansichten")).fetchSemanticsNode().boundsInRoot
         val tile = rule.onNode(hasText("Dashboard")).fetchSemanticsNode().boundsInRoot
-        chips.forEach { assertTrue("a chip above the tiles", it.bottom < tile.top) }
-        assertTrue("one row", chips.map { it.center.y }.distinct().size == 1)
-        assertTrue("in this order", chips.zipWithNext().all { (a, b) -> a.right <= b.left })
+        assertTrue("above the first tile", key.bottom < tile.top && key.left < tile.right && key.right > tile.left)
+        t.tap("Ansichten")
+        val split = rule.onNode(hasText("Navi + Audio")).fetchSemanticsNode().boundsInRoot
+        val view = rule.onNode(hasText("Pendeln")).fetchSemanticsNode().boundsInRoot
+        val save = rule.onNode(hasContentDescription("Ansicht speichern")).fetchSemanticsNode().boundsInRoot
+        assertTrue("the views above the bookmark", split.bottom <= view.top && view.bottom < key.top)
+        assertTrue("the plus beside it", save.left >= key.right && save.center.y == key.center.y)
+        assertEquals("no words for saving", 0, rule.onAllNodes(hasText("Ansicht speichern")).fetchSemanticsNodes().size)
+        t.tap("Ansichten")
+        assertEquals("folded in again", 0, count("Pendeln"))
     }
 
     /** Mate Navi alone in front: the view is called "Navi" and starts the navigation. */
@@ -94,6 +110,7 @@ class ViewsUxTest {
         val car = rule.showCar()
         val t = car.task()
         t.bereiche()
+        t.tap("Ansichten")
         t.tap("Ansicht speichern")
         val v = MateViews(context).all.single()
         assertEquals("Navi", v.name)
