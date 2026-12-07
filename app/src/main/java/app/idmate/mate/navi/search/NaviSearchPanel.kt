@@ -4,7 +4,6 @@ package app.idmate.mate.navi.search
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,22 +30,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.charge.ChargeNetworks
-import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.charge.NetworkLogo
 import app.idmate.mate.navi.map.NaviDebug
 import app.idmate.mate.navi.route.NaviServer
@@ -55,6 +50,7 @@ import app.idmate.mate.theme.Mate
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
+import app.idmate.mate.input.BurstKeyboard
 import org.maplibre.spatialk.geojson.Position
 
 /**
@@ -78,14 +74,8 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviSearchPanel(near
     // tests: a text given by debug_navi_search, as if typed
     LaunchedEffect(NaviDebug.searchQuery) { NaviDebug.searchQuery?.let { query = it; NaviDebug.searchQuery = null } }
     var hits by remember { mutableStateOf<List<NaviSearch.Hit>?>(emptyList()) }
-    var typing by remember { mutableStateOf(false) }
-    var rest by remember { mutableIntStateOf(0) }
-    // seconds left to type in this burst, counted down below the keyboard
-    var open by remember { mutableIntStateOf(0) }
-    LaunchedEffect(typing, driving) {
-        if (typing && driving) { open = TYPE_S; while (open > 0) { delay(1_000); open-- }; typing = false; rest = REST_S }
-    }
-    LaunchedEffect(rest > 0) { while (rest > 0) { delay(1_000); rest-- } }
+    // the typing in bursts while driving, the seconds left counted down below the keyboard
+    val bursts = app.idmate.mate.input.rememberTypingBursts(driving)
     // as one types, a little after the last key - one question for a word, not one per letter
     var searching by remember { mutableStateOf(false) }
     var corrected by remember { mutableStateOf<String?>(null) }
@@ -222,23 +212,16 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviSearchPanel(near
     }
     if (!keysShown) return
     Spacer(Modifier.size(10.dp))
-    val resting = driving && rest > 0
-    Box(Modifier.fillMaxWidth().weight(1.2f)) {
+    BurstKeyboard(bursts, 1.2f, Mate.textDim) { m ->
         net.prototux.aare.media.CarKeyboard(
-            onText = { query += it; if (driving) typing = true },
+            onText = { query += it; bursts.key() },
             onBackspace = { query = query.dropLast(1) },
             onClear = { query = "" },
             onSearch = { hits?.firstOrNull()?.let { NaviSearchStart.kept = ""; onPick(it) } },
             searchEnabled = !hits.isNullOrEmpty(),
-            modifier = Modifier.matchParentSize().alpha(if (resting) 0.3f else 1f),
+            modifier = m,
         )
-        // resting: the taps land here and do nothing - neither a key nor anything behind the panel
-        if (resting) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } })
     }
-    // the count below, small: how long it is still open, or still rests
-    if (driving && (resting || typing)) Text(if (resting) stringResource(R.string.keyboard_resting_for, rest) else stringResource(R.string.keyboard_open_for, open),
-        Modifier.fillMaxWidth().padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Mate.textDim,
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 }
 
 /** The search panel as while driving, for the pictures of the tests (no position, no categories). */
@@ -246,9 +229,6 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviSearchPanel(near
 internal fun androidx.compose.foundation.layout.ColumnScope.NaviSearchPanelPreview() =
     NaviSearchPanel(null, driving = true, title = "Suche", onPick = {}, onBack = {}, onClose = {})
 
-/** While driving: this long to type from the first key on, then the keyboard rests this long (O79). */
-private const val TYPE_S = 5
-private const val REST_S = 5
 
 /** A category's button at the driver's side: its sign and word, large enough to hit while the car stands. */
 @Composable

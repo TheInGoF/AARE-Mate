@@ -55,7 +55,8 @@ internal fun CarRuntime.Root(modifier: Modifier = Modifier) {
     val base = androidx.compose.ui.platform.LocalDensity.current
     val scaled = androidx.compose.ui.unit.Density(base.density * shellScale, base.fontScale)
     CarTheme(night = ui.night) {
-        CompositionLocalProvider(LocalCarDimens provides LocalCarDimens.current, androidx.compose.ui.platform.LocalDensity provides scaled) {
+        CompositionLocalProvider(LocalCarDimens provides LocalCarDimens.current, androidx.compose.ui.platform.LocalDensity provides scaled,
+            net.prototux.aare.ui.theme.LocalDriverOnRight provides ui.driverOnRight) {
             IdmateShell(
                 state = ui,
                 actions = actions,

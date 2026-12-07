@@ -61,6 +61,9 @@ class KeyboardPreview {
                 Column(Modifier.width(1100.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     CarTextField("Hallo, ich bin gleich d", "Antwort an Anna", editing = true, onFocus = {}, onClear = {}, leadingIcon = null)
                     CarKeyboard(KeyboardMode.Text, none, Icons.AutoMirrored.Rounded.Send)
+                    // I-186: a long address in a narrow field shows its end, where the caret is
+                    CarTextField("https://www.example.org/ein/sehr/langer/pfad/zur/seite?mit=vielen&parametern=ENDE", "Adresse", editing = true,
+                        onFocus = {}, onClear = {}, modifier = Modifier.width(600.dp))
                 }
                 Column(Modifier.width(720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     CarTextField("0171", "Telefonnummer", editing = true, onFocus = {}, onClear = {}, leadingIcon = Icons.Rounded.Search)
@@ -87,7 +90,7 @@ class KeyboardPreview {
         } finally { scope.cancel() }
     }
 
-    /** The music's search while driving: the keyboard locked or resting. */
+    /** The music's search while driving without the shell's buttons: no keyboard, but the key to speak (I-186). */
     @Test fun musicSearchDriving() { if (System.getProperty("preview") == null) return
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         Mate.init(context)

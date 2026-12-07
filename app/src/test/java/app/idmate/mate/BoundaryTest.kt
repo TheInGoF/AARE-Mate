@@ -15,12 +15,13 @@ class BoundaryTest {
     private val src = File("src/main/java")
     private val own = File(src, "app/idmate/mate")
 
-    /** Which other parts each part may use. Base: core (storage, secrets…), theme (colours), language, debug (log, diagnosis). */
+    /** Which other parts each part may use. Base: core (storage, secrets…), theme (colours), language, debug (log, diagnosis), input (typing while driving). */
     private val allowed = mapOf(
         "core" to BASE - "core",
         "theme" to BASE - "theme",
         "language" to BASE - "language",
         "debug" to BASE - "debug",
+        "input" to BASE - "input",
         "sound" to BASE,
         "speech" to BASE + "sound",
         "music" to BASE + setOf("sound", "speech"),
@@ -76,6 +77,6 @@ class BoundaryTest {
     }
 
     private companion object {
-        val BASE = setOf("core", "theme", "language", "debug")
+        val BASE = setOf("core", "theme", "language", "debug", "input")
     }
 }

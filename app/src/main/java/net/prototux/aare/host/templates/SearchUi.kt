@@ -98,11 +98,14 @@ internal fun SearchTemplateView(t: SearchTemplate) {
             if (!keyboard) {
                 results(Modifier.fillMaxSize())
             } else if (maxWidth >= 900.dp && maxWidth > maxHeight * 1.6f) {
-                // wide screens: the keyboard on the driver side (start), the results beside it - the hand that types
-                // does not reach across the screen (test drive U1: "Tastatur und Eingabefelder auf der Fahrerseite")
+                // wide screens: the keyboard on the driver side, the results beside it - the hand that types does not
+                // reach across the screen (test drive U1: "Tastatur und Eingabefelder auf der Fahrerseite"); on the right
+                // with a right-hand drive (System I-186)
+                val right = net.prototux.aare.ui.theme.LocalDriverOnRight.current
                 Row(Modifier.fillMaxSize()) {
+                    if (right) results(Modifier.weight(0.42f).fillMaxHeight())
                     CarKeyboard(KeyboardMode.Text, sink, Icons.Rounded.Search, Modifier.weight(0.58f).align(Alignment.Bottom), keyHeight = 64.dp)
-                    results(Modifier.weight(0.42f).fillMaxHeight())
+                    if (!right) results(Modifier.weight(0.42f).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {

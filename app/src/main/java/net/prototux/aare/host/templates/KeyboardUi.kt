@@ -37,6 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -233,15 +235,19 @@ internal fun CarTextField(
             if (shown.isEmpty() && !editing) {
                 Text(hint, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
-                // keep the end (where the caret is) visible for long text
-                Text(
-                    shown.takeLast(60),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = scheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+                // keep the end (where the caret is) visible for long text: one line, as wide as it is, its end at the
+                // field's end and the start cut off (System I-186: wrapped into lines, the field showed the start and
+                // what was typed or deleted last was not seen)
+                Box(Modifier.weight(1f, fill = false).clipToBounds()) {
+                    Text(
+                        shown.takeLast(200),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.wrapContentWidth(Alignment.End, unbounded = true),
+                    )
+                }
                 if (editing) Box(Modifier.padding(start = 2.dp).width(3.dp).height(30.dp).alpha(caretAlpha).background(scheme.primary))
                 if (shown.isEmpty()) {
                     Text(hint, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))

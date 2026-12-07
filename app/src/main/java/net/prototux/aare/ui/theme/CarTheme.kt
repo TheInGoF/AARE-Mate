@@ -133,6 +133,9 @@ fun CarTheme(night: Boolean, content: @Composable () -> Unit) {
 /** The car's day or night (its light sensor), for what draws its own colours - Mate Navi's map. */
 val LocalCarNight = staticCompositionLocalOf { true }
 
+/** The driver sits on the right (right-hand drive): keyboards and what is typed go to that side (System I-186). */
+val LocalDriverOnRight = androidx.compose.runtime.compositionLocalOf { false }
+
 /** Phone UI theme: same palette, normal phone type scale. */
 @Composable
 fun PhoneTheme(dark: Boolean, content: @Composable () -> Unit) {

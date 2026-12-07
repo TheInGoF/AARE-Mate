@@ -5,7 +5,6 @@ package net.prototux.aare.media
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,12 +30,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.text.style.TextAlign
+import app.idmate.mate.input.BurstKeyboard
+import app.idmate.mate.input.rememberTypingBursts
 import app.idmate.mate.speech.Dictation
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.carFocusHighlight
@@ -54,6 +61,8 @@ internal fun SearchView(ui: MediaUi, driving: Boolean) {
     // driving, the typing pauses do not apply to it)
     val context = androidx.compose.ui.platform.LocalContext.current
     var hearing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }   // 0 idle, 1 listening, 2 recognizing
+    // spoken, but no words came back
+    var missed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val dictation = androidx.compose.runtime.remember { Dictation(context.applicationContext) }
     androidx.compose.runtime.DisposableEffect(dictation) { onDispose { dictation.cancel() } }
     androidx.compose.runtime.LaunchedEffect(ui.listenOnOpen) {
@@ -65,7 +74,7 @@ internal fun SearchView(ui: MediaUi, driving: Boolean) {
             main.post {
                 hearing = 0
                 android.util.Log.i("MateMusic", "search by voice: " + if (heard.isNullOrBlank()) "nothing" else "\"$heard\"")
-                if (!heard.isNullOrBlank()) { ui.query = heard.trim().trimEnd('.', '!', '?'); ui.search(ui.query) }
+                if (!heard.isNullOrBlank()) { ui.query = heard.trim().trimEnd('.', '!', '?'); ui.search(ui.query) } else missed = true
             }
         })
     }
@@ -74,53 +83,67 @@ internal fun SearchView(ui: MediaUi, driving: Boolean) {
             icon = Icons.Rounded.Search)
         return
     }
-    if (driving && !bursts) {
-        Placeholder(stringResource(R.string.search_parked_only), loading = false, icon = Icons.Rounded.Search)
+    // System I-186: nothing understood said nothing, and while driving without the shell's buttons the search showed only
+    // "parked only" - though speaking is allowed - with no way to speak again but back and the microphone once more
+    val speak = { missed = false; ui.listenOnOpen = true }
+    if (missed) {
+        SpeakAgain(stringResource(R.string.media_search_missed), speak, keys = if (driving && !bursts) null else ({ missed = false }))
         return
     }
-    // typing = a burst is running (it started with the first key); open = its seconds left; rest = seconds it still rests
-    var typing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    var rest by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(typing, driving) {
-        if (typing && driving) {
-            open = ATTENTION_TYPE_S
-            while (open > 0) { kotlinx.coroutines.delay(1_000); open-- }
-            typing = false; rest = ATTENTION_REST_S
+    if (driving && !bursts) {
+        SpeakAgain(stringResource(R.string.search_parked_only), speak, keys = null)
+        return
+    }
+    // while driving in bursts: resting, the keyboard stays dimmed and takes the taps, a small count below
+    val typing = rememberTypingBursts(driving)
+    // compact, over the driver's part only (test drive U1): less reaching across, less looking away - on the right
+    // with a right-hand drive (System I-186)
+    val right = net.prototux.aare.ui.theme.LocalDriverOnRight.current
+    Box(Modifier.fillMaxSize(), contentAlignment = if (right) Alignment.TopEnd else Alignment.TopStart) {
+        Column(Modifier.fillMaxHeight().fillMaxWidth(KEYBOARD_SHARE).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            BurstKeyboard(typing) { m ->
+                CarKeyboard(
+                    onText = { ui.query += it; typing.key() },
+                    onBackspace = { ui.query = ui.query.dropLast(1) },
+                    onClear = { ui.query = "" },
+                    onSearch = { ui.search(ui.query) },
+                    searchEnabled = ui.query.isNotBlank(),
+                    modifier = m,
+                )
+            }
         }
     }
-    androidx.compose.runtime.LaunchedEffect(rest > 0) {
-        while (rest > 0) { kotlinx.coroutines.delay(1_000); rest-- }
-    }
-    // resting the keyboard stays, dimmed, and takes taps without doing anything; a small count below (as Mate Navi's,
-    // Navi I-033: a tap on the text that took its place went through and the typing was lost)
-    val resting = driving && rest > 0
-    val key = { if (driving) typing = true }
-    Column(Modifier.fillMaxHeight().fillMaxWidth(KEYBOARD_SHARE).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            CarKeyboard(
-                onText = { ui.query += it; key() },
-                onBackspace = { ui.query = ui.query.dropLast(1) },
-                onClear = { ui.query = "" },
-                onSearch = { ui.search(ui.query) },
-                searchEnabled = ui.query.isNotBlank(),
-                // compact, over the driver's half only (test drive U1): less reaching across, less looking away
-                modifier = Modifier.matchParentSize().alpha(if (resting) 0.3f else 1f),
-            )
-            if (resting) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } })
+}
+
+/**
+ * Instead of the keyboard (System I-186): [text] - nothing understood, or typing only parked - with a large key to speak
+ * (allowed while driving) and, where typing is allowed, one back to the keyboard ([keys]).
+ */
+@Composable
+private fun SpeakAgain(text: String, speak: () -> Unit, keys: (() -> Unit)?) {
+    Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
+        Spacer(Modifier.height(20.dp))
+        Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(28.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Button(onClick = speak, modifier = Modifier.height(72.dp)) {
+                Icon(Icons.Rounded.Mic, null, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.media_action_search_voice), style = MaterialTheme.typography.titleMedium)
+            }
+            if (keys != null) FilledTonalButton(onClick = keys, modifier = Modifier.height(72.dp)) {
+                Icon(Icons.Rounded.Keyboard, null, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.media_action_search), style = MaterialTheme.typography.titleMedium)
+            }
         }
-        if (driving && (resting || typing)) Text(if (resting) stringResource(R.string.keyboard_resting_for, rest) else stringResource(R.string.keyboard_open_for, open),
-            Modifier.fillMaxWidth().padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
 /** How much of the screen's width a keyboard takes, from the driver's side. */
 internal const val KEYBOARD_SHARE = 0.62f
 
-/** While driving: this long to type from the first key on, then the keyboard rests this long. */
-private const val ATTENTION_TYPE_S = 5
-private const val ATTENTION_REST_S = 5
 
 private val ROWS_QWERTY = listOf("1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-")
 /** German: QWERTZ with the umlauts and ß, as names of bands and songs need them. */

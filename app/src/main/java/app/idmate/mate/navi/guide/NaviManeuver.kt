@@ -49,7 +49,8 @@ internal object NaviManeuver {
         val gap = trip.remainingSteps.getOrNull(1)?.distance
         // F4 like Google: the motorway exit's number beside the road, and the lanes as the junction comes near (Valhalla
         // sends them in the instruction's sub-content shortly before it)
-        val vi = trip.visualInstruction
+        // from the same banner as the arrow and the words (System I-186; Ferrostar's own choice comes and goes, see [banner])
+        val vi = trip.remainingSteps.firstOrNull()?.let { banner(it, trip.progress.distanceToNextManeuver) } ?: trip.visualInstruction
         val exit = vi?.primaryContent?.exitNumbers?.firstOrNull { it.isNotBlank() }
         // only where there is a choice (as Google): two lanes at least, not all of them to take - one lane, or every lane,
         // would only repeat the turn's own arrow (16.11.2026: "links ist doch doppelt oder ?")
@@ -116,8 +117,11 @@ internal object NaviManeuver {
     fun step(c: VisualInstructionContent, s: RouteStep, cue: String = c.text, road: String? = s.roadName,
              lanes: List<uniffi.ferrostar.LaneInfo> = emptyList(), after: List<RouteStep> = emptyList()): Step {
         // the exit's number: Ferrostar's field, else from Valhalla's words ("die 6. Ausfahrt nehmen", "take the 2nd exit"),
-        // written or spoken
-        val known = s.roundaboutExitNumber?.toInt()?.takeIf { it > 0 } ?: exitFromText(c.text) ?: exitFromText(s.instruction)
+        // written or spoken. The field and the step's instruction belong to the manoeuvre a step starts with - the one
+        // [c] shows is at the end of [s], so they are read from the step after it, the roundabout itself (System I-186:
+        // read from [s], the number came only from the words, and two roundabouts in a row could swap theirs)
+        val into = after.firstOrNull()
+        val known = into?.roundaboutExitNumber?.toInt()?.takeIf { it > 0 } ?: exitFromText(c.text) ?: into?.instruction?.let(::exitFromText)
             ?: s.spokenInstructions.firstNotNullOfOrNull { exitFromText(it.text) } ?: 0
         var t = type(c, s.drivingSide)
         val round = t == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW || t == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CW
@@ -236,8 +240,9 @@ internal object NaviManeuver {
     /** Distances as one reads them while driving: 10 m steps near, 50 m further, km with a decimal below 10 km. */
     fun distance(meters: Double): Distance = when {
         meters < 300 -> Distance.create((Math.round(meters / 10) * 10).toDouble(), Distance.UNIT_METERS)
-        meters < 1000 -> Distance.create((Math.round(meters / 50) * 50).toDouble(), Distance.UNIT_METERS)
-        meters < 10_000 -> Distance.create(Math.round(meters / 100) / 10.0, Distance.UNIT_KILOMETERS_P1)
+        // what would round up to 1000 m or 10.0 km already shows as 1.0 km or 10 km (System I-186: "1000 m" between them)
+        meters < 975 -> Distance.create((Math.round(meters / 50) * 50).toDouble(), Distance.UNIT_METERS)
+        meters < 9_950 -> Distance.create(Math.round(meters / 100) / 10.0, Distance.UNIT_KILOMETERS_P1)
         else -> Distance.create(Math.round(meters / 1000).toDouble(), Distance.UNIT_KILOMETERS)
     }
 }

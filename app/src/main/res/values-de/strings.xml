@@ -265,6 +265,7 @@
     <string name="media_action_search_voice">Per Sprache suchen</string>
     <string name="media_search_listening">Ich höre zu …</string>
     <string name="media_search_thinking">Erkenne …</string>
+    <string name="media_search_missed">Nicht verstanden. Noch einmal?</string>
     <string name="media_action_browse">Durchsuchen</string>
     <string name="media_now_playing_label">Läuft gerade</string>
     <string name="media_nothing_here">Hier ist nichts</string>
@@ -449,7 +450,6 @@
     <string name="msg_banner_no_preview">Neue Nachricht</string>
     <string name="music_name">Mate Musik</string>
     <string name="music_change">Ändern</string>
-    <string name="search_attention">Blick auf die Straße · weiter in %1$d s</string>
     <string name="keyboard_open_for">%1$d s</string>
     <string name="keyboard_resting_for">Pause · %1$d s</string>
     <string name="media_action_enqueue">Einreihen</string>
