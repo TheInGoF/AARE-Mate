@@ -276,4 +276,27 @@ class NaviGuidePreview {
             }
         } finally { s.avoidMotorways = false; s.avoidTolls = false }
     }
+
+    /**
+     * Navi L-077 (System I-186, random review 07.12.2026): the charge question in the middle of the navigation - the stop
+     * not reached, with the proposal; and a better chain that saves time.
+     */
+    @Test fun chargeAskCards() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val move = app.idmate.mate.navi.charge.ChargeRolling.Decision(app.idmate.mate.navi.charge.ChargeRolling.Kind.MOVE, emptyList(), null, "")
+        val short = app.idmate.mate.navi.charge.NaviChargeAsk.Question(app.idmate.mate.navi.charge.NaviChargeAskRules.Problem(app.idmate.mate.navi.charge.NaviChargeAskRules.Kind.NOT_REACHED, "a"), "Ionity Hilden", true, 4.0, 10.0, 38.0,
+            1.14, 196.0, 142.0, 0.0, move, emptyList(), 0L, spread = 3.2, proposedName = "EnBW Langenfeld", proposedKm = 96.0)
+        val better = app.idmate.mate.navi.charge.NaviChargeAsk.Question(app.idmate.mate.navi.charge.NaviChargeAskRules.Problem(app.idmate.mate.navi.charge.NaviChargeAskRules.Kind.BETTER, "b"), "Kassel", false, 22.0, 10.0, 61.0,
+            0.92, null, 210.0, 12.4, move, emptyList(), 0L, proposedName = "Tesla Kirchheim", proposedKm = 120.0)
+        shoot("i186-ladefrage") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.align(Alignment.Center), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                        app.idmate.mate.navi.charge.NaviChargeAskCard(short, Modifier, {}, {}, {})
+                        app.idmate.mate.navi.charge.NaviChargeAskCard(better, Modifier, {}, {}, {})
+                    }
+                }
+            }
+        }
+    }
 }
