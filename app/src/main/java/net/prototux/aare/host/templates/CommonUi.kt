@@ -115,7 +115,8 @@ internal fun HeaderBar(header: HeaderSpec, extra: (@Composable RowScope.() -> Un
     val inCard = LocalInCard.current
     Row(
         Modifier.fillMaxWidth().height(d.touchTarget + if (inCard) 8.dp else 20.dp)
-            .padding(horizontal = if (inCard) 8.dp else 16.dp),
+            // end edge lines up with the content below (pad 12/24), the start keeps room for the back key
+            .padding(start = if (inCard) 8.dp else 16.dp, end = if (inCard) 12.dp else 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (header.start != null) {
