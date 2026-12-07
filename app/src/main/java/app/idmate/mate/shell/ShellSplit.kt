@@ -97,7 +97,7 @@ internal fun SplitPreview(share: Float, naviRight: Boolean, navi: String, music:
 /**
  * The bar between the two halves of the split screen. Held or drawn along, it is taken: [grab], then [move] with every
  * step of the finger, [letGo] at the end (true: the split takes the share shown). Touched, it stays large for
- * [SPLIT_KEY_MS] with a key on it that swaps the halves ([swap], System L-150) - no flick or double tap any more.
+ * [SPLIT_KEY_MS] with a key above its grip that swaps the halves ([swap], System L-150, I-185) - no flick or double tap.
  */
 internal val SplitGap = 8.dp
 internal val SplitTouch = 28.dp
@@ -105,6 +105,9 @@ internal val SplitTouch = 28.dp
 internal const val SPLIT_KEY_MS = 5_000L
 private val SplitKey = 56.dp
 private val SplitKeyRoom = 64.dp
+/** The grip's height while it is large; the key stands this far above it (System I-185). */
+private val GripBig = 112.dp
+private val SplitKeyGap = 24.dp
 @Composable
 internal fun SplitBar(modifier: Modifier, swap: () -> Unit, grab: () -> Unit, move: (Float) -> Unit, letGo: (Boolean) -> Unit) {
     // touched (pressed, swiped or held), the grip grows - only drawn, the panes stay where they are
@@ -119,7 +122,7 @@ internal fun SplitBar(modifier: Modifier, swap: () -> Unit, grab: () -> Unit, mo
     }
     val big = touched || shown
     val gripW by androidx.compose.animation.core.animateDpAsState(if (big) 12.dp else 4.dp, label = "grip")
-    val gripH by androidx.compose.animation.core.animateDpAsState(if (big) 112.dp else 72.dp, label = "grip")
+    val gripH by androidx.compose.animation.core.animateDpAsState(if (big) GripBig else 72.dp, label = "grip")
     // the key needs more room than the bar: the bar's box grows around its middle while the key is there
     val room = if (shown) SplitKeyRoom else SplitTouch
     // the gestures below start once and live as long as the bar: they call what the split is now, not what it was when
@@ -171,8 +174,10 @@ internal fun SplitBar(modifier: Modifier, swap: () -> Unit, grab: () -> Unit, mo
     ) {
         Box(Modifier.width(gripW).height(gripH).clip(RoundedCornerShape(gripW / 2)).background(if (big) Teal else Mate.handle))
         if (shown) {
+            // System I-185 (07.12.2026: "Wenn man nur ziehen möchte, loslässt und nochmal ziehen möchte, dann ist der Button im
+            // Weg. Also den Button da drüber und nicht auf dem Balken"): above the grip, with a gap - the grip stays free to draw
             val said = stringResource(R.string.idmate_split_swap)
-            Box(Modifier.size(SplitKey).testTag("split-swap").clip(CircleShape).background(Teal)
+            Box(Modifier.offset(y = -(GripBig / 2 + SplitKeyGap + SplitKey / 2)).size(SplitKey).testTag("split-swap").clip(CircleShape).background(Teal)
                 .clickable { lastTouch++; swap() }.semantics { contentDescription = said }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.SwapHoriz, null, tint = Ink, modifier = Modifier.size(32.dp))
             }

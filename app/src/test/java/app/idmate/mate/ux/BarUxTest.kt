@@ -123,6 +123,29 @@ class BarUxTest {
         t.done("A22")
     }
 
+    /**
+     * I-185: the key stands above the grip, not on it - drawn again from the middle right after a touch, the bar takes the
+     * new share and the sides stay.
+     */
+    @Test fun theKeyLeavesTheGripFree() {
+        val car = rule.showCar()
+        car.task().longPress(musicSign)
+        val split = context.getSharedPreferences("mate_split", Context.MODE_PRIVATE)
+        val right = split.getBoolean("navi_right", true)
+        val before = split.getFloat("navi_share", 0.5f)
+        rule.onNodeWithTag("split-bar").performClick()
+        rule.waitForIdle()
+        val bar = rule.onNodeWithTag("split-bar").fetchSemanticsNode().boundsInRoot
+        val key = rule.onNodeWithTag("split-swap").fetchSemanticsNode().boundsInRoot
+        val density = rule.density.density
+        assertTrue("the key above the grip: key $key, bar $bar", key.bottom <= bar.center.y - 56f * density)
+        // drawn again from the middle: a new share, no swap
+        rule.onNodeWithTag("split-bar").performTouchInput { down(center); advanceEventTime(700); moveBy(Offset(-300f, 0f)); up() }
+        rule.waitForIdle()
+        assertEquals("the sides stay", right, split.getBoolean("navi_right", true))
+        assertTrue("a new share: ${split.getFloat("navi_share", 0.5f)}", split.getFloat("navi_share", before) != before)
+    }
+
     /** L-150: a quick flick and a double tap on the bar no longer swap the sides (they did by mistake). */
     @Test fun flickAndDoubleTapNoLongerSwap() {
         val car = rule.showCar()
