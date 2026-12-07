@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.VerticalSplit
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Call
@@ -88,14 +91,15 @@ internal val PODCAST_APPS = Regex("podcast|podimo|pocketcast|antennapod|castbox"
 /**
  * The switcher: the areas and the entry to the app overview as large tiles over the content, just
  * above the controls. A tap beside them closes it. [split]: the chip "Navi + Audio" above the tiles (System L-147 V5,
- * null: none) - on when the split is shown. "Apps" carries a dot while a new version of Mate waits (V4; System L-148:
+ * null: none) - on when the split is shown. [views]: the saved views as chips beside it and the chip that saves the view
+ * shown (System L-151: no tile of their own any more). "Apps" carries a dot while a new version of Mate waits (V4; System L-148:
  * the settings and the sound are no tiles here any more, they lead the app overview).
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, close: () -> Unit, markFault: (() -> Unit)? = null,
                      drag: AppDrag? = null, hidden: Boolean = false, split: Boolean? = null,
-                     toggleSplit: () -> Unit = {}, openOverview: () -> Unit) {
+                     toggleSplit: () -> Unit = {}, views: ViewChips? = null, openOverview: () -> Unit) {
     BoxWithConstraints(
         // while an app is held the switcher stays (its finger is on it) but is not seen: the screen is where it goes
         Modifier.fillMaxSize().graphicsLayer { alpha = if (hidden) 0f else 1f }.background(Mate.scrimSwitcher)
@@ -125,10 +129,17 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
         // The area whose apps are out (swiped up on its tile).
         var large by remember { mutableStateOf<String?>(null) }
         // System L-147 V5: the split one can see - a chip right above the tiles (the long press on the music sign stays);
-        // away while a list is out, which takes that room
-        if (split != null && large == null) {
-            Row(Modifier.padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2 + SwitcherTile + SwitcherGap)) {
-                SwitcherChip(Icons.Rounded.VerticalSplit, stringResource(R.string.idmate_split_chip), split, toggleSplit)
+        // System L-151: the saved views beside it as chips, a tap each, and "Ansicht speichern" last. Away while a list is
+        // out, which takes that room; many views scroll sideways.
+        if ((split != null || views != null) && large == null) {
+            Row(Modifier.padding(start = ControlsMargin, end = ControlsMargin, bottom = ControlsHeight + ControlsMargin * 2 + SwitcherTile + SwitcherGap)
+                .horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (split != null) SwitcherChip(Icons.Rounded.VerticalSplit, stringResource(R.string.idmate_split_chip), split, toggleSplit)
+                if (views != null) {
+                    if (split != null) Box(Modifier.padding(horizontal = 4.dp).width(1.5.dp).height(32.dp).background(TextDim.copy(alpha = 0.5f)))
+                    views.saved.forEach { v -> SwitcherChip(Icons.Rounded.Bookmark, v.name, v.name == views.last) { views.pick(v) } }
+                    SwitcherChip(Icons.Rounded.BookmarkAdd, stringResource(R.string.idmate_view_save), false, views.save)
+                }
             }
         }
         Row(
@@ -216,7 +227,7 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
                                         },
                                     ) { change, amount -> change.consume(); dy += amount }
                                 })
-                                .clickable(onClick = if (tile.tapShowsList) ({ large = if (large == tile.label) null else tile.label }) else tile.open)
+                                .clickable(onClick = tile.open)
                                 .padding(top = 10.dp, bottom = 18.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -261,7 +272,7 @@ private fun TileSign(badge: Int, dot: Boolean, sign: @Composable () -> Unit) {
         }
     }
 }
-/** A chip of the switcher above its tiles (System L-147 V5: "Navi + Audio"), marked while what it does is on. */
+/** A chip of the switcher above its tiles ("Navi + Audio", a saved view, "Ansicht speichern"), marked while what it does is on. */
 @Composable
 private fun SwitcherChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)

@@ -666,10 +666,9 @@
     <string name="cinema_apps">Kino-Apps</string>
     <string name="mate_panel_dash_start">Dashboard starten</string>
     <string name="mate_panel_dash_start_sub">Mates Autobildschirm auf diesem Gerät</string>
-    <string name="idmate_views">Ansichten</string>
     <!-- System L-147: the switcher's ways one can see (split chip, saving the view shown, counts and dots on the tiles) -->
     <string name="idmate_split_chip">Navi + Audio</string>
-    <string name="idmate_view_save">Aktuelle Ansicht speichern</string>
+    <string name="idmate_view_save">Ansicht speichern</string>
     <string name="idmate_view_saved">Ansicht „%1$s“ gespeichert</string>
     <string name="idmate_unread_count">%1$d ungelesen</string>
     <string name="idmate_update_dot">Neue Version</string>

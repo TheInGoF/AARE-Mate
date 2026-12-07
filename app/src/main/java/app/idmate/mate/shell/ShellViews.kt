@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -56,24 +55,21 @@ internal fun currentView(split: Boolean, messages: Boolean, splitNavi: CarAppEnt
     return v.copy(name = v.name.take(30))
 }
 
+/** The saved views as chips in the switcher (System L-151): each with its tap, the one called last marked, and the chip that saves. */
+internal class ViewChips(val saved: List<MateViews.View>, val last: String?, val pick: (MateViews.View) -> Unit, val save: () -> Unit)
+
 /**
- * The tile of the saved views (18.11.2026: "im Bedienfeld eine Möglichkeit, gespeicherte Ansichten aufzurufen"): a tap
- * shows its list - each view takes its apps and its start, a split view its side and share - and, nearest to the tile,
- * "Aktuelle Ansicht speichern" (System L-147 V6), so the tile is always there. Read anew each time the switcher opens.
+ * The saved views (18.11.2026: "im Bedienfeld eine Möglichkeit, gespeicherte Ansichten aufzurufen"): each view takes its
+ * apps and its start, a split view its side and share; "Ansicht speichern" keeps what shows now (System L-147 V6). No
+ * tile of their own (System L-151: "Kann man die Ansichten Tab nicht auch anders einbinden? Finde das so unschön"), chips
+ * beside "Navi + Audio" above the tiles - a view two taps away. Read anew each time the switcher opens.
  */
 @Composable
-internal fun viewsArea(lastView: String?, pick: (MateViews.View) -> Unit, saveCurrent: () -> Unit): Area {
+internal fun viewChips(lastView: String?, pick: (MateViews.View) -> Unit, saveCurrent: () -> Unit): ViewChips {
     val context = LocalContext.current
     val saved = remember { MateViews(context).all }
-    val save = Choice(CarAppEntry(SAVE_VIEW_ID, "", stringResource(R.string.idmate_view_save), null, CarAppKind.TEMPLATED), false,
-        draggable = false, glyph = Icons.Rounded.BookmarkAdd, pick = saveCurrent)
-    val choices = saved.map { v ->
-        Choice(CarAppEntry("view:" + v.name, "", v.name, null, CarAppKind.TEMPLATED), v.name == lastView, draggable = false) { pick(v) }
-    } + save
-    return Area(Icons.Rounded.Bookmarks, stringResource(R.string.idmate_views), false, choices = choices, tapShowsList = true, open = {})
+    return ViewChips(saved, lastView, pick, saveCurrent)
 }
-
-private const val SAVE_VIEW_ID = "view-save"
 
 /** System L-147 V6: the view just saved, named for a few seconds above the controls; a tap takes it away. */
 @Composable

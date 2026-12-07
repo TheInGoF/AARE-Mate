@@ -76,9 +76,11 @@ class SwitcherToolsPreview {
 
     @Test fun saveTheView() { if (System.getProperty("preview") == null) return
         car(parked = false)
-        Taps(rule).apply { longPress("Musik neben die Navigation"); bereiche(); tap("Ansichten") }
-        save("l147-ansichten-speichern")
-        Taps(rule).tap("Aktuelle Ansicht speichern")
+        Taps(rule).apply { longPress("Musik neben die Navigation"); bereiche() }
+        save("l151-ansichten-als-chips")
+        Taps(rule).tap("Ansicht speichern")
         save("l147-ansicht-gespeichert")
+        Taps(rule).bereiche()
+        save("l151-ansichten-chips-mit-gespeicherter")
     }
 }

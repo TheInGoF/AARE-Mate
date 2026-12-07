@@ -452,9 +452,9 @@ internal fun IdmateShell(
                 val settings = remember { net.prototux.aare.Settings(context) }
                 // "Fehler markieren" (test drive T1, O159): in the switcher, at its bottom right, if the phone app shows it
                 val markFault = if (settings.faultMarkButton) ({ switcher = false; actions.markFault(); faultNote = true }) else null
-                // System L-147 V6: what shows now kept as a view, under a name made from it - three taps, not the tablet's form
+                // System L-147 V6: what shows now kept as a view, under a name made from it - two taps (L-151), not the tablet's form
                 val words = ViewWords(stringResource(R.string.idmate_tab_navigation), stringResource(R.string.idmate_tab_dashboard), stringResource(R.string.idmate_tab_messages))
-                val viewArea = viewsArea(lastView, pick = { v -> switcher = false; lastView = v.name; applyView(v) }) {
+                val views = viewChips(lastView, pick = { v -> switcher = false; lastView = v.name; applyView(v) }) {
                     val front = (state.screen as? CarScreen.App)?.let { state.app(it.appId) }?.takeIf { inner == null }
                     val v = currentView(splitOn, inner == Inner.MESSAGES, splitNaviEntry(splitNavi, naviList, naviApp(naviList, choice)), player,
                         front?.takeIf { f -> naviList.any { it.id == f.id } }, front?.takeIf { f -> musicList.any { it.id == f.id } }, naviRight, naviShare, words)
@@ -464,9 +464,9 @@ internal fun IdmateShell(
                 }
                 // System L-147 V5: the split as a chip as well, while there is a navigation and a music app to lay side by side
                 val splitNaviApp = naviApp(naviList, choice)
-                Switcher(areas + viewArea, overview, side, close = { switcher = false }, markFault = markFault, drag = appDrag, hidden = dragged != null,
+                Switcher(areas, overview, side, close = { switcher = false }, markFault = markFault, drag = appDrag, hidden = dragged != null,
                     split = if (player != null && splitNaviApp != null) splitOn else null,
-                    toggleSplit = { switcher = false; if (splitOn) keepSplit(false) else { splitNaviApp?.let(open); keepSplit(true) } }) {
+                    toggleSplit = { switcher = false; if (splitOn) keepSplit(false) else { splitNaviApp?.let(open); keepSplit(true) } }, views = views) {
                     switcher = false
                     inner = null
                     // the split view ends here as it does for every other area (19.11.2026: "Im Bedienfeld steht Apps, aber er hat

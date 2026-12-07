@@ -56,7 +56,7 @@ internal class AppUsage(context: Context) {
 }
 /**
  * One of several apps that can fill an area: offered above the area's tile in the switcher. [glyph]: not an app but
- * something to play or do (System L-147: a list heard last, "Aktuelle Ansicht speichern"), drawn with this sign.
+ * something to play or do (System L-147: a list heard last), drawn with this sign.
  */
 internal class Choice(val app: CarAppEntry, val selected: Boolean, val pinned: Boolean? = null, val togglePin: () -> Unit = {},
                      val draggable: Boolean = true, val glyph: ImageVector? = null, val pick: () -> Unit)
@@ -69,8 +69,6 @@ internal class Area(
     val choices: List<Choice> = emptyList(), val all: List<Choice> = emptyList(),
     /** The logo of the app filling the area (music: the service in use, O95), shown instead of [icon] when known. */
     val logo: Bitmap? = null,
-    /** A tap shows the list above the tile instead of opening something (the saved views). */
-    val tapShowsList: Boolean = false,
     /** The app a long press takes in the hand, to lay it into a split (the navigation's or the music's). */
     val dragApp: CarAppEntry? = null,
     /** A second half of the tile with its own tap (System L-094: messenger | phone); the swipe up then shows [people]. */
@@ -86,7 +84,7 @@ internal class Area(
     val open: () -> Unit,
 ) {
     /** The same area as the switcher shows it: nothing is selected while the app overview is in front. */
-    fun shownIn(overview: Boolean): Area = if (!overview) this else Area(icon, label, false, choices, all, logo, tapShowsList, dragApp,
+    fun shownIn(overview: Boolean): Area = if (!overview) this else Area(icon, label, false, choices, all, logo, dragApp,
         half?.shownIn(true), people, badge, dot, lists, open)
 }
 /** An app held in the hand from the switcher (18.11.2026): where it is, in the shell's own coordinates. */

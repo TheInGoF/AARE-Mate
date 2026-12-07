@@ -42,7 +42,7 @@ class AreasUxTest {
         val t = Taps(rule)
         t.bereiche()
         val width = rule.onRoot().getBoundsInRoot().right
-        val tiles = listOf("Dashboard", "Navi", "Audio", "Messenger", "Telefon", "Kino", "Ansichten", "Apps")
+        val tiles = listOf("Dashboard", "Navi", "Audio", "Messenger", "Telefon", "Kino", "Apps")
         val lefts = tiles.map { label ->
             val tile = rule.onNode(hasText(label))
             tile.assertIsDisplayed()

@@ -5,6 +5,7 @@ package app.idmate.mate.ux
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import app.idmate.mate.shell.MateViews
 import app.idmate.mate.shell.ViewWords
@@ -13,6 +14,7 @@ import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.car.CarAppKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -22,8 +24,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * System L-147 V6: saved views - called from "Bereiche → Ansichten", and what shows now saved there under a name made
- * from it ("Navi + Spotify"), three taps instead of the tablet's form of seven steps.
+ * System L-147 V6: saved views - called in the car, and what shows now saved there under a name made from it
+ * ("Navi + Spotify") instead of the tablet's form of seven steps. System L-151: no tile "Ansichten" any more, the views
+ * are chips above the tiles beside "Navi + Audio" - two taps each.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -43,7 +46,6 @@ class ViewsUxTest {
         val car = rule.showCar()
         val t = car.task()
         t.bereiche()
-        t.tap("Ansichten")
         t.tap("Pendeln")
         rule.onAllNodesWithTag("split-bar").assertCountEquals(1)
         car.shows(shownMap("Mate Navi"))
@@ -57,8 +59,7 @@ class ViewsUxTest {
         car.task().longPress("Musik neben die Navigation")
         val t = car.task()
         t.bereiche()
-        t.tap("Ansichten")
-        t.tap("Aktuelle Ansicht speichern")
+        t.tap("Ansicht speichern")
         car.shows("Ansicht „Navi + Spotify“ gespeichert")
         val views = MateViews(context)
         val v = views.all.single()
@@ -71,8 +72,21 @@ class ViewsUxTest {
         // it is in the list at once, and calling it keeps the split
         val again = car.task()
         again.bereiche()
-        again.tap("Ansichten")
         car.shows("Navi + Spotify")
+    }
+
+    /** L-151: no tile "Ansichten" - the views and "Ansicht speichern" are chips beside "Navi + Audio" above the tiles. */
+    @Test fun theViewsAreChipsNotATile() {
+        MateViews(context).apply { save(MateViews.View("Pendeln", MateViews.START_NAVI, context.packageName, null)); activate(null) }
+        val car = rule.showCar()
+        car.task().longPress("Musik neben die Navigation")
+        car.task().bereiche()
+        assertEquals(0, rule.onAllNodes(hasText("Ansichten")).fetchSemanticsNodes().size)
+        val chips = listOf("Navi + Audio", "Pendeln", "Ansicht speichern").map { rule.onNode(hasText(it)).fetchSemanticsNode().boundsInRoot }
+        val tile = rule.onNode(hasText("Dashboard")).fetchSemanticsNode().boundsInRoot
+        chips.forEach { assertTrue("a chip above the tiles", it.bottom < tile.top) }
+        assertTrue("one row", chips.map { it.center.y }.distinct().size == 1)
+        assertTrue("in this order", chips.zipWithNext().all { (a, b) -> a.right <= b.left })
     }
 
     /** Mate Navi alone in front: the view is called "Navi" and starts the navigation. */
@@ -80,8 +94,7 @@ class ViewsUxTest {
         val car = rule.showCar()
         val t = car.task()
         t.bereiche()
-        t.tap("Ansichten")
-        t.tap("Aktuelle Ansicht speichern")
+        t.tap("Ansicht speichern")
         val v = MateViews(context).all.single()
         assertEquals("Navi", v.name)
         assertEquals(MateViews.START_NAVI, v.start)

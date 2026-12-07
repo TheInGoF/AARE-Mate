@@ -788,7 +788,7 @@ class CarScreenPreview {
     @Test fun split_tpl_34_r() { if (System.getProperty("preview") != null) splitCase(0.75f, true, false) }
     @Test fun split_tpl_34_l() { if (System.getProperty("preview") != null) splitCase(0.75f, false, false) }
 
-    /** The switcher with the saved views' tile opened (18.11.2026). */
+    /** The switcher with the saved views as chips above the tiles (18.11.2026, System L-151). */
     @Test fun switcherViews() { if (System.getProperty("preview") == null) return
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val v = MateViews(ctx)
@@ -797,7 +797,6 @@ class CarScreenPreview {
         v.activate(null)   // saving makes a view the start view - its start would close the switcher after 1.2 s
         scene("bereiche-ansichten", { screen = net.prototux.aare.ui.car.CarScreen.App("navi") }) {
             rule.onNodeWithText("Maps").performClick(); rule.waitForIdle()
-            rule.onAllNodesWithText("Ansichten").onFirst().performClick()
         } }
 
     private fun capture(name: String) {
