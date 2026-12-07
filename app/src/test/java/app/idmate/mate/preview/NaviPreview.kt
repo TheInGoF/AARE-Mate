@@ -233,7 +233,7 @@ class NaviPreview {
             }
         }
         rule.mainClock.advanceTimeBy(500)
-        rule.onNodeWithText("Q").performClick()
+        rule.onNodeWithText("q").performClick()
         fun save(name: String) {
             val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
             File(File("build/preview").apply { mkdirs() }, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -244,7 +244,7 @@ class NaviPreview {
             if (!open && rule.onAllNodesWithText("3 s").fetchSemanticsNodes().isNotEmpty()) { save("navi-tastatur-offen"); open = true }
             if (!rest && rule.onAllNodesWithText("Pause", substring = true).fetchSemanticsNodes().isNotEmpty()) {
                 // a tap on the resting keyboard does nothing: the text stays "q"
-                rule.onNodeWithText("W").performClick(); rule.mainClock.advanceTimeBy(100)
+                rule.onNodeWithText("w").performClick(); rule.mainClock.advanceTimeBy(100)
                 save("navi-tastatur-pause"); rest = true
             }
         }

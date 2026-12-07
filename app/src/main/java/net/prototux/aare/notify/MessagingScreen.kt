@@ -52,10 +52,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
-import net.prototux.aare.host.templates.CarKeyboard
-import net.prototux.aare.host.templates.CarTextField
-import net.prototux.aare.host.templates.KeyboardMode
-import net.prototux.aare.host.templates.KeyboardSink
+import net.prototux.aare.ui.car.CarKeyboard
+import net.prototux.aare.ui.car.CarTextField
+import net.prototux.aare.ui.car.KeyboardMode
+import net.prototux.aare.ui.car.KeyboardSink
 import net.prototux.aare.media.CircleButton
 import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder

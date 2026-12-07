@@ -83,7 +83,7 @@ class NaviDestinationUxTest {
         t.tap("Ziel")
         t.tap("Suchen mit Tastatur oder Sprache")
         // the keyboard is open; what is typed counts as one step (menu.md, "Zählregeln") - given as if typed
-        t.touch(rule.onNode(hasText("Q")), "Adresse tippen") {}
+        t.touch(rule.onNode(hasText("q")), "Adresse tippen") {}
         NaviDebug.searchQuery = "Bäckerei"
         navi.waitFor(NaviSample.PINNED)
         t.tap(NaviSample.PINNED)

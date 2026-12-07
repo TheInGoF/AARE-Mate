@@ -310,6 +310,7 @@
     <!-- kbd: on-screen car keyboard -->
     <string name="kbd_symbols_label">\?123</string>
     <string name="kbd_letters_label">ABC</string>
+    <string name="kbd_backspace">Zeichen löschen</string>
     <!-- search: media search view -->
     <string name="search_parked_only">Suche ist beim Parken verfügbar</string>
     <!-- standalone: launching ordinary phone apps on the car screen (Shizuku, parked only) -->

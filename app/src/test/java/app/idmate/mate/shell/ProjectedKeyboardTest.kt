@@ -37,7 +37,7 @@ class ProjectedKeyboardTest {
         rule.mainClock.autoAdvance = false
         rule.setContent { MaterialTheme { ProjectedKeyboard(driving = true, modifier = Modifier.fillMaxWidth(0.62f)) } }
         rule.mainClock.advanceTimeBy(500)
-        rule.onNodeWithText("Q").performClick()
+        rule.onNodeWithText("q").performClick()
         fun shows(what: String) = rule.onAllNodesWithText(what, substring = true).fetchSemanticsNodes().isNotEmpty()
         fun until(what: String, gone: Boolean = false): Boolean {
             repeat(60) { rule.mainClock.advanceTimeBy(250); if (shows(what) != gone) return true }
@@ -47,13 +47,13 @@ class ProjectedKeyboardTest {
         assertEquals("q", ProjectedInput.text)
         // the burst ends: the keyboard rests, still there, and takes the taps
         assertTrue("rests", until("Pause"))
-        rule.onNodeWithText("W").assertIsDisplayed()
-        rule.onNodeWithText("W").performClick()
+        rule.onNodeWithText("w").assertIsDisplayed()
+        rule.onNodeWithText("w").performClick()
         rule.mainClock.advanceTimeBy(100)
         assertEquals("a tap on the resting keyboard does nothing", "q", ProjectedInput.text)
         // rested: typing again
         assertTrue("rested", until("Pause", gone = true))
-        rule.onNodeWithText("W").performClick()
+        rule.onNodeWithText("w").performClick()
         rule.mainClock.advanceTimeBy(100)
         assertEquals("qw", ProjectedInput.text)
         rule.mainClock.autoAdvance = true

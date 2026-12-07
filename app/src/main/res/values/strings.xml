@@ -450,6 +450,7 @@
     <!-- kbd: on-screen car keyboard -->
     <string name="kbd_symbols_label">\?123</string>
     <string name="kbd_letters_label">ABC</string>
+    <string name="kbd_backspace">Delete character</string>
     <!-- search: media search view -->
     <string name="search_parked_only">Search is available when parked</string>
     <!-- tpl: fallbacks in car apps' templates, when the app gives no text of its own -->

@@ -3,25 +3,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.media
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Backspace
-import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SpaceBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,8 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Spacer
@@ -46,7 +36,9 @@ import app.idmate.mate.input.BurstKeyboard
 import app.idmate.mate.input.rememberTypingBursts
 import app.idmate.mate.speech.Dictation
 import net.prototux.aare.R
-import net.prototux.aare.ui.car.carFocusHighlight
+import net.prototux.aare.ui.car.CarKeyboard
+import net.prototux.aare.ui.car.KeyboardMode
+import net.prototux.aare.ui.car.keyboardSink
 
 /**
  * Search entry. The car screen is a virtual display where the phone's IME does not appear, so
@@ -102,14 +94,10 @@ internal fun SearchView(ui: MediaUi, driving: Boolean) {
     Box(Modifier.fillMaxSize(), contentAlignment = if (right) Alignment.TopEnd else Alignment.TopStart) {
         Column(Modifier.fillMaxHeight().fillMaxWidth(KEYBOARD_SHARE).padding(horizontal = 16.dp, vertical = 8.dp)) {
             BurstKeyboard(typing) { m ->
-                CarKeyboard(
-                    onText = { ui.query += it; typing.key() },
-                    onBackspace = { ui.query = ui.query.dropLast(1) },
-                    onClear = { ui.query = "" },
-                    onSearch = { ui.search(ui.query) },
-                    searchEnabled = ui.query.isNotBlank(),
-                    modifier = m,
-                )
+                // the car's one keyboard (System L-153), its rows sharing the height, with the digits and the cross
+                CarKeyboard(KeyboardMode.Text, keyboardSink(type = { ui.query += it; typing.key() }, backspace = { ui.query = ui.query.dropLast(1) },
+                    submit = { if (ui.query.isNotBlank()) ui.search(ui.query) }, clear = { ui.query = "" }), Icons.Rounded.Search, m, keyHeight = null,
+                    digits = true, clearKey = true, submitLabel = stringResource(R.string.media_action_search), submitEnabled = ui.query.isNotBlank())
             }
         }
     }
@@ -143,66 +131,3 @@ private fun SpeakAgain(text: String, speak: () -> Unit, keys: (() -> Unit)?) {
 
 /** How much of the screen's width a keyboard takes, from the driver's side. */
 internal const val KEYBOARD_SHARE = 0.62f
-
-
-private val ROWS_QWERTY = listOf("1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-")
-/** German: QWERTZ with the umlauts and ß, as names of bands and songs need them. */
-private val ROWS_DE = listOf("1234567890", "qwertzuiopü", "asdfghjklöä", "yxcvbnmß-'")
-private val ROWS get() = if (java.util.Locale.getDefault().language == "de") ROWS_DE else ROWS_QWERTY
-
-/** A big-key QWERTY keyboard whose rows share the available height. */
-@Composable
-internal fun CarKeyboard(
-    onText: (String) -> Unit,
-    onBackspace: () -> Unit,
-    onClear: () -> Unit,
-    onSearch: () -> Unit,
-    searchEnabled: Boolean,
-    modifier: Modifier,
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-        ROWS.forEachIndexed { r, keys ->
-            KeyRow(Modifier.weight(1f)) {
-                // ß has no capital of its own on a key ("SS" would read as two letters)
-                keys.forEach { c -> Key(if (c == 'ß') "ß" else c.uppercase(), Modifier.weight(1f)) { onText(c.toString()) } }
-                if (r == ROWS.lastIndex) Key(null, Modifier.weight(2f), Icons.AutoMirrored.Rounded.Backspace, onClick = onBackspace)
-            }
-        }
-        KeyRow(Modifier.weight(1f)) {
-            Key(null, Modifier.weight(1.5f), Icons.Rounded.Clear, onClick = onClear)
-            Key(null, Modifier.weight(5f), Icons.Rounded.SpaceBar) { onText(" ") }
-            Key(stringResource(R.string.media_action_search), Modifier.weight(3f), Icons.Rounded.Search, primary = true, enabled = searchEnabled, onClick = onSearch)
-        }
-    }
-}
-
-@Composable
-private fun KeyRow(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(max = 76.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
-}
-
-@Composable
-private fun Key(
-    label: String?,
-    modifier: Modifier,
-    icon: ImageVector? = null,
-    primary: Boolean = false,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    val bg = if (primary && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
-    val fg = if (primary && enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    Box(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(bg)
-            .carFocusHighlight(RoundedCornerShape(16.dp)).clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) Icon(icon, label, tint = fg, modifier = Modifier.size(30.dp))
-            if (label != null) {
-                if (icon != null) Box(Modifier.size(8.dp))
-                Text(label, style = MaterialTheme.typography.titleMedium, color = fg)
-            }
-        }
-    }
-}

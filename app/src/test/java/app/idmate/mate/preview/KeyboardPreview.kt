@@ -21,10 +21,10 @@ import androidx.test.core.app.ApplicationProvider
 import app.idmate.mate.theme.Mate
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
-import net.prototux.aare.host.templates.CarKeyboard
-import net.prototux.aare.host.templates.CarTextField
-import net.prototux.aare.host.templates.KeyboardMode
-import net.prototux.aare.host.templates.KeyboardSink
+import net.prototux.aare.ui.car.CarKeyboard
+import net.prototux.aare.ui.car.CarTextField
+import net.prototux.aare.ui.car.KeyboardMode
+import net.prototux.aare.ui.car.KeyboardSink
 import net.prototux.aare.media.ArtLoader
 import net.prototux.aare.media.MediaApp
 import net.prototux.aare.media.MediaConnection

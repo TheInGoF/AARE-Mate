@@ -37,10 +37,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.host.CarRuntime
-import net.prototux.aare.host.templates.CarKeyboard
-import net.prototux.aare.host.templates.CarTextField
-import net.prototux.aare.host.templates.KeyboardMode
-import net.prototux.aare.host.templates.KeyboardSink
 import net.prototux.aare.media.Placeholder
 
 /**

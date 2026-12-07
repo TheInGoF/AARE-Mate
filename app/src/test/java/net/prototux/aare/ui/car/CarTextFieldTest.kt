@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package net.prototux.aare.host.templates
+package net.prototux.aare.ui.car
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme

@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Mic
@@ -51,6 +52,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import app.idmate.mate.input.BurstKeyboard
+import net.prototux.aare.ui.car.CarKeyboard
+import net.prototux.aare.ui.car.KeyboardMode
+import net.prototux.aare.ui.car.keyboardSink
 import org.maplibre.spatialk.geojson.Position
 
 /**
@@ -213,14 +217,10 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviSearchPanel(near
     if (!keysShown) return
     Spacer(Modifier.size(10.dp))
     BurstKeyboard(bursts, 1.2f, Mate.textDim) { m ->
-        net.prototux.aare.media.CarKeyboard(
-            onText = { query += it; bursts.key() },
-            onBackspace = { query = query.dropLast(1) },
-            onClear = { query = "" },
-            onSearch = { hits?.firstOrNull()?.let { NaviSearchStart.kept = ""; onPick(it) } },
-            searchEnabled = !hits.isNullOrEmpty(),
-            modifier = m,
-        )
+        // the car's one keyboard (System L-153)
+        CarKeyboard(KeyboardMode.Text, keyboardSink(type = { query += it; bursts.key() }, backspace = { query = query.dropLast(1) },
+            submit = { hits?.firstOrNull()?.let { NaviSearchStart.kept = ""; onPick(it) } }, clear = { query = "" }), Icons.Rounded.Search, m,
+            keyHeight = null, digits = true, clearKey = true, submitLabel = stringResource(R.string.media_action_search), submitEnabled = !hits.isNullOrEmpty())
     }
 }
 

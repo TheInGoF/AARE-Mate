@@ -1,5 +1,9 @@
 package net.prototux.aare.host.templates
 
+import net.prototux.aare.ui.car.CarKeyboard
+import net.prototux.aare.ui.car.CarTextField
+import net.prototux.aare.ui.car.KeyboardMode
+import net.prototux.aare.ui.car.KeyboardSink
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.SearchTemplate
 import androidx.compose.foundation.background

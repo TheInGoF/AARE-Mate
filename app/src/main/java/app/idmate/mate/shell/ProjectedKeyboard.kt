@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +31,9 @@ import app.idmate.mate.carlink.ProjectedInput
 import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 import app.idmate.mate.input.BurstKeyboard
+import net.prototux.aare.ui.car.CarKeyboard
+import net.prototux.aare.ui.car.KeyboardMode
+import net.prototux.aare.ui.car.keyboardSink
 
 /**
  * The keyboard for a projected app's text field (O97): Maps' search, typed here and handed to Maps as a search.
@@ -54,14 +58,10 @@ internal fun ProjectedKeyboard(driving: Boolean, modifier: Modifier) {
         // resting, the keyboard stays dimmed and takes the taps (System I-186: a text took its place and the taps went
         // through to the app behind it)
         BurstKeyboard(bursts, countColor = TextDim) { m ->
-            net.prototux.aare.media.CarKeyboard(
-                onText = { input.text += it; bursts.key() },
-                onBackspace = { input.text = input.text.dropLast(1) },
-                onClear = { input.text = "" },
-                onSearch = { input.submit() },
-                searchEnabled = input.text.isNotBlank(),
-                modifier = m,
-            )
+            // the car's one keyboard (System L-153)
+            CarKeyboard(KeyboardMode.Text, keyboardSink(type = { input.text += it; bursts.key() }, backspace = { input.text = input.text.dropLast(1) },
+                submit = { if (input.text.isNotBlank()) input.submit() }, clear = { input.text = "" }), Icons.Rounded.Search, m, keyHeight = null,
+                digits = true, clearKey = true, submitLabel = stringResource(R.string.media_action_search), submitEnabled = input.text.isNotBlank())
         }
     }
 }

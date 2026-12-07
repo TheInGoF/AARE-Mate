@@ -46,13 +46,13 @@ class SearchSpeakTest {
         rule.setContent { MaterialTheme { SearchView(ui(), driving = true) } }
         rule.onNodeWithText("Suche ist beim Parken verfügbar").assertIsDisplayed()
         rule.onNodeWithText("Per Sprache suchen").assertIsDisplayed()
-        assertEquals("no keyboard", 0, rule.onAllNodes(androidx.compose.ui.test.hasText("Q")).fetchSemanticsNodes().size)
+        assertEquals("no keyboard", 0, rule.onAllNodes(androidx.compose.ui.test.hasText("q")).fetchSemanticsNodes().size)
     }
 
     /** Left-hand drive: the keyboard on the left; a right-hand drive: on the right. */
     @Test fun theKeysOnTheLeft() {
         rule.setContent { MaterialTheme { Box(Modifier.fillMaxSize()) { SearchView(ui(), driving = false) } } }
-        val q = rule.onNodeWithText("Q").fetchSemanticsNode().boundsInRoot
+        val q = rule.onNodeWithText("q").fetchSemanticsNode().boundsInRoot
         assertTrue("left: ${q.left}", q.left < 200f)
     }
 
@@ -60,7 +60,7 @@ class SearchSpeakTest {
         rule.setContent {
             MaterialTheme { CompositionLocalProvider(LocalDriverOnRight provides true) { Box(Modifier.fillMaxSize()) { SearchView(ui(), driving = false) } } }
         }
-        val q = rule.onNodeWithText("Q").fetchSemanticsNode().boundsInRoot
+        val q = rule.onNodeWithText("q").fetchSemanticsNode().boundsInRoot
         assertTrue("right: ${q.left}", q.left > 1920f * 0.38f)
     }
 }
