@@ -682,6 +682,7 @@
     <string name="idmate_view_saved">View “%1$s” saved</string>
     <string name="idmate_unread_count">%1$d unread</string>
     <string name="idmate_update_dot">New version</string>
+    <string name="idmate_split_swap">Swap sides</string>
     <string name="update_page_sub">Look for a new version of Mate and install it</string>
     <string name="log_page_title">Log</string>
     <string name="log_page_sub">Save the log, look up problems, detailed trace</string>

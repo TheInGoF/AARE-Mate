@@ -4,9 +4,18 @@ package app.idmate.mate.shell
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.offset
+import net.prototux.aare.R
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +50,24 @@ import app.idmate.mate.theme.Mate
 internal val SHARES = listOf(0.25f, 1f / 3, 0.5f, 2f / 3, 0.75f)
 private val SHARE_NAMES = listOf("¼", "⅓", "½", "⅔", "¾")
 /**
+ * System L-149 (07.12.2026: "ich ziehe es auf Vollbild auf und dann habe ich das Ding einfach im Vollbild … Nach links oder
+ * nach rechts, beides möglich"): the bar drawn past the outer steps, closer to the edge than to them, ends the split - the
+ * side drawn large stays, full. [FULL] for that side, [NONE] for the other.
+ */
+internal const val FULL = 1f
+internal const val NONE = 0f
+/** Where a share counts as the edge: halfway between the outer step (¾ resp. ¼) and the screen's edge. */
+internal const val FULL_AT = 0.875f
+/**
+ * The share for the finger at [want] (the navigation's part of the width): [FULL] or [NONE] at the edges, else the nearest
+ * of [shares] not below [min] - a navigation app that needs room keeps its least share in the split, but may still go full.
+ */
+internal fun shareOrEdge(want: Float, shares: List<Float>, min: Float = 0f, fallback: Float = 0.5f): Float = when {
+    want >= FULL_AT -> FULL
+    want <= 1f - FULL_AT -> NONE
+    else -> shares.filter { it >= min - 0.01f }.minByOrNull { kotlin.math.abs(it - want) } ?: fallback
+}
+/**
  * The split as it would be while its bar is held (18.11.2026): both areas in teal with their app and share, as the
  * areas an app is laid into. Only drawn - the apps keep their size until the bar is let go.
  */
@@ -49,10 +76,14 @@ internal fun SplitPreview(share: Float, naviRight: Boolean, navi: String, music:
     val s by androidx.compose.animation.core.animateFloatAsState(share,
         if (anim) androidx.compose.animation.core.tween(140) else androidx.compose.animation.core.snap(), label = "preview")
     val i = SHARES.indices.minByOrNull { kotlin.math.abs(SHARES[it] - share) } ?: 2
-    val naviZone = Triple(s, navi, SHARE_NAMES[i])
-    val musicZone = Triple(1f - s, music, SHARE_NAMES[SHARES.size - 1 - i])
+    // L-149: at an edge one area, named "Vollbild" - the other one goes when the bar is let go
+    val full = stringResource(R.string.cinema_full)
+    val naviZone = Triple(s, navi, if (share >= FULL) full else SHARE_NAMES[i])
+    val musicZone = Triple(1f - s, music, if (share <= NONE) full else SHARE_NAMES[SHARES.size - 1 - i])
+    val zones = (if (naviRight) listOf(musicZone, naviZone) else listOf(naviZone, musicZone))
+        .filter { (w, _, _) -> w > 0.02f || (share > NONE && share < FULL) }
     Row(Modifier.fillMaxSize().background(Color(0xB3000000)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        (if (naviRight) listOf(musicZone, naviZone) else listOf(naviZone, musicZone)).forEach { (w, app, part) ->
+        zones.forEach { (w, app, part) ->
             Column(Modifier.weight(w.coerceIn(0.05f, 0.95f)).fillMaxHeight().clip(RoundedCornerShape(24.dp))
                 .background(Teal.copy(alpha = 0.26f)).border(3.dp, Teal, RoundedCornerShape(24.dp)),
                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -65,35 +96,51 @@ internal fun SplitPreview(share: Float, naviRight: Boolean, navi: String, music:
 }
 /**
  * The bar between the two halves of the split screen. Held or drawn along, it is taken: [grab], then [move] with every
- * step of the finger, [letGo] at the end (true: the split takes the share shown). A quick flick along it to either side
- * swaps the halves, a double tap does too.
+ * step of the finger, [letGo] at the end (true: the split takes the share shown). Touched, it stays large for
+ * [SPLIT_KEY_MS] with a key on it that swaps the halves ([swap], System L-150) - no flick or double tap any more.
  */
 internal val SplitGap = 8.dp
 internal val SplitTouch = 28.dp
+/** System L-150 (07.12.2026: "dass der Mittelbalken erst nach 5 Sekunden wieder ausblendet"): how long the key stays. */
+internal const val SPLIT_KEY_MS = 5_000L
+private val SplitKey = 56.dp
+private val SplitKeyRoom = 64.dp
 @Composable
 internal fun SplitBar(modifier: Modifier, swap: () -> Unit, grab: () -> Unit, move: (Float) -> Unit, letGo: (Boolean) -> Unit) {
     // touched (pressed, swiped or held), the grip grows - only drawn, the panes stay where they are
     var touched by remember { mutableStateOf(false) }
-    val gripW by androidx.compose.animation.core.animateDpAsState(if (touched) 12.dp else 4.dp, label = "grip")
-    val gripH by androidx.compose.animation.core.animateDpAsState(if (touched) 112.dp else 72.dp, label = "grip")
+    // System L-150 (07.12.2026: "Das Hin und Her funktioniert mit dem Wischen und Werfen irgendwie nicht gut … auf den
+    // Mittelbalken dann ein Knopf ist zum Wechseln der Ansichten … Pfeil links, Pfeil rechts, so ein Tauschsymbol"): a touch
+    // shows the key to swap the sides; it goes [SPLIT_KEY_MS] after the last touch
+    var shown by remember { mutableStateOf(false) }
+    var lastTouch by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(lastTouch, touched) {
+        if (!touched && shown) { kotlinx.coroutines.delay(SPLIT_KEY_MS); shown = false }
+    }
+    val big = touched || shown
+    val gripW by androidx.compose.animation.core.animateDpAsState(if (big) 12.dp else 4.dp, label = "grip")
+    val gripH by androidx.compose.animation.core.animateDpAsState(if (big) 112.dp else 72.dp, label = "grip")
+    // the key needs more room than the bar: the bar's box grows around its middle while the key is there
+    val room = if (shown) SplitKeyRoom else SplitTouch
     // the gestures below start once and live as long as the bar: they call what the split is now, not what it was when
     // the bar came up (with the first one kept, the sides could be swapped only once - 18.11.2026: "kann ich die linke
     // und rechte App nicht tauschen")
-    val swapNow by androidx.compose.runtime.rememberUpdatedState(swap)
     val grabNow by androidx.compose.runtime.rememberUpdatedState(grab)
     val moveNow by androidx.compose.runtime.rememberUpdatedState(move)
     val letGoNow by androidx.compose.runtime.rememberUpdatedState(letGo)
     Box(
-        modifier.fillMaxHeight().width(SplitTouch).testTag("split-bar")
+        modifier.offset(x = -(room - SplitTouch) / 2).fillMaxHeight().width(room).testTag("split-bar")
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
                         val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                        touched = e.changes.any { it.pressed }
+                        val now = e.changes.any { it.pressed }
+                        if (now) shown = true
+                        if (touched && !now) lastTouch++
+                        touched = now
                     }
                 }
             }
-            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { swapNow() }) }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -116,14 +163,19 @@ internal fun SplitBar(modifier: Modifier, swap: () -> Unit, grab: () -> Unit, mo
                         else if (kotlin.math.abs(moved) > viewConfiguration.touchSlop) { taken = true; grabNow(); moveNow(moved) }
                         if (taken) c.consume()
                     }
-                    // a quick flick swaps the sides as before; anything slower set the share
-                    val flick = last - since < 300 && kotlin.math.abs(moved) > 40.dp.toPx()
-                    if (taken) letGoNow(!flick)
-                    if (flick) swapNow()
+                    // let go: the share shown is taken (L-150: no flick any more - it swapped the sides by mistake)
+                    if (taken) letGoNow(true)
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.width(gripW).height(gripH).clip(RoundedCornerShape(gripW / 2)).background(if (touched) Teal else Mate.handle))
+        Box(Modifier.width(gripW).height(gripH).clip(RoundedCornerShape(gripW / 2)).background(if (big) Teal else Mate.handle))
+        if (shown) {
+            val said = stringResource(R.string.idmate_split_swap)
+            Box(Modifier.size(SplitKey).testTag("split-swap").clip(CircleShape).background(Teal)
+                .clickable { lastTouch++; swap() }.semantics { contentDescription = said }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.SwapHoriz, null, tint = Ink, modifier = Modifier.size(32.dp))
+            }
+        }
     }
 }

@@ -36,13 +36,13 @@ class AreasUxTest {
 
     @Before fun reset() { context = uxReset() }
 
-    /** V1: every tile in one row inside the screen, parked with the cinema too; the settings and the sound after "Apps". */
+    /** Every tile in one row inside the screen, parked with the cinema too; "Apps" the last (System L-148: no settings, no sound). */
     @Test fun allTilesFitTheCarScreen() {
         rule.showCar { parkedForFilms = true }
         val t = Taps(rule)
         t.bereiche()
         val width = rule.onRoot().getBoundsInRoot().right
-        val tiles = listOf("Dashboard", "Navi", "Audio", "Messenger", "Telefon", "Kino", "Ansichten", "Apps", "Einstellungen", "Klang")
+        val tiles = listOf("Dashboard", "Navi", "Audio", "Messenger", "Telefon", "Kino", "Ansichten", "Apps")
         val lefts = tiles.map { label ->
             val tile = rule.onNode(hasText(label))
             tile.assertIsDisplayed()
@@ -51,13 +51,14 @@ class AreasUxTest {
             b.left
         }
         assertTrue("in this order: $tiles - $lefts", lefts.zipWithNext().all { (a, b) -> a < b })
+        assertEquals("no settings, no sound in Bereiche", 0, rule.onAllNodes(hasText("Einstellungen") or hasText("Klang")).fetchSemanticsNodes().size)
         // the split's chip and the fault's chip stand there as well
         rule.onNode(hasText("Navi + Audio")).assertIsDisplayed()
         rule.onNode(hasText("Fehler markieren")).assertIsDisplayed()
     }
 
-    /** V1: "Einstellungen" and "Mate EQ" stay in the app overview as well - nothing moved away. */
-    @Test fun settingsAndSoundStayInTheAppOverview() {
+    /** L-148: "Einstellungen" and "Mate EQ" lead the app overview - the first two tiles, whatever was used more. */
+    @Test fun settingsAndSoundLeadTheAppOverview() {
         val car = rule.showCar()
         val t = car.task()
         t.bereiche()
@@ -65,6 +66,13 @@ class AreasUxTest {
         assertEquals(CarScreen.Launcher, car.state.screen)
         rule.onNode(hasText("Einstellungen")).assertIsDisplayed()
         rule.onNode(hasText("Mate EQ")).assertIsDisplayed()
+        // in px: the first row, the settings left of the sound, every other tile after them
+        val settings = rule.onNode(hasText("Einstellungen")).fetchSemanticsNode().boundsInRoot
+        val sound = rule.onNode(hasText("Mate EQ")).fetchSemanticsNode().boundsInRoot
+        assertTrue("the settings first, then the sound: $settings $sound", settings.top == sound.top && settings.left < sound.left)
+        rule.onAllNodes(hasText("Spotify")).fetchSemanticsNodes().map { it.boundsInRoot }.forEach { b ->
+            assertTrue("Spotify after the two: $b", b.top > settings.bottom || b.left > sound.left)
+        }
     }
 
     /** A30: the dashboard from the navigation. */

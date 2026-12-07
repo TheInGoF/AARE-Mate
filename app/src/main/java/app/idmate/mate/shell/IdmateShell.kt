@@ -192,8 +192,6 @@ internal fun IdmateShell(
             LaunchedEffect(instead?.id) { instead?.let { actions.openApp(it) } }
             val areas = areas(state, actions, open, inner, naviList, musicList, choice) { inner = it; switcher = false; split = false; touched = true }
                 .let { all -> if (combustion) all.filter { it.icon != Icons.Rounded.SpaceDashboard } else all }
-            // System L-147 V1: the settings and the sound as fixed tiles after "Apps"
-            val tools = toolAreas(state, open, inner)
             // System L-147 V4: once a day Mate looks for a new version by itself - parked, or on Wi-Fi with internet
             LaunchedEffect(state.carDriving) { app.idmate.mate.update.AppUpdateDaily.maybeCheck(context, parked = !state.carDriving) }
             val player = splitMusic?.let { id -> musicList.firstOrNull { it.id == id } }
@@ -316,10 +314,10 @@ internal fun IdmateShell(
                     var grabAt by remember { mutableStateOf<Float?>(null) }
                     val widthPx = constraints.maxWidth.toFloat()
                     val barPx = with(androidx.compose.ui.platform.LocalDensity.current) { (leftW + SplitGap / 2).toPx() }
+                    // System L-149: past the outer steps to the edge - the side drawn large alone, full
                     fun shareAt(x: Float): Float {
                         val left = (x / widthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                        val want = if (naviRight) 1f - left else left
-                        return SHARES.filter { it >= minShare - 0.01f }.minByOrNull { kotlin.math.abs(it - want) } ?: target
+                        return shareOrEdge(if (naviRight) 1f - left else left, SHARES, minShare, target)
                     }
                     grabAt?.let { x ->
                         SplitPreview(shareAt(x), naviRight, naviEntry?.label ?: stringResource(R.string.idmate_tab_navigation), player.label, anim)
@@ -329,7 +327,15 @@ internal fun IdmateShell(
                         letGo = { take ->
                             val x = grabAt
                             grabAt = null
-                            if (take && x != null) { val s = shareAt(x); naviShare = s; splitPrefs.edit().putFloat("navi_share", s).apply() }
+                            if (take && x != null) {
+                                val s = shareAt(x)
+                                when (s) {
+                                    // L-149: the map alone, or the player alone - the share kept for the next split
+                                    FULL -> { android.util.Log.i("IdmateShell", "split: drawn to the edge - navigation full"); keepSplit(false) }
+                                    NONE -> { android.util.Log.i("IdmateShell", "split: drawn to the edge - ${player.label} full"); keepSplit(false); open(player) }
+                                    else -> { naviShare = s; splitPrefs.edit().putFloat("navi_share", s).apply() }
+                                }
+                            }
                         })
                 }
             } else Box(Modifier.fillMaxSize()) {
@@ -459,7 +465,7 @@ internal fun IdmateShell(
                 // System L-147 V5: the split as a chip as well, while there is a navigation and a music app to lay side by side
                 val splitNaviApp = naviApp(naviList, choice)
                 Switcher(areas + viewArea, overview, side, close = { switcher = false }, markFault = markFault, drag = appDrag, hidden = dragged != null,
-                    tools = tools, split = if (player != null && splitNaviApp != null) splitOn else null,
+                    split = if (player != null && splitNaviApp != null) splitOn else null,
                     toggleSplit = { switcher = false; if (splitOn) keepSplit(false) else { splitNaviApp?.let(open); keepSplit(true) } }) {
                     switcher = false
                     inner = null
@@ -526,7 +532,7 @@ internal fun IdmateShell(
             // ein Video gucke, nicht"): in the cinema a rail at the driver's side instead of the bar
             val cinemaNow = (state.screen as? CarScreen.App)?.let { sc -> state.app(sc.appId)?.kind == CarAppKind.STANDALONE } == true
             if (cinemaNow) CinemaRail(state, actions, Modifier.align(if (state.driverOnRight) Alignment.CenterEnd else Alignment.CenterStart)) { switcher = !switcher }
-            else Controls(state, actions, areas + tools, overview, switcher, Modifier.align(side), mediaFront, playingTitle,
+            else Controls(state, actions, areas, overview, switcher, Modifier.align(side), mediaFront, playingTitle,
                 playing = if (player != null && state.nowPlaying != null) splitOn else null, toggleSplit = { keepSplit(!split); switcher = false },
                 showPlaying = { player?.let { net.prototux.aare.media.NowPlayingRequest.count++; if (!splitOn) open(it) } },
                 call = if (state.call?.ringing == false) ({ callOpen = !callOpen; switcher = false }) else null, naviFront = naviFront) { switcher = !switcher }

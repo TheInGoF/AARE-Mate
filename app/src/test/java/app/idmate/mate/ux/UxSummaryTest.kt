@@ -28,7 +28,8 @@ class UxSummaryTest {
         UxTasks.all.forEach { t ->
             assertTrue("${t.id} ${t.name}: ${t.after} Taps, Grenze ${t.limit}", t.after <= t.limit && t.limit <= MAX_TAPS)
         }
-        listOf("A18", "A19", "A36", "A38", "A39", "A40", "A41", "B03", "B22").forEach { id ->
+        // System L-148 took V1 back: the settings and the sound go through the app overview (four or five taps)
+        listOf("A18", "A19", "B03", "B22").forEach { id ->
             assertTrue("$id: promised three", UxTasks.of(id).after <= 3)
         }
         assertEquals("each id once", UxTasks.all.size, UxTasks.all.map { it.id }.toSet().size)

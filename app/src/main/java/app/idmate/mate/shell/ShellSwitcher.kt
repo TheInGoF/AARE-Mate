@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,13 +87,14 @@ internal val AUDIO_BOOK_APPS = Regex("audible|audiobook|storytel|bookbeat|libriv
 internal val PODCAST_APPS = Regex("podcast|podimo|pocketcast|antennapod|castbox", RegexOption.IGNORE_CASE)
 /**
  * The switcher: the areas and the entry to the app overview as large tiles over the content, just
- * above the controls. A tap beside them closes it. [tools]: the fixed tiles after "Apps" (System L-147 V1: settings,
- * sound); [split]: the chip "Navi + Audio" above the tiles (V5, null: none) - on when the split is shown.
+ * above the controls. A tap beside them closes it. [split]: the chip "Navi + Audio" above the tiles (System L-147 V5,
+ * null: none) - on when the split is shown. "Apps" carries a dot while a new version of Mate waits (V4; System L-148:
+ * the settings and the sound are no tiles here any more, they lead the app overview).
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, close: () -> Unit, markFault: (() -> Unit)? = null,
-                     drag: AppDrag? = null, hidden: Boolean = false, tools: List<Area> = emptyList(), split: Boolean? = null,
+                     drag: AppDrag? = null, hidden: Boolean = false, split: Boolean? = null,
                      toggleSplit: () -> Unit = {}, openOverview: () -> Unit) {
     BoxWithConstraints(
         // while an app is held the switcher stays (its finger is on it) but is not seen: the screen is where it goes
@@ -100,9 +102,11 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = close),
         contentAlignment = side,
     ) {
-        val tiles = (areas + Area(Icons.Rounded.Apps, stringResource(R.string.idmate_apps), inOverview, open = openOverview) + tools)
+        val update by app.idmate.mate.update.AppUpdater.state.collectAsState()
+        val tiles = (areas + Area(Icons.Rounded.Apps, stringResource(R.string.idmate_apps), inOverview,
+            dot = update is app.idmate.mate.update.AppUpdater.State.Available, open = openOverview))
             .map { it.shownIn(inOverview) }
-        // System L-147 V1: the tiles in one row as wide as the screen allows (two more since the settings and the sound)
+        // System L-147: the tiles in one row as wide as the screen allows
         val units = tiles.sumOf { if (it.half != null) 1.5 else 1.0 }.toFloat()
         val tileW = ((maxWidth - ControlsMargin * 2 - SwitcherGap * (tiles.size - 1)) / units).coerceIn(SwitcherTileMin, SwitcherTile)
         // What a list of apps may take of the height: the screen less the controls, the tile and the hint. Longer lists scroll.
@@ -356,16 +360,19 @@ internal fun Drawer(state: CarUiState, usage: AppUsage, open: (CarAppEntry) -> U
         state.apps
             .filter { it.kind != CarAppKind.EXIT && it.packageName != GOOGLE_AUTO_PACKAGE }
             .sortedWith(
-                compareByDescending<CarAppEntry> { usage.of(it.id) }
+                // System L-148: Mate's settings and its sound first, on the first page - three or four taps from anywhere
+                compareBy<CarAppEntry> { when (it.kind) { CarAppKind.SETTINGS -> 0; CarAppKind.MATE_EQ -> 1; else -> 2 } }
+                    .thenByDescending { usage.of(it.id) }
                     .thenBy { state.recentAppIds.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }
                     .thenBy { it.label.lowercase() },
             )
     }
-    AppGrid(apps, open)
+    val update by app.idmate.mate.update.AppUpdater.state.collectAsState()
+    AppGrid(apps, open, dotted = if (update is app.idmate.mate.update.AppUpdater.State.Available) { a -> a.kind == CarAppKind.SETTINGS } else null)
 }
 /** Apps as tiles, page by page, clear of the controls (the overview, the cinema's menu). */
 @Composable
-internal fun AppGrid(apps: List<CarAppEntry>, open: (CarAppEntry) -> Unit) {
+internal fun AppGrid(apps: List<CarAppEntry>, open: (CarAppEntry) -> Unit, dotted: ((CarAppEntry) -> Boolean)? = null) {
     // The overview is the one screen of this shell itself: it keeps clear of the controls.
     BoxWithConstraints(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = ControlsHeight + ControlsMargin * 2)) {
         val gap = 12.dp
@@ -379,7 +386,7 @@ internal fun AppGrid(apps: List<CarAppEntry>, open: (CarAppEntry) -> Unit) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                     apps.drop(page * perPage).take(perPage).chunked(columns).forEach { row ->
                         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            row.forEach { app -> Tile(app, Modifier.weight(1f).fillMaxHeight()) { open(app) } }
+                            row.forEach { app -> Tile(app, Modifier.weight(1f).fillMaxHeight(), dotted?.invoke(app) == true) { open(app) } }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
@@ -398,16 +405,24 @@ internal fun AppGrid(apps: List<CarAppEntry>, open: (CarAppEntry) -> Unit) {
     }
 }
 @Composable
-private fun Tile(app: CarAppEntry, modifier: Modifier, onClick: () -> Unit) {
+private fun Tile(app: CarAppEntry, modifier: Modifier, dot: Boolean = false, onClick: () -> Unit) {
     val icon = app.icon
     val color = remember(app.id, icon) { tileColor(icon) }
     Column(
         modifier.clip(RoundedCornerShape(18.dp)).background(color).clickable(onClick = onClick).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)))
-        else Box(Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)).background(PanelHigh), contentAlignment = Alignment.Center) {
-            Text(app.label.take(1), color = Mate.text, fontSize = Mate.display, fontWeight = FontWeight.SemiBold)
+        Box {
+            if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)))
+            else Box(Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)).background(PanelHigh), contentAlignment = Alignment.Center) {
+                Text(app.label.take(1), color = Mate.text, fontSize = Mate.display, fontWeight = FontWeight.SemiBold)
+            }
+            // System L-148: a new version of Mate waits - the dot moved here with the settings (V4)
+            if (dot) {
+                val said = stringResource(R.string.idmate_update_dot)
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp).size(14.dp).clip(CircleShape).background(Teal)
+                    .semantics { contentDescription = said })
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text(app.label, color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.Medium, maxLines = 1,

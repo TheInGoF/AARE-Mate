@@ -24,8 +24,8 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * System L-147: pictures of the switcher after the review - the tiles "Einstellungen" (with the dot of a new version) and
- * "Klang" after "Apps", the chip "Navi + Audio", the count at the messenger, the lists heard last above "Audio", the
+ * System L-147, L-148: pictures of the switcher after the review - "Apps" with the dot of a new version (the settings and
+ * the sound lead the app overview, no tiles of their own any more), the chip "Navi + Audio", the count at the messenger, the lists heard last above "Audio", the
  * settings with the update at the top, a view saved in the car. Written to app/build/preview/, only with -Ppreview.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -68,7 +68,9 @@ class SwitcherToolsPreview {
 
     @Test fun settingsWithTheUpdateFirst() { if (System.getProperty("preview") == null) return
         car(parked = false)
-        Taps(rule).apply { bereiche(); tap("Einstellungen") }
+        Taps(rule).apply { bereiche(); tap("Apps") }
+        save("l148-app-uebersicht-einstellungen-vorne")
+        Taps(rule).tap("Einstellungen")
         save("l147-einstellungen-update-oben")
     }
 

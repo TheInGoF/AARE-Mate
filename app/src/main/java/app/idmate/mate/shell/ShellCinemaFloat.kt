@@ -54,7 +54,8 @@ import net.prototux.aare.ui.car.LocalCinemaMini
  * Übergang von der YouTube-App auf die Navi-App ist von der Bedienung her ein wenig unklar"): full in the cinema; beside
  * every other area ([pane]) a field of its own at the side [right] or left, [share] of the width - the shell keeps that
  * room free, the app's picture is drawn into it (L-143, below) and is operated there. The bar at its edge sets the share (held or
- * drawn, as the split's) and swaps the side; the keys over it go back in the app, to the full picture, or end the app.
+ * drawn, as the split's; to the edge: the picture full or the field closed, L-149) and swaps the side with its key (L-150);
+ * the keys over it go back in the app, to the full picture, or end the app.
  * Full, the key "beside the map" leads back to the area with the picture in its field.
  */
 @Composable
@@ -97,15 +98,17 @@ internal fun CinemaFloat(pane: Boolean, share: Float, right: Boolean, clear: Dp,
             val widthPx = constraints.maxWidth.toFloat()
             val edge = if (right) maxWidth - w - SplitGap / 2 else w + SplitGap / 2
             val edgePx = with(LocalDensity.current) { edge.toPx() }
+            // System L-149: drawn to the edge, the picture alone (full) or the area alone (the field closed)
             fun shareAt(px: Float): Float {
                 val left = (px / widthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                return cinemaShare(if (right) 1f - left else left)
+                return shareOrEdge(if (right) 1f - left else left, CINEMA_SHARES, fallback = CINEMA_SHARE)
             }
             Box(Modifier.offset(x = if (right) maxWidth - w - SplitGap else w).size(SplitGap, maxHeight).background(Ink))
             // the preview names the area's share: what is left beside the picture
             grabAt?.let { px -> SplitPreview(1f - shareAt(px), naviRight = !right, navi = area, music = label, anim = anim) }
             SplitBar(Modifier.offset(x = edge - SplitTouch / 2), swap = swap, grab = { grabAt = edgePx }, move = { dx -> grabAt = grabAt?.plus(dx) },
-                letGo = { take -> val px = grabAt; grabAt = null; if (take && px != null) setShare(shareAt(px)) })
+                letGo = { take -> val px = grabAt; grabAt = null
+                    if (take && px != null) when (val v = shareAt(px)) { FULL -> expand(); NONE -> close(); else -> setShare(v) } })
         } else if (shrink != null && CinemaControls.shown.value) {
             Row(Modifier.align(if (right) Alignment.TopStart else Alignment.TopEnd).padding(12.dp).clip(RoundedCornerShape(22.dp)).background(Mate.cardSolid)
                 .border(1.dp, Mate.floatEdge, RoundedCornerShape(22.dp)).clickable(onClick = shrink).padding(horizontal = 16.dp, vertical = 10.dp),

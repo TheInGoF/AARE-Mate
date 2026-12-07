@@ -5,7 +5,8 @@ package app.idmate.mate.ux
 /**
  * System L-147: the tasks of the car screen from the review of 06.12.2026 (menu.md, section 2) - their way now, the taps
  * before and now, the limit. The click paths check each tested count ([Taps.done]); the summary writes them all down.
- * Limit 3 where a proposal promised three (V1, V3, V4, V6), 2 for the visible split (V5), else 5.
+ * Limit 3 where a proposal promised three (V3, V6), 2 for the visible split (V5), else 5. System L-148 took V1 back (no
+ * settings, no sound in "Bereiche"): those go through the app overview, where both come first.
  */
 internal object UxTasks {
     /** [test]: "Class.method" of the click path, empty when a JVM test cannot play it ([note] says why). */
@@ -25,7 +26,12 @@ internal object UxTasks {
         Task("A21", "Split Navi + Audio (sichtbarer Weg)", "Bereiche → Navi + Audio", 2, 2, 2, "BarUxTest.a21SplitChip",
             "V5; vorher nur Kachel ziehen (2) oder Geste"),
         Task("A21g", "Split Navi + Audio (Geste)", "Noten-Zeichen lange drücken", 1, 1, 5, "BarUxTest.a21SplitByLongPress", "bleibt als Abkürzung"),
-        Task("A22", "Split-Seiten tauschen", "Balken doppelt tippen", 1, 1, 5, "BarUxTest.a22SwapSides"),
+        Task("A21f", "Split beenden, Karte im Vollbild", "Balken an den Rand ziehen", 2, 1, 5, "BarUxTest.a21DrawnToTheEdge",
+            "L-149; vorher Bereiche → Navi + Audio"),
+        Task("A21p", "Split beenden, Player im Vollbild", "Balken an den anderen Rand ziehen", 2, 1, 5, "BarUxTest.a21DrawnToTheOtherEdge",
+            "L-149; vorher Bereiche → Audio"),
+        Task("A22", "Split-Seiten tauschen", "Balken antippen → Seiten tauschen", 1, 2, 5, "BarUxTest.a22SwapSides",
+            "L-150: Knopf auf dem Balken (5 s sichtbar) statt Doppeltipp/Wischen"),
         Task("A23", "Gespeicherte Ansicht aufrufen", "Bereiche → Ansichten → Ansicht", 3, 3, 5, "ViewsUxTest.a23SavedView",
             "Kachel jetzt immer da (mit „Aktuelle Ansicht speichern“)"),
         Task("A24", "Favorit anrufen", "Bereiche → Wisch hoch auf Messenger|Telefon → Name", 3, 3, 5, "",
@@ -40,15 +46,16 @@ internal object UxTasks {
         Task("A31", "Kino + YouTube öffnen (geparkt)", "Bereiche → Kino → YouTube", 3, 3, 5, "CinemaUxTest.a31CinemaParked"),
         Task("A32", "YouTube neben die Karte", "Bereiche → Kino → YouTube → Neben die Karte", 4, 4, 5, "CinemaUxTest.a32BesideTheMap"),
         Task("A33", "Android-App öffnen (geparkt)", "Bereiche → Apps → Blitzer.de", 3, 3, 5, "AreasUxTest.a33PhoneApp"),
-        Task("A36", "Klang-Preset der laufenden Art", "Bereiche → Klang → Preset", 4, 3, 3, "SettingsUxTest.a36SoundPreset", "V1"),
-        Task("A37", "Klang-Preset für andere Art", "Bereiche → Klang → Hörbuch → Preset", 5, 4, 4, "SettingsUxTest.a37PresetForAudioBooks",
-            "V1; plus Scrollen"),
-        Task("A38", "Beifahrermodus umschalten", "Bereiche → Einstellungen → Beifahrermodus", 4, 3, 3, "SettingsUxTest.a38PassengerMode",
-            "V1; plus Scrollen"),
-        Task("A39", "Tag/Nacht/Farben", "Bereiche → Einstellungen → Farben-Pille", 4, 3, 3, "SettingsUxTest.a39Colours", "V1"),
-        Task("A40", "Kontrastfarbe", "Bereiche → Einstellungen → Regler", 4, 3, 3, "SettingsUxTest.a40AccentColour", "V1"),
-        Task("A41", "App aktualisieren (neue Version gefunden)", "Bereiche → Einstellungen → Herunterladen und installieren", 5, 3, 3,
-            "SettingsUxTest.a41NewVersionInThreeTaps", "V1 + V4: Mate sucht täglich selbst, Zeile oben, Punkt an der Kachel"),
+        Task("A36", "Klang-Preset der laufenden Art", "Bereiche → Apps → Mate EQ → Preset", 4, 4, 5, "SettingsUxTest.a36SoundPreset",
+            "L-148: Mate EQ vorne in der App-Übersicht"),
+        Task("A37", "Klang-Preset für andere Art", "Bereiche → Apps → Mate EQ → Hörbuch → Preset", 5, 5, 5, "SettingsUxTest.a37PresetForAudioBooks",
+            "L-148; plus Scrollen"),
+        Task("A38", "Beifahrermodus umschalten", "Bereiche → Apps → Einstellungen → Beifahrermodus", 4, 4, 5, "SettingsUxTest.a38PassengerMode",
+            "L-148; plus Scrollen"),
+        Task("A39", "Tag/Nacht/Farben", "Bereiche → Apps → Einstellungen → Farben-Pille", 4, 4, 5, "SettingsUxTest.a39Colours", "L-148"),
+        Task("A40", "Kontrastfarbe", "Bereiche → Apps → Einstellungen → Regler", 4, 4, 5, "SettingsUxTest.a40AccentColour", "L-148"),
+        Task("A41", "App aktualisieren (neue Version gefunden)", "Bereiche → Apps → Einstellungen → Herunterladen und installieren", 5, 4, 5,
+            "SettingsUxTest.a41NewVersionInFourTaps", "V4: Mate sucht täglich selbst, Zeile oben, Punkt an „Apps“ und „Einstellungen“"),
         Task("A42", "Fehler markieren", "Bereiche → Fehler markieren → (sprechen) Senden", 3, 3, 5, "AreasUxTest.a42MarkFault",
             "Fehler markieren und Senden nicht im JVM-Test (Mikrofon)"),
         Task("A43", "Navi-App wechseln", "Bereiche → Wisch hoch auf Navi → App", 3, 3, 5, "AreasUxTest.a43OtherNaviApp"),

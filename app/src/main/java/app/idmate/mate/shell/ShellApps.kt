@@ -12,11 +12,9 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Chat
-import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Navigation
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -295,23 +293,4 @@ private fun recentLists(musicList: List<CarAppEntry>, open: (CarAppEntry) -> Uni
             app.idmate.mate.music.MusicRecent.play(ctx, item) { open(own) }
         }
     }
-}
-/**
- * System L-147 V1 (06.12.2026: "jede Bedienung in höchstens 3–5 Taps"): the car's settings and Mate EQ ("Klang") as fixed
- * tiles after "Apps" - every setting in the car three taps away, not on a page of the overview sorted by use. Both stay
- * in the app overview too. V4: the settings' tile carries a dot while a new version of Mate waits.
- */
-@Composable
-internal fun toolAreas(state: CarUiState, open: (CarAppEntry) -> Unit, inner: Inner?): List<Area> {
-    val shown = if (inner == null) (state.screen as? CarScreen.App)?.appId else null
-    val update by app.idmate.mate.update.AppUpdater.state.collectAsState()
-    val out = ArrayList<Area>(2)
-    state.apps.firstOrNull { it.kind == CarAppKind.SETTINGS }?.let { s ->
-        out += Area(Icons.Rounded.Settings, stringResource(R.string.setup_app_entry_settings), shown == s.id,
-            dot = update is app.idmate.mate.update.AppUpdater.State.Available) { open(s) }
-    }
-    state.apps.firstOrNull { it.kind == CarAppKind.MATE_EQ }?.let { eq ->
-        out += Area(Icons.Rounded.Equalizer, stringResource(R.string.mate_page_sound), shown == eq.id) { open(eq) }
-    }
-    return out
 }

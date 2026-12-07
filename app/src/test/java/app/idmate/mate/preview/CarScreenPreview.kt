@@ -740,16 +740,15 @@ class CarScreenPreview {
         rule.onNodeWithTag("split-bar").performTouchInput { up() }
         rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000)
         org.junit.Assert.assertEquals("three quarters for the navigation on the right", 0.75f, prefs.getFloat("navi_share", 0f), 0.01f)
+        // System L-150: the key on the bar swaps the sides every time (no double tap, no flick any more)
         for (right in listOf(false, true, false)) {
-            rule.onNodeWithTag("split-bar").performTouchInput { doubleClick() }
+            rule.onNodeWithTag("split-swap").performClick()
             rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000)
             org.junit.Assert.assertEquals("sides swapped", right, prefs.getBoolean("navi_right", true))
         }
-        // a quick flick swaps as well
-        rule.onNodeWithTag("split-bar").performTouchInput { down(center); advanceEventTime(40); moveBy(androidx.compose.ui.geometry.Offset(160f, 0f)); advanceEventTime(40); up() }
-        rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000)
-        org.junit.Assert.assertEquals("flick swaps", true, prefs.getBoolean("navi_right", false))
-        org.junit.Assert.assertEquals("a flick leaves the share", 0.75f, prefs.getFloat("navi_share", 0f), 0.01f)
+        rule.waitForIdle()
+        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        File("build/preview/balken-tauschen.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     /**

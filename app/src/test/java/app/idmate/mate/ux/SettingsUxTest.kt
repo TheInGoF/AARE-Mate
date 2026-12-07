@@ -28,8 +28,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * System L-147 V1 and V4: the car's settings and Mate EQ as tiles of their own in "Bereiche" - every setting in the car
- * three taps away - and a new version of Mate found by itself, its row at the top of the settings.
+ * The car's settings and Mate EQ first in the app overview (System L-148: no tiles of their own in "Bereiche" any more,
+ * L-147 V1 taken back) - every setting in the car four or five taps away - and a new version of Mate found by itself
+ * (V4), its row at the top of the settings, the dot at "Apps" and at the settings' tile.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -41,12 +42,13 @@ class SettingsUxTest {
     @Before fun reset() { context = uxReset() }
     @After fun colours() { Mate.pick(null) }
 
-    /** A36: a preset for what plays now, from the tile "Klang". */
+    /** A36: a preset for what plays now, from Mate EQ at the start of the app overview. */
     @Test fun a36SoundPreset() {
         val car = rule.showCar()
         val t = car.task()
         t.bereiche()
-        t.tap("Klang")
+        t.tap("Apps")
+        t.tap("Mate EQ")
         car.shows("Mate EQ")
         t.tap("Rock")
         assertEquals("rock", CarSound.presetKey(context, CarSound.kindNow(context)))
@@ -58,7 +60,8 @@ class SettingsUxTest {
         val car = rule.showCar()
         val t = car.task()
         t.bereiche()
-        t.tap("Klang")
+        t.tap("Apps")
+        t.tap("Mate EQ")
         // the kind "Hörbuch" beside "Podcast" at the bottom - not the preset of that name in the row at the top
         val kind = hasText("Hörbuch") and hasAnySibling(hasText("Podcast"))
         t.scrollTo(kind, "Art Hörbuch")
@@ -69,12 +72,13 @@ class SettingsUxTest {
         t.done("A37")
     }
 
-    /** A38: the passenger mode, from the tile "Einstellungen". */
+    /** A38: the passenger mode, from the settings at the start of the app overview. */
     @Test fun a38PassengerMode() {
         val car = rule.showCar()
         val before = Settings(context).ignoreDriving
         val t = car.task()
         t.bereiche()
+        t.tap("Apps")
         t.tap("Einstellungen")
         t.scrollTo(hasText("Beifahrermodus"), "Beifahrermodus")
         t.tap("Beifahrermodus")
@@ -87,6 +91,7 @@ class SettingsUxTest {
         val car = rule.showCar()
         val t = car.task()
         t.bereiche()
+        t.tap("Apps")
         t.tap("Einstellungen")
         t.tap("Dunkel")
         assertEquals(Settings.THEME_DARK, Settings(context).carTheme)
@@ -98,6 +103,7 @@ class SettingsUxTest {
         val car = rule.showCar()
         val t = car.task()
         t.bereiche()
+        t.tap("Apps")
         t.tap("Einstellungen")
         t.scrollTo(hasTestTag("accent-slider"), "Kontrastfarbe")
         t.touch(rule.onNode(hasTestTag("accent-slider")), "Regler") { click(Offset(width * 0.25f, height / 2f)) }
@@ -106,10 +112,10 @@ class SettingsUxTest {
     }
 
     /**
-     * A41 (V4): Mate looked for a new version by itself (parked, mobile internet); the tile shows a dot, the row stands at
-     * the top of the settings - no scrolling - and one tap there downloads it.
+     * A41 (V4): Mate looked for a new version by itself (parked, mobile internet); "Apps" and the settings' tile show a dot,
+     * the row stands at the top of the settings - no scrolling - and one tap there downloads it.
      */
-    @Test fun a41NewVersionInThreeTaps() {
+    @Test fun a41NewVersionInFourTaps() {
         val releases = FakeReleases("99.0.0")
         AppUpdater.testHttp = releases.client
         AppUpdateDaily.network = { false to true }
@@ -117,7 +123,9 @@ class SettingsUxTest {
         rule.waitUntil(5_000) { AppUpdater.state.value is AppUpdater.State.Available }
         val t = Taps(rule)
         t.bereiche()
-        rule.onNode(hasText("Einstellungen") and hasContentDescription("Neue Version")).assertIsDisplayed()
+        rule.onNode(hasText("Apps") and hasContentDescription("Neue Version")).assertIsDisplayed()
+        t.tap("Apps")
+        rule.onNode(hasContentDescription("Neue Version")).assertIsDisplayed()
         t.tap("Einstellungen")
         rule.onNode(hasText("Herunterladen und installieren")).assertIsDisplayed()
         rule.onNode(hasText("Version 99.0.0", substring = true)).assertIsDisplayed()
@@ -134,6 +142,8 @@ class SettingsUxTest {
         rule.waitUntil(5_000) { AppUpdater.state.value is AppUpdater.State.Current }
         val t = Taps(rule)
         t.bereiche()
+        assertEquals(0, rule.onAllNodes(hasContentDescription("Neue Version")).fetchSemanticsNodes().size)
+        t.tap("Apps")
         assertEquals(0, rule.onAllNodes(hasContentDescription("Neue Version")).fetchSemanticsNodes().size)
         t.tap("Einstellungen")
         val colours = rule.onNode(hasText("Farben")).fetchSemanticsNode().boundsInRoot.top

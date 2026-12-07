@@ -3,7 +3,11 @@
 package app.idmate.mate.ux
 
 import android.content.Context
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -90,17 +94,81 @@ class BarUxTest {
         t.done("A21g")
     }
 
-    /** A22: a double tap on the split's bar swaps the sides, kept for the next drive. */
+    /**
+     * A22 (System L-150): a tap on the split's bar shows its key "Seiten tauschen" - a tap there swaps the sides, kept for
+     * the next drive. The key stays while it is used and goes 5 s after the last touch.
+     */
     @Test fun a22SwapSides() {
         val car = rule.showCar()
         car.task().longPress(musicSign)
         val split = context.getSharedPreferences("mate_split", Context.MODE_PRIVATE)
         assertTrue("the navigation starts on the right", split.getBoolean("navi_right", true))
+        rule.mainClock.autoAdvance = false
         val t = car.task()
-        t.doubleTap(rule.onNodeWithTag("split-bar"), "Balken")
+        t.tap(rule.onNodeWithTag("split-bar"), "Balken")
+        rule.mainClock.advanceTimeBy(500)
+        t.tap("Seiten tauschen")
+        rule.mainClock.advanceTimeBy(500)
         assertFalse("the navigation went to the left, kept", split.getBoolean("navi_right", true))
+        // again: back, the key still there
+        rule.onNode(hasContentDescription("Seiten tauschen")).performClick()
+        rule.mainClock.advanceTimeBy(500)
+        assertTrue("and back to the right", split.getBoolean("navi_right", false))
+        rule.mainClock.advanceTimeBy(4_000)
+        rule.onAllNodesWithTag("split-swap").assertCountEquals(1)
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.onAllNodesWithTag("split-swap").assertCountEquals(0)
         rule.onAllNodesWithTag("split-bar").assertCountEquals(1)
+        rule.mainClock.autoAdvance = true
         t.done("A22")
+    }
+
+    /** L-150: a quick flick and a double tap on the bar no longer swap the sides (they did by mistake). */
+    @Test fun flickAndDoubleTapNoLongerSwap() {
+        val car = rule.showCar()
+        car.task().longPress(musicSign)
+        val split = context.getSharedPreferences("mate_split", Context.MODE_PRIVATE)
+        val right = split.getBoolean("navi_right", true)
+        val share = split.getFloat("navi_share", 0.5f)
+        rule.onNodeWithTag("split-bar").performTouchInput { down(center); advanceEventTime(40); moveBy(Offset(160f, 0f)); advanceEventTime(40); up() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("split-bar").performTouchInput { doubleClick() }
+        rule.waitForIdle()
+        assertEquals("the sides stay", right, split.getBoolean("navi_right", true))
+        rule.onAllNodesWithTag("split-bar").assertCountEquals(1)
+        assertEquals("a short flick within a step leaves the share", share, split.getFloat("navi_share", 0.5f), 0.3f)
+    }
+
+    /**
+     * A21f (System L-149): the bar drawn past the outer step to the navigation's far edge ends the split - the map alone,
+     * full. The share is kept for the next split.
+     */
+    @Test fun a21DrawnToTheEdge() {
+        val car = rule.showCar()
+        car.task().longPress(musicSign)
+        val split = context.getSharedPreferences("mate_split", Context.MODE_PRIVATE)
+        assertTrue("the navigation on the right", split.getBoolean("navi_right", true))
+        val t = car.task()
+        // the navigation on the right grows when the bar goes left
+        t.touch(rule.onNodeWithTag("split-bar"), "Balken an den Rand") { down(center); advanceEventTime(700); moveBy(Offset(-900f, 0f)); up() }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("split-bar").assertCountEquals(0)
+        car.shows(shownMap("Mate Navi"))
+        assertFalse("the split is off", split.getBoolean("split_on", true))
+        t.done("A21f")
+    }
+
+    /** A21p (System L-149): the other way, the player alone - the map goes. */
+    @Test fun a21DrawnToTheOtherEdge() {
+        val car = rule.showCar()
+        car.task().longPress(musicSign)
+        val t = car.task()
+        t.touch(rule.onNodeWithTag("split-bar"), "Balken an den anderen Rand") { down(center); advanceEventTime(700); moveBy(Offset(900f, 0f)); up() }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("split-bar").assertCountEquals(0)
+        car.shows(shownApp("Spotify"))
+        assertEquals(0, rule.onAllNodes(hasText(shownMap("Mate Navi"))).fetchSemanticsNodes().size)
+        t.done("A21p")
     }
 
     /** A26: a call ringing is answered with one tap; the green sign in the bar then shows it is on. */
