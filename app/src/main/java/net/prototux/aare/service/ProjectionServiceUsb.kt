@@ -33,8 +33,10 @@ internal fun ProjectionService.openUsb(accessory: UsbAccessory) {
         requestUsbPermission(usb, accessory)
         return
     }
+    // not opened (busy, gone again): nothing runs - look whether the service is still needed, as after a refused
+    // permission; called from the permission or the wait for the head unit no one else looks (I-191)
     val transport = runCatching { UsbAccessoryTransport(usb, accessory) }
-        .onFailure { log("USB: ${it.message}") }.getOrNull() ?: return
+        .onFailure { log("USB: ${it.message}"); usbAccessory = null; scheduleIdleStop() }.getOrNull() ?: return
     startSession(transport, wireless = false, peerKey = usbPeerKey(accessory), trustOnFirstUse = false)
 }
 
