@@ -28,7 +28,7 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 | `navi/search/` | search, places, destinations | `NaviSearch`, `Places`, `NaviDestination` |
 | `navi/charge/` | charge planning: chargers, chain, rolling plan, speeds | `ChargePlanner`, `ChargeChain`, `ChargeRolling`, `ChargerIndex` |
 | `navi/vehicle/` | vehicle model: energy, heights, weather, preheating; the model data as a file | `EnergyModel`, `ChargeEnergy`, `NaviPreheat`, `VehicleModels`, `ModelExport`, `ModelRecords` |
-| `music/` | Mate Music: Plex, offline, shuffle - one media app among others; what Android Auto asks of it in `MusicCallback` | `MusicService`, `MusicCallback`, `Plex`, `Offline` |
+| `music/` | Mate Music: Plex, offline, shuffle - one media app among others; what Android Auto asks of it in `MusicCallback`; voice wishes in `MusicVoice`, the level per title in `MusicLevel`, subscribed lists without a net in `MusicOffline` | `MusicService`, `MusicCallback`, `MusicVoice`, `MusicLevel`, `MusicOffline`, `Plex`, `Offline` |
 | `sound/` | Mate Sound: equaliser, measuring, presets, loudness, fades | `CarEq`, `CarSound`, `Loudness` |
 | `link/` | connections: IDmate server (read API, logbook, plans) and IDTelemetry stick, IDmate Auto (the car app behind the dashboard) | `VehicleHub`, `Telemetry`, `ReadApi`, `StickLink`, `ServerLogbook` |
 

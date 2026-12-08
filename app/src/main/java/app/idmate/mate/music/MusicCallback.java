@@ -58,7 +58,7 @@ final class MusicCallback implements MediaLibrarySession.Callback {
         return s.mIo.submit(() -> {
             int size0 = pageSize <= 0 || pageSize > MusicService.PAGE_MAX ? MusicService.PAGE_MAX : pageSize;
             /* eine abonnierte Liste immer vom Geraet: gleiche Reihenfolge wie beim Abspielen, auch ohne Netz */
-            LibraryResult<ImmutableList<MediaItem>> off = s.offlineChildren(parentId, page, size0, params);
+            LibraryResult<ImmutableList<MediaItem>> off = MusicOffline.children(s, parentId, page, size0, params);
             if (off != null) return off;
             try {
                 Plex plex = s.plex();
@@ -269,7 +269,7 @@ final class MusicCallback implements MediaLibrarySession.Callback {
                 } else if (id.startsWith("tr:")) {
                     /* abonnierte Liste: vom Geraet, auch ohne Netz */
                     int at = Integer.parseInt(p[2]);
-                    List<Object[]> off = s.offlineTracks(p[1]);
+                    List<Object[]> off = MusicOffline.tracks(s, p[1]);
                     if (off != null) for (Object[] o : off) if ((int) o[0] == at) { t = (Plex.Item) o[1]; break; }
                     if (t == null) {
                         List<Plex.Item> one = plex.tracks(p[1], at, 1);
@@ -357,7 +357,7 @@ final class MusicCallback implements MediaLibrarySession.Callback {
 
     /** Aus der Kennung eines Eintrags die Warteschlange bauen: die Liste, das Album, die Mischung dahinter. */
     MediaSession.MediaItemsWithStartPosition resolve(String id, long positionMs) throws IOException {
-        MediaSession.MediaItemsWithStartPosition off = s.offlineQueue(id, positionMs);
+        MediaSession.MediaItemsWithStartPosition off = MusicOffline.queue(s, id, positionMs);
         if (off != null) return off;
         {
             Plex plex = s.plex();

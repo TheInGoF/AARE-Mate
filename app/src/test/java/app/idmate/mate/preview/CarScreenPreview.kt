@@ -138,7 +138,7 @@ class CarScreenPreview {
             shoot("kino-tasten") {
                 CompositionLocalProvider(LocalDensity provides car(1.3f)) {
                     Box(Modifier.fillMaxSize().padding(top = 122.dp / (183f / 160f * 1.3f), bottom = 121.dp / (183f / 160f * 1.3f))) {
-                        IdmateShell(state, noActions, appContent = { _, m -> Box(m.background(Color(0xFF223344))) },
+                        IdmateShell(state, previewNoActions, appContent = { _, m -> Box(m.background(Color(0xFF223344))) },
                             overlay = {})
                     }
                 }
@@ -191,29 +191,12 @@ class CarScreenPreview {
         try { bar("leiste-internet") } finally { InternetWatch.shown.value = null }
     }
 
-    private val navi = net.prototux.aare.ui.car.CarAppEntry("navi", "com.google.android.apps.maps", "Maps", null, net.prototux.aare.ui.car.CarAppKind.NAVIGATION)
-    private val musicApp = net.prototux.aare.ui.car.CarAppEntry("music", "com.spotify.music", "Spotify", null, net.prototux.aare.ui.car.CarAppKind.MEDIA)
-    private val noActions = object : net.prototux.aare.ui.car.CarActions {
-        override fun openApp(app: net.prototux.aare.ui.car.CarAppEntry) {}
-        override fun goHome() {}
-        override fun openLauncher() {}
-        override fun assistant() {}
-        override fun mediaPlayPause() {}
-        override fun mediaNext() {}
-        override fun mediaPrevious() {}
-        override fun dismissNotice(notice: net.prototux.aare.ui.car.CarNotice) {}
-        override fun answerCall() {}
-        override fun endCall() {}
-        override fun navigateTo(place: String) {}
-    }
-
-    /** A map stand-in: pure magenta, so the free map can be counted in the picture. */
-    @Composable private fun FakeMap(m: Modifier) = Box(m.background(Color(0xFFFF00FF)))
+    private val icon = androidx.car.app.model.CarIcon.ALERT
 
     /** Mate's car screen with Maps and Spotify, in [setup]'s state; [act] then plays taps on it. */
     private fun scene(name: String, setup: net.prototux.aare.ui.car.CarUiState.() -> Unit, act: () -> Unit = {}) {
         val state = net.prototux.aare.ui.car.CarUiState().apply {
-            apps.add(navi); apps.add(musicApp)
+            apps.add(previewMaps); apps.add(previewSpotify)
             nowPlaying = net.prototux.aare.ui.car.NowPlaying("music", "Titel des Stücks", "Interpret", null, true, 60_000, 200_000, 0)
             activeMediaAppId = "music"; activeNavAppId = "navi"
             setup()
@@ -223,7 +206,7 @@ class CarScreenPreview {
                 Box(Modifier.size(1920.dp, 1080.dp).background(if (Mate.night) Color(0xFF101418) else Color(0xFFDDE6DA))) {
                     CompositionLocalProvider(LocalDensity provides car(1.3f)) {
                         Box(Modifier.fillMaxSize().padding(top = 122.dp / (183f / 160f * 1.3f), bottom = 121.dp / (183f / 160f * 1.3f))) {
-                            IdmateShell(state, noActions,
+                            IdmateShell(state, previewNoActions,
                                 appContent = { app, m -> if (app.kind == net.prototux.aare.ui.car.CarAppKind.NAVIGATION) FakeMap(m)
                                     else Box(m.background(Color(0xFF1E2A30)), contentAlignment = Alignment.Center) { Text("Musik-App", color = Color.White) } },
                                 overlay = {})
@@ -421,7 +404,7 @@ class CarScreenPreview {
         val call = net.prototux.aare.ui.car.CarCall(false, "Anna", System.currentTimeMillis() - 90_000, waiting = "Ben", canEndAndAnswer = true)
         shoot("anklopfen") {
             CompositionLocalProvider(LocalDensity provides car(1f)) {
-                Box(Modifier.fillMaxSize().padding(top = 140.dp, start = 16.dp)) { net.prototux.aare.ui.car.WaitingCard(call, noActions) }
+                Box(Modifier.fillMaxSize().padding(top = 140.dp, start = 16.dp)) { net.prototux.aare.ui.car.WaitingCard(call, previewNoActions) }
             }
         }
     }
@@ -551,161 +534,6 @@ class CarScreenPreview {
         }
     }
 
-    // ── Split view matrix (18.11.2026: "Teste die geteilten Ansichten mit Mock-Daten, in allen Lagen und Apps") ──
-
-    private val icon = androidx.car.app.model.CarIcon.ALERT
-
-    /** A navigation app with templates (ABRP and the like) while guiding: turn card, trip estimate, both action strips. */
-    private fun navTemplate(): androidx.car.app.navigation.model.NavigationTemplate {
-        val step = androidx.car.app.navigation.model.Step.Builder("Dr.-Friedrichs-Ring")
-            .setManeuver(androidx.car.app.navigation.model.Maneuver.Builder(androidx.car.app.navigation.model.Maneuver.TYPE_TURN_NORMAL_LEFT).setIcon(icon).build())
-            .setRoad("Dr.-Friedrichs-Ring").build()
-        val info = androidx.car.app.navigation.model.RoutingInfo.Builder()
-            .setCurrentStep(step, androidx.car.app.model.Distance.create(60.0, androidx.car.app.model.Distance.UNIT_METERS)).build()
-        val est = androidx.car.app.navigation.model.TravelEstimate.Builder(androidx.car.app.model.Distance.create(11.6, androidx.car.app.model.Distance.UNIT_KILOMETERS),
-            androidx.car.app.model.DateTimeWithZone.create(System.currentTimeMillis() + 19 * 60_000, java.util.TimeZone.getDefault()))
-            .setRemainingTimeSeconds(1140).build()
-        val strip = androidx.car.app.model.ActionStrip.Builder()
-            .addAction(androidx.car.app.model.Action.Builder().setTitle("Ziel ändern").setOnClickListener {}.build())
-            .addAction(androidx.car.app.model.Action.Builder().setIcon(icon).setOnClickListener {}.build()).build()
-        val mapStrip = androidx.car.app.model.ActionStrip.Builder().addAction(androidx.car.app.model.Action.PAN)
-            .addAction(androidx.car.app.model.Action.Builder().setIcon(icon).setOnClickListener {}.build())
-            .addAction(androidx.car.app.model.Action.Builder().setIcon(icon).setOnClickListener {}.build()).build()
-        return androidx.car.app.navigation.model.NavigationTemplate.Builder().setNavigationInfo(info)
-            .setDestinationTravelEstimate(est).setActionStrip(strip).setMapActionStrip(mapStrip).build()
-    }
-
-    private val fakeHost = object : net.prototux.aare.host.templates.TemplateHost {
-        override val driving = true
-        override val night = true
-        override val appLabel = "ABRP"
-        override fun contentLimit(type: Int) = 6
-        override val done = object : androidx.car.app.OnDoneCallback {}
-        override fun back() {}
-        override fun loadIcon(icon: androidx.car.app.model.CarIcon, sizePx: Int): androidx.compose.ui.graphics.ImageBitmap? = null
-        override fun showParkedOnlyMessage() {}
-        @Composable override fun MapSurface(modifier: Modifier) = FakeMap(modifier)
-        override fun setVisibleArea(left: Int, top: Int, right: Int, bottom: Int) {}
-        override fun setStableArea(left: Int, top: Int, right: Int, bottom: Int) {}
-        override fun mapScroll(dx: Float, dy: Float) {}
-        override fun mapFling(vx: Float, vy: Float) {}
-        override fun mapScale(focusX: Float, focusY: Float, factor: Float) {}
-        override fun mapClick(x: Float, y: Float) {}
-    }
-
-    /** Something playing, with two buttons of the app's own and a queue - as Spotify or Mate Musik. */
-    private class FakeSource : net.prototux.aare.media.PlaybackSource {
-        override val key = "fake"
-        override val packageName = "com.spotify.music"
-        override val isConnection = true
-        override val state = kotlinx.coroutines.flow.MutableStateFlow(net.prototux.aare.media.SourceState(
-            info = net.prototux.aare.media.PlaybackInfo("com.spotify.music", "Should I Stay or Should I Go (Remastered)", "The Clash", "Combat Rock",
-                null, true, 60_000, 190_000, android.os.SystemClock.elapsedRealtime()),
-            showPause = true, canPrevious = true, canNext = true, canSeek = true,
-            actions = listOf(net.prototux.aare.media.CustomAction("shuffle", "Mischen", null) {}, net.prototux.aare.media.CustomAction("repeat", "Wiederholen", null) {}),
-            queue = listOf(net.prototux.aare.media.QueueEntry(1, "London Calling", "The Clash", false)), halfStars = 8))
-        override fun playPause() {}
-        override fun pause() {}
-        override fun next() {}
-        override fun previous() {}
-        override fun seekTo(positionMs: Long) {}
-        override fun skipTo(entry: net.prototux.aare.media.QueueEntry) {}
-    }
-
-    /** A guided trip for Mate Navi's strips: a stop, a charging stop, jams, the destination. */
-    private fun tripRows(): List<NaviTripPlan.Row> {
-        val now = System.currentTimeMillis()
-        return listOf(
-            NaviTripPlan.Row(NaviTripPlan.Kind.OWN, "Zwischenziel", now + 25 * 60_000L, 38_000.0),
-            NaviTripPlan.Row(NaviTripPlan.Kind.CHARGE, "Ionity · 350 kW", now + 95 * 60_000L, 160_000.0, 14.0, 70.0, 22.0),
-            NaviTripPlan.Row(NaviTripPlan.Kind.DESTINATION, "Ziel", now + 210 * 60_000L, 290_000.0, arrivePercent = 21.0))
-    }
-    private val tripJams = listOf(Triple(9_000.0, 14_000.0, 0), Triple(60_000.0, 64_000.0, 2), Triple(200_000.0, 203_000.0, 3))
-
-    /**
-     * Mate Navi as far as it can be drawn here (its map needs real graphics): a magenta map, the turn card at the top left,
-     * the trip tile at the bottom left above what the controls cover (P-038), and the route strips as the screen places them.
-     */
-    @Composable private fun MateNaviStandIn(m: Modifier) {
-        val share = LocalNaviShare.current
-        val inset = net.prototux.aare.host.templates.LocalCarBottomInset.current
-        Box(m) {
-            FakeMap(Modifier.fillMaxSize())
-            Box(Modifier.align(Alignment.TopStart).padding(16.dp).size(width = 480.dp, height = 200.dp).background(Color(0xFF0E3B36)),
-                contentAlignment = Alignment.Center) { Text("Abbiegen (Mate Navi)", color = Color.White) }
-            Box(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = inset + 12.dp).size(width = 540.dp, height = 96.dp).background(Color(0xFF161B22)),
-                contentAlignment = Alignment.Center) { Text("05:13   19 min   11,6 km", color = Color.White) }
-            if (share >= 0.6f) NaviRouteStrip(tripRows(), tripJams, 290_000.0, 0.0,
-                Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 10.dp, bottom = inset + 40.dp).fillMaxHeight(), labels = false,
-                totalM = 400_000.0, incidents = listOf(Triple(30_000.0, 48_000.0, 9), Triple(150_000.0, 151_000.0, 8)))
-            if (share < 0.3f) NaviRouteStrip(tripRows(), tripJams, 290_000.0, 210 * 60.0)
-        }
-    }
-
-    private val mateNavi = net.prototux.aare.ui.car.CarAppEntry("matenavi", "net.prototux.aare", "Mate Navi", null, net.prototux.aare.ui.car.CarAppKind.MATE_NAVI)
-
-    /** One split: [share] of the width for the navigation, on the right or left, [mate] Mate Navi or a template app. */
-    /** The sign of what plays in the bar, by its name in the language the preview is drawn in (German since 18.11.2026). */
-    private fun splitSign(): String = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        .getString(net.prototux.aare.R.string.idmate_split)
-
-    private fun splitCase(share: Float, right: Boolean, mate: Boolean, picture: String? = null, then: (() -> Unit)? = null) {
-        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        Mate.init(ctx)
-        ctx.getSharedPreferences("mate_split", android.content.Context.MODE_PRIVATE).edit()
-            .putFloat("navi_share", share).putBoolean("navi_right", right).commit()
-        val naviEntry = if (mate) mateNavi else navi
-        val state = net.prototux.aare.ui.car.CarUiState().apply {
-            apps.add(naviEntry); apps.add(musicApp)
-            nowPlaying = net.prototux.aare.ui.car.NowPlaying("music", "Should I Stay or Should I Go", "The Clash", null, true, 60_000, 190_000, 0)
-            activeMediaAppId = "music"; activeNavAppId = naviEntry.id
-            screen = net.prototux.aare.ui.car.CarScreen.App(naviEntry.id)
-        }
-        val source = FakeSource()
-        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main)
-        val hub = net.prototux.aare.media.DefaultMediaHub(ctx, scope)
-        val template = navTemplate()
-        rule.setContent {
-            CarTheme(night = Mate.night) {
-                Box(Modifier.size(1920.dp, 1080.dp).background(if (Mate.night) Color(0xFF101418) else Color(0xFFDDE6DA))) {
-                    CompositionLocalProvider(LocalDensity provides car(1.3f)) {
-                        Box(Modifier.fillMaxSize().padding(top = 122.dp / (183f / 160f * 1.3f), bottom = 121.dp / (183f / 160f * 1.3f))) {
-                            IdmateShell(state, noActions,
-                                appContent = { app, m ->
-                                    // as CarRuntime: the areas in the car's measure (the shell's taken back by 1.3)
-                                    val shell = LocalDensity.current
-                                    val inset = net.prototux.aare.host.templates.LocalCarBottomInset.current
-                                    Box(m) {
-                                        CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(shell.density / 1.3f, shell.fontScale),
-                                            net.prototux.aare.host.templates.LocalCarBottomInset provides inset * 1.3f) {
-                                            when (app.kind) {
-                                                net.prototux.aare.ui.car.CarAppKind.NAVIGATION -> net.prototux.aare.host.templates.RenderTemplate(template, fakeHost, Modifier.fillMaxSize())
-                                                net.prototux.aare.ui.car.CarAppKind.MATE_NAVI -> MateNaviStandIn(Modifier.fillMaxSize())
-                                                else -> Box(Modifier.fillMaxSize().background(Color(0xFF101418))) {
-                                                    net.prototux.aare.media.NowPlayingView(hub, source, source.state.value) {}
-                                                }
-                                            }
-                                        }
-                                    }
-                                },
-                                overlay = {})
-                        }
-                    }
-                    Box(Modifier.fillMaxWidth().size(1920.dp, 122.dp).background(Color(0x99606870)).align(Alignment.TopStart))
-                    Box(Modifier.fillMaxWidth().size(1920.dp, 121.dp).background(Color(0x99606870)).align(Alignment.BottomStart))
-                }
-            }
-        }
-        rule.waitForIdle()
-        rule.onNodeWithContentDescription(splitSign()).performTouchInput { longClick() }
-        rule.waitForIdle(); rule.mainClock.advanceTimeBy(2_000)
-        then?.invoke()
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
-        val dir = File("build/preview/split").apply { mkdirs() }
-        val name = picture ?: "${if (mate) "mate" else "vorlage"}-${listOf("14", "13", "12", "23", "34")[listOf(0.25f, 1f / 3, 0.5f, 2f / 3, 0.75f).indexOf(share)]}-navi-${if (right) "rechts" else "links"}"
-        File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
     /** 18.11.2026: the roundabout's symbol by the exit the route takes - right, half right, straight on, left, back; and driving on the left. */
     @Test fun roundabouts() { if (System.getProperty("preview") == null) return
         fun m(angle: Int, cw: Boolean = false) = androidx.car.app.navigation.model.Maneuver.Builder(
@@ -724,69 +552,6 @@ class CarScreenPreview {
         File("build/preview").mkdirs()
         File("build/preview/kreisverkehr.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
-
-    /**
-     * 18.11.2026: the bar held and drawn along shows the split as it would be (picture), let go the split takes that
-     * share; and the sides swap every time, not only the first ("kann ich die linke und rechte App nicht tauschen").
-     */
-    @Test fun split_bar_taken() { if (System.getProperty("preview") == null) return
-        val prefs = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-            .getSharedPreferences("mate_split", android.content.Context.MODE_PRIVATE)
-        splitCase(0.5f, true, true, "balken-gegriffen") {
-            rule.onNodeWithTag("split-bar").performTouchInput { down(center); advanceEventTime(700); moveBy(androidx.compose.ui.geometry.Offset(-430f, 0f)) }
-            rule.waitForIdle(); rule.mainClock.advanceTimeBy(400)
-        }
-        org.junit.Assert.assertEquals("not taken before the bar is let go", 0.5f, prefs.getFloat("navi_share", 0f), 0.01f)
-        rule.onNodeWithTag("split-bar").performTouchInput { up() }
-        rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000)
-        org.junit.Assert.assertEquals("three quarters for the navigation on the right", 0.75f, prefs.getFloat("navi_share", 0f), 0.01f)
-        // System L-150: the key on the bar swaps the sides every time (no double tap, no flick any more)
-        for (right in listOf(false, true, false)) {
-            rule.onNodeWithTag("split-swap").performClick()
-            rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000)
-            org.junit.Assert.assertEquals("sides swapped", right, prefs.getBoolean("navi_right", true))
-        }
-        rule.waitForIdle()
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
-        File("build/preview/balken-tauschen.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
-    /**
-     * 19.11.2026: "Im Bedienfeld steht Apps, aber er hat immer noch die geteilte Ansicht auf von Navi und Musik" - with the
-     * split on, "Apps" in the switcher ends the split, so the overview (the phone and the other apps) comes.
-     */
-    @Test fun appsEndSplit() { if (System.getProperty("preview") == null) return
-        splitCase(0.5f, true, true, "apps-aus-geteilt") {
-            rule.onAllNodesWithTag("split-bar").assertCountEquals(1)
-            rule.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Mate Navi")))
-                .onFirst().performClick()
-            rule.waitForIdle(); rule.mainClock.advanceTimeBy(600)
-            rule.onAllNodesWithText("Apps").onFirst().performClick()
-            rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000)
-            rule.onAllNodesWithTag("split-bar").assertCountEquals(0)
-        }
-    }
-
-    @Test fun split_mate_14_r() { if (System.getProperty("preview") != null) splitCase(0.25f, true, true) }
-    @Test fun split_mate_14_l() { if (System.getProperty("preview") != null) splitCase(0.25f, false, true) }
-    @Test fun split_mate_13_r() { if (System.getProperty("preview") != null) splitCase(1f / 3, true, true) }
-    @Test fun split_mate_13_l() { if (System.getProperty("preview") != null) splitCase(1f / 3, false, true) }
-    @Test fun split_mate_12_r() { if (System.getProperty("preview") != null) splitCase(0.5f, true, true) }
-    @Test fun split_mate_12_l() { if (System.getProperty("preview") != null) splitCase(0.5f, false, true) }
-    @Test fun split_mate_23_r() { if (System.getProperty("preview") != null) splitCase(2f / 3, true, true) }
-    @Test fun split_mate_23_l() { if (System.getProperty("preview") != null) splitCase(2f / 3, false, true) }
-    @Test fun split_mate_34_r() { if (System.getProperty("preview") != null) splitCase(0.75f, true, true) }
-    @Test fun split_mate_34_l() { if (System.getProperty("preview") != null) splitCase(0.75f, false, true) }
-    @Test fun split_tpl_14_r() { if (System.getProperty("preview") != null) splitCase(0.25f, true, false) }
-    @Test fun split_tpl_14_l() { if (System.getProperty("preview") != null) splitCase(0.25f, false, false) }
-    @Test fun split_tpl_13_r() { if (System.getProperty("preview") != null) splitCase(1f / 3, true, false) }
-    @Test fun split_tpl_13_l() { if (System.getProperty("preview") != null) splitCase(1f / 3, false, false) }
-    @Test fun split_tpl_12_r() { if (System.getProperty("preview") != null) splitCase(0.5f, true, false) }
-    @Test fun split_tpl_12_l() { if (System.getProperty("preview") != null) splitCase(0.5f, false, false) }
-    @Test fun split_tpl_23_r() { if (System.getProperty("preview") != null) splitCase(2f / 3, true, false) }
-    @Test fun split_tpl_23_l() { if (System.getProperty("preview") != null) splitCase(2f / 3, false, false) }
-    @Test fun split_tpl_34_r() { if (System.getProperty("preview") != null) splitCase(0.75f, true, false) }
-    @Test fun split_tpl_34_l() { if (System.getProperty("preview") != null) splitCase(0.75f, false, false) }
 
     /** The switcher with the bookmark's menu of the saved views folded out (18.11.2026, System L-152). */
     @Test fun switcherViews() { if (System.getProperty("preview") == null) return

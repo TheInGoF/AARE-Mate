@@ -54,3 +54,27 @@ internal fun ComposeContentTestRule.savePicture(name: String) {
     val bmp = onRoot().captureToImage().asAndroidBitmap()
     File(File("build/preview").apply { mkdirs() }, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
 }
+
+/** Maps and Spotify as the car lists them, and a car that does nothing when tapped: for the pictures of the shell. */
+internal val previewMaps = net.prototux.aare.ui.car.CarAppEntry("navi", "com.google.android.apps.maps", "Maps", null, net.prototux.aare.ui.car.CarAppKind.NAVIGATION)
+internal val previewSpotify = net.prototux.aare.ui.car.CarAppEntry("music", "com.spotify.music", "Spotify", null, net.prototux.aare.ui.car.CarAppKind.MEDIA)
+internal val previewNoActions = object : net.prototux.aare.ui.car.CarActions {
+    override fun openApp(app: net.prototux.aare.ui.car.CarAppEntry) {}
+    override fun goHome() {}
+    override fun openLauncher() {}
+    override fun assistant() {}
+    override fun mediaPlayPause() {}
+    override fun mediaNext() {}
+    override fun mediaPrevious() {}
+    override fun dismissNotice(notice: net.prototux.aare.ui.car.CarNotice) {}
+    override fun answerCall() {}
+    override fun endCall() {}
+    override fun navigateTo(place: String) {}
+}
+
+/** A map stand-in: pure magenta, so the free map can be counted in the picture. */
+@Composable internal fun FakeMap(m: Modifier) = Box(m.background(Color(0xFFFF00FF)))
+
+/** The sign of what plays in the bar, by its name in the language the preview is drawn in (German since 18.11.2026). */
+internal fun splitSign(): String = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    .getString(net.prototux.aare.R.string.idmate_split)
