@@ -54,7 +54,9 @@ internal object NaviStops {
     fun inOrder(line: List<Position>, points: List<Position>): List<Position> {
         if (line.size < 2 || points.size < 2) return points
         val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + GeoMath.metres(line[i - 1], line[i])
-        return points.sortedBy { p -> cum[line.indices.minByOrNull { GeoMath.metres(line[it], p) } ?: 0] }
+        // measured between the line's points too: on a motorway's straight, or a line of start and destination only (no route
+        // yet), all would fall on the same point and keep the order given (I-192)
+        return points.sortedBy { p -> nearest(line, p).let { (i, t) -> cum[i - 1] + t * (cum[i] - cum[i - 1]) } }
     }
 
     /**
@@ -64,8 +66,16 @@ internal object NaviStops {
     fun offLineM(line: List<Position>, p: Position): Double {
         if (line.isEmpty()) return Double.MAX_VALUE
         if (line.size == 1) return GeoMath.metres(line[0], p)
+        return nearest(line, p).third
+    }
+
+    /**
+     * The piece of [line] (at least two points) nearest to [p]: the index of its end point, how far along it (0 to 1) and
+     * the metres off it.
+     */
+    private fun nearest(line: List<Position>, p: Position): Triple<Int, Double, Double> {
         val kx = 111_320.0 * Math.cos(Math.toRadians(p.latitude)); val ky = 111_320.0
-        var best = Double.MAX_VALUE
+        var best = Triple(1, 0.0, Double.MAX_VALUE)
         for (i in 1 until line.size) {
             val ax = (line[i - 1].longitude - p.longitude) * kx; val ay = (line[i - 1].latitude - p.latitude) * ky
             val bx = (line[i].longitude - p.longitude) * kx; val by = (line[i].latitude - p.latitude) * ky
@@ -73,7 +83,8 @@ internal object NaviStops {
             val len = dx * dx + dy * dy
             val t = if (len <= 0.0) 0.0 else (-(ax * dx + ay * dy) / len).coerceIn(0.0, 1.0)
             val x = ax + t * dx; val y = ay + t * dy
-            best = minOf(best, Math.sqrt(x * x + y * y))
+            val off = Math.sqrt(x * x + y * y)
+            if (off < best.third) best = Triple(i, t, off)
         }
         return best
     }

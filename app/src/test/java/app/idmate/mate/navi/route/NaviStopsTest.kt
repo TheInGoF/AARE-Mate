@@ -28,4 +28,10 @@ class NaviStopsTest {
     @Test fun noneAfterTheStop() {
         assertNull(NaviStops.next(marks, 4100.0, 190.0))
     }
+
+    /** I-192: a motorway's straight (its points 12 km apart) or start and destination only: the stops in their order between. */
+    @Test fun orderedBetweenFarPoints() {
+        assertEquals(listOf(p(7.0), p(9.0)), NaviStops.inOrder(listOf(p(0.0), p(12.0)), listOf(p(9.0), p(7.0))))
+        assertEquals(listOf(p(1.0), p(3.0), p(5.0)), NaviStops.inOrder(listOf(p(0.0), p(12.0)), listOf(p(5.0), p(1.0), p(3.0))))
+    }
 }
