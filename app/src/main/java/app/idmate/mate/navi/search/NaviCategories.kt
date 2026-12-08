@@ -43,19 +43,22 @@ internal object NaviCategories {
     }
 
     /**
-     * The nearest [max] of [kind]: along [route] from [drivenM] when a route is guided, else around [here] within
+     * The nearest [max] of [kind]: along [line] (the route) from [drivenM] when a route is guided, else around [here] within
      * [AROUND_M]. [chargers] and [rest] look up what lies near a point.
      */
-    fun find(kind: Kind, here: Position, route: List<Position>?, drivenM: Double, chargers: (Position, Double) -> List<Charger>,
+    fun find(kind: Kind, here: Position, line: List<Position>?, drivenM: Double, chargers: (Position, Double) -> List<Charger>,
              rest: (Position, Double) -> List<NaviRest.Stop>, max: Int = 8): List<Found> {
         fun lookup(p: Position, r: Double): List<Found> = when (kind) {
             Kind.CHARGER -> chargers(p, r).map { Found(it.at, 0.0, charger = it) }
             Kind.REST -> rest(p, r).map { Found(it.at, 0.0, rest = it) }
         }
-        if (route == null || route.size < 2) {
+        if (line == null || line.size < 2) {
             return lookup(here, AROUND_M).map { Found(it.at, GeoMath.metres(here, it.at), it.charger, it.rest) }
                 .sortedBy { it.metres }.distinctBy { it.at }.take(max)
         }
+        // I-190: a long straight stretch has no points between its ends (a motorway: some km); looked up only there,
+        // what lies at its middle was missed - points put in every STEP_M
+        val route = dense(line)
         // along the route ahead: looked up every STEP_M, each found measured at the point of the route nearest to it -
         // not at the point it was found from, which put all within ROUTE_M of the car at "0 m" (bauplan step 12);
         // what lies behind the car is left out
@@ -83,6 +86,21 @@ internal object NaviCategories {
             if (out.size >= max * 2) break
         }
         return out.values.sortedBy { it.metres }.take(max)
+    }
+
+    /** [line] with points put in where two lie more than [STEP_M] apart, evenly between them. */
+    private fun dense(line: List<Position>): List<Position> {
+        val out = ArrayList<Position>(line.size)
+        for (i in line.indices) {
+            if (i > 0) {
+                val a = line[i - 1]; val b = line[i]
+                val n = Math.ceil(GeoMath.metres(a, b) / STEP_M).toInt()
+                for (k in 1 until n) out += Position(longitude = a.longitude + (b.longitude - a.longitude) * k / n,
+                    latitude = a.latitude + (b.latitude - a.latitude) * k / n)
+            }
+            out += line[i]
+        }
+        return out
     }
 
     /** Where [q] meets the segment [a]-[b] (0..1) and how far off it is, in metres (flat near the segment). */

@@ -38,6 +38,16 @@ class NaviCategoriesTest {
         assertEquals(900.0, f[1].metres, 50.0)
     }
 
+    /** I-190: a long straight stretch with no points between (a motorway): what lies at its middle is found too. */
+    @Test fun inTheMiddleOfALongStraightStretch() {
+        val straight = listOf(p(0.0), p(6.0), p(12.0))
+        val mid = listOf(Charger(p(3.0, 0.2), 150, 4, "mate-test half way"))
+        val look: (Position, Double) -> List<Charger> = { q, r -> mid.filter { GeoMath.metres(it.at, q) <= r } }
+        val f = NaviCategories.find(NaviCategories.Kind.CHARGER, p(0.0), straight, 0.0, look, none)
+        assertEquals(listOf("mate-test half way"), f.map { it.charger!!.operator })
+        assertEquals(3_000.0, f[0].metres, 50.0)
+    }
+
     @Test fun aroundWithoutRoute() {
         val f = NaviCategories.find(NaviCategories.Kind.CHARGER, p(3.0), null, 0.0, chargers, none)
         assertEquals("mate-test behind", f.first().charger!!.operator)
