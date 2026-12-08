@@ -81,10 +81,11 @@ internal fun Partners(state: CarUiState) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(Icons.Rounded.Chat, null, tint = Teal, modifier = Modifier.size(64.dp))
                 Spacer(Modifier.height(16.dp))
-                Text(stringResource(if (listener == null) R.string.idmate_messages_no_access else R.string.idmate_messages_empty), color = Mate.text, fontSize = Mate.title)
+                Text(stringResource(if (listener == null) R.string.idmate_messages_no_access else R.string.idmate_messages_empty), color = Mate.text, fontSize = Mate.title,
+                    textAlign = TextAlign.Center)
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(if (listener == null) R.string.idmate_messages_no_access_hint else R.string.idmate_messages_empty_hint), color = TextDim,
-                    fontSize = Mate.body, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    fontSize = Mate.body, textAlign = TextAlign.Center)
             }
             return@Column
         }
@@ -133,12 +134,17 @@ internal fun Partners(state: CarUiState) {
                 ) {
                     Icon(Icons.Rounded.Mic, null, tint = Ink, modifier = Modifier.size(28.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.idmate_dictate_answer), color = Ink, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(stringResource(R.string.idmate_dictate_answer), color = Ink, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
                 actions.forEach { (label, act) ->
                     Box(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(18.dp)).background(PanelHigh).clickable(onClick = act),
                         contentAlignment = Alignment.Center) {
-                        Text(label, color = Mate.text, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        // three keys share the width: a long word ("Als gelesen markieren") takes a second line or ends in "…",
+                        // never cut off unseen on a narrow screen (I-192)
+                        Text(label, color = Mate.text, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                            lineHeight = Mate.heading * 1.15f, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 8.dp))
                     }
                 }
             }
