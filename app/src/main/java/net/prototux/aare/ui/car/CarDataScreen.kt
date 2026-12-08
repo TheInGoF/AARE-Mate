@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.car.CarData
@@ -46,7 +47,9 @@ internal fun CarDataScreen(modifier: Modifier) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(16.dp))
-                Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace))
+                // at most half the width: a long value (fault codes) wraps instead of pushing the label away (I-191)
+                Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                    textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false))
             }
         }
     }
@@ -75,7 +78,7 @@ private fun carDataLines(car: CarData.State, proj: ProjectionService.State): Lis
     add(stringResource(R.string.car_data_rpm), car.rpm?.let { "%.0f".format(it.value) })
     add(stringResource(R.string.car_data_gear), car.gearName)
     add(stringResource(R.string.car_data_parking_brake), onOff(car.parkingBrake?.value))
-    add(stringResource(R.string.car_data_odometer), car.odometer?.let { o -> "%.0f km".format(o.value.km) + (o.value.tripKm?.let { " · trip %.0f km".format(it) } ?: "") })
+    add(stringResource(R.string.car_data_odometer), car.odometer?.let { o -> "%.0f km".format(o.value.km) + (o.value.tripKm?.let { " · " + stringResource(R.string.car_data_trip, it) } ?: "") })
     add(stringResource(R.string.car_data_fuel), car.fuel?.let { f ->
         listOfNotNull(f.value.levelPercent?.let { "$it%" }, f.value.rangeKm?.let { "$it km" }, if (f.value.low == true) stringResource(R.string.car_data_low) else null).joinToString(" · ").ifBlank { null } })
     add(stringResource(R.string.car_data_compass), car.compass?.let { "%.0f°".format(it.value.bearingDeg) })
@@ -94,7 +97,18 @@ private fun carDataLines(car: CarData.State, proj: ProjectionService.State): Lis
         }
         if (open.isEmpty()) stringResource(R.string.car_data_closed) else open.joinToString(", ") })
     add(stringResource(R.string.car_data_lights), car.lights?.let { l ->
-        listOfNotNull(l.value.headLights?.name?.lowercase(), l.value.turn?.takeIf { it != CarData.Turn.NONE }?.name?.lowercase(),
+        // in words of the device's language, as on the phone's page (not the names in the code, I-191)
+        listOfNotNull(
+            l.value.headLights?.let { h -> stringResource(when (h) {
+                CarData.HeadLights.OFF -> R.string.car_data_off
+                CarData.HeadLights.ON -> R.string.car_data_on
+                CarData.HeadLights.HIGH -> R.string.car_data_lights_high
+            }) },
+            when (l.value.turn) {
+                CarData.Turn.LEFT -> stringResource(R.string.car_data_turn_left)
+                CarData.Turn.RIGHT -> stringResource(R.string.car_data_turn_right)
+                else -> null
+            },
             if (l.value.hazard == true) stringResource(R.string.car_data_hazard) else null).joinToString(" · ").ifBlank { null } })
     add(stringResource(R.string.car_data_passenger), yesNo(car.passengerPresent?.value))
     add(stringResource(R.string.car_data_toll), yesNo(car.tollCardPresent?.value))

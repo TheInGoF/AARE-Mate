@@ -217,6 +217,21 @@ class NaviPreview {
         }
     }
 
+    /** I-191 round 4: the tile menu narrow (a third of the screen, in the split view) with a long title and many tiles. */
+    @Test fun naviMenuNarrow() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        shoot("i191-navi-menue-schmal") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Row(Modifier.fillMaxSize().padding(top = 130.dp, bottom = 130.dp, start = 16.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val tiles = listOf("Zwischenziel hinzufügen", "Ziel ändern", "Ladestopp suchen", "Routenoptionen", "Strecke meiden",
+                        "Führung beenden", "Rastplätze entlang der Route").map { MenuTile(Icons.Rounded.Search, it) {} }
+                    NaviMenu("Hauptbahnhof Frankfurt am Main, Am Hauptbahnhof", tiles, Modifier.width(520.dp), null, {}, {}, {})
+                    NaviMenu("Musterstadt", tiles.take(3), Modifier.width(420.dp), {}, {}, null, null, true)
+                }
+            }
+        }
+    }
+
     /** Navi I-033: the search keyboard while driving - typing (the count below), then resting (dimmed, the count). */
     @Test fun naviKeyboardRest() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())

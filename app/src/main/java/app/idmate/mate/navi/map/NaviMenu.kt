@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,10 +56,19 @@ internal class MenuTile(val icon: ImageVector, val label: String, val tint: Colo
 internal fun NaviMenu(title: String, tiles: List<MenuTile>, modifier: Modifier, onBack: (() -> Unit)?, onClose: () -> Unit,
                      onKeyboard: (() -> Unit)? = null, onMic: (() -> Unit)? = null, driverOnRight: Boolean = false) {
     Column(modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(Mate.cardSolid.copy(alpha = 0.97f)).padding(20.dp)) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
-            // the title in the middle, clear of the buttons on either side
-            Text(title, Modifier.fillMaxWidth().padding(horizontal = HEADER_SIDE), style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold, color = Mate.text, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
+            // the title in the middle, clear of the buttons on either side; where that leaves too little (a narrow menu in
+            // the split view, I-191: the title was gone) beside the buttons, so it can still be read
+            val side = if (onKeyboard != null || onMic != null) HEADER_SIDE else HEADER_SIDE_BACK
+            val centred = maxWidth - side * 2 >= TITLE_MIN
+            val pad = when {
+                centred -> Modifier.padding(horizontal = side)
+                driverOnRight -> Modifier.padding(end = side)
+                else -> Modifier.padding(start = side)
+            }
+            Text(title, Modifier.fillMaxWidth().then(pad), style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold, color = Mate.text, textAlign = if (centred) TextAlign.Center else TextAlign.Start,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(Modifier.align(if (driverOnRight) Alignment.CenterEnd else Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val back: @Composable () -> Unit = {
@@ -116,5 +126,8 @@ private fun MenuPillIcon(icon: ImageVector, label: String, onClick: () -> Unit) 
     }
 }
 
-/** Room kept beside the centred title for back and the search pill. */
+/** Room kept beside the title for back and the search pill; for back alone. */
 private val HEADER_SIDE = 220.dp
+private val HEADER_SIDE_BACK = 76.dp
+/** Less room than this for a centred title: it goes beside the buttons. */
+private val TITLE_MIN = 240.dp
