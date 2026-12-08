@@ -137,8 +137,13 @@ class AareApp : Application() {
                     android.app.ApplicationExitInfo.REASON_SIGNALED -> "killed by signal ${e.status} in front"
                     else -> "ended (${e.reason})"
                 }
-                val trace = runCatching { e.traceInputStream?.bufferedReader()?.useLines { l -> l.filter { it.isNotBlank() }.take(12).toList() } }.getOrNull()
-                    ?.joinToString(" | ") { it.trim().take(160) }
+                val trace = runCatching {
+                    e.traceInputStream?.bufferedReader()?.useLines { l ->
+                        // not responding: where the screen's thread stood (System I-194), not only the report's head
+                        if (e.reason == android.app.ApplicationExitInfo.REASON_ANR) app.idmate.mate.debug.AnrTrace.summary(l).ifEmpty { null }
+                        else l.filter { it.isNotBlank() }.take(12).toList().joinToString(" | ") { it.trim().take(160) }
+                    }
+                }.getOrNull()
                 // the dashboard's browser part (WebView renderer, its own process): Mate itself ran on, the page was rebuilt
                 // (18.11.2026: such lines read as if Mate had ended)
                 val renderer = e.processName.contains("webview", ignoreCase = true) || e.processName.contains("sandboxed_process")

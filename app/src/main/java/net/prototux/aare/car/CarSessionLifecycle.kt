@@ -106,7 +106,8 @@ internal fun CarSession.teardown() {
         net.prototux.aare.notify.CarNotificationListener.waitingSink = null
         net.prototux.aare.notify.CarNotificationListener.onSpeech = null
     }
-    audioOuts.values.forEach { it.stop() }; audioOuts.clear()
+    // System I-195: the screen's thread does not wait for the sound threads, they end by themselves
+    audioOuts.values.forEach { it.stopNoWait() }; audioOuts.clear()
     phoneBridge?.stop(); phoneBridge = null
     carPairing?.stop(); carPairing = null
     internetWatch?.stop(); internetWatch = null

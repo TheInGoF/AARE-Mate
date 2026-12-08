@@ -15,4 +15,12 @@ class EtaWarnsTest {
         assertTrue("grew", etaWarns(75.0, 71.0))
         assertTrue("shrank by much", etaWarns(41.0, 78.0))
     }
+
+    /** Navi I-113: a wait at the start before driving off (64 min in the log of 08.12.2026) starts the drive anew, a light does not. */
+    @Test fun aLongWaitAtTheStartStartsTheDriveAnew() {
+        assertTrue("an hour", etaStartsAnew(64 * 60.0))
+        assertTrue("two and a half minutes", etaStartsAnew(150.0))
+        assertFalse("a red light", etaStartsAnew(60.0))
+        assertFalse("off at once", etaStartsAnew(0.0))
+    }
 }

@@ -83,13 +83,18 @@ class MicRouter(
         startPhoneMic(c)
     }
 
-    /** The session ended: whoever listens hears the end of the stream. */
+    /**
+     * The session ended: whoever listens hears the end of the stream. The phone's mic thread is not waited for (System I-195:
+     * this runs on the screen's thread, and under this lock, which the mic thread's own failure path takes); it ends after its
+     * 20 ms read.
+     */
     @Synchronized
     fun shutdown() {
         carRequested = false
         client?.let { it.onStopped(); client = null }
         MediaFade.mic(false)
-        stopPhoneMic()
+        phoneRunning = false
+        phoneThread = null
     }
 
     @SuppressLint("MissingPermission")

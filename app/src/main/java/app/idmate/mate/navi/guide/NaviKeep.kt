@@ -107,6 +107,8 @@ internal object NaviKeep {
         var lastLogMs = startMs; var lastSaidMs = saidMs; var standingS = 0.0
         var lastTickMs = startMs; var lastRemainingM = Double.NaN; var valhallaS = 0.0; var lastDurationS = Double.NaN
         var done = false
+        /** Navi I-113: the car made way since this start (until then a drifting arrival is the wait, not lateness). */
+        var moved = false
         /** System I-181: the shift against the start's time the last warning named (minutes). */
         var warnedShift = 0.0
         /**

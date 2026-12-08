@@ -79,6 +79,16 @@ class ProjectionService : Service() {
     /** The running session came in over the head unit server's LAN listener, which turns off after it. */
     private var lanSession = false
     internal var projection: MediaProjection? = null
+    /**
+     * The notification's two taps, asked of the system once: [notification] is built at every change of the status, and
+     * asking took up to 0.7 s on the screen's thread when a car went (System I-195, log 08.12.2026).
+     */
+    internal val notificationOpen: PendingIntent by lazy {
+        PendingIntent.getActivity(this, 0, Intent(this, net.prototux.aare.ui.MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+    }
+    internal val notificationStop: PendingIntent by lazy {
+        PendingIntent.getService(this, 1, Intent(this, ProjectionService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
+    }
     internal var usbAccessory: UsbAccessory? = null
     internal var usbRetries = 0
     /** Waiting for the head unit of a dropped USB link to come back ([awaitUsbHeadUnit]). */

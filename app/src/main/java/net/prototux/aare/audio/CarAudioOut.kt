@@ -258,6 +258,16 @@ class CarAudioOut(
         thread = null
     }
 
+    /**
+     * Stops without waiting for the thread: at the session's end on the screen's thread, where [stop]'s wait held it up to
+     * 0.5 s per stream (System I-195, log 08.12.2026: 808 and 911 ms). The thread ends by itself after the read in hand,
+     * as it already did whenever that wait ran out.
+     */
+    fun stopNoWait() {
+        running = false
+        thread = null
+    }
+
     companion object {
         private const val TAG = "AareAudioOut"
         /**

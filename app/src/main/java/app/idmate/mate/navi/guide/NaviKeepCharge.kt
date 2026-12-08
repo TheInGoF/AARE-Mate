@@ -88,6 +88,16 @@ internal fun NaviKeep.noteEta(app: android.content.Context, route: Any, t: TripS
     val dt = (now - e.lastTickMs) / 1000.0
     if (!e.lastRemainingM.isNaN() && dt > 0.5) {
         val stands = e.lastRemainingM - t.progress.distanceRemaining < 2.0 * dt
+        if (!stands && !e.moved) {
+            e.moved = true
+            // Navi I-113 (log 08.12.2026: planned 06:38, stood 64 min, "late by 68 min"): the drive starts now, its arrival is said anew
+            if (etaStartsAnew(e.standingS)) {
+                net.prototux.aare.DiagLog.add("eta: stood ${min(e.standingS)} min at the start before driving off - the arrival is said anew from here", area = "NAVI")
+                eta = null
+                noteEta(app, route, t, routeS, trafficS, chargeS)
+                return
+            }
+        }
         if (stands) e.standingS += dt
         val fell = e.lastDurationS - t.progress.durationRemaining
         // on a new route the time left jumps: that step tells nothing
@@ -103,8 +113,8 @@ internal fun NaviKeep.noteEta(app: android.content.Context, route: Any, t: TripS
         val sinceStart = (said - e.saidMs) / 60_000.0
         net.prototux.aare.DiagLog.add("eta: arrival ${clock(said)} (%+.0f min since the start's ${clock(e.saidMs)}), %.1f km left, way ${min(routeS)} min, ".format(
             java.util.Locale.ROOT, sinceStart, t.progress.distanceRemaining / 1000) + "traffic +${min(trafficS)} min, charging +${min(chargeS)} min, stood ${min(e.standingS)} min so far",
-            if (etaWarns(sinceStart, e.warnedShift)) net.prototux.aare.DiagLog.Level.WARN else null, "NAVI")
-        if (etaWarns(sinceStart, e.warnedShift)) e.warnedShift = sinceStart
+            if (e.moved && etaWarns(sinceStart, e.warnedShift)) net.prototux.aare.DiagLog.Level.WARN else null, "NAVI")
+        if (e.moved && etaWarns(sinceStart, e.warnedShift)) e.warnedShift = sinceStart
         e.lastLogMs = now; e.lastSaidMs = said
     }
 }
@@ -117,6 +127,12 @@ internal fun NaviKeep.noteEta(app: android.content.Context, route: Any, t: TripS
  */
 internal fun etaWarns(sinceStart: Double, warned: Double): Boolean =
     kotlin.math.abs(sinceStart) >= 3 && kotlin.math.abs(sinceStart - warned) >= 3
+
+/**
+ * Navi I-113: a car that stood this long at the start before it first made way waited (the route planned at home, then
+ * breakfast) - its drive starts when it drives off, and the arrival said at planning is no measure for it.
+ */
+internal fun etaStartsAnew(stoodAtStartS: Double): Boolean = stoodAtStartS >= app.idmate.mate.navi.route.NaviWayTime.PAUSE_S
 
 /**
  * The trip arrived: the arrival against what was said at the start - and, Navi I-091, what the drive showed of the town's
