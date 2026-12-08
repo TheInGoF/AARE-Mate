@@ -151,6 +151,9 @@ class ProjectionService : Service() {
         projection?.stop()
         // the session's onEnded is ignored from here on: release the locks and watchers it would have released
         releaseWakeLock()
+        // I-190: and what the car going away does - stopped mid-drive, the tablet goes quiet as without the car (I-157)
+        // and the battery's level is noted for the time away (I-135)
+        if (s != null) { BatteryWatch.carGone(this); QuietWithoutCar.carGone(this) }
         scope.cancel()
         _state.value = State()
         super.onDestroy()
@@ -418,16 +421,16 @@ class ProjectionService : Service() {
             }
         }
 
-        /**
-         * A wireless head unit appeared. Starting a foreground service from the background can be
-         * refused; then a notification lets the driver start it with one tap.
-         */
         /** Try to connect to a car already on Bluetooth (#56): opening AARE, or enabling wireless. */
         fun probeWireless(context: Context) {
             if (!Settings(context).wireless) return
             context.startForegroundService(Intent(context, ProjectionService::class.java).setAction(ACTION_PROBE_WIRELESS))
         }
 
+        /**
+         * A wireless head unit appeared. Starting a foreground service from the background can be
+         * refused; then a notification lets the driver start it with one tap.
+         */
         fun startWireless(context: Context, address: String) {
             val intent = Intent(context, ProjectionService::class.java).setAction(ACTION_WIRELESS).putExtra(EXTRA_DEVICE, address)
             try {
