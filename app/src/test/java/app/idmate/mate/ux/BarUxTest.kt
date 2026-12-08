@@ -148,6 +148,27 @@ class BarUxTest {
         assertTrue("a new share: ${split.getFloat("navi_share", 0.5f)}", split.getFloat("navi_share", before) != before)
     }
 
+    /**
+     * I-193 (08.12.2026: "dann wandert der Greifer und der Button nicht mit … mittig von den beiden vorangezeigten Screens"):
+     * drawn, the grip and its key go along, in the middle between the two areas shown; let go, they stay about there.
+     */
+    @Test fun theBarGoesAlongBetweenTheAreasShown() {
+        val car = rule.showCar()
+        car.task().longPress(musicSign)
+        val bar = { rule.onNodeWithTag("split-bar").fetchSemanticsNode().boundsInRoot.center.x }
+        val before = bar()
+        rule.onNodeWithTag("split-bar").performTouchInput { down(center); advanceEventTime(700); moveBy(Offset(-300f, 0f)) }
+        rule.waitForIdle()
+        val held = bar()
+        val zones = rule.onAllNodesWithTag("split-zone").fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.left }
+        assertEquals("two areas shown", 2, zones.size)
+        assertTrue("the bar went along: $before -> $held", held < before - 100f)
+        assertEquals("in the middle between the areas ${zones[0]} ${zones[1]}", (zones[0].right + zones[1].left) / 2, held, 2f)
+        rule.onNodeWithTag("split-bar").performTouchInput { up() }
+        rule.waitForIdle()
+        assertEquals("let go, it stays about there", held, bar(), 12f * rule.density.density)
+    }
+
     /** L-150: a quick flick and a double tap on the bar no longer swap the sides (they did by mistake). */
     @Test fun flickAndDoubleTapNoLongerSwap() {
         val car = rule.showCar()

@@ -291,8 +291,12 @@ internal fun IdmateShell(
                 // Mate for every music app, so it may be narrow.
                 val minShare = if (naviEntry != null && naviEntry.kind != CarAppKind.MATE_NAVI) FOREIGN_MIN_SHARE else 0.2f
                 val target = naviShare.coerceIn(minShare, 0.8f)
+                // let go after a draw, the panes take the share shown at once: the preview showed them so, and the bar stands
+                // there already (I-193) - gliding, the bar would first go back with the panes
+                var drawnTo by remember { mutableStateOf(false) }
+                LaunchedEffect(drawnTo) { if (drawnTo) { kotlinx.coroutines.delay(100); drawnTo = false } }
                 val glide by androidx.compose.animation.core.animateFloatAsState(target,
-                    if (anim) androidx.compose.animation.core.tween(380) else androidx.compose.animation.core.snap(), label = "share")
+                    if (anim && !drawnTo) androidx.compose.animation.core.tween(380) else androidx.compose.animation.core.snap(), label = "share")
                 val open01 = remember { androidx.compose.animation.core.Animatable(if (anim) 0f else 1f) }
                 LaunchedEffect(Unit) { if (anim) open01.animateTo(1f, androidx.compose.animation.core.tween(450)) else open01.snapTo(1f) }
                 val share = (1f + (glide - 1f) * open01.value).coerceIn(0.001f, 0.999f)
@@ -322,7 +326,10 @@ internal fun IdmateShell(
                     grabAt?.let { x ->
                         SplitPreview(shareAt(x), naviRight, naviEntry?.label ?: stringResource(R.string.idmate_tab_navigation), player.label, anim)
                     }
-                    SplitBar(Modifier.offset(x = leftW + SplitGap / 2 - SplitTouch / 2), swap = { swapSides() },
+                    // I-193: taken, the bar stands between the two areas of the preview, not where the split is now
+                    val finger = with(androidx.compose.ui.platform.LocalDensity.current) { grabAt?.toDp() }
+                    val held = grabAt?.let { x -> previewBarX(shareAt(x), naviRight, maxWidth, finger ?: 0.dp) }
+                    SplitBar(Modifier.offset(x = splitBarX(held, leftW + SplitGap / 2, anim) - SplitTouch / 2), swap = { swapSides() },
                         grab = { grabAt = barPx }, move = { dx -> grabAt = grabAt?.plus(dx) },
                         letGo = { take ->
                             val x = grabAt
@@ -333,7 +340,7 @@ internal fun IdmateShell(
                                     // L-149: the map alone, or the player alone - the share kept for the next split
                                     FULL -> { android.util.Log.i("IdmateShell", "split: drawn to the edge - navigation full"); keepSplit(false) }
                                     NONE -> { android.util.Log.i("IdmateShell", "split: drawn to the edge - ${player.label} full"); keepSplit(false); open(player) }
-                                    else -> { naviShare = s; splitPrefs.edit().putFloat("navi_share", s).apply() }
+                                    else -> { drawnTo = true; naviShare = s; splitPrefs.edit().putFloat("navi_share", s).apply() }
                                 }
                             }
                         })

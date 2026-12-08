@@ -41,6 +41,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.theme.Mate
 
@@ -82,9 +83,9 @@ internal fun SplitPreview(share: Float, naviRight: Boolean, navi: String, music:
     val musicZone = Triple(1f - s, music, if (share <= NONE) full else SHARE_NAMES[SHARES.size - 1 - i])
     val zones = (if (naviRight) listOf(musicZone, naviZone) else listOf(naviZone, musicZone))
         .filter { (w, _, _) -> w > 0.02f || (share > NONE && share < FULL) }
-    Row(Modifier.fillMaxSize().background(Color(0xB3000000)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxSize().background(Color(0xB3000000)).padding(PreviewPad), horizontalArrangement = Arrangement.spacedBy(PreviewGap)) {
         zones.forEach { (w, app, part) ->
-            Column(Modifier.weight(w.coerceIn(0.05f, 0.95f)).fillMaxHeight().clip(RoundedCornerShape(24.dp))
+            Column(Modifier.weight(w.coerceIn(0.05f, 0.95f)).fillMaxHeight().testTag("split-zone").clip(RoundedCornerShape(24.dp))
                 .background(Teal.copy(alpha = 0.26f)).border(3.dp, Teal, RoundedCornerShape(24.dp)),
                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(part, color = Color.White, fontSize = Mate.title, fontWeight = FontWeight.Bold)
@@ -93,6 +94,28 @@ internal fun SplitPreview(share: Float, naviRight: Boolean, navi: String, music:
             }
         }
     }
+}
+private val PreviewPad = 12.dp
+private val PreviewGap = 12.dp
+/**
+ * System I-193 (08.12.2026: "dann wandert der Greifer und der Button nicht mit … Und dann vor allen Dingen mittig von den
+ * beiden vorangezeigten Screens dargestellt wird"): where the bar's middle stands while it is taken - in the gap between the
+ * two areas [SplitPreview] draws for [share] (the part of the area named navi there) on a screen [width] wide; at an edge,
+ * where one area takes all, under the finger at [finger].
+ */
+internal fun previewBarX(share: Float, naviRight: Boolean, width: Dp, finger: Dp): Dp =
+    if (share <= NONE || share >= FULL) finger.coerceIn(PreviewPad + PreviewGap / 2, width - PreviewPad - PreviewGap / 2)
+    else PreviewPad + (width - PreviewPad * 2 - PreviewGap) * (if (naviRight) 1f - share else share) + PreviewGap / 2
+/**
+ * The bar's middle, [held] (from [previewBarX]) while it is taken, else [pinned] at the gap between the panes. Taken, it
+ * glides with the preview from step to step; let go, it stands at the panes' gap at once (I-193).
+ */
+@Composable
+internal fun splitBarX(held: Dp?, pinned: Dp, anim: Boolean): Dp {
+    val glide by androidx.compose.animation.core.animateDpAsState(held ?: pinned,
+        if (anim) androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMedium)
+        else androidx.compose.animation.core.snap(), label = "bar")
+    return if (held != null) glide else pinned
 }
 /**
  * The bar between the two halves of the split screen. Held or drawn along, it is taken: [grab], then [move] with every

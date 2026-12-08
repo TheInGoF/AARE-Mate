@@ -106,7 +106,9 @@ internal fun CinemaFloat(pane: Boolean, share: Float, right: Boolean, clear: Dp,
             Box(Modifier.offset(x = if (right) maxWidth - w - SplitGap else w).size(SplitGap, maxHeight).background(Ink))
             // the preview names the area's share: what is left beside the picture
             grabAt?.let { px -> SplitPreview(1f - shareAt(px), naviRight = !right, navi = area, music = label, anim = anim) }
-            SplitBar(Modifier.offset(x = edge - SplitTouch / 2), swap = swap, grab = { grabAt = edgePx }, move = { dx -> grabAt = grabAt?.plus(dx) },
+            // I-193: taken, the bar stands between the two areas of the preview
+            val held = grabAt?.let { px -> previewBarX(1f - shareAt(px), !right, maxWidth, with(LocalDensity.current) { px.toDp() }) }
+            SplitBar(Modifier.offset(x = splitBarX(held, edge, anim) - SplitTouch / 2), swap = swap, grab = { grabAt = edgePx }, move = { dx -> grabAt = grabAt?.plus(dx) },
                 letGo = { take -> val px = grabAt; grabAt = null
                     if (take && px != null) when (val v = shareAt(px)) { FULL -> expand(); NONE -> close(); else -> setShare(v) } })
         } else if (shrink != null && CinemaControls.shown.value) {
