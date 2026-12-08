@@ -39,7 +39,10 @@ object CertificateDownload {
 
     /** Blocking: call it off the main thread. Throws [Unavailable], another [IOException] or [Invalid]. */
     fun fetch(): Downloaded {
-        val version = JSONObject(get("$BASE/metadata.json")).optString("version").ifBlank { "latest" }
+        // the version only names the entry: metadata in another form must not stop a download that passes [check]
+        // (a JSONException would also leave the promised three kinds of failure, I-192)
+        val meta = get("$BASE/metadata.json")
+        val version = runCatching { JSONObject(meta).optString("version") }.getOrDefault("").ifBlank { "latest" }
         val cert = get("$BASE/certificate.pem")
         val key = get("$BASE/private-key.pem")
         runCatching { check(cert, key) }.onFailure { throw Invalid(it.message ?: it.toString()) }
