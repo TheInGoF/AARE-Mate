@@ -82,4 +82,24 @@ class StorageSplitTest {
         assertEquals("bleibt", File(own, "eigenes.txt").readText())
         assertEquals(false, File(own, "t").exists())
     }
+
+    /**
+     * I-190: out of the driver's own music folder only Mate's subfolders move - the driver's other files there were copied
+     * along (counted for the room, lying twice afterwards) and stayed in the old folder too.
+     */
+    @Test fun outOfTheDriversFolderOnlyMatesFilesMove() {
+        val mine = File(ctx.cacheDir, "Mate Musik").apply { mkdirs() }
+        Storage.moveMusic(ctx, mine) { _, _, _ -> }
+        File(mine, "t").mkdirs(); File(mine, "t/titel").writeText("x")
+        File(mine, "eigenes Lied.mp3").writeText("meins")
+        val other = File(ctx.cacheDir, "Musik neu").apply { mkdirs() }
+        Storage.moveMusic(ctx, other) { _, _, _ -> }
+        assertEquals("x", File(other, "t/titel").readText())
+        assertEquals("the driver's file is not copied", false, File(other, "eigenes Lied.mp3").exists())
+        assertEquals("meins", File(mine, "eigenes Lied.mp3").readText())
+        assertEquals(false, File(mine, "t").exists())
+        // and back into the device: Mate's titles only
+        Storage.moveMusic(ctx, null) { _, _, _ -> }
+        assertEquals("x", File(Storage.dir(ctx, Storage.MUSIC), "t/titel").readText())
+    }
 }

@@ -78,6 +78,9 @@ internal object Storage {
 
     private fun titles(d: File) = File(d, "t").listFiles()?.sumOf { it.length() } ?: 0L
 
+    /** Mate Musik's own subfolders in its place (Offline: titles, covers, lists). */
+    private val MUSIC_SUBS = listOf("t", "a", "l")
+
     /** The device's own folder of [kind] - where the files always lay before L-080. */
     fun internalDir(c: Context, kind: String): File = when (kind) {
         MAPS -> File(c.filesDir, MAPS)
@@ -130,12 +133,15 @@ internal object Storage {
         val app = c.applicationContext
         val from = dir(app, MUSIC)
         val target = to ?: internalDir(app, MUSIC)
+        // out of the driver's own folder only Mate's subfolders (I-190): it may hold more - copied along before, that was
+        // counted for the room, lay twice afterwards (moved back into the device: where no file manager sees it) and stayed
+        val own = if (musicFolder(app) != null) MUSIC_SUBS.map { File(from, it) }.filter { it.exists() } else listOf(from)
         if (from.exists() && from.canonicalPath != target.canonicalPath) {
             target.mkdirs()
             if (!target.canWrite()) throw MoveFailed(MoveFailed.Why.NOT_WRITABLE)
-            val need = sizeOf(from)
+            val need = own.sumOf { sizeOf(it) }
             if (need + 50L * 1024 * 1024 > target.usableSpace) throw MoveFailed(MoveFailed.Why.NO_ROOM)
-            transfer(listOf(from to target), progress)
+            transfer(own.map { it to (if (it == from) target else File(target, it.name)) }, progress)
         }
         val e = prefs(app).edit()
         if (to != null) e.putString("music_folder", to.path)
@@ -143,7 +149,7 @@ internal object Storage {
         e.commit()
         if (from.exists() && from.canonicalPath != target.canonicalPath) {
             // only Mate's own subfolders: the driver's folder may hold more
-            listOf("t", "a", "l").forEach { File(from, it).deleteRecursively() }
+            MUSIC_SUBS.forEach { File(from, it).deleteRecursively() }
             if (from.list().isNullOrEmpty()) from.delete()
         }
         Offline.forgetDir()
