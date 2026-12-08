@@ -152,14 +152,20 @@ internal fun ProjectionService.certNotice(title: String, text: String, retry: Bo
  * notification), adds it to the store and offers it on the next connection, so the user can
  * just reconnect. Runs off the main thread; the notification tracks progress and the result.
  */
-internal fun ProjectionService.downloadCertificate() {
+internal fun ProjectionService.downloadCertificate(fetch: () -> CertificateDownload.Downloaded = CertificateDownload::fetch) {
+    // one at a time: two would delete each other's files in the store
+    if (certDownloading) return
+    certDownloading = true
     certNotice(getString(R.string.app_name), getString(R.string.notif_cert_download_progress), retry = false)
     Thread {
         val result = runCatching {
-            certs.importDownloaded(CertificateDownload.fetch())
+            certs.importDownloaded(fetch())
         }
         main.post {
+            certDownloading = false
             if (destroyed) return@post
+            // nothing else to wait for: the service goes, as after any other end
+            scheduleIdleStop()
             result.onSuccess { entry ->
                 // Offer the downloaded certificate first on the next connection.
                 settings.certificateIndex = certs.entries().indexOfFirst { it.key == entry.key }.coerceAtLeast(0)

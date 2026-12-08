@@ -97,6 +97,8 @@ class ProjectionService : Service() {
     internal var destroyed = false
     /** The download prompt is shown at most once per service lifetime, until a Google cert arrives. */
     internal var certDownloadPrompted = false
+    /** A certificate download is under way: the service waits for it (I-190: stopped meanwhile, its notice stayed at "downloading"). */
+    internal var certDownloading = false
     /** The last session's transport and wireless address, so a certificate download can reconnect wireless (not USB). */
     internal var lastSessionWireless = false
     internal var lastWirelessAddress: String? = null
@@ -338,7 +340,8 @@ class ProjectionService : Service() {
     internal var modeWatch: Any? = null
 
     /** Nothing to keep the service for. A held screen-capture consent counts: it can't be given again silently. */
-    internal fun idle() = session == null && usbPermissionPending == null && usbWait == null && tcpServer == null && wirelessJob?.isActive != true && projection == null
+    internal fun idle() = session == null && usbPermissionPending == null && usbWait == null && tcpServer == null && wirelessJob?.isActive != true && projection == null &&
+        !certDownloading
 
     private fun stopEverything() {
         // No USB reconnect after this: the session's onEnded may come after the stop.
