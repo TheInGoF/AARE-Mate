@@ -238,7 +238,7 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
             // by itself, L-077), and after a stop driven past (Mate set the route itself, L-077 d) everything is
             val sinceGo = android.os.SystemClock.elapsedRealtime() - session.goneAt
             if (ask == NaviChargeAskRules.Kind.BETTER && sinceGo < ROLL_CALM_MS && !afterDrop) {
-                chargeLog("charging on the way: ${d.kind}, ${d.why}; not asked %d s after the route was set - the plan has only just been made".format(sinceGo / 1000))
+                chargeLog("charging on the way: %s, %s; not asked %d s after the route was set - the plan has only just been made".format(java.util.Locale.ROOT, d.kind, d.why, sinceGo / 1000))
                 continue
             }
             if (ask == null) {

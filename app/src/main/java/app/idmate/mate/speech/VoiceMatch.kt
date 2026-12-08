@@ -14,7 +14,8 @@ object VoiceMatch {
     class Name(val kind: Kind, val key: String, val name: String, val artist: String = "")
 
     class Hit(val name: Name, val score: Double) {
-        override fun toString() = "${name.kind} ${name.name} %.2f".format(score)
+        // the name as an argument: an album like "100% Hits" in the pattern would throw (I-191)
+        override fun toString() = "%s %s %.2f".format(java.util.Locale.ROOT, name.kind, name.name, score)
     }
 
     /** Words that ask for music rather than name it: a run of words may not begin or end with one. */

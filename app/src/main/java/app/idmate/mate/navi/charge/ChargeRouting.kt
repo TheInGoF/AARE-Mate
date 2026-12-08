@@ -88,8 +88,8 @@ internal class ChargeRouting<R>(
             val allowed = allowedExtraS(baseS, asked.sumOf { it.cand.detourS }, asked.size)
             leastExtra = minOf(leastExtra, extra)
             if (extra <= allowed) break
-            notes += "route over ${planned.joinToString { NaviTripPlan.chargerName(it) }} %.0f min longer than without stops (allowed %.0f) - planned again with others".format(
-                java.util.Locale.ROOT, extra / 60, allowed / 60)
+            notes += "route over %s %.0f min longer than without stops (allowed %.0f) - planned again with others".format(
+                java.util.Locale.ROOT, planned.joinToString { NaviTripPlan.chargerName(it) }, extra / 60, allowed / 60)
             refused += planned
             over = null
             res = chain(baseTrack)

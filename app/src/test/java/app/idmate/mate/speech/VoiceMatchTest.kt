@@ -41,4 +41,8 @@ class VoiceMatchTest {
     @Test fun albumByItsMainTitle() = assertEquals("Learning English: Lesson 1", pick("Spiele des Album Learning English"))
     @Test fun titleSimilarity() = org.junit.Assert.assertTrue(VoiceMatch.similarity("he Thomas", "Hey Thomas") > 0.6)
     @Test fun nothingFits() = assertNull(pick("Wie wird das Wetter morgen"))
+
+    /** I-191: a name with "%" (an album "100% Hits") is written into the log as it is, it does not throw. */
+    @Test fun hitWithPercentInName() = assertEquals("ALBUM 100% Hits 0.90",
+        VoiceMatch.Hit(Name(Kind.ALBUM, "k", "100% Hits"), 0.9).toString())
 }

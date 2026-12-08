@@ -187,8 +187,8 @@ internal fun NaviScreenState.GuideEffects(guided: uniffi.ferrostar.Route?, trip:
                         stopGuardAt[first.charger] = nowMs
                         val name = NaviTripPlan.chargerName(first.charger)
                         val said = ChargeNetworks.name(first.charger.network) ?: first.charger.operator
-                        net.prototux.aare.DiagLog.add("charging: the route does not go to the planned stop $name (%.1f km beside it) - made over it"
-                            .format(java.util.Locale.ROOT, NaviStops.offLineM(line, first.charger.at) / 1000), net.prototux.aare.DiagLog.Level.ERROR, area = "CHARGE")
+                        net.prototux.aare.DiagLog.add("charging: the route does not go to the planned stop %s (%.1f km beside it) - made over it"
+                            .format(java.util.Locale.ROOT, name, NaviStops.offLineM(line, first.charger.at) / 1000), net.prototux.aare.DiagLog.Level.ERROR, area = "CHARGE")
                         val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
                             GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
                         val via = NaviStops.inOrder(line, waypointsOver(ownAhead, ahead.map { it.charger.at }))
@@ -261,8 +261,9 @@ internal fun NaviScreenState.GuideEffects(guided: uniffi.ferrostar.Route?, trip:
     // what the guidance says, in the log until the manoeuvre card is drawn (step 4)
     val instruction = trip?.visualInstruction?.primaryContent?.text
     LaunchedEffect(instruction) {
-        if (instruction != null && trip != null) Log.i(TAG, "instruction: $instruction, next in %.0f m, %.0f m left"
-            .format(trip.progress.distanceToNextManeuver, trip.progress.distanceRemaining))
+        // the instruction as an argument, never in the pattern: a "%" in it would end the screen (I-191)
+        if (instruction != null && trip != null) Log.i(TAG, "instruction: %s, next in %.0f m, %.0f m left"
+            .format(java.util.Locale.ROOT, instruction, trip.progress.distanceToNextManeuver, trip.progress.distanceRemaining))
     }
     val arrived = nav.tripState is TripState.Complete
     LaunchedEffect(arrived) {
