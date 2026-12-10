@@ -224,6 +224,11 @@ internal class NaviScreenState(
     var altPicked by mutableStateOf<NaviTripPlan.Option?>(null)
     var returnStartedAt by mutableStateOf(0L)
     val driveZoom = doubleArrayOf(NaviZoom.NEAR)
+    // Navi I-114: the map's size and how far the tiles at the bottom left reach (from the left, and up from the bottom), in
+    // dp - the camera holds the car clear of them ([NaviFocus]); the padding in use glides there (start, bottom)
+    var mapSize by mutableStateOf(androidx.compose.ui.unit.DpSize.Zero)
+    var tilesReach by mutableStateOf(androidx.compose.ui.unit.DpSize.Zero)
+    val focusPad = floatArrayOf(0f, 0f)
     // the controls while guiding only 5 s after the start and after a touch of the screen (O183); a touch is watched
     // without taking it, so the map still moves and pinches
     var controlsAt by mutableLongStateOf(0L)

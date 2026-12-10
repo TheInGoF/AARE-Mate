@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.idmate.mate.link.IdmateCarService
-import app.idmate.mate.music.MusicRecent
 import app.idmate.mate.shell.IdmateShell
 import app.idmate.mate.sound.CarSound
 import app.idmate.mate.sound.MateEqScreen
@@ -301,8 +300,6 @@ internal fun uxReset(): Context {
     AppUpdater.testHttp = null
     AppUpdateDaily.network = { false to false }
     AppUpdateDaily.now = System::currentTimeMillis
-    MusicRecent.clear(context)
-    MusicRecent.player = { true }
     CarSound.setHandKind(context, null)
     CinemaControls.keys.value = null
     CinemaControls.shown.value = true

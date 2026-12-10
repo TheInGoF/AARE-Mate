@@ -141,10 +141,9 @@ internal fun Switcher(areas: List<Area>, inOverview: Boolean, side: Alignment, c
                 // The apps of an area come out with a swipe up on its tile - marked by a grabber, as on a phone's
                 // home bar - and go back with a swipe down; no long press, nothing open all the time (O164). They are
                 // the apps chosen for the area in the phone app (its pins), all of them when none is chosen; the
-                // pinning itself is done there, not here. Below them what plays at once (L-147 V3: the lists heard last).
-                // a list heard last plays where the screen is: the switcher folds away, as it does for an app
-                val list = (tile.choices.ifEmpty { tile.all }).map { Choice(it.app, it.selected, pick = it.pick, draggable = it.draggable, glyph = it.glyph) } +
-                    tile.lists.map { c -> Choice(c.app, c.selected, draggable = false, glyph = c.glyph) { large = null; close(); c.pick() } }
+                // pinning itself is done there, not here. Only apps (System I-198, 10.12.2026: "der soll da nicht die Playlist
+                // von Mate Music anzeigen ... nur die Apps"): the lists heard last (L-147 V3) are gone again.
+                val list = (tile.choices.ifEmpty { tile.all }).map { Choice(it.app, it.selected, pick = it.pick, draggable = it.draggable) }
                 val split = tile.half
                 val hasList = list.isNotEmpty() || (split != null && tile.people.isNotEmpty())
                 val open = large == tile.label && hasList
@@ -285,12 +284,7 @@ private fun ChoiceChip(c: Choice, drag: AppDrag? = null) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val icon = c.app.icon
-        val glyph = c.glyph
-        // System L-147: something to play or do, not an app - its sign in the accent colour
-        if (glyph != null) Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Mate.accentContainer), contentAlignment = Alignment.Center) {
-            Icon(glyph, null, tint = Mate.onAccentContainer, modifier = Modifier.size(20.dp))
-        }
-        else if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
+        if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
         else Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Line), contentAlignment = Alignment.Center) {
             Text(c.app.label.take(1), color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.SemiBold)
         }

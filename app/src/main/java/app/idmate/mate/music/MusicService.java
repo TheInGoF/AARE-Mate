@@ -54,34 +54,6 @@ public final class MusicService extends MediaLibraryService {
     private final MusicVoice mWish = new MusicVoice(this);
     final MusicLevel mLevel = new MusicLevel(this);
 
-    /**
-     * System L-147 V3: plays [id] - a list or an album the car screen offers among those heard last ("sh:<key>" a
-     * playlist mixed, "at:<key>:0" an album from its start). False when Mate Musik does not run.
-     */
-    public static boolean playList(String id) {
-        MusicService s = sRunning;
-        if (s == null) return false;
-        s.mIo.execute(() -> {
-            try {
-                MediaSession.MediaItemsWithStartPosition q = s.mCallback.resolve(id, C.TIME_UNSET);
-                if (q.mediaItems.isEmpty()) return;
-                s.mMain.post(() -> {
-                    s.mRadio = false;
-                    /* a mix is remembered as such, as when it is tapped in the lists (onSetMediaItems) */
-                    android.content.SharedPreferences.Editor e = Plex.prefs(s).edit();
-                    if (id.startsWith("sh:")) e.putString("last_mix", id); else e.remove("last_mix");
-                    e.apply();
-                    s.mPlayer.setMediaItems(q.mediaItems, q.startIndex, q.startPositionMs);
-                    s.mPlayer.prepare();
-                    s.mPlayer.play();
-                });
-            } catch (IOException e) {
-                Log.w(TAG, "Liste " + id + ": " + e.getClass().getSimpleName());
-            }
-        });
-        return true;
-    }
-
     @Override
     public void onCreate() {
         super.onCreate();
@@ -460,21 +432,7 @@ public final class MusicService extends MediaLibraryService {
     /** Hinweis an die Oberflaeche im Auto: diesen Eintrag als Kachel zeigen (2 = Raster). */
     private static final String STYLE_SINGLE_ITEM = "android.media.browse.CONTENT_STYLE_SINGLE_ITEM_HINT";
 
-    /**
-     * System L-147 V3: the names of the lists and albums shown lately, by their id - what was heard is kept under its
-     * name (MusicRecent) without asking the server again.
-     */
-    private static final Map<String, String> sTitles = java.util.Collections.synchronizedMap(
-            new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
-                @Override protected boolean removeEldestEntry(Map.Entry<String, String> eldest) { return size() > 2000; }
-            });
-
-    /** The name of a list or an album shown lately ("pl:…", "al:…"), or null. */
-    @Nullable
-    static String titleOf(String listId) { return sTitles.get(listId); }
-
     static MediaItem folder(String id, String title, String subtitle, android.net.Uri art) {
-        if (id.startsWith("pl:") || id.startsWith("al:")) sTitles.put(id, title);
         android.os.Bundle extras = new android.os.Bundle();
         extras.putInt(STYLE_SINGLE_ITEM, 2);
         return new MediaItem.Builder().setMediaId(id).setMediaMetadata(new MediaMetadata.Builder()

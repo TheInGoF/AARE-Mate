@@ -17,9 +17,9 @@ internal object UxTasks {
         Task("A16", "Musik öffnen", "Noten-Zeichen", 1, 1, 5, "BarUxTest.a16MusicOpensWithOneTap"),
         Task("A17", "Titel überspringen", "Weiter", 1, 1, 5, "BarUxTest.a17NextAndPause"),
         Task("A17p", "Pause", "Pause", 1, 1, 5, "BarUxTest.a17NextAndPause"),
-        Task("A18", "Wiedergabeliste wählen (zuletzt gehört)", "Bereiche → Wisch hoch auf Audio → Liste", 6, 3, 3,
-            "MusicUxTest.a18PlaylistHeardLastInThreeTaps", "V3; sonst über Durchsuchen (merkt sich den Reiter)"),
-        Task("A19", "Album wählen (zuletzt gehört)", "Bereiche → Wisch hoch auf Audio → Album", 6, 3, 3, "MusicUxTest.a19AlbumHeardLastInThreeTaps", "V3"),
+        Task("A18", "Wiedergabeliste wählen", "Bereiche → Audio → Durchsuchen → Liste → Titel", 6, 5, 5, "",
+            "System I-198 (10.12.2026): die zuletzt gehörten Listen über der Audio-Kachel entfielen auf Wunsch (dort nur Apps); " +
+                "Durchsuchen braucht MediaBrowser, nicht im JVM-Test; geprüft ist das Merken des Reiters (MusicUxTest.browseKeepsTheTab)"),
         Task("A19n", "Album wählen (neu, Reiter gemerkt)", "Bereiche → Audio → Durchsuchen → Album → Titel", 6, 5, 5, "",
             "Durchsuchen braucht MediaBrowser, nicht im JVM-Test; geprüft ist nur das Merken des Reiters (MusicUxTest.browseKeepsTheTab)"),
         Task("A20", "Musik-App wechseln", "Bereiche → Wisch hoch auf Audio → App", 3, 3, 5, "AreasUxTest.a20OtherMusicApp"),

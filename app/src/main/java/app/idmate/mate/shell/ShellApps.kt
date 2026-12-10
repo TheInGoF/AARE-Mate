@@ -7,8 +7,6 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Chat
@@ -17,7 +15,6 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,12 +51,9 @@ internal class AppUsage(context: Context) {
         version++
     }
 }
-/**
- * One of several apps that can fill an area: offered above the area's tile in the switcher. [glyph]: not an app but
- * something to play or do (System L-147: a list heard last), drawn with this sign.
- */
+/** One of several apps that can fill an area: offered above the area's tile in the switcher. */
 internal class Choice(val app: CarAppEntry, val selected: Boolean, val pinned: Boolean? = null, val togglePin: () -> Unit = {},
-                     val draggable: Boolean = true, val glyph: ImageVector? = null, val pick: () -> Unit)
+                     val draggable: Boolean = true, val pick: () -> Unit)
 /**
  * An area of the switcher. [choices] always stand above its tile (the apps pinned beside the default one);
  * [all] every app that can fill the area; a swipe up on the tile shows the pinned ones, or all of them.
@@ -79,13 +73,11 @@ internal class Area(
     val badge: Int = 0,
     /** System L-147 V4: a dot at the sign (a new version of Mate waits). */
     val dot: Boolean = false,
-    /** System L-147 V3: what can be played at once, below the apps of the swipe up (the lists of Mate Musik heard last). */
-    val lists: List<Choice> = emptyList(),
     val open: () -> Unit,
 ) {
     /** The same area as the switcher shows it: nothing is selected while the app overview is in front. */
     fun shownIn(overview: Boolean): Area = if (!overview) this else Area(icon, label, false, choices, all, logo, dragApp,
-        half?.shownIn(true), people, badge, dot, lists, open)
+        half?.shownIn(true), people, badge, dot, open)
 }
 /** An app held in the hand from the switcher (18.11.2026): where it is, in the shell's own coordinates. */
 internal class AppDrag(val start: (CarAppEntry, Offset) -> Unit, val move: (Offset) -> Unit, val end: () -> Unit, val cancel: () -> Unit)
@@ -240,7 +232,7 @@ internal fun areas(
         }
     }
     if (media != null) out += Area(Icons.Rounded.MusicNote, stringResource(R.string.idmate_tab_music), musicList.any { it.id == shown }, musicPinned, musicAll, musicNow?.icon,
-        dragApp = musicNow ?: media, lists = recentLists(musicList, open)) { open(musicNow ?: media) }
+        dragApp = musicNow ?: media) { open(musicNow ?: media) }
     // System L-094 (22.11.2026: "den Button Messenger teilen in Messenger und Telefon, damit ich nicht jedes Mal auf Apps
     // gehen muss … Wenn ich dann nach oben wische … zeigt er mir meine Favoriten an. Maria, anrufen"): one tile, two halves
     val ctx = LocalContext.current
@@ -275,20 +267,4 @@ internal fun areas(
     if (films && canShow && !missing)
         out += Area(Icons.Rounded.Movie, stringResource(R.string.cinema_title), inner == Inner.CINEMA || cinema.any { it.id == shown }) { show(Inner.CINEMA) }
     return out
-}
-/**
- * System L-147 V3: the playlists and albums of Mate Musik heard last, to play again with one tap from the swipe up on the
- * audio tile (three taps instead of six). Only with Mate Musik among the music apps; other apps tell nothing reliable.
- */
-@Composable
-private fun recentLists(musicList: List<CarAppEntry>, open: (CarAppEntry) -> Unit): List<Choice> {
-    val ctx = LocalContext.current
-    val own = musicList.firstOrNull { it.packageName == ctx.packageName } ?: return emptyList()
-    val recent by app.idmate.mate.music.MusicRecent.lists(ctx).collectAsState()
-    return recent.take(app.idmate.mate.music.MusicRecent.SHOWN).map { item ->
-        Choice(CarAppEntry("list:" + item.id, own.packageName, item.title, null, CarAppKind.MEDIA), false, draggable = false,
-            glyph = if (item.album) Icons.Rounded.Album else Icons.AutoMirrored.Rounded.QueueMusic) {
-            app.idmate.mate.music.MusicRecent.play(ctx, item) { open(own) }
-        }
-    }
 }

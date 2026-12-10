@@ -85,8 +85,6 @@ final class MusicVoice {
                     MediaSession.MediaItemsWithStartPosition q = s.mCallback.resolve(
                             list ? "pl:" + n.getKey() : album ? "at:" + n.getKey() + ":0" : "sa:" + n.getKey(), C.TIME_UNSET);
                     if (!q.mediaItems.isEmpty()) {
-                        /* System L-147 V3: a list or an album wished for is one heard last as well */
-                        if (list || album) MusicRecent.played(s, (list ? "pl:" : "al:") + n.getKey(), n.getName());
                         said = album && !n.getArtist().isEmpty() ? s.getString(R.string.music_voice_by, n.getName(), n.getArtist()) : n.getName();
                         /* erst ansagen, dann spielen: vorbereitet wird sofort, gestartet, wenn "Spiele ..." gesprochen ist */
                         final long after = 1500 + 70L * said.length();

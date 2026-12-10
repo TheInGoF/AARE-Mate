@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
-import app.idmate.mate.music.MusicRecent
 import app.idmate.mate.update.AppUpdateDaily
 import app.idmate.mate.update.AppUpdater
 import app.idmate.mate.ux.FakeReleases
@@ -38,8 +37,6 @@ class SwitcherToolsPreview {
         val context = uxReset()
         AppUpdater.testHttp = FakeReleases("99.0.0").client
         AppUpdateDaily.network = { false to true }
-        MusicRecent.played(context, "pl:7", "Roadtrip")
-        MusicRecent.played(context, "al:12", "Blue Train")
     }
 
     private fun save(name: String) {
@@ -60,10 +57,11 @@ class SwitcherToolsPreview {
         save("l147-bereiche")
     }
 
-    @Test fun recentLists() { if (System.getProperty("preview") == null) return
+    /** System I-198: the swipe up on the audio tile - the apps only. */
+    @Test fun audioApps() { if (System.getProperty("preview") == null) return
         car(parked = false)
         Taps(rule).apply { bereiche(); swipeUp("Audio") }
-        save("l147-bereiche-audio-listen")
+        save("i198-bereiche-audio-apps")
     }
 
     @Test fun settingsWithTheUpdateFirst() { if (System.getProperty("preview") == null) return

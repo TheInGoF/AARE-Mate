@@ -8,15 +8,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
@@ -128,18 +132,35 @@ class SplitPreview {
     private val tripJams = listOf(Triple(9_000.0, 14_000.0, 0), Triple(60_000.0, 64_000.0, 2), Triple(200_000.0, 203_000.0, 3))
 
     /**
-     * Mate Navi as far as it can be drawn here (its map needs real graphics): a magenta map, the turn card at the top left,
-     * the trip tile at the bottom left above what the controls cover (P-038), and the route strips as the screen places them.
+     * Mate Navi as far as it can be drawn here (its map needs real graphics): a magenta map, the car's arrow where the camera
+     * holds it (the middle of the width, the middle of what lies below FOCUS_TOP - NaviCameraEffects), the turn card at the
+     * top left, the real speed and trip tiles at the bottom left above what the controls cover (P-038, Navi I-114), and the
+     * route strips as the screen places them.
      */
     @Composable private fun MateNaviStandIn(m: Modifier) {
         val share = LocalNaviShare.current
         val inset = net.prototux.aare.host.templates.LocalCarBottomInset.current
-        Box(m) {
+        androidx.compose.foundation.layout.BoxWithConstraints(m) {
             FakeMap(Modifier.fillMaxSize())
+            val arrow = app.idmate.mate.navi.map.ARROW
+            // how far the tiles reach, as NaviTripTiles measures it; the car where NaviFocus then holds it (Navi I-114)
+            var reach by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.DpSize.Zero) }
+            val pad = app.idmate.mate.navi.map.NaviFocus.pad(maxWidth.value, maxHeight.value, reach.width.value, maxHeight.value - reach.height.value)
+            val (ax, ay) = app.idmate.mate.navi.map.NaviFocus.at(maxWidth.value, maxHeight.value, pad)
+            app.idmate.mate.navi.map.NaviArrow(app.idmate.mate.navi.map.DRIVE_TILT, { 0f }, Modifier.align(Alignment.TopStart)
+                .offset(ax.dp - arrow / 2, ay.dp - arrow / 2).size(arrow))
             Box(Modifier.align(Alignment.TopStart).padding(16.dp).size(width = 480.dp, height = 200.dp).background(Color(0xFF0E3B36)),
                 contentAlignment = Alignment.Center) { Text("Abbiegen (Mate Navi)", color = Color.White) }
-            Box(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = inset + 12.dp).size(width = 540.dp, height = 96.dp).background(Color(0xFF161B22)),
-                contentAlignment = Alignment.Center) { Text("05:13   19 min   11,6 km", color = Color.White) }
+            val density = LocalDensity.current
+            androidx.compose.foundation.layout.Column(Modifier.align(Alignment.BottomStart)
+                .padding(start = app.idmate.mate.navi.map.TILES_START, bottom = inset + app.idmate.mate.navi.map.TILES_BOTTOM)
+                .onSizeChanged { s -> reach = with(density) { androidx.compose.ui.unit.DpSize(app.idmate.mate.navi.map.TILES_START + s.width.toDp(),
+                    inset + app.idmate.mate.navi.map.TILES_BOTTOM + s.height.toDp()) } },
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                app.idmate.mate.navi.guide.NaviSpeed(52.0, 50, Modifier)
+                app.idmate.mate.navi.guide.NaviEta(11_600.0, 19 * 60.0, Modifier,
+                    charge = app.idmate.mate.navi.charge.NaviCharge.Arrival(46.0, needsCharge = false), planKey = true)
+            }
             if (share >= 0.6f) NaviRouteStrip(tripRows(), tripJams, 290_000.0, 0.0,
                 Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 10.dp, bottom = inset + 40.dp).fillMaxHeight(), labels = false,
                 totalM = 400_000.0, incidents = listOf(Triple(30_000.0, 48_000.0, 9), Triple(150_000.0, 151_000.0, 8)))

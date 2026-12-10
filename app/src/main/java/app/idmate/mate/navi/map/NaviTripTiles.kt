@@ -14,10 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.core.GeoMath
 import app.idmate.mate.link.DashData
@@ -174,7 +176,7 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
                     .format(java.util.Locale.ROOT, t.percent, t.spread?.let { " ± %.1f".format(java.util.Locale.ROOT, it) } ?: "", if (t.atCharger) "next charger" else "destination",
                         car?.let { "%.1f %%".format(java.util.Locale.ROOT, it.socPercent) } ?: "unknown", age, trip.progress.distanceRemaining / 1000), area = "CHARGE")
             }
-            androidx.compose.foundation.layout.Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = covered + 12.dp),
+            androidx.compose.foundation.layout.Column(Modifier.align(Alignment.BottomStart).padding(start = TILES_START, bottom = covered + TILES_BOTTOM),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                 // ending the route at the driver's side, not only behind the tile of what is left (O179)
                 // not while a panel is open: the menu has its own "Navigation beenden" (16.11.2026: "beenden oder beenden. ist auch doppelt")
@@ -206,7 +208,17 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
                 // not under an open panel (16.11.2026, a new preview while guiding: the tiles covered "Abbrechen", and
                 // "am Ziel" stood twice); the warnings below go on
                 androidx.compose.animation.AnimatedVisibility(panel == NaviStep.None, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
-                    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                    // Navi I-114: how far these tiles reach into the map - the camera holds the car clear of them (the
+                    // controls above come and go with a touch and are not counted: the map would sway with them)
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    var tiles by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+                    // set anew when the bar below changes its height too, not only when the tiles change theirs
+                    androidx.compose.runtime.SideEffect {
+                        val reach = with(density) { androidx.compose.ui.unit.DpSize(TILES_START + tiles.width.toDp(), covered + TILES_BOTTOM + tiles.height.toDp()) }
+                        if (tiles != androidx.compose.ui.unit.IntSize.Zero && tilesReach != reach) tilesReach = reach
+                    }
+                    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { tilesReach = androidx.compose.ui.unit.DpSize.Zero } }
+                    androidx.compose.foundation.layout.Column(Modifier.onSizeChanged { tiles = it }, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                         // the charge at the destination and the speed, below them arrival, time and way left at the driver's side
                         // (18.11.2026: "Ankunft, Uhrzeit, Restzeit ... Restweg ... links ... dann hat man das mehr im Blick als
                         // Fahrer"; Navi L-033, 19.11.2026: "schieben wir den Balken mit den 3 Angaben unter die anderen beiden
@@ -224,6 +236,10 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
         }
     }
 }
+
+/** Where the tiles stand: from the map's left edge, and above what the controls cover. */
+internal val TILES_START = 20.dp
+internal val TILES_BOTTOM = 12.dp
 
 /** Navi I-110: the warning that the battery does not reach the next stop comes again when the level there fell by this. */
 private const val LOW_AGAIN_PERCENT = 3.0

@@ -167,6 +167,9 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
                 }
             }
         }) {
+            // Navi I-114: the map's size, for where the camera holds the car clear of the tiles
+            val size = androidx.compose.ui.unit.DpSize(maxWidth, maxHeight)
+            androidx.compose.runtime.SideEffect { if (st.mapSize != size) st.mapSize = size }
             NaviMap(st, style, styleState, options, night, planningMap, trafficShown, jamJson, worksLineJson, jamLabels, aheadNow)
             NaviTurnArea(st, here, trip)
             NaviPanels(st, guided, trip, here, stopMarks, driving, driverOnRight)

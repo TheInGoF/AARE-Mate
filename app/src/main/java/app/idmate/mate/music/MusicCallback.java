@@ -310,24 +310,7 @@ final class MusicCallback implements MediaLibrarySession.Callback {
         android.content.SharedPreferences.Editor e = Plex.prefs(s).edit();
         if (mix) e.putString("last_mix", first); else e.remove("last_mix");
         e.apply();
-        return s.mIo.submit(() -> {
-            MediaSession.MediaItemsWithStartPosition q = resolve(first, C.TIME_UNSET);
-            if (!q.mediaItems.isEmpty()) heard(first, q.mediaItems.get(0));
-            return q;
-        });
-    }
-
-    /**
-     * System L-147 V3: a list or an album was started - kept among those heard last (MusicRecent), under the name it was
-     * shown with; an album not shown lately by the name its titles carry, a list kept on the device by its own.
-     */
-    private void heard(String id, MediaItem first) {
-        String list = MusicRecent.listIdOf(id);
-        if (list == null) return;
-        String title = MusicService.titleOf(list);
-        if (title == null && list.startsWith("al:") && first.mediaMetadata.albumTitle != null) title = first.mediaMetadata.albumTitle.toString();
-        if (title == null && list.startsWith("pl:")) title = Offline.title(s, list.substring(3));
-        MusicRecent.played(s, list, title);
+        return s.mIo.submit(() -> resolve(first, C.TIME_UNSET));
     }
 
     /** "Weiter" ohne Warteschlange (nach einem Neustart): dort fortsetzen, wo zuletzt gespielt wurde. */
