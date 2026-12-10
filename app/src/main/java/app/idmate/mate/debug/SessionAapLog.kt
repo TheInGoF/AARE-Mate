@@ -36,12 +36,22 @@ object SessionAapLog : AapLog {
             if (s[0] != 0L && now - s[0] < REPEAT_MS) { s[1]++; null }
             else { val out = if (s[1] > 0) "$msg   (${s[1]} similar lines left out in the last minute)" else msg; s[0] = now; s[1] = 0; out }
         } ?: return
-        DiagLog.add(line)
+        // System I-197: a link lost with the car in P is the car switched off - a plain line
+        val (text, level) = LinkEnd.told(line, now)
+        DiagLog.add(text, level)
     }
+    /** The car's gear as last told, asked when the link is lost (the car's data is wiped only at the teardown after it). */
+    private fun inPark() = runCatching { net.prototux.aare.car.CarData.state.value.gear?.value == GEAR_PARK }.getOrDefault(false)
+    private const val GEAR_PARK = 101
     private fun with(msg: String, t: Throwable?) = if (t != null) "$msg: ${t.message ?: t}" else msg
     override fun d(msg: String) { Log.d("AareAap", msg); diag(msg) }
     override fun i(msg: String) { Log.i("AareAap", msg); diag(msg) }
-    override fun w(msg: String, t: Throwable?) { Log.w("AareAap", msg, t); diag(with(msg, t)) }
+    override fun w(msg: String, t: Throwable?) {
+        Log.w("AareAap", msg, t)
+        // also without the detailed log: the service's own line of the end ("disconnected") asks for it
+        LinkEnd.seen(msg, android.os.SystemClock.elapsedRealtime(), ::inPark)
+        diag(with(msg, t))
+    }
     override fun e(msg: String, t: Throwable?) { Log.e("AareAap", msg, t); diag(with(msg, t)) }
 }
 

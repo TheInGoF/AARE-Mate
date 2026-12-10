@@ -77,6 +77,14 @@ object DiagLog {
     fun warn(line: String, area: String? = null) = add(line, Level.WARN, area)
 
     /**
+     * Waits until the lines added so far are in the file, at most [waitMs]: before an end that may come any moment
+     * (System I-196: the screen's thread held for seconds, Android about to end Mate).
+     */
+    fun flush(waitMs: Long = 1_000) {
+        runCatching { writer.submit {}.get(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    }
+
+    /**
      * A Wi-Fi as the log names it: a short mark in place of its name (I-188: the car's Wi-Fi name stood in every saved
      * log); the same network gets the same mark, so a changed name still shows.
      */
@@ -131,7 +139,8 @@ object DiagLog {
         out.append("Levels: ").append(Level.values().joinToString { lv -> "${lv.name} ${entries.count { it.level == lv }}" }).append("\n")
         out.append("Areas: ").append(entries.groupingBy { it.area }.eachCount().entries.sortedByDescending { it.value }
             .joinToString { "${it.key} ${it.value}" }).append("\n")
-        val drops = kept.count { "session failed" in it }
+        // a link lost with the car in P is the car switched off, no drop (System I-197)
+        val drops = kept.count { "session failed" in it && app.idmate.mate.debug.LinkEnd.SUFFIX !in it }
         val tight = kept.count { "memory: tight" in it }
         val ends = kept.count { "last end of Mate" in it }
         out.append("Drops ").append(drops).append(" · Memory tight ").append(tight).append(" · Mate ended ").append(ends).append("\n")

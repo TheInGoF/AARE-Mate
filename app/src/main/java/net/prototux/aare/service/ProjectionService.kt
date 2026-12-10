@@ -282,7 +282,8 @@ class ProjectionService : Service() {
                 }
             }
             pinRefusal?.let { log("head unit ${it.peerKey} showed certificate SHA-256 ${it.fingerprint}") }
-            log("disconnected: $why")
+            // System I-197: the link lost with the car in P is the car switched off, a plain line
+            app.idmate.mate.debug.LinkEnd.told("disconnected: $why", SystemClock.elapsedRealtime()).let { (text, level) -> DiagLog.add(text, level) }
             _state.update { it.copy(connected = false, status = getString(R.string.notif_status_not_connected), video = "", lastError = when {
                 pinRefusal != null -> why
                 failed -> getString(R.string.error_connection_lost)

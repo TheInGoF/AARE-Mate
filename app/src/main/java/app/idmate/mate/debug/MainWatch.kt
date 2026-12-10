@@ -33,14 +33,20 @@ internal object MainWatch {
             main.post { answered.set(SystemClock.uptimeMillis()) }
             Thread.sleep(STALL_MS)
             if (answered.get() == 0L) {
-                // where it stands now: the top of the stack, then Mate's own lines below it (both of its packages)
-                val stack = Looper.getMainLooper().thread.stackTrace
-                fun name(e: StackTraceElement) = "${e.className.substringAfterLast('.')}.${e.methodName}:${e.lineNumber}"
-                val top = stack.take(TOP_FRAMES)
-                val ours = stack.drop(TOP_FRAMES).filter { it.className.startsWith("net.prototux") || it.className.startsWith("app.idmate") }.take(OWN_FRAMES)
-                val at = top.joinToString(" < ") { name(it) } + if (ours.isEmpty()) "" else " << " + ours.joinToString(" < ") { name(it) }
+                val at = where(Looper.getMainLooper().thread.stackTrace)
                 var waited = 0L
-                while (answered.get() == 0L && waited < 20_000 && running) { Thread.sleep(50); waited += 50 }
+                var told = false
+                while (answered.get() == 0L && waited < 20_000 && running) {
+                    Thread.sleep(50); waited += 50
+                    // System I-196: still held after LONG_MS - said at once and put in the file, so the line is there when
+                    // Android ends Mate as not responding (after 10 s, I-194) before the stall is over. Where it stands now.
+                    if (!told && waited >= LONG_MS - STALL_MS) {
+                        told = true
+                        net.prototux.aare.DiagLog.add("ui: the screen's thread is held for %d s and still is - at %s"
+                            .format(java.util.Locale.ROOT, LONG_MS / 1000, where(Looper.getMainLooper().thread.stackTrace)), net.prototux.aare.DiagLog.Level.ERROR, area = "CAR")
+                        net.prototux.aare.DiagLog.flush()
+                    }
+                }
                 val held = (if (answered.get() != 0L) answered.get() else SystemClock.uptimeMillis()) - sent
                 stalls++; longestMs = maxOf(longestMs, held)
                 val now = SystemClock.uptimeMillis()
@@ -54,7 +60,17 @@ internal object MainWatch {
         }
     }
 
+    /** Where a thread stands: the top of its [stack], then Mate's own lines below it (both of its packages). */
+    internal fun where(stack: Array<StackTraceElement>): String {
+        fun name(e: StackTraceElement) = "${e.className.substringAfterLast('.')}.${e.methodName}:${e.lineNumber}"
+        val top = stack.take(TOP_FRAMES)
+        val ours = stack.drop(TOP_FRAMES).filter { it.className.startsWith("net.prototux") || it.className.startsWith("app.idmate") }.take(OWN_FRAMES)
+        return top.joinToString(" < ") { name(it) } + if (ours.isEmpty()) "" else " << " + ours.joinToString(" < ") { name(it) }
+    }
+
     private const val EVERY_MS = 300L
+    /** A stall this long is told while it still lasts (System I-196). */
+    private const val LONG_MS = 5_000L
     private const val STALL_MS = 700L
     private const val LOG_EVERY_MS = 30_000L
     private const val TOP_FRAMES = 4
