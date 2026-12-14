@@ -59,7 +59,8 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
         val updated = RouteOption(o.kind, r, Preview(prev.name, r.distance / 1000, NaviWayTime.wholeS(r) / 60.0 + plan.stayMinutes,
             wh / 1000, plan.arrivePercent, plan.arrivePercent < rules.atDestination, plan.stops,
             NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent, session.viasOf(r), car), speed?.kmh), removed, speed = speed,
-            styles = prev.styles))
+            // Navi L-079: below what the driver wants at the destination the level is framed
+            styles = prev.styles, low = plan.arrivePercent < (arriveRelax[o.kind]?.wanted ?: NaviCharge.reservePercent(context))))
         if (panel !is NaviStep.Preview || planEpoch != epoch) return@launch
         planError = null
         routeOptions = routeOptions.toMutableList().also { it[chosen] = updated }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,13 +41,16 @@ import app.idmate.mate.navi.charge.TravelSpeed
 import app.idmate.mate.navi.guide.AdviceSign
 import app.idmate.mate.navi.map.CancelButton
 import app.idmate.mate.navi.map.PanelHeader
+import app.idmate.mate.navi.charge.lowFrame
 import app.idmate.mate.theme.Mate
 import java.util.Locale
 import kotlin.math.roundToInt
 import net.prototux.aare.R
 
 /** What the planned trip will be, before it starts. */
-internal class Preview(val name: String, val km: Double, val minutes: Double, val kwh: Double?, val arrivalPercent: Double?, val needsCharge: Boolean,
+internal class Preview(val name: String, val km: Double, val minutes: Double, val kwh: Double?, val arrivalPercent: Double?,
+                       /** below the least level the trip counts with: a charge is needed (the plus pole) */
+                       val needsCharge: Boolean,
                        val stops: List<ChargePlanner.Stop> = emptyList(),
                        /** the route as a list (L-035): own stops, charging stops, destination in order, with times */
                        val plan: List<NaviTripPlan.Row> = emptyList(),
@@ -57,7 +61,9 @@ internal class Preview(val name: String, val km: Double, val minutes: Double, va
                        /** Navi L-056: the speed recommended, and what driving faster would bring */
                        val speed: ChargeSpeed.Advice? = null,
                        /** Navi L-061: each travel style's trip - minutes in all, charging stops */
-                       val styles: Map<TravelSpeed.Style, Pair<Double, Int>> = emptyMap())
+                       val styles: Map<TravelSpeed.Style, Pair<Double, Int>> = emptyMap(),
+                       /** Navi L-079: below what the driver wants at the destination - the level is framed in orange */
+                       val low: Boolean = needsCharge)
 
 @Composable
 internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Preview?, error: String?, placeName: String, options: List<Pair<NaviSession.Kind, Preview>>, chosen: Int, countdown: Int,
@@ -78,8 +84,8 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                          delays: Map<NaviSession.Kind, Int> = emptyMap(),
                          /** Navi L-069 (b): a choice below the note (its label, what it does) */
                          noteAction: Pair<Int, () -> Unit>? = null,
-                         /** Navi L-076: reaches the destination below the reserve (level there, the reserve) - asked, and what plans a stop for it */
-                         arriveAsk: Pair<Pair<Int, Int>, () -> Unit>? = null) {
+                         /** Navi L-076, L-079: the stop for the level wanted at the destination (percent), planned only when asked for */
+                         arriveAsk: Pair<Int, () -> Unit>? = null) {
     PanelHeader(p?.name ?: if (error != null) placeName else stringResource(R.string.mate_navi_planning), onBack, onClose)
     Spacer(Modifier.size(20.dp))
     if (p == null) {
@@ -97,15 +103,6 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                 .padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
                 Text(stringResource(noteAction.first), style = MaterialTheme.typography.titleSmall, color = Mate.text, fontWeight = FontWeight.SemiBold)
             }
-        }
-        Spacer(Modifier.size(12.dp))
-    }
-    if (arriveAsk != null) {
-        Text(stringResource(R.string.mate_navi_arrive_ask, arriveAsk.first.first, arriveAsk.first.second), style = MaterialTheme.typography.titleMedium, color = Mate.text)
-        Spacer(Modifier.size(8.dp))
-        Box(Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(Mate.surface).clickable(onClick = arriveAsk.second)
-            .padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.mate_navi_arrive_more, arriveAsk.first.second), style = MaterialTheme.typography.titleSmall, color = Mate.text, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.size(12.dp))
     }
@@ -157,11 +154,23 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
         Spacer(Modifier.size(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Figure(p.kwh?.let { stringResource(R.string.energy_kwh, String.format(l, "%.1f", it)) } ?: "–", stringResource(R.string.mate_navi_trip_energy), Mate.text)
-            Box {
+            Box(Modifier.lowFrame(p.low && p.arrivalPercent != null, outX = 10.dp, outY = 5.dp)) {
                 Figure(p.arrivalPercent?.let { "${it.coerceAtLeast(0.0).roundToInt()} %" } ?: "–", stringResource(R.string.mate_navi_charge_at_destination),
                     if (p.needsCharge) Mate.warn else Mate.text)
                 // a charge is needed on the way: the plus pole, as on the tile while driving
                 if (p.needsCharge) PlusPole(Modifier.align(Alignment.TopEnd).padding(start = 8.dp).size(24.dp).offset(x = 26.dp, y = (-6).dp))
+            }
+        }
+        // Navi L-079 ("nur den Hinweis ... reicht eigentlich, dass der Ladestand dann einen orangen Rahmen bekommt"): the
+        // level is framed, no sentence about it; below it the key that plans the stop for the wanted level (L-076) -
+        // only when the driver asks for it
+        if (arriveAsk != null) {
+            Spacer(Modifier.size(14.dp))
+            Row(Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(Mate.plate).clickable(onClick = arriveAsk.second)
+                .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.EvStation, null, tint = Mate.warn, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.mate_navi_arrive_more, arriveAsk.first), style = MaterialTheme.typography.titleSmall, color = Mate.text, fontWeight = FontWeight.SemiBold)
             }
         }
         // Navi L-056 ("das lohnt sich, wenn du mit 120 bis nach Potsdam fährst … als wenn du mit 150 bis nach Beelitz fährst"):

@@ -242,9 +242,9 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                     net.prototux.aare.DiagLog.add("closure: the driver chose ${if (go) "the route through it" else "the way round again"}", area = "NAVI")
                     choose(st.place, if (purpose == Purpose.STOP) null else pendingOwn, through = go) },
                 // Navi L-076: asked instead of a stop planned for the reserve alone
-                arriveAsk = routeOptions.getOrNull(chosen)?.let { arriveRelax[it.kind]?.second }?.let { pct ->
-                    (Math.round(pct).toInt() to Math.round(app.idmate.mate.navi.charge.NaviCharge.reservePercent(context)).toInt()) to {
-                        net.prototux.aare.DiagLog.add("charging: the driver wants the reserve at the destination - planned with a stop for it", area = "NAVI")
+                arriveAsk = routeOptions.getOrNull(chosen)?.let { arriveRelax[it.kind] }?.takeIf { it.asked != null }?.let { a ->
+                    Math.round(a.wanted).toInt() to {
+                        net.prototux.aare.DiagLog.add("charging: the driver wants %.0f %% at the destination - planned with a stop for it".format(java.util.Locale.ROOT, a.wanted), area = "NAVI")
                         arriveFull = true
                         choose(st.place, if (purpose == Purpose.STOP) null else pendingOwn, through = throughClosure, keepArrive = true) } },
                 alternatives = { ch ->

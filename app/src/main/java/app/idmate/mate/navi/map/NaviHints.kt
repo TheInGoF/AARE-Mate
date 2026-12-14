@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -32,12 +34,12 @@ import app.idmate.mate.navi.charge.NaviChargeAskCard
 import app.idmate.mate.navi.charge.NaviChargeAskRules
 import app.idmate.mate.navi.charge.NaviAtCharger
 import app.idmate.mate.navi.charge.NaviChargeHint
-import app.idmate.mate.navi.charge.NaviFasterHint
 import app.idmate.mate.navi.charge.NaviPreheatHint
 import app.idmate.mate.navi.charge.NaviRerouteHint
 import app.idmate.mate.navi.charge.NaviTrafficHint
 import app.idmate.mate.navi.charge.TravelSpeed
 import app.idmate.mate.navi.guide.NaviKeep
+import app.idmate.mate.navi.guide.leaveFaster
 import app.idmate.mate.navi.guide.NaviTravelSpeedCard
 import app.idmate.mate.navi.guide.minutesText
 import app.idmate.mate.navi.route.LocalNaviShare
@@ -46,6 +48,8 @@ import app.idmate.mate.navi.route.NaviServer
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.NaviWayTime
+import app.idmate.mate.navi.traffic.NaviFasterCompare
+import app.idmate.mate.navi.traffic.NaviFasterHint
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.theme.Mate
 import kotlin.math.roundToLong
@@ -110,13 +114,35 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
         if (speedChooser) NaviTravelSpeedCard(TravelSpeed.today(context), hintMod.width(560.dp), onPick = { pickSpeed(it) }, onClose = { speedChooser = false },
             style = if (TravelSpeed.today(context) == null) styleNow else null, onStyle = { pickStyle(it) })
         // F2: a faster route round a jam, top right, before all other hints (O218)
+        val drivenAt = guided?.let { g -> trip?.let { g.distance - it.progress.distanceRemaining } }
         val fasterNow = NaviKeep.faster.value?.takeIf { atStop == null && panel == NaviStep.None && trip != null }
         // a closed road ahead is no choice (Navi I-064, 24.11.2026: "dass er diese Straßensperrung zwar anzeigt auf der Map,
         // aber trotzdem keine Umfahrung anbietet"): the way round it is taken at once, not offered to tap
-        if (fasterNow != null && NaviKeep.aroundClosure.value) LaunchedEffect(fasterNow) { takeFaster(fasterNow.first, "the way round a closed road") }
-        else if (fasterNow != null) NaviFasterHint(fasterNow.second, hintMod,
-            onSwitch = { takeFaster(fasterNow.first, "faster route") },
-            onDismiss = { NaviKeep.faster.value = null; NaviKeep.aroundClosure.value = false }, closure = NaviKeep.aroundClosure.value)
+        if (fasterNow != null && NaviKeep.aroundClosure.value) LaunchedEffect(fasterNow) { takeFaster(fasterNow, "the way round a closed road") }
+        else if (fasterNow != null) {
+            // Navi L-080: the time left until the offer is taken by itself (the keeper takes it, shown or not)
+            val takeAt = NaviKeep.fasterTakeAt.value
+            val leftMs by androidx.compose.runtime.produceState(0L, takeAt) {
+                while (takeAt > 0L) { value = (takeAt - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L); kotlinx.coroutines.delay(200) }
+                value = 0L
+            }
+            val seconds = if (takeAt > 0L) ((leftMs + 999) / 1000).toInt() else null
+            val left = leftMs.toFloat() / NaviKeep.FASTER_TAKE_MS
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            // Navi L-078: looked at on the map - the card of the two roads; else the message with "Anzeigen" (not at a
+            // quarter of the screen: no map there)
+            if (fasterLook === fasterNow) NaviFasterCompare(fasterNow.minutes, fasterNow.moreM, fasterNow.delayMin,
+                drivenAt?.let { app.idmate.mate.navi.guide.NaviFaster.forkAheadM(fasterNow, it) }, seconds, left,
+                hintMod.onGloballyPositioned { c -> fasterCardBottom = with(density) { (c.positionInParent().y + c.size.height).toDp().value } },
+                onTake = { takeFaster(fasterNow, "faster route (after a look at it)") },
+                onDiscard = { closeFasterLook(); NaviKeep.leaveFaster() })
+            else NaviFasterHint(fasterNow.minutes, seconds, left, hintMod,
+                onTake = { takeFaster(fasterNow, "faster route") },
+                onShow = if (fasterNow.diff != null && share >= 0.3f) ({ showFaster(fasterNow) }) else null,
+                onDismiss = { NaviKeep.leaveFaster() })
+        }
+        // the look ends with its offer (taken by itself, the fork passed, a new route, a panel opened)
+        LaunchedEffect(fasterNow) { if (fasterLook != null && fasterLook !== fasterNow) closeFasterLook() }
         // Navi L-070: a closed road the route goes round, over all other hints until tapped away
         NaviKeep.closureNotice.value?.let { n ->
             LaunchedEffect(n) { kotlinx.coroutines.delay(NaviKeep.CLOSURE_NOTICE_MS); if (NaviKeep.closureNotice.value === n) NaviKeep.closureNotice.value = null }

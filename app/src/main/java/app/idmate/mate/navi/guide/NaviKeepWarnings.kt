@@ -37,7 +37,7 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
         val r = session.route.value
         if (!guiding.value || t == null || r == null) {
             forRoute = null; stillNearEnd = null; trafficAhead.value = emptyList(); flowAhead.value = emptyList(); saidTraffic.clear(); faster.value = null; aroundClosure.value = false
-            if (!guiding.value) { session.knownJams = emptyList(); closuresHandled.clear() }
+            if (!guiding.value) { session.knownJams = emptyList(); closuresHandled.clear(); fasterLeft.clear(); fasterSaid = null }
             continue
         }
         if (r !== forRoute) {

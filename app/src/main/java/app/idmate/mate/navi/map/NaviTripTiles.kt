@@ -75,17 +75,19 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
             // Navi I-084: with the level now (it rises while charging) and the charge target at a stop the car stands at
             val socNow = CarDataService.car(context)?.socPercent?.roundToLong()
             val arrival = remember(trip.progress.distanceRemaining.roundToLong() / 50, chargeStops, NaviKeep.atCharger.value, rollNow, socNow,
-                NaviKeep.stoppedAt.value, NaviKeep.chargeTarget.value?.percent?.roundToLong()) {
+                NaviKeep.stoppedAt.value, NaviKeep.chargeTarget.value?.percent?.roundToLong(), NaviKeep.arriveLeast, NaviKeep.arriveWanted) {
                 val ahead = NaviKeep.stillToCharge(trip)
                 val charged = ahead.sumOf { it.leavePercent - it.arrivePercent }
+                // Navi L-079: a charge is needed below the trip's least level; below what the driver wants there, a frame only
+                val (least, wanted) = NaviCharge.tripLevels(context)
                 val car = CarDataService.car(context)
                 val g = guided
                 if (rollNow != null && car != null && g != null) {
                     val driven = g.distance - trip.progress.distanceRemaining
                     // each stop charging up to its level (the one the car stands at: what is left to charge, not all of it again)
                     val p = levelsNow(trip, g)?.invoke(rollNow.endM) ?: (rollNow.levelAt(driven, car.socPercent, rollNow.endM) + charged)
-                    NaviCharge.Arrival(p, p < NaviCharge.reservePercent(context), spread = rollNow.spreadAt(driven, car.socPercent, rollNow.endM))
-                } else NaviCharge.arrival(context, trip.remainingSteps, trip.progress.distanceToNextManeuver, NaviCharge.reservePercent(context), charged)
+                    NaviCharge.Arrival(p, p < least, spread = rollNow.spreadAt(driven, car.socPercent, rollNow.endM), low = p < wanted)
+                } else NaviCharge.arrival(context, trip.remainingSteps, trip.progress.distanceToNextManeuver, least, charged, wanted)
             }
             SideEffect { arrivalNow = arrival }
             // the tile: the level at the next charging stop while one is ahead (not the one the car charges at now), the

@@ -268,11 +268,23 @@ internal object NaviKeep {
      * every later plan of the trip counts with it ([ChargePlanner.Rules.of]). Null: the reserve.
      */
     @Volatile var arriveLeast: Double? = null
+    /**
+     * Navi L-079: what the driver wants at this trip's destination where it is not the reserve (home with a wallbox: his
+     * value for home; a charger: that of a charging stop). Null: the reserve. Below it the level on the tile gets its
+     * orange frame - a charge is looked for only below [arriveLeast].
+     */
+    @Volatile var arriveWanted: Double? = null
     internal const val CLOSURE_NOTICE_MS = 30_000L
 
-    /** F2: a faster route found while guiding (the route, minutes saved), until taken or left. */
-    val faster = mutableStateOf<Pair<uniffi.ferrostar.Route, Int>?>(null)
+    /** F2: a faster route found while guiding, until taken or left ([NaviFaster.Offer]). */
+    val faster = mutableStateOf<NaviFaster.Offer?>(null)
     internal var fasterCheckedAt = 0L
+    /** Navi L-080: when the offer in [faster] is taken by itself (the device's uptime, ms); 0: not by itself. */
+    val fasterTakeAt = mutableStateOf(0L)
+    /** Navi I-115: the roads the driver left on this trip (an offer put away, or the road a faster one was taken from). */
+    internal val fasterLeft = ArrayList<NaviFaster.Left>()
+    /** Navi I-115: the other road last said aloud, and when (uptime ms) - the same one offered again soon is not said again. */
+    internal var fasterSaid: Pair<Position, Long>? = null
 
     /** The offer in [faster] is a way round a closed road (not a faster one). */
     val aroundClosure = mutableStateOf(false)
@@ -390,6 +402,8 @@ internal object NaviKeep {
     internal const val TRAFFIC_NEAR_MS = 240_000L
     internal const val TRAFFIC_NEAR_M = 30_000.0
     internal const val FASTER_MS = 300_000L
+    /** Navi L-080 ("nach 30 Sekunden, er übernimmt die neue Route automatisch"): an offer left alone this long is taken. */
+    internal const val FASTER_TAKE_MS = 30_000L
     internal const val MIN_DELAY_S = 300.0
     internal const val MIN_SAVING_S = 300.0
     internal const val TRAFFIC_AHEAD_M = 50_000.0

@@ -71,7 +71,7 @@ internal fun NaviScreenState.CameraEffects(here: uniffi.ferrostar.UserLocation?,
                 // map from ever coming back
                 if (camera.isCameraMoving && camera.moveReason == org.maplibre.compose.camera.CameraMoveReason.GESTURE) { following = false; touchedAt = now }
                 if (overview) { following = false; touchedAt = now - RESUME_FOLLOW_MS + 1000 }
-                if (planLook != null) { following = false; touchedAt = now }
+                if (planLook != null || fasterLook != null) { following = false; touchedAt = now }
                 val kmh = (NaviDebug.speedKmh ?: g.smoothSpeedMs?.let { it / (if (session.simulating) SIM_WARP else 1) })?.let { it * 3.6 }
                 g.cameraSpeedMs = kmh?.let { it / 3.6 }
                 driveZoom[0] = NaviZoom.glide(driveZoom[0], NaviZoom.target(kmh, nextTurnM), now - lastZoomAt)
@@ -106,6 +106,17 @@ internal fun NaviScreenState.CameraEffects(here: uniffi.ferrostar.UserLocation?,
             val step = 1000L / mapFps()
             kotlinx.coroutines.delay(step - (android.os.SystemClock.uptimeMillis() - now).coerceAtMost(step - 1))
         }
+    }
+    // Navi L-078: the faster route looked at - the map on the stretch where the two roads differ, north up, clear of the
+    // cards; once the card of the two roads is measured, and again when the split changes
+    val bottomRoom = net.prototux.aare.host.templates.LocalCarBottomInset.current.value
+    val endRoom = if (app.idmate.mate.navi.route.LocalNaviShare.current >= 0.6f) STRIP_ROOM.value else 16f
+    LaunchedEffect(fasterLook, fasterCardBottom > 0f, mapSize) {
+        val d = fasterLook?.diff ?: return@LaunchedEffect
+        if (fasterCardBottom <= 0f || mapSize == androidx.compose.ui.unit.DpSize.Zero) return@LaunchedEffect
+        val f = NaviFasterLook.frame(mapSize.width.value, mapSize.height.value, 16f + cardWidth(mapSize.width).value, tilesReach.width.value,
+            mapSize.height.value - tilesReach.height.value, fasterCardBottom, endRoom, bottomRoom)
+        runCatching { camera.animateTo(NaviFasterLook.box(d), 0.0, 0.0, PaddingValues(start = f.start.dp, top = f.top.dp, end = f.end.dp, bottom = f.bottom.dp)) }
     }
     LaunchedEffect(controlsAt) {
         if (controlsAt == 0L) return@LaunchedEffect

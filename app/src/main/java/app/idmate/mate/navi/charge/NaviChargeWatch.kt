@@ -200,30 +200,6 @@ internal fun NaviClosureCard(title: String, detail: String, modifier: androidx.c
 }
 
 /**
- * F2: a faster route round a jam (O218), as Google offers it at the top right: "Schnellere Route · 7 min schneller",
- * "Wechseln", and a cross to stay on the current one.
- */
-@androidx.compose.runtime.Composable
-internal fun NaviFasterHint(minutes: Int, modifier: androidx.compose.ui.Modifier, onSwitch: () -> Unit, onDismiss: () -> Unit, closure: Boolean = false) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
-    androidx.compose.foundation.layout.Row(modifier.floatEdge(shape).clip(shape).background(Mate.cardSolid)
-        .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Warning, null, tint = Mate.accent, modifier = androidx.compose.ui.Modifier.size(28.dp))
-        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(12.dp))
-        androidx.compose.material3.Text(if (closure) androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_closure_route)
-            else androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_faster, minutes),
-            style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = Mate.text, modifier = androidx.compose.ui.Modifier.weight(1f, fill = false))
-        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(12.dp))
-        androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_switch),
-            style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = Mate.onAccent,
-            modifier = androidx.compose.ui.Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(Mate.accent)
-                .clickable(onClick = onSwitch).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 14.dp))
-        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = Mate.textDim,
-            modifier = androidx.compose.ui.Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onDismiss).padding(16.dp).size(26.dp))
-    }
-}
-
-/**
  * Off the route and no new one yet (17.11.2026, as Google: "Route wird neu berechnet"); when the map server cannot be
  * reached (no net) it says so - the old turn card would otherwise point the wrong way without a word.
  */

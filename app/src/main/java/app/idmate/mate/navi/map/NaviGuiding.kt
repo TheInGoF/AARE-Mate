@@ -15,6 +15,7 @@ import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.charge.TravelSpeed
 import app.idmate.mate.navi.guide.NaviKeep
+import app.idmate.mate.navi.guide.takeFasterNow
 import app.idmate.mate.navi.guide.NaviLimits
 import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.route.planOne
@@ -235,14 +236,13 @@ internal fun NaviScreenState.pickStyle(st: TravelSpeed.Style) {
     } else if (panel is NaviStep.Preview) recalcStops()
 }
 
-internal fun NaviScreenState.takeFaster(r: uniffi.ferrostar.Route, why: String) {
-    NaviKeep.faster.value = null; NaviKeep.aroundClosure.value = false
-    // Navi L-068: the driver's own choice (or the way round a closed road) is the road kept from now on
-    session.direction = raw(r)
-    session.go(r, simulate = testDrive)
+internal fun NaviScreenState.takeFaster(o: app.idmate.mate.navi.guide.NaviFaster.Offer, why: String) {
+    val r = o.route
+    closeFasterLook()
+    // the session's part with the keeper (Navi L-080: it takes an offer by itself too, shown or not)
+    NaviKeep.takeFasterNow(session, o, why)
     show(r); drawRoute(r); limits = null
     scope.launch { limits = NaviLimits.load(context, raw(r), r) }
-    net.prototux.aare.DiagLog.add("route: %s taken: %.1f km".format(java.util.Locale.ROOT, why, r.distance / 1000), area = "NAVI")
 }
 
 /**

@@ -44,6 +44,7 @@ import app.idmate.mate.navi.charge.TravelSpeed
 import app.idmate.mate.navi.map.floatEdge
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.search.NaviSearch
+import app.idmate.mate.navi.charge.lowFrame
 import app.idmate.mate.theme.Mate
 import kotlin.math.roundToInt
 
@@ -200,7 +201,9 @@ internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier
             EtaValue(distance(metersLeft), androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_eta_distance), Mate.text)
             if (charge != null && !inStopLine && levelText != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Navi L-079: below what the driver wants at the destination, the level is framed in orange - the
+                    // warning colour and the plus pole only where a charge is needed
+                    Column(Modifier.lowFrame(charge.low), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(levelText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = if (charge.needsCharge) Mate.warn else Mate.text)
                             spreadText?.let { Text(" $it", style = MaterialTheme.typography.labelSmall, color = Mate.textDim, modifier = Modifier.padding(bottom = 3.dp)) }
@@ -209,7 +212,7 @@ internal fun NaviEta(metersLeft: Double, secondsLeft: Double, modifier: Modifier
                             style = MaterialTheme.typography.labelSmall, color = Mate.textDim)
                     }
                     // the plus pole: a charge needed that is not planned
-                    if (charge.needsCharge && !charge.atCharger) app.idmate.mate.navi.charge.PlusPole(Modifier.padding(start = 8.dp).size(26.dp))
+                    if (charge.needsCharge && !charge.atCharger) app.idmate.mate.navi.charge.PlusPole(Modifier.padding(start = if (charge.low) 16.dp else 8.dp).size(26.dp))
                 }
             }
             // System L-147 V5 (06.12.2026, review of the operation: the tile opens the trip plan, but did not look like a

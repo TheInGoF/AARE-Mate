@@ -18,13 +18,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.navi.map.floatEdge
 import app.idmate.mate.navi.route.NaviFerries
@@ -49,7 +51,12 @@ internal object NaviCharge {
 
     /** [atCharger]: the level on arrival at the next planned charging stop (not at the destination). */
     /** [spread]: ± percent where the drive's own model counts it (ChargeRolling.spreadAt), null where it is not known. */
-    class Arrival(val percent: Double, val needsCharge: Boolean, val atCharger: Boolean = false, val spread: Double? = null)
+    /**
+     * [needsCharge]: below the least level the trip counts with - a charge is needed (the plus pole). Navi L-079: [low]
+     * below what the driver wants there - the level gets an orange frame, no charger is looked for because of it.
+     */
+    class Arrival(val percent: Double, val needsCharge: Boolean, val atCharger: Boolean = false, val spread: Double? = null,
+                  val low: Boolean = needsCharge)
 
     /**
      * Energy in Wh for the first [untilM] metres of [steps] (the first step only from [firstLeftM] on) - the way to a
@@ -103,41 +110,34 @@ internal object NaviCharge {
         }
     }
 
-    /** The level on arrival, or null when the car's level is not known; below [reservePercent] it needs a charge. */
-    fun arrival(context: Context, steps: List<RouteStep>, firstLeftM: Double?, reservePercent: Double, chargedPercent: Double = 0.0): Arrival? {
+    /**
+     * The level on arrival, or null when the car's level is not known; below [leastPercent] it needs a charge, below
+     * [wantedPercent] (what the driver wants there) it is framed (Navi L-079).
+     */
+    fun arrival(context: Context, steps: List<RouteStep>, firstLeftM: Double?, leastPercent: Double, chargedPercent: Double = 0.0,
+                wantedPercent: Double = leastPercent): Arrival? {
         val car = CarDataService.car(context) ?: return null
         val wh = energyWh(steps, firstLeftM, car)
         // what the planned stops ahead put in (their leaving less their arriving level)
         val p = car.socPercent - wh / car.capacityWh * 100.0 + chargedPercent
-        return Arrival(p, p < reservePercent)
+        return Arrival(p, p < leastPercent, low = p < wantedPercent)
+    }
+
+    /** Navi L-079: the least level this trip counts with at its destination, and what the driver wants there. */
+    fun tripLevels(context: Context): Pair<Double, Double> {
+        val reserve = reservePercent(context)
+        return (app.idmate.mate.navi.guide.NaviKeep.arriveLeast ?: reserve) to (app.idmate.mate.navi.guide.NaviKeep.arriveWanted ?: reserve)
     }
 }
 
-/** The tile above the speed: the level on arrival, a plus pole when a charge is needed on the way. */
-@Composable
-internal fun NaviChargeTile(a: NaviCharge.Arrival?, modifier: Modifier) {
-    Box(modifier) {
-        Column(
-            Modifier.widthIn(min = 96.dp).floatEdge(RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
-                .background(Mate.cardSolid).padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val p = a?.percent
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(p?.let { "${it.coerceAtLeast(0.0).roundToInt()} %" } ?: "–", style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold, color = if (a?.needsCharge == true) Mate.warn else Mate.text)
-                // how sure it is, smaller beside it (N-019 step 1): "± 2", at least 1 - it shrinks on the way
-                a?.spread?.takeIf { p != null }?.let { sp ->
-                    Text(stringResource(R.string.mate_navi_charge_spread, maxOf(1, sp.roundToInt())), style = MaterialTheme.typography.titleSmall,
-                        color = Mate.textDim, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
-                }
-            }
-            Text(stringResource(if (a?.atCharger == true) R.string.mate_navi_charge_at_charger else R.string.mate_navi_charge_at_destination),
-                style = MaterialTheme.typography.labelSmall, color = Mate.textDim)
-        }
-        // the plus pole: a charge needed that is not planned - not for a stop that is (it is the charge)
-        if (a?.needsCharge == true && !a.atCharger) PlusPole(Modifier.align(Alignment.TopEnd).offset(10.dp, (-10).dp).size(26.dp))
-    }
+/**
+ * Navi L-079 ("dass der Ladestand dann einen orangen Rahmen bekommt"): the frame around a level below what the driver
+ * wants at the destination. Drawn around the figure, [outX] and [outY] beyond it - the layout stays as it is, the tile
+ * does not jump when the frame comes or goes.
+ */
+internal fun Modifier.lowFrame(low: Boolean, outX: Dp = 8.dp, outY: Dp = 3.dp): Modifier = if (!low) this else drawBehind {
+    val x = outX.toPx(); val y = outY.toPx()
+    drawRoundRect(Mate.warn, Offset(-x, -y), Size(size.width + 2 * x, size.height + 2 * y), CornerRadius(10.dp.toPx()), style = Stroke(2.dp.toPx()))
 }
 
 /** A "+" in a circle, like a battery's plus pole. */

@@ -157,8 +157,8 @@ internal class NaviScreenState(
      */
     var planEpoch = 0
     fun dropPlans() { planEpoch++; planGen++; delayGen++ }
-    /** Navi L-076: per route what the destination's least level was relaxed to (null: the driver's own) and the level asked about. */
-    val arriveRelax = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, Pair<Double?, Double?>>()
+    /** Navi L-076, L-079: per route the destination's levels - what the trip counts with, the level asked about, what the driver wants there. */
+    val arriveRelax = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, app.idmate.mate.navi.charge.ArriveLevels>()
     /** Navi L-076: the driver asked for the full reserve at this destination (a stop is planned for it). */
     var arriveFull = false
     // F5: the fast chargers along the shown route, the planned stops apart (GeoJSON: stops, others)
@@ -229,6 +229,10 @@ internal class NaviScreenState(
     var mapSize by mutableStateOf(androidx.compose.ui.unit.DpSize.Zero)
     var tilesReach by mutableStateOf(androidx.compose.ui.unit.DpSize.Zero)
     val focusPad = floatArrayOf(0f, 0f)
+    // Navi L-078: the faster route the driver looks at beside the guided one (the map on the stretch where they differ),
+    // and how far the card of the two roads reaches down from the map's top (dp) - the camera keeps the stretch below it
+    var fasterLook by mutableStateOf<app.idmate.mate.navi.guide.NaviFaster.Offer?>(null)
+    var fasterCardBottom by mutableStateOf(0f)
     // the controls while guiding only 5 s after the start and after a touch of the screen (O183); a touch is watched
     // without taking it, so the map still moves and pinches
     var controlsAt by mutableLongStateOf(0L)
@@ -258,7 +262,7 @@ internal class NaviScreenState(
         val o = routeOptions.getOrNull(i) ?: return
         chosen = i; planned = o.route; preview = o.preview; show(o.route)
         // Navi L-076: the least level this route was planned with holds for the whole trip
-        arriveRelax[o.kind]?.let { NaviKeep.arriveLeast = it.first }
+        arriveRelax[o.kind]?.let { NaviKeep.arriveLeast = it.least }
         altJson = routeOptions.filterIndexed { k, _ -> k != i }.takeIf { it.isNotEmpty() }?.let { others ->
             org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray(others.map { org.json.JSONObject(NaviRoute(NaviRoute.smooth(raw(it.route))).geoJson()) })).toString()
         }
@@ -343,9 +347,12 @@ internal class NaviScreenState(
         // Navi L-077 (c) (06.12.2026: the destination was a charger, the plan on the way went over another charger to
         // reach it with the reserve of 30 %): the least level of the destination as the trip was planned (L-076) - worked
         // out from the destination where nothing says it (a trip taken up after a restart of Mate, a plan still pending)
-        if (NaviKeep.arriveLeast == null) (target?.let { Position(longitude = it.lon, latitude = it.lat) } ?: destination)?.let { dest ->
-            destinationLeast(dest)?.let { NaviKeep.arriveLeast = it
-                chargeLog("charging on the way: at least %.0f %% at the destination (a charger or home there), not the reserve".format(java.util.Locale.ROOT, it)) }
+        (target?.let { Position(longitude = it.lon, latitude = it.lat) } ?: destination)?.let { dest ->
+            val there = destinationLeast(dest)
+            // Navi L-079: what the driver wants at this destination - below it the level on the tile is framed
+            NaviKeep.arriveWanted = there
+            if (NaviKeep.arriveLeast == null && there != null) { NaviKeep.arriveLeast = there
+                chargeLog("charging on the way: at least %.0f %% at the destination (a charger or home there), not the reserve".format(java.util.Locale.ROOT, there)) }
         }
         // Navi L-077 (e): what the car took against the model so far on this trip goes on with the new plan
         earlier?.let { e -> if (e.km >= 1 && e.modelPercent > 0) chargeLog("charging on the way: the plan goes on with what the car took so far - %.1f %% against the model's %.1f %% over %.0f km (x%.2f)"
@@ -368,10 +375,15 @@ internal class NaviScreenState(
         val wh = car?.let { NaviCharge.energyWh(r.steps, null, it) }
         val plan = c.charging
         val pct = plan?.arrivePercent ?: if (car != null && wh != null) car.socPercent - wh / car.capacityWh * 100 else null
+        // Navi L-079: a charge is needed below the least level this route was planned with; below what the driver wants
+        // at the destination the level is framed only
+        val reserve = NaviCharge.reservePercent(context)
+        val wanted = arriveRelax[c.kind]?.wanted ?: reserve
+        val least = arriveRelax[c.kind]?.let { it.least ?: it.wanted } ?: reserve
         return RouteOption(c.kind, r, Preview(name, r.distance / 1000, NaviWayTime.wholeS(r) / 60.0 + (plan?.stayMinutes ?: 0.0),
-            wh?.let { it / 1000 }, pct, pct != null && pct < NaviCharge.reservePercent(context), plan?.stops.orEmpty(),
+            wh?.let { it / 1000 }, pct, pct != null && pct < least, plan?.stops.orEmpty(),
             NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct, session.viasOf(r), car), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
-            styles = c.styles))
+            styles = c.styles, low = pct != null && pct < wanted))
     }
     /**
      * A preview left without starting: while guiding the guided route comes back on the map (16.11.2026: "Abbrechen"
@@ -389,7 +401,7 @@ internal class NaviScreenState(
         (session.state.value.tripState as? TripState.Navigating)?.let { t ->
             if (guiding && !testDrive) { NaviKeep.notePin(context, t.progress.distanceRemaining < END_NEAR_M); pins = NaviPins.load(context) } }
         startedPending = null
-        dropPlans(); NaviKeep.arriveLeast = null
+        dropPlans(); NaviKeep.arriveLeast = null; NaviKeep.arriveWanted = null
         app.idmate.mate.navi.charge.NaviChargeAsk.reset(); resumed = null; learnedHeld = null
         session.stop(); guiding = false; panel = NaviStep.None; routeJson = null; drawnLine = emptyList(); NaviKeep.drawnFor = null; target = null; limits = null
         NaviKeep.rolling = null
@@ -446,7 +458,7 @@ internal class NaviScreenState(
         target = pending
         // Navi L-077 (c): the destination's least level of this very trip - of the route chosen in the preview, or kept
         // with the trip going on (startRolling works it out from the destination where neither says it)
-        NaviKeep.arriveLeast = back?.least ?: routeOptions.getOrNull(chosen)?.let { arriveRelax[it.kind] }?.first
+        NaviKeep.arriveLeast = back?.least ?: routeOptions.getOrNull(chosen)?.let { arriveRelax[it.kind] }?.least
         // Navi L-077: a new trip has asked nothing yet; a trip going on keeps the driver's answers (kept with it over a restart)
         val asked = back?.asked
         if (asked != null) app.idmate.mate.navi.charge.NaviChargeAsk.restore(asked)

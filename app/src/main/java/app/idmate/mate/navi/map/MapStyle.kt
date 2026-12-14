@@ -31,7 +31,12 @@ internal const val VEIL_WORLD = """{"type":"Feature","properties":{},"geometry":
 /** How strongly the other roads step back while guiding (L-047): the land's colour over the base map. */
 private const val GUIDE_VEIL = 0.35f
 /** O237: the jam's sign, "+4 min" in white on the map's jam red, as Google's; nothing for an empty [text]. */
-internal fun jamSign(text: String, night: Boolean): androidx.compose.ui.graphics.ImageBitmap {
+internal fun jamSign(text: String, night: Boolean) = pillSign(text, if (night) 0xFFB3261E.toInt() else 0xFFD93025.toInt())
+/** Navi L-078: the signs of the two roads compared - the faster one's saving on green, the guided one's name on grey. */
+internal const val SIGN_FASTER = 0xFF1E8E3E.toInt()
+internal const val SIGN_CURRENT = 0xFF4A5862.toInt()
+/** A sign on the map: [text] in white on [fill] with a white edge; nothing for an empty [text]. */
+internal fun pillSign(text: String, fill: Int): androidx.compose.ui.graphics.ImageBitmap {
     if (text.isEmpty()) return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
     val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 30f; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD) }
@@ -40,7 +45,7 @@ internal fun jamSign(text: String, night: Boolean): androidx.compose.ui.graphics
     val c = android.graphics.Canvas(bmp)
     p.color = android.graphics.Color.WHITE
     c.drawRoundRect(0f, 0f, w + 4, h + 4, (h + 4) / 2, (h + 4) / 2, p)
-    p.color = if (night) 0xFFB3261E.toInt() else 0xFFD93025.toInt()
+    p.color = fill
     c.drawRoundRect(2f, 2f, w + 2, h + 2, h / 2, h / 2, p)
     p.color = android.graphics.Color.WHITE
     c.drawText(text, 16f, 2f + h / 2 - (p.descent() + p.ascent()) / 2, p)

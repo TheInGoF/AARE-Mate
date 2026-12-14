@@ -220,3 +220,26 @@ internal object ChargePlanner {
  */
 internal fun reachesBelowReserve(bare: Double?, atCharger: Double, atDestination: Double) =
     bare != null && bare >= atCharger && bare < atDestination - 0.5
+
+/**
+ * Navi L-079 (14.12.2026: "Bei Kurzstrecken, wo ich keine Ladung plane ... wenn er von sich aus auch nicht direkt 'ne
+ * Ladestation raussucht. Sondern nur den Hinweis, dass ... der Ladestand unter 30 am Ziel ist"): the least level at
+ * the destination a trip is planned and driven with. [wanted] is what the driver wants there (the reserve, at home his
+ * value for home), [bare] what the battery arrives with without a stop of the plan's. Where the battery reaches with
+ * what a charging stop needs ([atCharger]), no stop is looked for by itself - not before the trip (L-076, now at home
+ * too) and not on the way when the forecast falls below the wanted level: the level on the tile gets its orange frame
+ * instead. The wanted level holds where the driver asked for it ([wantsFull]), where a stop is needed anyway, and on a
+ * trip with a charging stop of the driver's own ([ownStops]) that arrives with it.
+ */
+internal fun arriveLeast(bare: Double?, atCharger: Double, wanted: Double, ownStops: Boolean, wantsFull: Boolean): Double = when {
+    wantsFull || bare == null || bare < atCharger -> wanted
+    reachesBelowReserve(bare, atCharger, wanted) || !ownStops -> minOf(atCharger, wanted)
+    else -> wanted
+}
+
+/**
+ * The destination's levels of one planned route: [least] what the trip counts with where it is not the reserve (null:
+ * the reserve), [asked] the level the battery arrives with where no stop was planned for the wanted level alone (the
+ * preview offers that stop; null: nothing to offer), [wanted] what the driver wants there.
+ */
+internal class ArriveLevels(val least: Double?, val asked: Double?, val wanted: Double)

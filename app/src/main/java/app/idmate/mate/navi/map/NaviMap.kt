@@ -115,6 +115,16 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
                 // the data made once per route: a new object per recomposition reloaded the source - the line flickered
                 val lineData = remember(json) { GeoJsonData.JsonString(json) }
                 val line = rememberGeoJsonSource(lineData)
+                // Navi L-078: the faster route beside the guided one while the driver looks at it. Always there (empty when
+                // not looked at: a layer added later went under the others), under the guided line - it shows only where
+                // the two run apart
+                val look = fasterLook?.diff
+                val otherData = remember(look) { GeoJsonData.JsonString(look?.let { app.idmate.mate.navi.route.NaviRoute(app.idmate.mate.navi.route.NaviRoute.smooth(it.otherLine)).geoJson() } ?: EMPTY_FC) }
+                val other = rememberGeoJsonSource(otherData)
+                LineLayer(id = "route-other-edge", source = other, color = const(Mate.routeEdge), width = const(15.dp),
+                    cap = const(LineCap.Round), join = const(LineJoin.Round))
+                LineLayer(id = "route-other", source = other, color = const(app.idmate.mate.navi.traffic.FASTER_LINE), width = const(9.dp),
+                    cap = const(LineCap.Round), join = const(LineJoin.Round))
                 // a dark edge under the line keeps it apart from the streets (UI-07), round ends and joins (UI-03)
                 // a little wider while guiding (17.11.2026: "die Routenlinie bei der Navigation ein bisschen breiter")
                 LineLayer(id = "route-edge", source = line, color = const(Mate.routeEdge), width = const(if (guiding) 15.dp else 13.dp),
@@ -147,6 +157,17 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
                     val img = remember(l?.second, night) { jamSign(l?.second ?: "", night) }
                     org.maplibre.compose.layers.SymbolLayer(id = "jam-time-$k", source = rememberGeoJsonSource(data),
                         iconImage = org.maplibre.compose.expressions.dsl.image(img), iconAllowOverlap = const(true),
+                        iconPitchAlignment = const(org.maplibre.compose.expressions.value.IconPitchAlignment.Viewport))
+                }
+                // Navi L-078 ("welche davon dann schneller wäre und welche langsamer"): each of the two roads named in its
+                // middle - what the new one saves on green, "Aktuelle Route" on grey; the same layers, empty when unused
+                val fasterText = fasterLook?.takeIf { look != null }?.let { androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_faster_min, it.minutes) }.orEmpty()
+                val currentText = if (look != null) androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_compare_now) else ""
+                listOf(Triple("route-other-sign", look?.mid, fasterText to SIGN_FASTER), Triple("route-ours-sign", look?.oursMid, currentText to SIGN_CURRENT)).forEach { (id, at, sign) ->
+                    val data = remember(at) { GeoJsonData.JsonString(at?.let { NaviPins.geoJson(listOf(it)) } ?: EMPTY_FC) }
+                    val img = remember(sign) { pillSign(sign.first, sign.second) }
+                    org.maplibre.compose.layers.SymbolLayer(id = id, source = rememberGeoJsonSource(data),
+                        iconImage = org.maplibre.compose.expressions.dsl.image(img), iconAllowOverlap = const(true), iconIgnorePlacement = const(true),
                         iconPitchAlignment = const(org.maplibre.compose.expressions.value.IconPitchAlignment.Viewport))
                 }
             }

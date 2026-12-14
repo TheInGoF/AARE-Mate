@@ -120,11 +120,16 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
     // plan's, only not with the reserve - no stop for that by itself; the preview asks, and plans it when the driver says so
     val bare = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching {
         ChargeChain.plan(tr(c.route), car, car.socPercent, { _, _, _ -> emptyList() }, full, mandatory = ownChargers).arrivePercent }.getOrNull() }
-    val ask = !home && !destCharger && !arriveFull && bare != null && app.idmate.mate.navi.charge.reachesBelowReserve(bare, full.atCharger, full.atDestination)
-    val rules = if (ask) full.copy(atDestination = full.atCharger) else full
-    arriveRelax[c.kind] = (if (home || destCharger || ask) rules.atDestination else null) to (if (ask) bare else null)
-    if (ask) chargeLog("charging: ${c.kind} reaches the destination with %.0f %% without a stop, below the reserve of %.0f %% - no stop planned for that, the driver is asked".format(
+    // Navi L-079: the same at home (below the driver's value for home), and on the way - a trip that reaches without a
+    // stop looks for no charger by itself while it still reaches; the level on the tile is framed instead
+    val ask = !arriveFull && bare != null && app.idmate.mate.navi.charge.reachesBelowReserve(bare, full.atCharger, full.atDestination)
+    val least = app.idmate.mate.navi.charge.arriveLeast(bare, full.atCharger, full.atDestination, ownStops = ownChargers.isNotEmpty(), wantsFull = arriveFull)
+    val rules = full.copy(atDestination = least)
+    arriveRelax[c.kind] = app.idmate.mate.navi.charge.ArriveLevels(least.takeIf { home || destCharger || it != full.atDestination }, if (ask) bare else null, full.atDestination)
+    if (ask) chargeLog("charging: ${c.kind} reaches the destination with %.0f %% without a stop, below the %.0f %% wanted there - no stop planned for that, the driver is asked".format(
         java.util.Locale.ROOT, bare, full.atDestination))
+    else if (least != full.atDestination) chargeLog("charging: ${c.kind} reaches the destination with %.0f %% without a stop - no stop looked for on the way either while it arrives with %.0f %% (below %.0f %% the level is framed)".format(
+        java.util.Locale.ROOT, bare, least, full.atDestination))
     if (ownChargers.isNotEmpty()) chargeLog("charging: ${ownChargers.size} own stop(s) at a charger" + if (targeted.isNotEmpty()) ", ${targeted.size} with a level set by the driver" else "")
     val options = RouteOptions.of(settings)
     // Navi L-029 step E: the chain on the device, one request for the route over its chargers, at most three in all
@@ -239,7 +244,7 @@ internal fun NaviScreenState.switchToPlan(c: NaviSession.Choice, car: EnergyMode
     NaviKeep.speedLegs.value?.let { chargeLog("charging: speeds per stretch ${it.describe()}") }
     // Navi L-077 (c): the destination's least level of this plan (a charger there: that of a charging stop, L-076) - the
     // plan on the way counts with it too, also where the route stays
-    val leastNew = arriveRelax[c.kind]?.let { (least, _) -> (least != NaviKeep.arriveLeast).also { NaviKeep.arriveLeast = least } } == true
+    val leastNew = arriveRelax[c.kind]?.let { a -> (a.least != NaviKeep.arriveLeast).also { NaviKeep.arriveLeast = a.least } } == true
     if (stops.isEmpty()) {
         chargeStops = emptyList(); chargeLog("charging: plan done while driving - no stops needed, the route stays")
         // the route partly driven stays: its plan on the way goes on, with the least level of this plan
