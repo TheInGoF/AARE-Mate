@@ -136,22 +136,23 @@ internal object Storage {
         // out of the driver's own folder only Mate's subfolders (I-190): it may hold more - copied along before, that was
         // counted for the room, lay twice afterwards (moved back into the device: where no file manager sees it) and stayed
         val own = if (musicFolder(app) != null) MUSIC_SUBS.map { File(from, it) }.filter { it.exists() } else listOf(from)
-        if (from.exists() && from.canonicalPath != target.canonicalPath) {
+        val moving = from.exists() && from.canonicalPath != target.canonicalPath
+        if (moving) {
             target.mkdirs()
             if (!target.canWrite()) throw MoveFailed(MoveFailed.Why.NOT_WRITABLE)
             val need = own.sumOf { sizeOf(it) }
             if (need + 50L * 1024 * 1024 > target.usableSpace) throw MoveFailed(MoveFailed.Why.NO_ROOM)
-            transfer(own.map { it to (if (it == from) target else File(target, it.name)) }, progress)
         }
-        val e = prefs(app).edit()
-        if (to != null) e.putString("music_folder", to.path)
-        else e.remove("music_folder").putString("volume_music", "").remove("root_music")
-        e.commit()
-        if (from.exists() && from.canonicalPath != target.canonicalPath) {
-            // only Mate's own subfolders: the driver's folder may hold more
-            MUSIC_SUBS.forEach { File(from, it).deleteRecursively() }
-            if (from.list().isNullOrEmpty()) from.delete()
+        val changes = PendingPreferences()
+        val p = prefs(app)
+        changes.put(p, "music_folder", to?.path)
+        if (to == null) {
+            changes.put(p, "volume_music", "")
+            changes.put(p, "root_music", null)
         }
+        val pairs = if (moving) own.map { it to (if (it == from) target else File(target, it.name)) } else emptyList()
+        transfer(pairs, progress, changes)
+        if (moving && from.list()?.isEmpty() == true) from.delete()
         Offline.forgetDir()
         Log.i(TAG, "music now in ${if (to == null) "device storage" else "its own folder"}")
     }
@@ -243,45 +244,52 @@ internal object Storage {
         // the same check the page shows, here too: nothing is copied that cannot fit
         problem(app, to)?.let { throw MoveFailed(if (it is Problem.TooLarge) MoveFailed.Why.TOO_LARGE else MoveFailed.Why.NO_ROOM) }
         // the music followed the maps' place so far: it gets that place as its own before the maps move without it
-        prefs(app).let { p -> if (!p.contains("volume_music"))
-            p.edit().putString("volume_music", p.getString("volume", "") ?: "").putString("root_music", p.getString("root", null)).commit() }
+        val p = prefs(app)
+        val changes = PendingPreferences()
+        if (!p.contains("volume_music")) {
+            changes.put(p, "volume_music", p.getString("volume", "") ?: "")
+            changes.put(p, "root_music", p.getString("root", null))
+        }
         val pairs = MAP_KINDS.map { dir(app, it) to target(app, to, it) }.filter { (a, b) -> a.exists() && a.canonicalPath != b.canonicalPath }
-        transfer(pairs, progress)
-        prefs(app).edit().putString("volume", to.id).putString("root", to.root.path).commit()
-        pairs.forEach { (a, _) -> a.deleteRecursively() }
-        Log.i(TAG, "moved, the old files are gone")
+        changes.put(p, "volume", to.id)
+        changes.put(p, "root", to.root.path)
+        transfer(pairs, progress, changes)
     }
 
-    private fun transfer(pairs: List<Pair<File, File>>, progress: (Phase, Long, Long) -> Unit) {
-        val files = pairs.flatMap { (a, b) -> a.walkTopDown().filter { it.isFile }.map { it to File(b, it.relativeTo(a).path) }.toList() }
+    private fun transfer(pairs: List<Pair<File, File>>, progress: (Phase, Long, Long) -> Unit, changes: PendingPreferences) {
+        val files = pairs.flatMap { (a, b) ->
+            // A destination below the source could be removed with it after the move.
+            if (b.canonicalFile.startsWith(a.canonicalFile) || a.canonicalFile.startsWith(b.canonicalFile))
+                throw MoveFailed(MoveFailed.Why.NOT_WRITABLE)
+            a.walkTopDown().onFail { _, e -> throw e }.filter { it.isFile }.map { it to File(b, it.relativeTo(a).path) }.toList()
+        }
         val total = files.sumOf { it.first.length() }
         Log.i(TAG, "move: ${files.size} files, $total bytes")
         var done = 0L
-        try {
-            for ((src, dst) in files) {
-                dst.parentFile?.mkdirs()
-                src.inputStream().use { i -> dst.outputStream().use { o ->
+        StagedFiles().use { batch ->
+            val copies = files.map { (src, dst) ->
+                val temp = batch.stage(dst)
+                src.inputStream().use { i -> temp.outputStream().use { o ->
                     val buf = ByteArray(1 shl 20)
                     while (true) { val n = i.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n; progress(Phase.COPY, done, total) }
                     o.fd.sync()
                 } }
-                if (dst.length() != src.length()) throw MoveFailed(MoveFailed.Why.VERIFY)
-                dst.setLastModified(src.lastModified())
+                if (temp.length() != src.length()) throw MoveFailed(MoveFailed.Why.VERIFY)
+                temp.setLastModified(src.lastModified())
+                src to temp
             }
-            // the map files are read back from the new place and checked against the checksum they were loaded with
-            val marked = files.filter { (src, _) -> File(src.path + ".sha256").isFile }
+            val marked = copies.filter { (src, _) -> File(src.path + ".sha256").isFile }
             val checkTotal = marked.sumOf { it.first.length() }
             var checked = 0L
-            for ((src, dst) in marked) {
+            for ((src, temp) in marked) {
                 val want = File(src.path + ".sha256").readText().trim()
-                if (sha256(dst) { checked += it; progress(Phase.CHECK, checked, checkTotal) } != want) throw MoveFailed(MoveFailed.Why.VERIFY)
+                if (sha256(temp) { checked += it; progress(Phase.CHECK, checked, checkTotal) } != want) throw MoveFailed(MoveFailed.Why.VERIFY)
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "move failed (${e.javaClass.simpleName}: ${e.message}), the copies go, nothing changed")
-            // only the copies made (a driver's folder may hold more)
-            files.forEach { (_, dst) -> dst.delete() }
-            throw e
+            batch.publish { changes.commit() }
         }
+        // Delete only the source files that were copied. New downloads may have arrived in the meantime.
+        files.forEach { (src, _) -> src.delete() }
+        pairs.forEach { (src, _) -> src.walkBottomUp().filter { it.isDirectory }.forEach { it.delete() } }
     }
 
     internal fun target(c: Context, to: Volume, kind: String) = if (to.internal) internalDir(c, kind) else File(to.root, kind)

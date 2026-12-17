@@ -32,6 +32,8 @@ class TripDetector(
     private var lastEnd: Spot? = null,
     /** The last charge when it was cut by the car going away (from the store): the next trip completes its level. */
     private var cutCharge: Charge? = null,
+    /** A recorded charge may already overlap the parking grace, or precede a reconnect. */
+    private var lastChargeMs: Long? = null,
 ) {
     enum class Gear { PARK, DRIVE, UNKNOWN }
 
@@ -99,8 +101,6 @@ class TripDetector(
     private var lastLat: Double? = null
     private var lastLon: Double? = null
     private var lastSoc: Double? = null
-    /** A charge seen by the stick since [lastEnd]: then a rise of the level is not counted a second time. */
-    private var chargeSinceEnd = false
 
     val inTrip: Boolean get() = trip != null
     val charging: Boolean get() = charge != null
@@ -159,7 +159,15 @@ class TripDetector(
         val odoStart = samples.firstNotNullOfOrNull { it.odoKm }
         val odoEnd = samples.lastOrNull { it.odoKm != null }?.odoKm
         val gpsKm = points.zipWithNext { a, b -> distanceM(a.lat, a.lon, b.lat, b.lon) }.sum() / 1000.0
-        val distance = if (odoStart != null && odoEnd != null && odoEnd >= odoStart) odoEnd - odoStart else if (points.size >= 2) gpsKm else null
+        // The stick can repeat a reading for 15 minutes. A single or unchanged value is not a
+        // measured distance. With a stationary car, GPS drift alone must not overrule a zero.
+        val distance = when {
+            odoStart != null && odoEnd != null && odoEnd > odoStart -> odoEnd - odoStart
+            points.size < 2 -> null
+            odoStart != null && odoStart == odoEnd && samples.none { (it.speedKmh ?: 0.0) > MOVING_KMH } &&
+                distanceM(points.first().lat, points.first().lon, points.last().lat, points.last().lon) < MIN_TRIP_KM * 1000 -> 0.0
+            else -> gpsKm
+        }
         val socStart = samples.firstNotNullOfOrNull { it.soc }
         val socEnd = samples.lastOrNull { it.soc != null }?.soc
         val cap = capacityKwh()
@@ -170,7 +178,6 @@ class TripDetector(
         val endLat = lastPoint?.lat ?: lastLat
         val endLon = lastPoint?.lon ?: lastLon
         lastEnd = Spot(endMs, endLat, endLon, socEnd ?: lastSoc)
-        chargeSinceEnd = false
         if ((distance ?: 0.0) < MIN_TRIP_KM) return emptyList()
         return listOf(Event.TripEnded(Trip(
             startMs = t.start.t, endMs = endMs,
@@ -183,8 +190,9 @@ class TripDetector(
 
     private fun chargeStep(s: Sample, out: MutableList<Event>) {
         val c = charge
+        if (s.charging == true || (c != null && s.charging == false)) lastChargeMs = s.t
         when {
-            s.charging == true && c == null -> { charge = OpenCharge(s, s.lat ?: lastLat, s.lon ?: lastLon); chargeSinceEnd = true; cutCharge = null }
+            s.charging == true && c == null -> { charge = OpenCharge(s, s.lat ?: lastLat, s.lon ?: lastLon); cutCharge = null }
             s.charging == true && c != null -> {
                 val dtH = ((s.t - c.last.t).coerceIn(0L, GAP_MS)) / 3_600_000.0
                 val p = abs(s.powerKw ?: 0.0)
@@ -214,7 +222,8 @@ class TripDetector(
         }
         val end = lastEnd ?: return
         val before = end.soc ?: return
-        if (!chargeSinceEnd && now - before >= SOC_RISE)
+        if (lastChargeMs?.let { it >= end.t } == true) return
+        if (now - before >= SOC_RISE)
             out += Event.ChargeEnded(Charge(end.t, s.t, end.lat, end.lon, null, before, now, null, null, ChargeSource.LEVEL))
     }
 

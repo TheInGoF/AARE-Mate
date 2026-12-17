@@ -365,7 +365,7 @@ internal fun TransferPage() {
                 runCatching { work { b -> scope.launch { busy = mb(b) } } }
             }
             busy = null; current = null
-            note = r.map(done).getOrElse { resources.getString(R.string.transfer_failed, it.message ?: it.toString()) }
+            note = r.map(done).getOrElse { resources.getString(R.string.transfer_failed, app.idmate.mate.core.ShownFailure.text(ctx, it)) }
         }
     }
     val save = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri ->

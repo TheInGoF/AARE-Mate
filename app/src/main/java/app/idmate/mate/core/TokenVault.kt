@@ -38,12 +38,25 @@ internal class TokenVault(context: Context, private val name: String) {
     }
 
     fun write(value: String) {
+        val encoded = encode(value)
+        prefs.edit().putString("${name}_enc", encoded).remove(name).apply()
         cache[name] = value
-        if (value.isEmpty()) { prefs.edit().remove("${name}_enc").remove(name).apply(); return }
+    }
+
+    /** Encrypt before publishing a restore. Invalidate the cached value only after the commit. */
+    fun prepare(changes: PendingPreferences, value: String) {
+        changes.put(prefs, "${name}_enc", encode(value))
+        changes.put(prefs, name, null)
+    }
+
+    fun invalidate() { cache.remove(name) }
+
+    private fun encode(value: String): String? {
+        if (value.isEmpty()) return null
         val c = Cipher.getInstance(MODE)
         c.init(Cipher.ENCRYPT_MODE, key())
         val out = c.iv + c.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString("${name}_enc", Base64.encodeToString(out, Base64.NO_WRAP)).apply()
+        return Base64.encodeToString(out, Base64.NO_WRAP)
     }
 
     private fun key(): SecretKey {

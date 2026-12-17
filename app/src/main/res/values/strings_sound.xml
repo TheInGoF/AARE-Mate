@@ -59,6 +59,7 @@
     <string name="sound_preset_pop">Pop</string>
     <string name="sound_preset_classic">Classical</string>
     <string name="sound_preset_book">Audiobook</string>
+    <string name="sound_preset_podcast">Soft podcast</string>
     <string name="sound_total">What reaches the car (measurement + preset)</string>
     <string name="sound_layers_hint">Two layers: below, the measurement of your speakers; above, the sound preset. A preset never changes the measurement.</string>
     <string name="sound_section_measure">1. Measurement – correcting the speakers</string>
@@ -68,7 +69,7 @@
     <string name="sound_measure_delete">Delete</string>
     <string name="sound_measure_compare">To compare, switch between the measurements – the music goes on.</string>
     <string name="sound_section_preset">2. Sound preset – taste</string>
-    <string name="sound_preset_layer_hint">Lies above the measurement. Per kind of app: music apps take the music preset, audiobook apps the audiobook preset.</string>
+    <string name="sound_preset_layer_hint">Your speaker calibration stays in place. Music, podcasts and audiobooks each have their own preset.</string>
     <string name="sound_kind_for">Preset for</string>
     <string name="sound_kind_music">Music</string>
     <string name="sound_kind_podcast">Podcast</string>

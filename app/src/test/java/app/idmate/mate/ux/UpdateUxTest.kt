@@ -59,6 +59,19 @@ class UpdateUxTest {
         return AppUpdater.state.value
     }
 
+    @Test fun dailyCheckDoesNotHidePendingInstallation() {
+        val fake = FakeReleases()
+        AppUpdater.testHttp = fake.client
+        val release = app.idmate.mate.update.AppRelease(fake.version, fake.apkUrl, 12L)
+        AppUpdater.installAnswered(context, release, confirm = true, problem = null)
+        AppUpdateDaily.network = { true to true }
+        val started = AppUpdateDaily.maybeCheck(context, parked = true)
+        if (started) settled()
+        assertFalse(started)
+        assertEquals(AppUpdater.State.Confirm(release), AppUpdater.state.value)
+        assertTrue(fake.asked.isEmpty())
+    }
+
     @Test fun onceADay() {
         assertTrue("never looked", AppUpdateDaily.due(0L, noon))
         assertFalse("an hour ago", AppUpdateDaily.due(noon - 3_600_000L, noon))

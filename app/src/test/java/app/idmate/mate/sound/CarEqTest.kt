@@ -67,6 +67,23 @@ class CarEqTest {
         assertEquals(0.0, change(4000.0, 32000.0), 0.3)
     }
 
+    @Test fun podcastSoftensHighsWithoutBoostingLoudSpeech() {
+        val g = CarSound.BUILT_IN.single { it.key == "podcast" }.gains
+        org.junit.Assert.assertArrayEquals(floatArrayOf(-5f, -4f, -2f, -1f, 0f, 0f, 0f, -1.5f, -3f, -4f), g, 0f)
+        for (rate in listOf(44100, 48000)) {
+            for (hz in 20..20000 step 10) org.junit.Assert.assertTrue(CarEq.responseDb(g, hz.toDouble(), rate) <= 0.001)
+        }
+        CarEq.set(true, g)
+        assertEquals(-0.37, change(1990.0, 32000.0), 0.05)
+        assertEquals(-2.01, change(4000.0), 0.05)
+    }
+
+    @Test fun phoneAndCarKeepHalfDecibels() {
+        assertEquals("-1,5", CarEq.bandLabel(-1.5f, java.util.Locale.GERMAN))
+        assertEquals("+1.5", CarEq.bandLabel(1.5f, java.util.Locale.US))
+        assertEquals("0", CarEq.bandLabel(0f, java.util.Locale.US))
+    }
+
     @Test fun presetsStayInRange() {
         for (p in CarSound.BUILT_IN) for (v in p.gains) assert(v >= CarEq.MIN_DB && v <= CarEq.MAX_DB)
     }

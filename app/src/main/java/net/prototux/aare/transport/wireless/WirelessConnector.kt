@@ -144,14 +144,14 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             try {
                 val socket = openRfcomm(adapter)
                 val net = HeadUnitNetwork(context, log, options.joinTimeoutMs, options.matchBssid).also { network = it }
+                // A disconnect between joining Wi-Fi and installing the TCP transport must abort the attempt too.
+                net.onLost = ::abort
                 val (ip, port) = bootstrap(socket, net)
                 val headUnitNetwork = net.network ?: throw WirelessException("lost the head unit's network")
                 val tcpSocket = connectTcp(headUnitNetwork, ip, port)
                 val name = "wifi \"${net.ssid}\" $ip:$port (${runCatching { device.name }.getOrNull() ?: device.address})"
                 val t = WirelessTransport(SocketTransport(tcpSocket, name), ::abort)
                 transport = t
-                // A dead Wi-Fi link otherwise only shows up as a TCP timeout much later.
-                net.onLost = { t.close() }
                 if (aborted.get()) throw WirelessException("cancelled")
                 log.i("wireless: connected, $name")
                 return t
@@ -291,8 +291,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
 
         override fun close() {
             if (!closed.compareAndSet(false, true)) return
-            tcp.close()
-            release()
+            try { tcp.close() } finally { release() }
         }
     }
 

@@ -3,6 +3,7 @@
 package app.idmate.mate.update
 
 import android.content.Context
+import app.idmate.mate.core.AppNetwork
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.annotation.VisibleForTesting
@@ -45,8 +46,8 @@ object AppUpdateDaily {
 
     private fun networkNow(context: Context): Pair<Boolean, Boolean> = runCatching {
         val cm = context.getSystemService(ConnectivityManager::class.java)
-        val nc = cm.getNetworkCapabilities(cm.activeNetwork) ?: return@runCatching false to false
-        nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) to
+        val nc = AppNetwork.capabilities(cm) ?: return@runCatching false to false
+        AppNetwork.wifi(nc) to
             (nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
     }.getOrDefault(false to false)
 }

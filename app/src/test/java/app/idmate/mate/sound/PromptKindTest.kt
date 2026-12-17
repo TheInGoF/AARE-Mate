@@ -39,8 +39,21 @@ class PromptKindTest {
     }
 
     @Test
-    fun podcastTakesTheAudioBookPresetUntilChosen() {
+    fun podcastHasItsOwnDefaultAndKeepsExplicitChoices() {
         val c = RuntimeEnvironment.getApplication()
-        assertEquals(CarSound.presetKey(c, CarSound.Kind.BOOK), CarSound.presetKey(c, CarSound.Kind.PODCAST))
+        val podcast = CarSound.Kind.PODCAST
+        assertEquals("book", CarSound.presetKey(c, CarSound.Kind.BOOK))
+        assertEquals("podcast", CarSound.presetKey(c, podcast))
+        CarSound.setPreset(c, CarSound.Kind.BOOK, "bass")
+        assertEquals("podcast", CarSound.presetKey(c, podcast))
+        CarSound.setPreset(c, podcast, "book")
+        assertEquals("book", CarSound.presetKey(c, podcast))
+        val key = CarSound.saveOwn(c, "Test", FloatArray(10) { -2.5f })
+        CarSound.setPreset(c, podcast, key)
+        CarSound.follow(c, "example.music")
+        CarSound.follow(c, "example.podcast")
+        assertEquals(key, CarSound.presetKey(c, podcast))
+        assertEquals(-2.5f, CarEq.gains[7], 0f)
+        assertEquals("bass", CarSound.presetKey(c, CarSound.Kind.BOOK))
     }
 }

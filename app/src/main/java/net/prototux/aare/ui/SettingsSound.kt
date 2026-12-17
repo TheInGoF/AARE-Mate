@@ -105,7 +105,8 @@ internal fun SoundCard(settings: Settings) {
     var naming by remember { mutableStateOf(false) }
     val presetNames = mapOf("flat" to R.string.sound_preset_flat, "bass" to R.string.sound_preset_bass, "treble" to R.string.sound_preset_treble,
         "voice" to R.string.sound_preset_voice, "jazz" to R.string.sound_preset_jazz, "rock" to R.string.sound_preset_rock,
-        "pop" to R.string.sound_preset_pop, "classic" to R.string.sound_preset_classic, "book" to R.string.sound_preset_book)
+        "pop" to R.string.sound_preset_pop, "classic" to R.string.sound_preset_classic, "book" to R.string.sound_preset_book,
+        "podcast" to R.string.sound_preset_podcast)
     @Composable fun presetName(p: CarSound.Preset) = p.name?.takeIf { p.own } ?: stringResource(presetNames[p.key] ?: R.string.sound_preset_flat)
     val dateFmt = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -169,13 +170,13 @@ internal fun SoundCard(settings: Settings) {
                     Text(if (f >= 1000) "${f / 1000} kHz" else "$f Hz", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(64.dp))
                     androidx.compose.material3.Slider(
                         value = shown[i], enabled = on,
-                        onValueChange = { v -> draft = shown.copyOf().also { it[i] = Math.round(v).toFloat() } },
+                        onValueChange = { v -> draft = shown.copyOf().also { it[i] = Math.round(v * 2f) / 2f } },
                         valueRange = CarEq.MIN_DB.toFloat()..CarEq.MAX_DB.toFloat(),
                         modifier = Modifier.weight(1f),
                     )
-                    val g = shown[i].toInt()
-                    Text(if (g > 0) "+$g dB" else "$g dB", style = MaterialTheme.typography.bodyMedium,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(56.dp))
+                    val g = CarEq.bandLabel(shown[i], androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
+                    Text("$g dB", style = MaterialTheme.typography.bodyMedium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(72.dp))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

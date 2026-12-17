@@ -89,6 +89,11 @@ object AppUpdater {
         val app = context.applicationContext
         if (!busy.compareAndSet(false, true)) return false
         val before = _state.value
+        // The installer can still be waiting for Android's answer after the download worker returned.
+        if (before is State.Installing || (quiet && before is State.Confirm)) {
+            busy.set(false)
+            return false
+        }
         _state.value = State.Checking
         scope.launch {
             try {
@@ -177,7 +182,7 @@ object AppUpdater {
                     if (p != shown) { shown = p; _state.value = State.Downloading(release, p) }
                 }
             } }
-            if (total > 0 && done != total) throw IOException("incomplete: ${mb(done)} of ${mb(total)}")
+            if (done == 0L || (total > 0 && done != total)) throw IOException("incomplete: ${mb(done)} of ${mb(total)}")
         }
         if (release.size > 0 && apk.length() != release.size) throw IOException("wrong size: ${apk.length()} instead of ${release.size} bytes")
         DiagLog.add("update: download finished, ${mb(apk.length())} in ${(SystemClock.elapsedRealtime() - t0) / 1000} s", area = AREA)

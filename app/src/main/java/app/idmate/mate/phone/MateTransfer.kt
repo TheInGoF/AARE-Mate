@@ -5,7 +5,11 @@ package app.idmate.mate.phone
 import android.content.Context
 import android.net.Uri
 import app.idmate.mate.core.MovedComponents
+import app.idmate.mate.core.PendingPreferences
+import app.idmate.mate.core.StagedFiles
 import app.idmate.mate.core.Storage
+import app.idmate.mate.phone.TransferArchive.Companion.invalid
+import java.io.ByteArrayOutputStream
 import app.idmate.mate.core.TokenVault
 import app.idmate.mate.speech.Voices
 import java.io.File
@@ -21,7 +25,7 @@ import org.json.JSONObject
  * release is signed with a new key, so Mate is installed afresh and its data would be gone). A ZIP with the app's
  * preferences as JSON (each value with its type), the files that belong to the driver (places, the car's certificates)
  * and the secrets kept in the Keystore - in plain text, because the key belongs to the old installation: the phone app
- * says so and asks to delete the file after the import. Caches, logs and offline region packages stay out.
+ * says so and asks to delete the file after the import. Caches and logs stay out. Offline regions and own voices are optional.
  */
 internal object MateTransfer {
     /** Preferences not taken: the web view's and the map library's own, the day's TomTom count, a trip in progress. */
@@ -33,16 +37,18 @@ internal object MateTransfer {
     /** Secrets of TokenVault, by name. */
     private val SECRETS = listOf("map_token")
     /** The offline region packages (optional, large). */
-    private const val MAPS = "regionen"
+    private const val MAPS = Storage.MAPS
 
     /** Voices on the device that are not offered for download (their files exist only here). */
     private fun ownVoices(c: Context) = Voices.ALL.filter { it.repo == null && Voices.available(c, it) }
         .map { it to Voices.dir(c, it) }
 
+    private fun backupFiles(root: File) = root.walkTopDown().onFail { _, e -> throw e }
+        .filter { it.isFile && !it.name.startsWith(".mate-") && !it.name.endsWith(".part") }
+
     /** Bytes the offline maps take now. */
     fun mapsBytes(context: Context): Long = Storage.dir(context, MAPS).walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
-    /** [withMaps]: the offline region packages too (files/regionen, gigabytes - stored, not compressed); [progress] in bytes. */
     /** Bytes the own voices (Kokoro, not downloadable) take now. */
     fun voicesBytes(context: Context): Long = ownVoices(context).sumOf { (_, d) -> d.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
 
@@ -54,6 +60,9 @@ internal object MateTransfer {
         val app = context.applicationContext
         var count = 0
         app.contentResolver.openOutputStream(to)!!.use { os -> ZipOutputStream(os).use { zip ->
+            val archive = TransferArchive()
+            zip.putNextEntry(ZipEntry(TransferArchive.START))
+            zip.closeEntry()
             val prefsDir = File(app.applicationInfo.dataDir, "shared_prefs")
             val prefs = JSONObject()
             prefsDir.listFiles().orEmpty().filter { it.name.endsWith(".xml") }.map { it.name.removeSuffix(".xml") }
@@ -74,121 +83,190 @@ internal object MateTransfer {
                     }
                     prefs.put(name, o)
                 }
-            zip.putNextEntry(ZipEntry("prefs.json")); zip.write(prefs.toString(1).toByteArray()); zip.closeEntry()
+            archive.write(zip, "prefs.json", prefs)
             // the voices that cannot be downloaded again (converted at the build PC): only when wanted
             val own = if (withVoices) ownVoices(app) else emptyList()
-            own.forEach { (v, dir) -> dir.walkTopDown().filter { it.isFile }.forEach { file ->
+            own.forEach { (v, dir) -> backupFiles(dir).forEach { file ->
                 zip.setLevel(0)
-                zip.putNextEntry(ZipEntry("voices/${v.id}/" + file.relativeTo(dir).path)); file.inputStream().use { it.copyTo(zip) }; zip.closeEntry(); count++
+                archive.write(zip, "voices/${v.id}/" + file.relativeTo(dir).path, file)
+                count++
             } }
             // and their pronunciation rules: they lay in the Piper voice's folder and were lost with a new install
             // (17.11.2026 - the voices came over, but none could speak)
             if (own.isNotEmpty()) Voices.espeak(app).takeIf { it.isDirectory }?.let { es ->
-                es.walkTopDown().filter { it.isFile }.forEach { file ->
+                backupFiles(es).forEach { file ->
                     zip.setLevel(0)
-                    zip.putNextEntry(ZipEntry("voices/espeak-ng-data/" + file.relativeTo(es).path)); file.inputStream().use { it.copyTo(zip) }; zip.closeEntry(); count++
+                    archive.write(zip, "voices/espeak-ng-data/" + file.relativeTo(es).path, file)
+                    count++
                 }
             }
             zip.setLevel(java.util.zip.Deflater.DEFAULT_COMPRESSION)
             val secrets = JSONObject()
             SECRETS.forEach { n -> TokenVault(app, n).read().takeIf { it.isNotEmpty() }?.let { secrets.put(n, it); count++ } }
-            zip.putNextEntry(ZipEntry("secrets.json")); zip.write(secrets.toString().toByteArray()); zip.closeEntry()
+            archive.write(zip, "secrets.json", secrets)
             val files = app.filesDir
             var done = 0L
             // the maps may lie on a memory card (Storage, L-080): in the file always as files/regionen/…
             val maps = Storage.dir(app, MAPS)
             (FILES.map { File(files, it) } + if (withMaps) listOf(maps) else emptyList()).filter { it.exists() }.forEach { f ->
-                f.walkTopDown().filter { it.isFile }.forEach { file ->
+                backupFiles(f).forEach { file ->
                     val isMap = f == maps
                     // the map packages are compressed already: stored as they are (level 0), much faster
                     zip.setLevel(if (isMap) 0 else java.util.zip.Deflater.DEFAULT_COMPRESSION)
-                    zip.putNextEntry(ZipEntry("files/" + if (isMap) "$MAPS/" + file.relativeTo(maps).path else file.relativeTo(files).path))
-                    file.inputStream().use { inp -> val buf = ByteArray(1 shl 16); while (true) { val n = inp.read(buf); if (n < 0) break; zip.write(buf, 0, n); done += n; progress(done) } }
-                    zip.closeEntry(); count++
+                    val rel = if (isMap) "$MAPS/" + file.relativeTo(maps).path else file.relativeTo(files).path
+                    archive.write(zip, "files/$rel", file) { n -> done += n; progress(done) }
+                    count++
                 }
             }
+            if (count == 0) invalid()
+            archive.finish(zip)
         } }
         return count
     }
 
-    /** Takes a file of [export] in: preferences set value by value, secrets into the Keystore, files written. */
-    /**
-     * [progress]: the bytes taken in so far over the whole file (17.11.2026: "er läuft mehrfach hoch von 0 bis ein paar
-     * hundert MB" - it counted each map package from 0 again); [item]: what is restored now, e.g. "Karte sachsen.pmtiles",
-     * "Stimme Kerstin" - "Wäre gut zu sehen, was er gerade entpackt".
-     */
+    /** Read preferences, files and secrets without changing the live installation. Large maps
+     * go straight to temporary files on the selected volume. Publish only after the final check. */
     fun import(context: Context, from: Uri, progress: (Long) -> Unit = {}, item: (String) -> Unit = {}): Int {
         val app = context.applicationContext
-        var count = 0
-        var done = 0L
-        var lastItem = ""
-        fun tell(what: String) { if (what != lastItem) { lastItem = what; item(what) } }
-        fun copy(zip: ZipInputStream, o: java.io.OutputStream) { val buf = ByteArray(1 shl 16); while (true) { val n = zip.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n; progress(done) } }
-        app.contentResolver.openInputStream(from)!!.use { input -> ZipInputStream(input).use { zip ->
-            while (true) {
-                val e = zip.nextEntry ?: break
-                tell(when {
-                    e.name.startsWith("files/$MAPS/") -> app.getString(R.string.transfer_item_map, e.name.substringAfterLast('/'))
-                    e.name.startsWith("voices/espeak-ng-data") -> app.getString(R.string.transfer_item_rules)
-                    e.name.startsWith("voices/") -> app.getString(R.string.transfer_item_voice, Voices.byId(e.name.removePrefix("voices/").substringBefore('/'))?.name ?: e.name.removePrefix("voices/").substringBefore('/'))
-                    e.name == "prefs.json" -> app.getString(R.string.transfer_item_settings)
-                    else -> e.name.substringAfterLast('/')
-                })
-                // map packages go straight to their file (too large for memory)
-                if (e.name.startsWith("files/$MAPS/") && !e.isDirectory && !e.name.contains("..")) {
-                    File(Storage.dir(app, MAPS), e.name.removePrefix("files/$MAPS/")).apply { parentFile?.mkdirs() }.outputStream().use { copy(zip, it) }
-                    count++; continue
-                }
-                if (e.name.startsWith("voices/") && !e.isDirectory && !e.name.contains("..")) {
-                    val rest = e.name.removePrefix("voices/"); val id = rest.substringBefore('/')
-                    if (id == "espeak-ng-data") {
-                        File(File(Storage.dir(app, Storage.SPEECH), "espeak-ng-data"), rest.substringAfter('/')).apply { parentFile?.mkdirs() }.outputStream().use { copy(zip, it) }
-                        count++; continue
-                    }
-                    Voices.byId(id)?.let { v ->
-                        File(Voices.dir(app, v), rest.substringAfter('/')).apply { parentFile?.mkdirs() }.outputStream().use { copy(zip, it) }
+        return try {
+            StagedFiles().use { batch ->
+                val archive = TransferArchive()
+                val staged = linkedMapOf<String, File>()
+                val changes = PendingPreferences()
+                val secrets = mutableListOf<TokenVault>()
+                var count = 0
+                var done = 0L
+                var first = true
+                var modern = false
+                var manifest: JSONObject? = null
+                var lastItem = ""
+                val input = BackupInput(app.contentResolver.openInputStream(from) ?: invalid())
+                ZipInputStream(input).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        val name = entry.name
+                        if (manifest != null) invalid()
+                        val atStart = first
+                        first = false
+                        if (name == TransferArchive.START) {
+                            if (!atStart || zip.read() != -1) invalid()
+                            modern = true
+                            continue
+                        }
+                        if (name == TransferArchive.END) {
+                            manifest = JSONObject(String(zip.readBytes()))
+                            continue
+                        }
+                        if (entry.isDirectory) continue
+                        val what = itemName(app, name)
+                        if (what != lastItem) { lastItem = what; item(what) }
+                        if (name == "prefs.json" || name == "secrets.json") {
+                            val bytes = ByteArrayOutputStream()
+                            archive.copy(name, zip, bytes)
+                            val json = JSONObject(bytes.toString("UTF-8"))
+                            if (name == "prefs.json") {
+                                count += preparePreferences(app, json, changes)
+                            } else {
+                                for (key in SECRETS) if (json.has(key)) {
+                                    val vault = TokenVault(app, key)
+                                    vault.prepare(changes, json.getString(key))
+                                    secrets += vault
+                                    count++
+                                }
+                            }
+                            continue
+                        }
+                        val target = destination(app, name)
+                        if (target == null) {
+                            // Include even a voice from an older release in the integrity check.
+                            archive.copy(name, zip, discard)
+                            continue
+                        }
+                        val file = batch.stage(target)
+                        file.outputStream().use { out ->
+                            archive.copy(name, zip, out) { n -> done += n; progress(done) }
+                            out.fd.sync()
+                        }
+                        staged[name] = file
                         count++
                     }
-                    continue
+                    input.verifyEnd()
                 }
-                val bytes = zip.readBytes()
-                when {
-                    e.name == "prefs.json" -> {
-                        val all = JSONObject(String(bytes))
-                        all.keys().forEach { name ->
-                            if (name in SKIP_PREFS) return@forEach
-                            val o = all.getJSONObject(name)
-                            val ed = app.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
-                            o.keys().forEach { k ->
-                                if (k in SKIP_KEYS) return@forEach
-                                val v = o.getJSONObject(k)
-                                // a backup from before 2.5.38 holds the old class names (System L-126)
-                                val nk = MovedComponents.rewrite(k)
-                                when (v.getString("t")) {
-                                    "b" -> ed.putBoolean(nk, v.getBoolean("v"))
-                                    "i" -> ed.putInt(nk, v.getInt("v"))
-                                    "l" -> ed.putLong(nk, v.getLong("v"))
-                                    "f" -> ed.putFloat(nk, v.getDouble("v").toFloat())
-                                    "s" -> ed.putString(nk, MovedComponents.rewrite(v.getString("v")))
-                                    "set" -> ed.putStringSet(nk, v.getJSONArray("v").let { a -> (0 until a.length()).map { MovedComponents.rewrite(a.getString(it)) }.toSet() })
-                                }
-                                count++
-                            }
-                            ed.commit()
-                        }
-                    }
-                    e.name == "secrets.json" -> JSONObject(String(bytes)).let { s ->
-                        s.keys().forEach { n -> if (n in SECRETS) { TokenVault(app, n).write(s.getString(n)); count++ } }
-                    }
-                    e.name.startsWith("files/") && !e.isDirectory -> {
-                        val rel = e.name.removePrefix("files/")
-                        // only below the files directory and only what is exported
-                        if (rel.contains("..") || FILES.none { rel == it || rel.startsWith("$it/") }) continue
-                        File(app.filesDir, rel).apply { parentFile?.mkdirs() }.writeBytes(bytes); count++
-                    }
-                }
+                archive.verify(modern, manifest, staged)
+                if (count == 0) invalid()
+                batch.publish { changes.commit() }
+                secrets.forEach { it.invalidate() }
+                count
             }
-        } }
+        } catch (_: java.util.zip.ZipException) {
+            invalid()
+        } catch (_: java.io.EOFException) {
+            invalid()
+        } catch (_: org.json.JSONException) {
+            invalid()
+        }
+    }
+
+    private val discard = object : java.io.OutputStream() {
+        override fun write(b: Int) = Unit
+        override fun write(b: ByteArray, off: Int, len: Int) = Unit
+    }
+
+    private fun itemName(app: Context, name: String): String = when {
+        name.startsWith("files/$MAPS/") -> app.getString(R.string.transfer_item_map, name.substringAfterLast('/'))
+        name.startsWith("voices/espeak-ng-data/") -> app.getString(R.string.transfer_item_rules)
+        name.startsWith("voices/") -> {
+            val id = name.removePrefix("voices/").substringBefore('/')
+            app.getString(R.string.transfer_item_voice, Voices.byId(id)?.name ?: id)
+        }
+        name == "prefs.json" -> app.getString(R.string.transfer_item_settings)
+        else -> name.substringAfterLast('/')
+    }
+
+    private fun destination(app: Context, name: String): File? {
+        if (name.split('/').any { it.isBlank() || it == "." || it == ".." }) invalid()
+        return when {
+            name.startsWith("files/$MAPS/") -> {
+                if (name.endsWith(".part")) return null
+                File(Storage.dir(app, MAPS), name.removePrefix("files/$MAPS/"))
+            }
+            name.startsWith("voices/") -> {
+                val rest = name.removePrefix("voices/")
+                val id = rest.substringBefore('/')
+                if ('/' !in rest) invalid()
+                val dir = if (id == "espeak-ng-data") Voices.espeakShared(app)
+                    else Voices.byId(id)?.let { Voices.dir(app, it) } ?: return null
+                File(dir, rest.substringAfter('/'))
+            }
+            name == "files/places.json" || name.startsWith("files/certs/") ->
+                File(app.filesDir, name.removePrefix("files/"))
+            else -> null
+        }
+    }
+
+    private fun preparePreferences(app: Context, all: JSONObject, changes: PendingPreferences): Int {
+        var count = 0
+        for (name in all.keys()) {
+            if (name in SKIP_PREFS) continue
+            val obj = all.getJSONObject(name)
+            val prefs = app.getSharedPreferences(name, Context.MODE_PRIVATE)
+            for (key in obj.keys()) {
+                if (key in SKIP_KEYS || key.endsWith("_enc")) continue
+                val v = obj.getJSONObject(key)
+                // Backups before 2.5.38 hold the old component names (System L-126).
+                val value: Any = when (v.getString("t")) {
+                    "b" -> v.getBoolean("v")
+                    "i" -> v.getInt("v")
+                    "l" -> v.getLong("v")
+                    "f" -> v.getDouble("v").toFloat()
+                    "s" -> MovedComponents.rewrite(v.getString("v"))
+                    "set" -> v.getJSONArray("v").let { a -> (0 until a.length()).map { MovedComponents.rewrite(a.getString(it)) }.toSet() }
+                    else -> invalid()
+                }
+                changes.put(prefs, MovedComponents.rewrite(key), value)
+                count++
+            }
+        }
         return count
     }
 }

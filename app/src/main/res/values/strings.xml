@@ -645,6 +645,7 @@
     <string name="transfer_saved">Saved: %1$d entries.</string>
     <string name="transfer_loaded_prefix">Restored</string>
     <string name="transfer_loaded">Restored: %1$d entries. Restart Mate now.</string>
+    <string name="transfer_invalid">This file is not a valid, complete Mate backup.</string>
     <string name="transfer_failed">Error: %1$s</string>
     <string name="transfer_restart">Restart Mate</string>
     <string name="routing_networks_hint">Choose the networks to charge at. None chosen: the strongest charger on the route.</string>

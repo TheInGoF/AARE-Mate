@@ -24,6 +24,7 @@ import androidx.media3.session.LibraryResult;
 import androidx.media3.session.MediaLibraryService;
 import androidx.media3.session.MediaSession;
 import app.idmate.mate.sound.CarEq;
+import app.idmate.mate.core.AppNetwork;
 import com.google.common.collect.ImmutableList;
 import com.google.common.util.concurrent.ListeningExecutorService;
 import com.google.common.util.concurrent.MoreExecutors;
@@ -521,8 +522,7 @@ public final class MusicService extends MediaLibraryService {
         if (e instanceof NotSetUp) return R.string.music_error_setup;
         try {
             android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
-            android.net.Network n = cm.getActiveNetwork();
-            android.net.NetworkCapabilities nc = n == null ? null : cm.getNetworkCapabilities(n);
+            android.net.NetworkCapabilities nc = AppNetwork.capabilities(cm);
             if (nc == null) return R.string.music_error_offline;
             if (nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) return R.string.music_error_portal;
             if (!nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {

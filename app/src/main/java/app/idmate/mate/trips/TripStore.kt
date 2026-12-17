@@ -110,9 +110,15 @@ class TripStore private constructor(context: Context) : SQLiteOpenHelper(context
         "SELECT end_ms, end_lat, end_lon, soc_end FROM trips ORDER BY end_ms DESC LIMIT 1", null
     ).use { c -> if (c.moveToFirst()) TripDetector.Spot(c.getLong(0), c.dbl(1), c.dbl(2), c.dbl(3)) else null }
 
+    /** Reconnect with the last recorded charge, including one completed while the car was parked. */
+    fun detector(graceMs: Long, capacity: () -> Double?): TripDetector {
+        val last = charges(1).firstOrNull()
+        return TripDetector(graceMs, capacity, lastEnd(), lastCutCharge(last), last?.endMs)
+    }
+
     /** The last charge when it was cut and nothing came after it. */
-    fun lastCutCharge(): TripDetector.Charge? {
-        val row = charges(1).firstOrNull()?.takeIf { it.cut } ?: return null
+    fun lastCutCharge(last: ChargeRow? = charges(1).firstOrNull()): TripDetector.Charge? {
+        val row = last?.takeIf { it.cut } ?: return null
         val lastTrip = trips(1).firstOrNull()
         if (lastTrip != null && lastTrip.startMs > row.endMs) return null
         return TripDetector.Charge(row.startMs, row.endMs, row.lat, row.lon, row.dc, row.socStart, row.socEnd, row.energyKwh, row.maxKw, row.source, true)

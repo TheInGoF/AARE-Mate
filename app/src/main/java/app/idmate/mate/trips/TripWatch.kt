@@ -32,21 +32,28 @@ object TripWatch {
     // a failure here (a full disk, a broken database) is logged, it must not end the app while driving
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> DiagLog.error("trip log: $e") })
     private var job: Job? = null
+    private var finishing: Job? = null
     private var detector: TripDetector? = null
 
     /** The car connected. Main thread. */
     fun start(context: Context) {
         val app = context.applicationContext
         if (job?.isActive == true) return
+        val previous = finishing
         job = scope.launch {
+            previous?.join()
             val store = TripStore.get(app)
             val grace = net.prototux.aare.Settings(app).tripGraceMin.coerceIn(1, 30) * 60_000L
-            val d = TripDetector(grace, { DashData.energy(app)?.capacityKwh }, store.lastEnd(), store.lastCutCharge())
-            synchronized(this@TripWatch) { detector = d }
+            val d = store.detector(grace) { DashData.energy(app)?.capacityKwh }
+            synchronized(this@TripWatch) {
+                if (!isActive) return@launch
+                detector = d
+            }
             DiagLog.add("trip log: watching (a trip ends after ${grace / 60_000} min in P)")
-            name(app)
+            // Looking up the addresses of earlier trips must not delay the first driving sample.
+            launch { name(app) }
             while (isActive) {
-                val events = synchronized(this@TripWatch) { detector?.feed(sample(app)) } ?: break
+                val events = synchronized(this@TripWatch) { if (detector === d) d.feed(sample(app)) else null } ?: break
                 handle(app, store, events)
                 delay(STEP_MS)
             }
@@ -58,7 +65,7 @@ object TripWatch {
         val app = context.applicationContext
         job?.cancel(); job = null
         val events = synchronized(this) { detector?.carGone().also { detector = null } } ?: return
-        scope.launch { handle(app, TripStore.get(app), events) }
+        finishing = scope.launch { handle(app, TripStore.get(app), events) }
     }
 
     private fun sample(app: Context): TripDetector.Sample {

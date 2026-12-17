@@ -124,7 +124,13 @@ internal object RegionPacks {
         if (here == 0) return if (r.files.any { File(d, local(it) + ".part").isFile }) State.PARTLY else State.NONE
         if (here < r.files.size) return State.PARTLY
         // the checksum of the file as loaded is kept beside it: a new one in the catalogue means an update
-        return if (r.files.all { File(d, local(it) + ".sha256").readTextOrNull() == it.sha256 }) State.CURRENT else State.UPDATE
+        return if (r.files.all { current(d, it) }) State.CURRENT else State.UPDATE
+    }
+
+    private fun current(dir: File, file: PackFile): Boolean {
+        val target = File(dir, local(file))
+        return target.isFile && target.length() > 0 && (file.bytes <= 0 || target.length() == file.bytes) &&
+            File(dir, local(file) + ".sha256").readTextOrNull() == file.sha256
     }
 
     private fun local(f: PackFile) = f.path.substringAfterLast('/')
@@ -146,7 +152,7 @@ internal object RegionPacks {
         for (f in r.files) {
             val target = File(d, local(f))
             val mark = File(d, local(f) + ".sha256")
-            if (target.isFile && mark.readTextOrNull() == f.sha256) { before += f.bytes; progress(before, total); continue }
+            if (current(d, f)) { before += f.bytes; progress(before, total); continue }
             val part = File(d, local(f) + ".part")
             var have = if (part.isFile) part.length() else 0L
             // a .part as long as the file (Mate ended between the last byte and the check): checked as it is - asked
@@ -179,8 +185,10 @@ internal object RegionPacks {
                     }
                 }
             }
-            if (!checked && sha256(part) != f.sha256) { part.delete(); throw java.io.IOException("SHA-256") }
-            target.delete()
+            if (part.length() == 0L || (f.bytes > 0 && part.length() != f.bytes) || (!checked && sha256(part) != f.sha256)) {
+                part.delete()
+                throw java.io.IOException("SHA-256")
+            }
             if (!part.renameTo(target)) throw java.io.IOException("rename")
             mark.writeText(f.sha256)
             before += f.bytes

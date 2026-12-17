@@ -62,13 +62,16 @@ internal fun FirstStartCard() {
     val scope = rememberCoroutineScope()
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        busy = ""
+        busy = ""; note = null
         scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { MateTransfer.import(ctx, uri, {}) { w -> scope.launch { busy = w } } } }
             busy = null
             restored = r.isSuccess
-            note = r.fold({ resources.getString(R.string.transfer_loaded, it) }, { resources.getString(R.string.first_restore_failed, it.message ?: it.javaClass.simpleName) })
-            restoreAsked = true; prefs.edit().putBoolean("restore_asked", true).apply()
+            note = r.fold({ resources.getString(R.string.transfer_loaded, it) }, { resources.getString(R.string.first_restore_failed, app.idmate.mate.core.ShownFailure.text(ctx, it)) })
+            if (restored) {
+                restoreAsked = true
+                prefs.edit().putBoolean("restore_asked", true).apply()
+            }
         }
     }
     // which car (18.11.2026: "beim Einrichten gleich fragen, ob man ein EV oder einen Verbrenner fährt - vielleicht Spaceship
@@ -110,13 +113,14 @@ internal fun FirstStartCard() {
         Section(stringResource(R.string.first_restore_title)) {
             Text(stringResource(R.string.first_restore_hint), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(12.dp))
+            note?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             val b = busy
             if (b != null) {
                 Text(stringResource(R.string.transfer_now, b), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
             } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.Button(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text(stringResource(R.string.first_restore_pick)) }
-                androidx.compose.material3.OutlinedButton(onClick = { restoreAsked = true; prefs.edit().putBoolean("restore_asked", true).apply() }) {
+                androidx.compose.material3.OutlinedButton(onClick = { note = null; restoreAsked = true; prefs.edit().putBoolean("restore_asked", true).apply() }) {
                     Text(stringResource(R.string.first_restore_new))
                 }
             }

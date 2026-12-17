@@ -26,8 +26,8 @@ object CarSound {
 
     /**
      * The kinds of app a preset follows (E-006); [NAVI]'s prompts stay unfiltered, its other sound counts as music. [PODCAST]
-     * apart from [BOOK] since System L-106 (26.11.2026: "Verhalten je Art (Musik, Podcast, Hörbuch)"), with the audio book's
-     * preset unless one is chosen for it. [FILM] for the cinema apps since System L-146 (06.12.2026: "YouTube ist keine
+     * apart from [BOOK] since System L-106 (26.11.2026: "Verhalten je Art (Musik, Podcast, Hörbuch)"), with its
+     * own default preset. [FILM] for the cinema apps since System L-146 (06.12.2026: "YouTube ist keine
      * Telefon- oder Podcast-App. YouTube sollte eine ganz normale Audio-Kennlinie haben. Genauso wie alle anderen Kino-Apps
      * auch. Also vielleicht sollte man Kino-Apps eine extra Rubrik einräumen für den Equalizer ... Oder eben, wie gesagt,
      * eine komplett flache Equalizer-Kennlinie als Standard für die Kino-Apps."), flat unless one is chosen for it.
@@ -52,6 +52,8 @@ object CarSound {
         Preset("pop", floatArrayOf(-1f, 1f, 2f, 3f, 2f, 0f, -1f, -1f, 0f, 1f)),
         Preset("classic", floatArrayOf(3f, 2f, 1f, 0f, 0f, 0f, 0f, 1f, 2f, 2f)),
         Preset("book", floatArrayOf(-5f, -4f, -2f, 0f, 1f, 2f, 3f, 2f, -1f, -3f)),
+        // Less rumble and sibilance without stacking boosts around 2 kHz on a loud voice.
+        Preset("podcast", floatArrayOf(-5f, -4f, -2f, -1f, 0f, 0f, 0f, -1.5f, -3f, -4f)),
     )
 
     /** A kept measurement of a car (L-006): when, the correction, the target it was measured for. */
@@ -151,7 +153,7 @@ object CarSound {
      */
     fun presetKey(c: Context, kind: Kind): String = prefs(c).getString("preset:${kind.key}", null) ?: when (kind) {
         Kind.BOOK -> "book"
-        Kind.PODCAST -> presetKey(c, Kind.BOOK)
+        Kind.PODCAST -> "podcast"
         Kind.FILM -> "flat"
         else -> prefs(c).getString("legacy_preset", null) ?: "flat"
     }
@@ -236,14 +238,21 @@ object CarSound {
     @Volatile var handKind: Kind? = null
         private set
     /** Bands being shaped in Mate EQ, heard at once before they are saved; null: the preset's. */
-    @Volatile var trial: FloatArray? = null
-        private set
+    private class Preview(val kind: Kind, val key: String, val gains: FloatArray)
+    @Volatile private var preview: Preview? = null
+    val trial: FloatArray? get() = preview?.gains
 
     /** The kind the sound goes by now: by hand, else the playing app's, else music. */
     fun kindNow(c: Context): Kind = handKind ?: playing?.let { kind(c, it) } ?: Kind.MUSIC
 
-    fun setHandKind(c: Context, k: Kind?) { handKind = k; trial = null; apply(c, lastCar) }
-    fun tryGains(c: Context, g: FloatArray?) { trial = g?.copyOf(); apply(c, lastCar) }
+    fun setHandKind(c: Context, k: Kind?) { handKind = k; preview = null; apply(c, lastCar) }
+    fun tryGains(c: Context, g: FloatArray?) {
+        preview = g?.let {
+            val kind = kindNow(c)
+            Preview(kind, presetKey(c, kind), it.copyOf())
+        }
+        apply(c, lastCar)
+    }
 
     /** The filter switch of the car connected last (as the phone app's sound page). */
     fun filterOn(c: Context): Boolean = net.prototux.aare.Settings(c).eqOn(lastCar)
@@ -262,12 +271,15 @@ object CarSound {
         lastCar = car
         val on = net.prototux.aare.Settings(c).eqOn(car)
         val kind = kindNow(c)
-        val sum = combined(correction(c, car), trial ?: preset(c, presetKey(c, kind)).gains)
+        val key = presetKey(c, kind)
+        // The screen keeps its draft only for this kind and preset, including across apps of the same kind.
+        preview?.let { if (it.kind != kind || it.key != key) preview = null }
+        val sum = combined(correction(c, car), trial ?: preset(c, key).gains)
         CarEq.set(on, sum)
         // System L-104: the bass lift for music only (an audio book's voice needs none)
         CarEq.bassLevel = net.prototux.aare.Settings(c).bassLevel && kind == Kind.MUSIC
         // into the kept log once it changes (24.11.2026: whether a preset sticks after a prompt could not be seen)
-        val line = "sound for ${car.ifBlank { "any car" }}: filter ${if (on) "on" else "off"}, ${kind.key} preset ${presetKey(c, kind)} " +
+        val line = "sound for ${car.ifBlank { "any car" }}: filter ${if (on) "on" else "off"}, ${kind.key} preset $key " +
             "(${text(sum)} dB), measurement ${activeMeasure(c, car)}, bass lift ${if (CarEq.bassLevel) "on" else "off"}, playing ${playing ?: "-"}" +
             (if (handKind != null) ", kind by hand" else "")
         // while the bands are being shaped in Mate EQ: no line for each move (the saved preset gets its line)
@@ -289,7 +301,8 @@ object CarSound {
         p.edit().putBoolean("migrated:$k", true).apply()
         val old = net.prototux.aare.Settings(c).eqGains(car)
         if (old.all { it == 0f }) return
-        val preset = BUILT_IN.firstOrNull { it.gains.contentEquals(old) }
+        // Only presets available in the legacy format can be recognised here.
+        val preset = BUILT_IN.firstOrNull { it.key != "podcast" && it.gains.contentEquals(old) }
         if (preset != null) { if (!p.contains("legacy_preset")) p.edit().putString("legacy_preset", preset.key).apply(); return }
         val m = Measure(System.currentTimeMillis(), old.copyOf(), p.getString("target", "neutral") ?: "neutral")
         val a = JSONArray().put(JSONObject().put("id", m.id).put("g", json(m.gains)).put("target", m.target).put("name", ""))

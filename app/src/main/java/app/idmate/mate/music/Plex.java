@@ -122,8 +122,12 @@ final class Plex {
 
     /** Ein Ausschnitt der Titel einer Liste. Nie die ganze Liste: sie kann die gesamte Sammlung enthalten. */
     List<Item> tracks(String playlistKey, int start, int size) throws IOException {
-        return items(get("/playlists/" + Uri.encode(playlistKey) + "/items?X-Plex-Container-Start=" + Math.max(0, start)
-                + "&X-Plex-Container-Size=" + Math.max(0, size)), true);
+        return items(trackPage(playlistKey, start, size), true);
+    }
+
+    String trackPage(String playlistKey, int start, int size) throws IOException {
+        return get("/playlists/" + Uri.encode(playlistKey) + "/items?X-Plex-Container-Start=" + Math.max(0, start)
+                + "&X-Plex-Container-Size=" + Math.max(0, size));
     }
 
     /** Die Musik-Bibliothek des Servers (Abschnitt vom Typ "artist"); null, wenn es keine gibt. Einmal je Zugang erfragt. */
@@ -373,36 +377,39 @@ final class Plex {
     }
 
     private static List<Item> items(String json, boolean tracks) throws IOException {
-        List<Item> out = new ArrayList<>();
         try {
-            JSONArray a = new JSONObject(json).getJSONObject("MediaContainer").optJSONArray("Metadata");
-            if (a == null) return out;
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.getJSONObject(i);
-                Item it = new Item();
-                it.key = o.optString("ratingKey");
-                it.title = o.optString("title");
-                it.count = o.optInt("leafCount");
-                it.year = o.optInt("year");
-                it.stars = (int) Math.round(o.optDouble("userRating", 0));
-                it.durationMs = o.optLong("duration");
-                it.artist = o.optString("grandparentTitle", o.optString("originalTitle", ""));
-                it.album = o.optString("parentTitle", "");
-                it.thumb = o.optString("thumb", o.optString("composite", null));
-                it.plays = o.optInt("viewCount");
-                it.skips = o.optInt("skipCount");
-                it.lastPlayedMs = o.optLong("lastViewedAt") * 1000L;
-                if (tracks) {
-                    JSONArray media = o.optJSONArray("Media");
-                    JSONArray parts = media == null || media.length() == 0 ? null : media.getJSONObject(0).optJSONArray("Part");
-                    if (parts == null || parts.length() == 0) continue;     /* ohne Datei nicht spielbar */
-                    it.part = parts.getJSONObject(0).optString("key", null);
-                    if (it.part == null) continue;
-                }
-                if (!it.key.isEmpty()) out.add(it);
-            }
+            return items(new JSONObject(json).getJSONObject("MediaContainer").optJSONArray("Metadata"), tracks);
         } catch (JSONException e) {
             throw new Failure("unexpected answer from Plex", R.string.music_plex_unexpected);
+        }
+    }
+
+    static List<Item> items(JSONArray a, boolean tracks) throws JSONException {
+        List<Item> out = new ArrayList<>();
+        if (a == null) return out;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.getJSONObject(i);
+            Item it = new Item();
+            it.key = o.optString("ratingKey");
+            it.title = o.optString("title");
+            it.count = o.optInt("leafCount");
+            it.year = o.optInt("year");
+            it.stars = (int) Math.round(o.optDouble("userRating", 0));
+            it.durationMs = o.optLong("duration");
+            it.artist = o.optString("grandparentTitle", o.optString("originalTitle", ""));
+            it.album = o.optString("parentTitle", "");
+            it.thumb = o.optString("thumb", o.optString("composite", null));
+            it.plays = o.optInt("viewCount");
+            it.skips = o.optInt("skipCount");
+            it.lastPlayedMs = o.optLong("lastViewedAt") * 1000L;
+            if (tracks) {
+                JSONArray media = o.optJSONArray("Media");
+                JSONArray parts = media == null || media.length() == 0 ? null : media.getJSONObject(0).optJSONArray("Part");
+                if (parts == null || parts.length() == 0) continue;     /* ohne Datei nicht spielbar */
+                it.part = parts.getJSONObject(0).optString("key", null);
+                if (it.part == null) continue;
+            }
+            if (!it.key.isEmpty()) out.add(it);
         }
         return out;
     }

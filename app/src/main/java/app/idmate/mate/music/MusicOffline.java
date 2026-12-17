@@ -10,6 +10,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.session.LibraryResult;
 import androidx.media3.session.MediaLibraryService.LibraryParams;
 import androidx.media3.session.MediaSession;
+import app.idmate.mate.core.AppNetwork;
 import com.google.common.collect.ImmutableList;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +24,7 @@ final class MusicOffline {
     private static boolean online(MusicService s) {
         try {
             android.net.ConnectivityManager cm = s.getSystemService(android.net.ConnectivityManager.class);
-            android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            android.net.NetworkCapabilities nc = AppNetwork.capabilities(cm);
             return nc != null && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
         } catch (RuntimeException e) {
             return false;

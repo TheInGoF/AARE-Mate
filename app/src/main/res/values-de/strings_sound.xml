@@ -59,6 +59,7 @@
     <string name="sound_preset_pop">Pop</string>
     <string name="sound_preset_classic">Klassik</string>
     <string name="sound_preset_book">Hörbuch</string>
+    <string name="sound_preset_podcast">Podcast sanft</string>
     <string name="sound_total">Was im Auto ankommt (Einmessung + Preset)</string>
     <string name="sound_layers_hint">Zwei Ebenen: unten die Einmessung deiner Anlage, darüber das Klang-Preset. Ein Preset ändert die Einmessung nie.</string>
     <string name="sound_section_measure">1. Einmessung – Korrektur der Anlage</string>
@@ -68,7 +69,7 @@
     <string name="sound_measure_delete">Löschen</string>
     <string name="sound_measure_compare">Zum Vergleichen einfach zwischen den Messungen umschalten – Musik läuft dabei weiter.</string>
     <string name="sound_section_preset">2. Klang-Preset – Geschmack</string>
-    <string name="sound_preset_layer_hint">Liegt über der Einmessung. Gilt je App-Art: Musik-Apps nehmen das Musik-Preset, Hörbuch-Apps das Hörbuch-Preset.</string>
+    <string name="sound_preset_layer_hint">Die Einmessung bleibt erhalten. Musik, Podcasts und Hörbücher haben jeweils ein eigenes Preset.</string>
     <string name="sound_kind_for">Preset für</string>
     <string name="sound_kind_music">Musik</string>
     <string name="sound_kind_podcast">Podcast</string>

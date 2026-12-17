@@ -108,6 +108,38 @@ class TripDetectorTest {
         assertEquals(cut.startMs, done.startMs)
     }
 
+    @Test fun chargingDuringTheParkingGraceIsCountedOnlyOnce() {
+        val d = TripDetector(5 * min)
+        d.feed(Sample(0, Gear.DRIVE, 60.0, soc = 51.0, odoKm = 100.0))
+        d.feed(Sample(min, Gear.PARK, 0.0, soc = 50.0, odoKm = 101.0))
+        d.feed(Sample(2 * min, Gear.PARK, soc = 50.0, charging = true))
+        val end = d.feed(Sample(6 * min, Gear.PARK, soc = 54.0, charging = true))
+        assertEquals(min, end.filterIsInstance<Event.TripEnded>().single().trip.endMs)
+        val charge = d.feed(Sample(8 * min, Gear.PARK, soc = 57.0, charging = false))
+        assertEquals(TripDetector.ChargeSource.STICK, charge.filterIsInstance<Event.ChargeEnded>().single().charge.source)
+        val next = d.feed(Sample(9 * min, Gear.DRIVE, soc = 57.0))
+        assertEquals(0, next.filterIsInstance<Event.ChargeEnded>().size)
+    }
+
+    @Test fun staleOrSingleOdometerReadingDoesNotEraseGpsTrip() {
+        for (endReading in listOf(100.0, null)) {
+            val d = TripDetector()
+            d.feed(Sample(0, Gear.DRIVE, 40.0, 52.0, 13.0, odoKm = 100.0))
+            d.feed(Sample(min, Gear.DRIVE, 40.0, 52.005, 13.0, odoKm = endReading))
+            d.feed(Sample(2 * min, Gear.PARK, 0.0, 52.01, 13.0, odoKm = endReading))
+            val trip = d.carGone().filterIsInstance<Event.TripEnded>().single().trip
+            assertEquals(1.1, trip.distanceKm!!, 0.05)
+        }
+    }
+
+    @Test fun stationaryGpsDriftDoesNotCreateATrip() {
+        val d = TripDetector()
+        repeat(30) { i ->
+            d.feed(Sample(i * 16_000L, Gear.DRIVE, 0.0, 52.0 + (i % 2) * 0.00010, 13.0, odoKm = 100.0))
+        }
+        assertTrue(d.carGone().none { it is Event.TripEnded })
+    }
+
     @Test fun withoutAGearTheSpeedDecides() {
         val d = TripDetector(5 * min)
         assertTrue(d.feed(Sample(0, Gear.UNKNOWN, 1.0, 52.0, 13.0)).isEmpty())

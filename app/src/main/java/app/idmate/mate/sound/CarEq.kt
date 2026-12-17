@@ -61,6 +61,12 @@ object CarEq {
         version++
     }
 
+    /** Both the car and phone controls use half-decibel steps. */
+    fun bandLabel(db: Float, locale: java.util.Locale): String {
+        val number = if (db % 1f == 0f) db.toInt().toString() else "%.1f".format(locale, db)
+        return if (db > 0) "+$number" else number
+    }
+
     /** How much the whole signal goes down first: as much as the highest raised band. */
     fun preampDb(dB: FloatArray): Float = -(dB.maxOrNull() ?: 0f).coerceAtLeast(0f)
 

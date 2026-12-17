@@ -59,6 +59,24 @@ internal class HeadUnitNetwork(
     @Volatile private var pending: CompletableFuture<JoinResult>? = null
     @Volatile private var released = false
 
+    /** Android may have queued another callback before unregisterNetworkCallback returned. */
+    @Synchronized private fun remember(n: Network): Boolean {
+        if (released || pending?.isDone == true) return false
+        network = n
+        return true
+    }
+
+    private fun lost(n: Network) {
+        synchronized(this) {
+            if (released || network != n) return
+            network = null
+            // Still waiting for an address. The same request may yet receive another network.
+            if (pending?.isDone == false) return
+        }
+        log.w("wireless: lost the head unit's network $ssid")
+        onLost?.invoke()
+    }
+
     /** Blocks until the phone has an IPv4 address on the head unit's network, or fails. */
     fun join(credentials: WifiCredentials): JoinResult {
         if (released) return JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "cancelled")
@@ -68,6 +86,7 @@ internal class HeadUnitNetwork(
         }
         ssid = credentials.ssid
         findExisting(credentials)?.let { return it }
+        if (released) return JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "cancelled")
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return joinLegacy(credentials)
 
         val specifier = try {
@@ -84,8 +103,8 @@ internal class HeadUnitNetwork(
         pending = result
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(n: Network) {
+                if (!remember(n)) return
                 log.i("wireless: \"${credentials.ssid}\" available as $n")
-                network = n
                 connectivity.getLinkProperties(n)?.let { if (ipv4(it) != null) result.complete(joined(it)) }
             }
 
@@ -100,15 +119,7 @@ internal class HeadUnitNetwork(
                     "network \"${credentials.ssid}\" not found, or the connection request was declined"))
             }
 
-            override fun onLost(n: Network) {
-                if (n != network) return
-                log.w("wireless: lost the head unit's network \"${credentials.ssid}\"")
-                if (!result.isDone) {
-                    network = null
-                } else {
-                    onLost?.invoke()
-                }
-            }
+            override fun onLost(n: Network) = lost(n)
         }
         callback = cb
         log.i("wireless: requesting network \"${credentials.ssid}\" (${credentials.security}); Android may ask the user to approve")
@@ -126,11 +137,13 @@ internal class HeadUnitNetwork(
 
     /** Drops the network request (Android then disconnects from the head unit). Idempotent. */
     fun release() {
-        released = true
+        synchronized(this) {
+            released = true
+            network = null
+        }
         pending?.complete(JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "cancelled"))
         callback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
         callback = null
-        network = null
         // Android 8/9: forget the network AARE added for this session.
         legacyNetworkId?.let { id -> @Suppress("DEPRECATION") runCatching { wifi?.removeNetwork(id) } }
         legacyNetworkId = null
@@ -179,24 +192,24 @@ internal class HeadUnitNetwork(
             private fun ours() = wm.connectionInfo?.networkId == id
 
             override fun onAvailable(n: Network) {
-                if (!ours()) return
-                network = n
+                if (!ours() || !remember(n)) return
                 connectivity.getLinkProperties(n)?.let { if (ipv4(it) != null) result.complete(joined(it)) }
             }
 
             override fun onLinkPropertiesChanged(n: Network, lp: LinkProperties) {
-                if (network == null && ours()) network = n
+                if (network == null && ours()) remember(n)
                 if (n == network && ipv4(lp) != null) result.complete(joined(lp))
             }
 
-            override fun onLost(n: Network) {
-                if (n != network) return
-                log.w("wireless: lost the head unit's network \"${c.ssid}\"")
-                if (result.isDone) onLost?.invoke() else network = null
-            }
+            override fun onLost(n: Network) = lost(n)
         }
         callback = cb
         connectivity.registerNetworkCallback(listen, cb)
+        if (released) {
+            runCatching { connectivity.unregisterNetworkCallback(cb) }
+            release()
+            return JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "cancelled")
+        }
         wm.disconnect()
         wm.enableNetwork(id, true)
         wm.reconnect()
@@ -245,7 +258,7 @@ internal class HeadUnitNetwork(
                     val info = caps.transportInfo as? WifiInfo ?: return
                     if (unquote(info.ssid) == ssid && bssidMatches(info.bssid, wantBssid)) found.complete(n)
                 }
-                override fun onLost(n: Network) = onExistingLost(n, found)
+                override fun onLost(n: Network) = lost(n)
             }
         } else {
             object : ConnectivityManager.NetworkCallback() {
@@ -254,28 +267,25 @@ internal class HeadUnitNetwork(
                     val info = wifi?.connectionInfo
                     if (unquote(info?.ssid) == ssid && bssidMatches(info?.bssid, wantBssid)) found.complete(n)
                 }
-                override fun onLost(n: Network) = onExistingLost(n, found)
+                override fun onLost(n: Network) = lost(n)
             }
         }
         connectivity.registerNetworkCallback(listen, cb)
         // Callbacks for networks that are already up arrive right after registration.
         val n = runCatching { found.get(EXISTING_LOOKUP_MS, TimeUnit.MILLISECONDS) }.getOrNull()
         val lp = n?.let { connectivity.getLinkProperties(it) }
-        if (n == null || lp == null || ipv4(lp) == null || released) {
+        if (n == null || lp == null || ipv4(lp) == null || !remember(n)) {
             runCatching { connectivity.unregisterNetworkCallback(cb) }
             return null
         }
-        // Keep the listen callback for the session: it reports when that network goes away.
-        log.i("wireless: already connected to \"$ssid\", using that network")
-        network = n
+        // Keep listening for loss of this connection, including during the TCP handshake.
         callback = cb
+        if (released) {
+            runCatching { connectivity.unregisterNetworkCallback(cb) }
+            return null
+        }
+        log.i("wireless: already connected to $ssid, using that network")
         return joined(lp)
-    }
-
-    private fun onExistingLost(n: Network, found: CompletableFuture<Network>) {
-        if (n != network || !found.isDone) return
-        log.w("wireless: lost the head unit's network \"$ssid\"")
-        onLost?.invoke()
     }
 
     private fun joined(lp: LinkProperties): JoinResult.Joined {

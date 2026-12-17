@@ -13,6 +13,15 @@ import org.robolectric.RobolectricTestRunner
 /** System L-076/L-077: trips with their track and charges kept on the tablet. */
 @RunWith(RobolectricTestRunner::class)
 class TripStoreTest {
+    @Test fun reconnectDoesNotInferAnAlreadyRecordedCharge() {
+        val store = TripStore.get(ApplicationProvider.getApplicationContext())
+        store.add(TripDetector.Trip(1, 2, null, null, null, null, 2.0, null, null, 55.0, 50.0, null, null, null, emptyList()))
+        store.add(TripDetector.Charge(3, 4, null, null, false, 50.0, 60.0, 5.0, 11.0, TripDetector.ChargeSource.STICK))
+        val session = store.detector(60_000) { 50.0 }
+        val next = session.feed(TripDetector.Sample(5, TripDetector.Gear.DRIVE, soc = 60.0))
+        assertEquals(0, next.filterIsInstance<TripDetector.Event.ChargeEnded>().size)
+    }
+
     @Test fun keepsTripsAndChargesNewestFirst() {
         val s = TripStore.get(ApplicationProvider.getApplicationContext())
         val pts = listOf(TripDetector.Point(1, 52.0, 13.0, 30.0, 80.0), TripDetector.Point(2, 52.01, 13.0, 40.0, 79.0))

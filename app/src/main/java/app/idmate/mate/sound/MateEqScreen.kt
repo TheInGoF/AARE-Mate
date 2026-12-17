@@ -113,7 +113,7 @@ internal fun MateEqScreen(modifier: Modifier) {
             CarEq.BANDS.forEachIndexed { i, hz ->
                 Column(Modifier.weight(1f).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     val db = shown.getOrElse(i) { 0f }
-                    Text((if (db > 0) "+" else "") + (if (db % 1f == 0f) db.toInt().toString() else "%.1f".format(db)),
+                    Text(CarEq.bandLabel(db, resources.configuration.locales[0]),
                         style = MaterialTheme.typography.labelLarge, color = if (draft != null) Mate.accent else Mate.text)
                     BandSlider(db, Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp)) { v ->
                         val g = (draft ?: current.gains).copyOf().also { it[i] = v }
@@ -171,7 +171,8 @@ private fun kindName(k: CarSound.Kind) = stringResource(when (k) {
 private fun presetName(p: CarSound.Preset): String = p.name?.takeIf { p.own } ?: stringResource(when (p.key) {
     "bass" -> R.string.sound_preset_bass; "treble" -> R.string.sound_preset_treble; "voice" -> R.string.sound_preset_voice
     "jazz" -> R.string.sound_preset_jazz; "rock" -> R.string.sound_preset_rock; "pop" -> R.string.sound_preset_pop
-    "classic" -> R.string.sound_preset_classic; "book" -> R.string.sound_preset_book; else -> R.string.sound_preset_flat
+    "classic" -> R.string.sound_preset_classic; "book" -> R.string.sound_preset_book
+    "podcast" -> R.string.sound_preset_podcast; else -> R.string.sound_preset_flat
 })
 
 @Composable

@@ -38,4 +38,28 @@ class CarSoundHandKindTest {
         CarSound.tryGains(ctx, null)
         assertNull(CarSound.trial)
     }
+
+    @Test fun changingThePresetFromSettingsDropsTheOldDraft() {
+        CarSound.follow(ctx, "example.podcast")
+        CarSound.tryGains(ctx, FloatArray(10) { -9f })
+        CarSound.setPreset(ctx, CarSound.Kind.PODCAST, "flat")
+        assertNull(CarSound.trial)
+        org.junit.Assert.assertArrayEquals(FloatArray(10), CarEq.gains, 0f)
+    }
+
+    @Test fun changingTheKindOfMediaEndsOnlyThePreviewForThePreviousKind() {
+        CarSound.apply(ctx, "Test")
+        CarSound.follow(ctx, "example.music")
+        CarSound.setFilter(ctx, true)
+        CarSound.setPreset(ctx, CarSound.Kind.MUSIC, "bass")
+        val edited = CarEq.gains.copyOf().also { it[0] = -9f }
+        CarSound.tryGains(ctx, edited)
+        CarSound.follow(ctx, "example.othermusic")
+        assertEquals(-9f, CarEq.gains[0], 0f)
+        CarSound.follow(ctx, "example.podcast")
+        assertNull(CarSound.trial)
+        org.junit.Assert.assertArrayEquals(CarSound.preset(ctx, "podcast").gains, CarEq.gains, 0f)
+        CarSound.follow(ctx, "example.music")
+        org.junit.Assert.assertArrayEquals(CarSound.preset(ctx, "bass").gains, CarEq.gains, 0f)
+    }
 }

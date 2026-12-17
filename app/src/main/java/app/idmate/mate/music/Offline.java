@@ -8,6 +8,7 @@ import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.util.Log;
+import app.idmate.mate.core.AppNetwork;
 import app.idmate.mate.core.Storage;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -180,13 +181,17 @@ public final class Offline {
             }
     }
 
+    private static boolean unmeteredWifi(NetworkCapabilities nc) {
+        return AppNetwork.wifi(nc) && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+    }
+
     /** Darf jetzt geladen werden (Netz da; bei "nur WLAN" ein Netz ohne Kosten)? */
     public static boolean netOk(Context c) {
         try {
             ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
-            NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            NetworkCapabilities nc = AppNetwork.capabilities(cm);
             if (nc == null || !nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false;
-            return !wifiOnly(c) || nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+            return !wifiOnly(c) || unmeteredWifi(nc);
         } catch (RuntimeException e) {
             return false;
         }
@@ -197,13 +202,13 @@ public final class Offline {
      * allowed and the tablet on mobile data, or the network is fine (then the server did not answer).
      */
     public static String whyNot(Context c) {
-        if (PlexAccount.current(c) == null) return "no Plex server signed in";
+        if (Plex.load(c) == null) return "no Plex server signed in";
         try {
             ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
-            NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            NetworkCapabilities nc = AppNetwork.capabilities(cm);
             if (nc == null || !nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return "no network";
-            if (wifiOnly(c) && !nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
-                return "waits for Wi-Fi (\"Nur über WLAN laden\" is on, the tablet is on mobile data)";
+            if (wifiOnly(c) && !unmeteredWifi(nc))
+                return "waits for Wi-Fi (\"Nur über WLAN laden\" is on, no unmetered Wi-Fi for Mate)";
             return "network fine - the server did not answer or a song failed";
         } catch (RuntimeException e) {
             return "network unknown";
@@ -241,6 +246,7 @@ public final class Offline {
     }
 
     private static int syncNow(Context c, Progress p) {
+        if (!netOk(c)) return -1;
         Plex plex = PlexAccount.current(c);
         if (plex == null || !netOk(c)) return -1;
         Set<String> subs = lists(c);
@@ -254,12 +260,10 @@ public final class Offline {
                 if (sCancel) return 0;
                 if (!subs.contains(pl.key)) continue;
                 found++;
-                List<Plex.Item> tracks = new ArrayList<>();
-                for (int at = 0; at < LIST_MAX; at += 500) {
-                    List<Plex.Item> part = plex.tracks(pl.key, at, 500);
-                    tracks.addAll(part);
-                    if (part.size() < 500) break;
-                }
+                List<Plex.Item> tracks = readPlaylist(pl.count, (at, size) -> {
+                    if (sCancel || !netOk(c)) throw new IOException("sync paused");
+                    return plex.trackPage(pl.key, at, size);
+                });
                 if (sCancel) return 0;
                 writeList(c, pl.key, pl.title, tracks);
                 LinkedHashSet<String> thumbs = new LinkedHashSet<>();
@@ -302,6 +306,7 @@ public final class Offline {
         if (sCancel) return 0;
         /* aufraeumen: was in keiner abonnierten Liste mehr steht - nur wenn der Server die Abos auch kennt; sonst (anderes
            Konto, anderer Server, Listen umbenannt) wuerde alles Geladene geloescht (23.11.2026: "Musik ist gelöscht") */
+        if (!subs.equals(lists(c))) return loaded;
         if (found < subs.size()) {
             Log.w(TAG, "sync: " + found + " of " + subs.size() + " subscriptions found on the server, nothing deleted");
             if (complete) Plex.prefs(c).edit().putLong(KEY_LAST, System.currentTimeMillis()).apply();
@@ -325,6 +330,37 @@ public final class Offline {
         if (complete) Plex.prefs(c).edit().putLong(KEY_LAST, System.currentTimeMillis()).apply();
         Log.i(TAG, "sync: " + loaded + " tracks new, " + keep.size() + " present");
         return loaded;
+    }
+
+    interface Pages { String get(int start, int size) throws IOException; }
+
+    /** Plex pages count every row. The player skips rows without a media file, so the number
+     * of playable songs cannot tell us whether another page exists. Never prune on a short reply. */
+    static List<Plex.Item> readPlaylist(int expected, Pages pages) throws IOException {
+        List<Plex.Item> tracks = new ArrayList<>();
+        int at = 0;
+        try {
+            while (at < LIST_MAX) {
+                int request = Math.min(500, LIST_MAX - at);
+                JSONObject page = new JSONObject(pages.get(at, request)).getJSONObject("MediaContainer");
+                JSONArray rows = page.optJSONArray("Metadata");
+                int received = rows == null ? 0 : rows.length();
+                if (page.optInt("offset", at) != at || page.optInt("size", received) != received || received > request)
+                    throw new IOException("inconsistent playlist page");
+                expected = Math.max(expected, page.optInt("totalSize", 0));
+                if (received == 0) {
+                    if (at < expected) throw new IOException("incomplete playlist");
+                    break;
+                }
+                tracks.addAll(Plex.items(rows, true));
+                at += received;
+                if (expected > 0 ? at >= expected : received < request) break;
+            }
+        } catch (JSONException e) {
+            throw new IOException("invalid playlist", e);
+        }
+        if (at > 0 && tracks.isEmpty()) throw new IOException("no playable tracks");
+        return tracks;
     }
 
     private static void writeList(Context c, String key, String title, List<Plex.Item> tracks) throws IOException {
@@ -361,7 +397,7 @@ public final class Offline {
                 byte[] buf = new byte[64 * 1024];
                 for (int n; (n = in.read(buf)) > 0; ) { out.write(buf, 0, n); got += n; }
             }
-            if (want > 0 && got != want) throw new IOException("incomplete");
+            if (got == 0 || (want > 0 && got != want)) throw new IOException("incomplete");
             if (!tmp.renameTo(to)) throw new IOException("not saved");
         } finally {
             h.disconnect();
