@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.map
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddLocationAlt
 import androidx.compose.material.icons.rounded.Bolt
@@ -88,26 +89,26 @@ internal fun NaviSteps.planHeader(narrowMore: Boolean = true) = PlanHeader(
  */
 @Composable
 internal fun NaviListsStep(s: NaviSteps, title: String, modifier: Modifier, driverOnRight: Boolean) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val book = s.book
     val home = book.places.firstOrNull { it.home }
     val pinned = book.places.filter { it.pinned && !it.home }
     fun category(kind: NaviCategories.Kind) { NaviSearchStart.kept = ""; NaviSearchStart.category = kind; s.panel = NaviStep.Search }
     val tiles = buildList {
-        if (s.pins.isNotEmpty()) add(MenuTile(Icons.Rounded.History, context.getString(R.string.mate_navi_recent)) { s.showRecent() })
-        val places = listOfNotNull(home?.let { h -> MenuTile(Icons.Rounded.Home, context.getString(R.string.mate_navi_home)) { s.pickPlace(h) } }) +
+        if (s.pins.isNotEmpty()) add(MenuTile(Icons.Rounded.History, resources.getString(R.string.mate_navi_recent)) { s.showRecent() })
+        val places = listOfNotNull(home?.let { h -> MenuTile(Icons.Rounded.Home, resources.getString(R.string.mate_navi_home)) { s.pickPlace(h) } }) +
             pinned.map { p -> MenuTile(Icons.Rounded.PushPin, p.name) { s.pickPlace(p) } }
         val kinds = listOf(
-            MenuTile(Icons.Rounded.Bolt, context.getString(R.string.mate_navi_cat_chargers)) { category(NaviCategories.Kind.CHARGER) },
-            MenuTile(Icons.Rounded.Wc, context.getString(R.string.mate_navi_cat_rest)) { category(NaviCategories.Kind.REST) },
+            MenuTile(Icons.Rounded.Bolt, resources.getString(R.string.mate_navi_cat_chargers)) { category(NaviCategories.Kind.CHARGER) },
+            MenuTile(Icons.Rounded.Wc, resources.getString(R.string.mate_navi_cat_rest)) { category(NaviCategories.Kind.REST) },
             // Google's further kinds, the nearest by the map server's reverse search (O228)
-            MenuTile(Icons.Rounded.Restaurant, context.getString(R.string.mate_navi_cat_food)) { NaviSearchStart.tag = "amenity:restaurant"; s.panel = NaviStep.Search },
-            MenuTile(Icons.Rounded.Coffee, context.getString(R.string.mate_navi_cat_cafe)) { NaviSearchStart.tag = "amenity:cafe"; s.panel = NaviStep.Search },
-            MenuTile(Icons.Rounded.ShoppingCart, context.getString(R.string.mate_navi_cat_shop)) { NaviSearchStart.tag = "shop:supermarket"; s.panel = NaviStep.Search })
+            MenuTile(Icons.Rounded.Restaurant, resources.getString(R.string.mate_navi_cat_food)) { NaviSearchStart.tag = "amenity:restaurant"; s.panel = NaviStep.Search },
+            MenuTile(Icons.Rounded.Coffee, resources.getString(R.string.mate_navi_cat_cafe)) { NaviSearchStart.tag = "amenity:cafe"; s.panel = NaviStep.Search },
+            MenuTile(Icons.Rounded.ShoppingCart, resources.getString(R.string.mate_navi_cat_shop)) { NaviSearchStart.tag = "shop:supermarket"; s.panel = NaviStep.Search })
         // on the way the chargers and rest stops first (Google's "Hinzufügen"), else the own places
         if (s.purpose == Purpose.STOP) { addAll(kinds); addAll(places) } else { addAll(places); addAll(kinds) }
         book.categories.forEach { c -> add(MenuTile(placeIcon(c.icon), c.name) { s.panel = NaviStep.List(c) }) }
-        if (s.purpose != Purpose.STOP) add(MenuTile(Icons.Rounded.Tune, context.getString(R.string.navi_options)) { s.panel = NaviStep.Options(NaviStep.Lists) })
+        if (s.purpose != Purpose.STOP) add(MenuTile(Icons.Rounded.Tune, resources.getString(R.string.navi_options)) { s.panel = NaviStep.Options(NaviStep.Lists) })
     }
     NaviMenu(title, tiles, modifier, onBack = if (s.guiding) ({ s.panel = NaviStep.Plan }) else null, onClose = { s.panel = NaviStep.None },
         driverOnRight = driverOnRight,
@@ -120,14 +121,14 @@ internal fun NaviListsStep(s: NaviSteps, title: String, modifier: Modifier, driv
  */
 @Composable
 internal fun NaviMenuStep(s: NaviSteps, modifier: Modifier, driverOnRight: Boolean) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val tiles = listOf(
-        MenuTile(Icons.Rounded.Route, context.getString(R.string.mate_navi_plan)) { s.panel = NaviStep.Plan },
-        MenuTile(Icons.Rounded.AddLocationAlt, context.getString(R.string.mate_navi_menu_stop)) { s.openLists(Purpose.STOP) },
-        MenuTile(Icons.Rounded.EditLocationAlt, context.getString(R.string.mate_navi_menu_change)) { s.openLists(Purpose.CHANGE) },
-        MenuTile(Icons.Rounded.Tune, context.getString(R.string.navi_options)) { s.panel = NaviStep.Options(NaviStep.Menu) },
-        MenuTile(Icons.Rounded.StopCircle, context.getString(R.string.mate_navi_menu_end), Mate.danger) { s.end() })
-    NaviMenu(s.targetName ?: context.getString(R.string.mate_navi_menu), tiles, modifier, onBack = { s.panel = NaviStep.Plan }, onClose = { s.panel = NaviStep.None },
+        MenuTile(Icons.Rounded.Route, resources.getString(R.string.mate_navi_plan)) { s.panel = NaviStep.Plan },
+        MenuTile(Icons.Rounded.AddLocationAlt, resources.getString(R.string.mate_navi_menu_stop)) { s.openLists(Purpose.STOP) },
+        MenuTile(Icons.Rounded.EditLocationAlt, resources.getString(R.string.mate_navi_menu_change)) { s.openLists(Purpose.CHANGE) },
+        MenuTile(Icons.Rounded.Tune, resources.getString(R.string.navi_options)) { s.panel = NaviStep.Options(NaviStep.Menu) },
+        MenuTile(Icons.Rounded.StopCircle, resources.getString(R.string.mate_navi_menu_end), Mate.danger) { s.end() })
+    NaviMenu(s.targetName ?: resources.getString(R.string.mate_navi_menu), tiles, modifier, onBack = { s.panel = NaviStep.Plan }, onClose = { s.panel = NaviStep.None },
         driverOnRight = driverOnRight,
         onKeyboard = { s.openSearch(Purpose.CHANGE) },
         onMic = { NaviSearchStart.voice = true; s.openSearch(Purpose.CHANGE) })

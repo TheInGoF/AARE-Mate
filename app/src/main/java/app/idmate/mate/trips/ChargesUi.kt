@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.trips
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,7 +60,6 @@ import app.idmate.mate.navi.charge.RatingShare
 import app.idmate.mate.navi.route.NaviTripPlan
 import java.time.YearMonth
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.prototux.aare.DiagLog
@@ -128,8 +128,9 @@ private fun ChargeMonth(ym: Pair<Int, Int>, month: List<ChargeList.Entry>, stati
                         open: String?, toggle: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            val locale = LocalConfiguration.current.locales[0]
             val title = if (ym.first == 0) "–" else YearMonth.of(ym.first, ym.second).let { m ->
-                m.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) } + " " + m.year }
+                m.month.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) } + " " + m.year }
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             val kwh = month.mapNotNull { it.kwh }.sum()
             val cost = month.mapNotNull { it.cost }.sum()

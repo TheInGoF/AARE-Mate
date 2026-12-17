@@ -54,12 +54,18 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
     NaviWayTime.load(context)      // Navi I-091: the town surcharge the drives taught, for every time shown
     // F1: the real position (the car's GPS, else the phone's) - simulated only in the desk window (it must never show
     // where the desk is) and for the test hooks; pictures are only taken of simulated drives (mate-bild.sh)
-    val deskWindow = remember(carName) { carName.contains("desktop head unit", ignoreCase = true) }
-    // the trip is kept over the screen coming and going (NaviKeep): the guidance goes on behind the other areas
-    remember(carName) { if (NaviKeep.testDrive.value == null || NaviKeep.car != carName) { NaviKeep.testDrive.value = deskWindow; NaviKeep.car = carName } }
+    val deskWindow = remember(carName) {
+        val desktop = carName.contains("desktop head unit", ignoreCase = true)
+        // Keep the trip over the screen coming and going, but never carry the simulation to another car.
+        if (NaviKeep.testDrive.value == null || NaviKeep.car != carName) {
+            NaviKeep.testDrive.value = desktop
+            NaviKeep.car = carName
+        }
+        desktop
+    }
     val night = net.prototux.aare.ui.theme.LocalCarNight.current
     // with the net the map server, without it the package on the device that covers where the map starts (one at a time)
-    remember { naviFpsSetting = net.prototux.aare.Settings(context).naviFps }
+    naviFpsSetting = remember(context) { net.prototux.aare.Settings(context).naviFps }
     val online = rememberOnline(context)
     // the package that covers where the car is (its last fix), the test start only without one
     val offlineMap = remember(online) { if (online) null else (CarFixes.last.value?.let { it.longitude to it.latitude } ?: (testFrom().longitude to testFrom().latitude))

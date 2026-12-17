@@ -32,7 +32,7 @@ internal fun NaviScreenState.CameraEffects(here: uniffi.ferrostar.UserLocation?,
             lastPoint = p; carAt = p
             // without a route no tiles: the car back in the middle of the width (Navi I-114: the padding of the last trip is not kept)
             if (following && !returning && panel == NaviStep.None) camera.position = camera.position.copy(target = p, bearing = 0.0, tilt = 0.0,
-                padding = PaddingValues(top = camera.position.padding.calculateTopPadding()))
+                padding = PaddingValues(top = minOf(camera.position.padding.calculateTopPadding(), NaviFocus.top(mapSize.height.value).dp)))
             camera.projection?.screenLocationFromPosition(p)?.let { arrowAt = it }
             if (l.hasBearing()) arrowTurn = (((l.bearing - camera.position.bearing + 540) % 360) - 180).toFloat()
         }
@@ -77,11 +77,11 @@ internal fun NaviScreenState.CameraEffects(here: uniffi.ferrostar.UserLocation?,
                 driveZoom[0] = NaviZoom.glide(driveZoom[0], NaviZoom.target(kmh, nextTurnM), now - lastZoomAt)
                 // Navi I-114: the car held clear of the tiles at the bottom left - beside them, or above them in a narrow split
                 val want = NaviFocus.pad(mapSize.width.value, mapSize.height.value, tilesReach.width.value, mapSize.height.value - tilesReach.height.value)
-                focusPad[0] = NaviFocus.glide(focusPad[0], want.start, now - lastZoomAt)
-                focusPad[1] = NaviFocus.glide(focusPad[1], want.bottom, now - lastZoomAt)
+                focusPad[0] = NaviFocus.glide(focusPad[0], want.start, now - lastZoomAt).coerceAtMost(NaviFocus.limitStart(mapSize.width.value))
+                focusPad[1] = NaviFocus.glide(focusPad[1], want.bottom, now - lastZoomAt).coerceAtMost(NaviFocus.limitBottom(mapSize.height.value))
                 lastZoomAt = now
                 val follow = CameraPosition(target = p.point, zoom = driveZoom[0], bearing = p.cameraBearing, tilt = DRIVE_TILT,
-                    padding = PaddingValues(start = focusPad[0].dp, top = FOCUS_TOP, bottom = focusPad[1].dp))
+                    padding = PaddingValues(start = focusPad[0].dp, top = NaviFocus.top(mapSize.height.value).dp, bottom = focusPad[1].dp))
                 // 17.11.2026 (drive): "nach Zoom, Pinch-to-Zoom und Kartenbewegung springt er nicht mehr zurück": a glide back
                 // that never finished (its coroutine cancelled, the animation waiting) kept "returning" set for good -
                 // no further glide back was started. Now it counts as done after 3 s.
@@ -111,7 +111,7 @@ internal fun NaviScreenState.CameraEffects(here: uniffi.ferrostar.UserLocation?,
     // cards; once the card of the two roads is measured, and again when the split changes
     val bottomRoom = net.prototux.aare.host.templates.LocalCarBottomInset.current.value
     val endRoom = if (app.idmate.mate.navi.route.LocalNaviShare.current >= 0.6f) STRIP_ROOM.value else 16f
-    LaunchedEffect(fasterLook, fasterCardBottom > 0f, mapSize) {
+    LaunchedEffect(fasterLook, fasterCardBottom, mapSize, tilesReach, endRoom, bottomRoom) {
         val d = fasterLook?.diff ?: return@LaunchedEffect
         if (fasterCardBottom <= 0f || mapSize == androidx.compose.ui.unit.DpSize.Zero) return@LaunchedEffect
         val f = NaviFasterLook.frame(mapSize.width.value, mapSize.height.value, 16f + cardWidth(mapSize.width).value, tilesReach.width.value,

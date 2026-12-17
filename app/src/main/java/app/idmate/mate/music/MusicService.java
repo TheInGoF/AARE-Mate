@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.concurrent.Executors;
 import net.prototux.aare.R;
 
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class MusicService extends MediaLibraryService {
     static final String TAG = "MateMusic";
     /** Kantenlaenge der Bilder, die vom Server geholt werden: reicht fuer die Wiedergabeansicht, klein genug fuer viele Kacheln. */
@@ -154,10 +155,10 @@ public final class MusicService extends MediaLibraryService {
      * Sprachwunsch an Mate Musik (MusicVoice); [done] bekommt, was gespielt wird, oder null.
      * Falsch, wenn Mate Musik gerade nicht laeuft.
      */
-    public static boolean voice(String text, java.util.function.Consumer<String> done) {
+    public static boolean voice(String text, String target, boolean radio, java.util.function.Consumer<String> done) {
         MusicService s = sRunning;
         if (s == null) return false;
-        s.mWish.wish(text, done);
+        s.mWish.wish(text, target, radio, done);
         return true;
     }
 

@@ -68,7 +68,7 @@ internal fun NaviKeep.stopNow() {
     made?.let { (session, _, speaker) -> session.stop(); speaker.stop() }
     guiding.value = false; routeJson.value = null; drawnLine.value = emptyList(); drawnFor = null; limits.value = null
     target.value = null; chargeStops.value = emptyList(); ownStops.value = emptyList(); testDrive.value = null; rolling = null
-    faster.value = null; aroundClosure.value = false; flowAhead.value = emptyList(); closuresHandled.clear(); fasterLeft.clear(); fasterSaid = null
+    clearFaster(); trafficAhead.value = emptyList(); flowAhead.value = emptyList(); closuresHandled.clear(); fasterLeft.clear(); fasterSaid = null
     android.util.Log.i("MateNavi", "car gone: guidance stopped")
 }
 

@@ -21,6 +21,8 @@ import net.prototux.aare.host.CarAppConnection.Companion.TAG
  * CarHardwareResults). CoMaps and Organic Maps subscribe to the compass and the car's GPS and
  * crash if there is no hardware host at all.
  */
+// Mate implements the host side of this AndroidX binder contract. There is no public host interface.
+@android.annotation.SuppressLint("RestrictedApi")
 internal fun CarAppConnection.newHardwareHost(): ICarHardwareHost.Stub = object : ICarHardwareHost.Stub() {
     override fun getInterfaceVersion(): Int = ICarHardwareHost.VERSION
 
@@ -88,6 +90,8 @@ fun CarAppConnection.carSensorsChanged() {
     }
 }
 
+// Replies must use the same host-side AIDL contract as newHardwareHost.
+@android.annotation.SuppressLint("RestrictedApi")
 internal fun CarAppConnection.deliverHardware(type: Int, cb: ICarHardwareResult) {
     // The car's position is location data: like Android Auto, only hand it to an app that holds the permission itself.
     val result = if (type == CarHardwareResults.CAR_LOCATION && !hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {

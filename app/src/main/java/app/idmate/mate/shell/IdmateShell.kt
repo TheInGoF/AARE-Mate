@@ -79,8 +79,7 @@ internal fun IdmateShell(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    remember { Mate.init(context) }
-    val usage = remember { AppUsage(context) }
+    val usage = remember(context) { Mate.init(context); AppUsage(context) }
     val choice = remember { AreaChoice(context) }
     // Combustion car (O99): no dashboard area, the start goes to navigation
     val combustion by produceCombustion(context)

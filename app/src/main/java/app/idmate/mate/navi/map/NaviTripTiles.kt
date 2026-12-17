@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.map
 
+import androidx.compose.runtime.collectAsState
 import android.util.Log
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
@@ -60,7 +61,7 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
             // (16.11.2026: "bleiben hängen weil wir aktuell keine geschwindigkeit simmulieren?")
             val simSpeed = if (session.simulating) glide?.smoothSpeedMs?.let { it / SIM_WARP } else null
             // the GPS's speed while the car's fix is good (enough satellites), the speedometer's in a tunnel (System L-088)
-            val fix = CarFixes.last.value
+            val fix = CarFixes.last.collectAsState().value
             val sats = carState.satellites
             val picked = NaviSpeedSource.pick(CarFixes.gpsSpeedMs(), CarFixes.ageMs(), sats?.value?.inUse,
                 sats?.let { System.currentTimeMillis() - it.atMillis } ?: Long.MAX_VALUE, fix?.takeIf { it.hasAccuracy() }?.accuracy, carSpeed)

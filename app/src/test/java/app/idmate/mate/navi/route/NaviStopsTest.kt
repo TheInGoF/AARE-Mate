@@ -34,4 +34,23 @@ class NaviStopsTest {
         assertEquals(listOf(p(7.0), p(9.0)), NaviStops.inOrder(listOf(p(0.0), p(12.0)), listOf(p(9.0), p(7.0))))
         assertEquals(listOf(p(1.0), p(3.0), p(5.0)), NaviStops.inOrder(listOf(p(0.0), p(12.0)), listOf(p(5.0), p(1.0), p(3.0))))
     }
+
+    @Test fun stopsBetweenSparsePointsHaveTheirOwnDistanceAndTime() {
+        val road = listOf(p(0.0), p(10.0))
+        val stops = listOf(p(2.0), p(4.0), p(9.0))
+        val marks = NaviStops.marks(road, listOf(5000.0 to 600.0, 5000.0 to 300.0), stops)
+        assertEquals(2000.0, marks[0].metres, 1.0)
+        assertEquals(480.0, marks[1].seconds, 0.1)
+        assertEquals(840.0, marks[2].seconds, 0.1)
+        assertEquals(1000.0, NaviStops.next(marks, 3000.0, 360.0)!!.metresLeft, 1.0)
+    }
+
+    @Test fun projectedStopsStayInOrderOnTheWayBack() {
+        val road = listOf(p(0.0), p(10.0), p(0.0))
+        val stops = listOf(p(9.0), p(2.0), p(1.0))
+        val marks = NaviStops.marks(road, listOf(20_000.0 to 1800.0), stops)
+        assertEquals(9000.0, marks[0].metres, 1.0)
+        assertEquals(18000.0, marks[1].metres, 1.0)
+        assertEquals(19000.0, marks[2].metres, 1.0)
+    }
 }

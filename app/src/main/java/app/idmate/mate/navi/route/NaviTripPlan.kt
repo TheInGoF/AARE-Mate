@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
+import androidx.compose.ui.platform.LocalConfiguration
 import app.idmate.mate.core.distance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -471,7 +472,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                                 val ctx = androidx.compose.ui.platform.LocalContext.current
                                 androidx.compose.runtime.LaunchedEffect(o.charger) { ChargerPlaces.load(ctx, o.charger) }
                                 ChargerPlaces.of(o.charger)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Mate.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                val kmText = String.format(java.util.Locale.getDefault(), "%.0f", Math.abs(o.shiftM) / 1000)
+                                val kmText = String.format(LocalConfiguration.current.locales[0], "%.0f", Math.abs(o.shiftM) / 1000)
                                 val where = stringResource(if (o.shiftM < 0) R.string.mate_navi_alt_earlier else R.string.mate_navi_alt_later, kmText)
                                 Text(o.arrivePercent?.let { stringResource(R.string.mate_navi_alt_arrive, where, pct(it)) } ?: where,
                                     style = MaterialTheme.typography.bodySmall, color = Mate.textDim, maxLines = 1)

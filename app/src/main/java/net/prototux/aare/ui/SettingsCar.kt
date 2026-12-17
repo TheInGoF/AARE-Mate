@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.ui
 
+import androidx.compose.ui.platform.LocalResources
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -263,15 +264,16 @@ private fun AppTrimChoice(settings: Settings) {
 @Composable
 internal fun ViewsCard() {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val views = remember { MateViews(ctx) }
     val choicePrefs = remember { ctx.getSharedPreferences(CHOICE_PREFS, android.content.Context.MODE_PRIVATE) }
     var list by remember { mutableStateOf(views.all) }
     var active by remember { mutableStateOf(views.active?.name) }
     var editing by remember { mutableStateOf<MateViews.View?>(null) }
     fun label(pkg: String?, navi: Boolean = false): String = pkg?.let { p ->
-        if (p == ctx.packageName) return@let ctx.getString(if (navi) R.string.mate_navi_label else R.string.music_name)
+        if (p == ctx.packageName) return@let resources.getString(if (navi) R.string.mate_navi_label else R.string.music_name)
         runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(p, 0)).toString() }.getOrDefault(p)
-    } ?: ctx.getString(R.string.views_app_auto)
+    } ?: resources.getString(R.string.views_app_auto)
     val startNames = mapOf(
         MateViews.START_DASHBOARD to stringResource(R.string.idmate_tab_dashboard),
         MateViews.START_NAVI to stringResource(R.string.idmate_tab_navigation),
@@ -545,13 +547,14 @@ private fun xyz(v: CarData.Vector3): String? =
 @Composable
 internal fun VehicleOverridesCard() {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val file = remember { net.prototux.aare.car.VehicleOverrides.file(ctx) }
     var count by remember { mutableIntStateOf(net.prototux.aare.car.VehicleOverrides.ruleCount(ctx)) }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching {
             ctx.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
-        }.onFailure { Toast.makeText(ctx, ctx.getString(R.string.file_import_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_SHORT).show() }
+        }.onFailure { Toast.makeText(ctx, resources.getString(R.string.file_import_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_SHORT).show() }
         count = net.prototux.aare.car.VehicleOverrides.ruleCount(ctx)
     }
     Section(stringResource(R.string.vehicles_section_title)) {
@@ -564,7 +567,7 @@ internal fun VehicleOverridesCard() {
             TextButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "*/*")) }) { Text(stringResource(R.string.vehicles_import)) }
             TextButton(onClick = {
                 runCatching { file.parentFile?.mkdirs(); file.writeText(net.prototux.aare.car.VehicleOverrides.template()) }
-                    .onFailure { Toast.makeText(ctx, ctx.getString(R.string.file_save_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_SHORT).show() }
+                    .onFailure { Toast.makeText(ctx, resources.getString(R.string.file_save_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_SHORT).show() }
                 count = net.prototux.aare.car.VehicleOverrides.ruleCount(ctx)
                 Toast.makeText(ctx, file.absolutePath, Toast.LENGTH_LONG).show()
             }) { Text(stringResource(R.string.vehicles_template)) }

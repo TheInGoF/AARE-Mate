@@ -45,8 +45,11 @@ internal object NaviResume {
             if (stops.isEmpty()) return emptyList()
             if (line.size < 2) return stops.filter { GeoMath.metres(it.charger.at, here) > AT_STOP_M }
             val along = alongOf(line)
-            val me = along[nearest(line, here)]
-            return stops.filter { GeoMath.metres(it.charger.at, here) > AT_STOP_M && along[nearest(line, it.charger.at)] > me + PASSED_M }
+            val me = NaviStops.position(line, here).sample(along)
+            val places = NaviStops.positions(line, stops.map { it.charger.at })
+            return stops.filterIndexed { i, stop ->
+                GeoMath.metres(stop.charger.at, here) > AT_STOP_M && places[i].sample(along) > me + PASSED_M
+            }
         }
     }
 
@@ -57,7 +60,6 @@ internal object NaviResume {
     const val LINE_STEP_M = 150.0
 
     private fun alongOf(l: List<Position>): DoubleArray = DoubleArray(l.size).also { m -> for (i in 1 until l.size) m[i] = m[i - 1] + GeoMath.metres(l[i - 1], l[i]) }
-    private fun nearest(l: List<Position>, p: Position): Int = l.indices.minByOrNull { GeoMath.metres(l[it], p) } ?: 0
 
     /** [l] with a point every [LINE_STEP_M] or so (and its end). */
     fun thin(l: List<Position>): List<Position> {
@@ -143,7 +145,9 @@ internal object NaviResume {
         /** Over the same stops as [stops] (the chargers still ahead) - a plan changed since is asked for anew. */
         fun over(stops: List<ChargePlanner.Stop>): Boolean {
             val mine = vias.filter { it.charger }.map { it.at }
-            return mine.size == stops.size && mine.all { p -> stops.any { GeoMath.metres(it.charger.at, p) < NaviTripPlan.OWN_AT_CHARGER_M } }
+            return mine.size == stops.size && mine.indices.all { i ->
+                GeoMath.metres(stops[i].charger.at, mine[i]) < NaviTripPlan.OWN_AT_CHARGER_M
+            }
         }
     }
     private fun wayFile(c: Context) = java.io.File(c.filesDir, "navi_way_on.json")
@@ -174,7 +178,7 @@ internal object NaviResume {
         fun now(soc: Double?, minutes: (Double, Double) -> Double): NaviKeep.ChargeTarget {
             val ready = soc != null && soc >= percent
             return NaviKeep.ChargeTarget(percent, if (ready || soc == null) 0.0 else minutes(soc, percent),
-                if (ready && soc != null) arrivePercent + (soc - percent) else arrivePercent, toCharger, toName, kmh, beyondMax, ready)
+                if (ready) arrivePercent + (soc - percent) else arrivePercent, toCharger, toName, kmh, beyondMax, ready)
         }
     }
 

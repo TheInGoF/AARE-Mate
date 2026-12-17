@@ -39,6 +39,7 @@ internal fun CarSession.discoverServices(response: ServiceDiscoveryResponse): Li
     CarData.discovered(response, owner = this)
     val rhd = response.driverPosition == DriverPosition.DRIVER_POSITION_RIGHT
     main.post {
+        if (!CarData.currentSession(this)) return@post
         runtime.ui.headUnitName = response.displayName.ifBlank { headUnitName }
         listener.onStatus(this, context.getString(R.string.notif_status_connected_to, headUnitName))
         settings.rememberCar(runtime.ui.headUnitName)

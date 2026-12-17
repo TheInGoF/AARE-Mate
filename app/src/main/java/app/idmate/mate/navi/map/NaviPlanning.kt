@@ -26,6 +26,7 @@ import app.idmate.mate.navi.guide.NaviLimits
 import app.idmate.mate.navi.route.NaviResume
 import app.idmate.mate.navi.route.NaviServer
 import app.idmate.mate.navi.route.NaviSession
+import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.route.planChoices
 import app.idmate.mate.navi.route.planOne
 import app.idmate.mate.navi.route.routeOf
@@ -265,9 +266,9 @@ internal fun NaviScreenState.switchToPlan(c: NaviSession.Choice, car: EnergyMode
         // Navi I-075 (27.11.2026: "an der Ladestation vorbei navigiert … was dann, wenn ich mit 5 % auf der Autobahn stehen
         // bleibe?"): the stops of this plan are needed - the route goes over them, however much longer than the route
         // without them (I-067 kept that route and only showed the stops beside it); the plan itself weighed the detours
-        val nowS = (session.state.value.tripState as? TripState.Navigating)?.progress?.durationRemaining
+        val nowS = (session.state.value.tripState as? TripState.Navigating)?.let { NaviWayTime.leftS(it) }
         if (nowS != null) chargeLog("charging: plan done while driving - the route over its stops %+.0f min against the route now"
-            .format(java.util.Locale.ROOT, (r.steps.sumOf { it.duration } - nowS) / 60))
+            .format(java.util.Locale.ROOT, (NaviWayTime.wholeS(r) - nowS) / 60))
         val plan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             ChargePlanner.replay(guidedTrack(r, now), now, now.socPercent, stops.map { it.charger }, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)))
         }
@@ -540,6 +541,7 @@ internal fun NaviScreenState.continueTrip(r: NaviResume.Saved) {
         val plan = if (car != null && stops.isNotEmpty()) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             ChargePlanner.replay(guidedTrack(route, car), car, car.socPercent, stops.map { it.charger }, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)))
         } else null
+        if (guiding || planEpoch != epoch) return@launch
         pending = r.place; pendingOwn = r.own; tripKind = kind
         // Navi L-056, L-077: the speeds, the destination's least level, what the car took and the answers go on with the trip
         resumeWith(r, over = true)

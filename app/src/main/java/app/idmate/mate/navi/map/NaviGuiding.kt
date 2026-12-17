@@ -240,7 +240,7 @@ internal fun NaviScreenState.takeFaster(o: app.idmate.mate.navi.guide.NaviFaster
     val r = o.route
     closeFasterLook()
     // the session's part with the keeper (Navi L-080: it takes an offer by itself too, shown or not)
-    NaviKeep.takeFasterNow(session, o, why)
+    if (!NaviKeep.takeFasterNow(session, o, why)) return
     show(r); drawRoute(r); limits = null
     scope.launch { limits = NaviLimits.load(context, raw(r), r) }
 }

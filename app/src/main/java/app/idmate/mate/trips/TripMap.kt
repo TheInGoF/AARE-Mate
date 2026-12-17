@@ -45,12 +45,14 @@ internal fun TripRouteMap(route: ServerLogbook.Route, modifier: Modifier = Modif
     // the map server's token on MapLibre's downloads (System I-140, 26.11.2026: "die Map im Fahrtenbuch irgendwie verpixelt"):
     // in the phone app only Mate Navi had set it up - without it the server refused the fine tiles and coarse ones were
     // stretched over the map
-    remember { NaviServer.install(ctx) }
     val dark = isSystemInDarkTheme()
     val box = route.box
     val mid = box?.let { Position(longitude = (it[0] + it[2]) / 2, latitude = (it[1] + it[3]) / 2) } ?: Position(longitude = 10.45, latitude = 51.16)
     val pack = remember(route.id) { RegionPacks.mapFor(ctx, mid.longitude, mid.latitude)?.takeIf { it.covers(mid.longitude, mid.latitude) } }
-    val style = remember(dark, pack?.file) { BaseStyle.Json(mapStyle(ctx, dark, pack)) }
+    val style = remember(ctx, dark, pack?.file) {
+        NaviServer.install(ctx)
+        BaseStyle.Json(mapStyle(ctx, dark, pack))
+    }
     val camera = rememberCameraState(CameraPosition(target = mid, zoom = if (box == null) 5.0 else 11.0))
     LaunchedEffect(route.id) {
         val b = box ?: return@LaunchedEffect

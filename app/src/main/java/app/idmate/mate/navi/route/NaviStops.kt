@@ -23,12 +23,28 @@ internal object NaviStops {
         if (points.size < 2 || stops.isEmpty()) return emptyList()
         val m = DoubleArray(points.size)
         for (i in 1 until points.size) m[i] = m[i - 1] + GeoMath.metres(points[i - 1], points[i])
-        var from = 0
-        return stops.map { s ->
-            val i = (from until points.size).minByOrNull { GeoMath.metres(points[it], s) } ?: from
-            from = i
-            Mark(s, m[i], secondsAt(m[i], steps))
+        return positions(points, stops).mapIndexed { index, place ->
+            val metres = place.sample(m)
+            Mark(stops[index], metres, secondsAt(metres, steps))
         }
+    }
+
+    /** Fraction along a segment. Distance, time and cumulative energy must be sampled at the same place. */
+    class Along(val end: Int, val fraction: Double) {
+        fun sample(values: DoubleArray): Double = if (end == 0) values.first()
+            else values[end - 1] + fraction * (values[end] - values[end - 1])
+    }
+
+    /** A straight can have several stops between two vertices. Never go back past the previous stop. */
+    fun positions(line: List<Position>, stops: List<Position>): List<Along> {
+        var previous = Along(1, 0.0)
+        return stops.map { stop -> position(line, stop, previous).also { previous = it } }
+    }
+
+    fun position(line: List<Position>, stop: Position, from: Along = Along(1, 0.0)): Along {
+        if (line.size < 2) return Along(0, 0.0)
+        val (end, fraction) = nearest(line, stop, from)
+        return Along(end, fraction)
     }
 
     /** Seconds from the start to [metres] along the route, at the pace of the step it lies in. */
@@ -73,20 +89,29 @@ internal object NaviStops {
      * The piece of [line] (at least two points) nearest to [p]: the index of its end point, how far along it (0 to 1) and
      * the metres off it.
      */
-    private fun nearest(line: List<Position>, p: Position): Triple<Int, Double, Double> {
+    private fun nearest(line: List<Position>, p: Position, from: Along = Along(1, 0.0)): Triple<Int, Double, Double> {
         val kx = 111_320.0 * Math.cos(Math.toRadians(p.latitude)); val ky = 111_320.0
-        var best = Triple(1, 0.0, Double.MAX_VALUE)
-        for (i in 1 until line.size) {
+        var bestEnd = from.end
+        var bestFraction = from.fraction
+        var bestDistance = Double.MAX_VALUE
+        for (i in from.end until line.size) {
             val ax = (line[i - 1].longitude - p.longitude) * kx; val ay = (line[i - 1].latitude - p.latitude) * ky
             val bx = (line[i].longitude - p.longitude) * kx; val by = (line[i].latitude - p.latitude) * ky
             val dx = bx - ax; val dy = by - ay
             val len = dx * dx + dy * dy
-            val t = if (len <= 0.0) 0.0 else (-(ax * dx + ay * dy) / len).coerceIn(0.0, 1.0)
+            val first = if (i == from.end) from.fraction else 0.0
+            val t = if (len <= 0.0) first else (-(ax * dx + ay * dy) / len).coerceIn(first, 1.0)
             val x = ax + t * dx; val y = ay + t * dy
             val off = Math.sqrt(x * x + y * y)
-            if (off < best.third) best = Triple(i, t, off)
+            // A road taken in both directions may differ only by floating-point noise. Prefer the first pass.
+            if (off + 1e-6 < bestDistance) {
+                bestEnd = i
+                bestFraction = t
+                bestDistance = off
+                if (off < 1e-6) break
+            }
         }
-        return best
+        return Triple(bestEnd, bestFraction, bestDistance)
     }
 
     /**

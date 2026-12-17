@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.ui
 
+import androidx.compose.ui.platform.LocalResources
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -56,6 +57,7 @@ import net.prototux.aare.Settings
 @Composable
 internal fun VoiceCard(settings: Settings) {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     PiperChoice(settings)
     var voices by remember { mutableStateOf<List<android.speech.tts.Voice>>(emptyList()) }
     var chosen by remember { mutableStateOf(settings.ttsVoice) }
@@ -94,7 +96,7 @@ internal fun VoiceCard(settings: Settings) {
                 androidx.compose.material3.TextButton(onClick = {
                     engine[0]?.let { t ->
                         runCatching { t.voice = v }
-                        t.speak(ctx.getString(R.string.voice_sample), android.speech.tts.TextToSpeech.QUEUE_FLUSH, android.os.Bundle(), "probe")
+                        t.speak(resources.getString(R.string.voice_sample), android.speech.tts.TextToSpeech.QUEUE_FLUSH, android.os.Bundle(), "probe")
                     }
                 }) { Text(stringResource(R.string.voice_try)) }
             }
@@ -190,6 +192,7 @@ internal fun SpeechCard() {
 @Composable
 private fun SpeechEngine() {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     val settings = remember { Settings(ctx) }
     val usable = remember { GoogleAsr.usable(ctx) }
@@ -198,18 +201,18 @@ private fun SpeechEngine() {
     var state by remember { mutableStateOf<String?>(null) }
     var heard by remember { mutableStateOf<String?>(null) }
     fun go() {
-        state = ctx.getString(R.string.speech_try_listening); heard = null
+        state = resources.getString(R.string.speech_try_listening); heard = null
         Thread {
             val r = runCatching {
                 // Android's recognizer listens itself and ends at the pause; the time is from the end of speaking
                 var end = 0L
                 val said = GoogleAsr.Live(ctx.applicationContext).run({
-                    end = android.os.SystemClock.elapsedRealtime(); main.post { state = ctx.getString(R.string.speech_try_thinking) }
+                    end = android.os.SystemClock.elapsedRealtime(); main.post { state = resources.getString(R.string.speech_try_thinking) }
                 }) ?: error("system recognition failed")
                 val s = if (end > 0) (android.os.SystemClock.elapsedRealtime() - end) / 1000.0 else 0.0
-                if (said.isEmpty()) ctx.getString(R.string.speech_engine_nothing) else "„${said.first()}“  (${"%.1f".format(s)} s)"
+                if (said.isEmpty()) resources.getString(R.string.speech_engine_nothing) else "„${said.first()}“  (${"%.1f".format(s)} s)"
             }
-            main.post { state = null; heard = r.getOrElse { ctx.getString(R.string.speech_bench_failed) } }
+            main.post { state = null; heard = r.getOrElse { resources.getString(R.string.speech_bench_failed) } }
         }.start()
     }
     val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) go() }
@@ -258,17 +261,18 @@ private fun recordFive(): ShortArray {
 @Composable
 private fun SpeechTry(sizes: List<String>) {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     var size by remember { mutableStateOf(sizes.first()) }
     var state by remember { mutableStateOf<String?>(null) }
     var heard by remember { mutableStateOf<String?>(null) }
     fun go() {
-        state = ctx.getString(R.string.speech_try_listening); heard = null
+        state = resources.getString(R.string.speech_try_listening); heard = null
         Thread {
             val r = runCatching {
                 val rate = 16000
                 val pcm = recordFive()
-                main.post { state = ctx.getString(R.string.speech_try_thinking) }
+                main.post { state = resources.getString(R.string.speech_try_thinking) }
                 val asr = LocalAsr.load(ctx, size, 4)
                 try {
                     val t = android.os.SystemClock.elapsedRealtime()
@@ -276,7 +280,7 @@ private fun SpeechTry(sizes: List<String>) {
                     "„$text“  (${"%.1f".format((android.os.SystemClock.elapsedRealtime() - t) / 1000.0)} s)"
                 } finally { asr.release() }
             }
-            main.post { state = null; heard = r.getOrElse { ctx.getString(R.string.speech_bench_failed) } }
+            main.post { state = null; heard = r.getOrElse { resources.getString(R.string.speech_bench_failed) } }
         }.start()
     }
     val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) go() }
@@ -301,6 +305,7 @@ private fun SpeechTry(sizes: List<String>) {
 @Composable
 private fun PiperChoice(settings: Settings) {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     var engine by remember { mutableStateOf(settings.ttsEngine) }
     // bumped after a delete, so the voices are looked up on the device again
     var deleted by remember { mutableStateOf(0) }
@@ -348,7 +353,7 @@ private fun PiperChoice(settings: Settings) {
                     else -> Row {
                         androidx.compose.material3.TextButton(onClick = {
                             // heard in this voice; the chosen one stays as it is
-                            LocalTts.sample(ctx, ctx.getString(R.string.voice_engine_sample, v.name), v)
+                            LocalTts.sample(ctx, resources.getString(R.string.voice_engine_sample, v.name), v)
                         }) { Text(stringResource(R.string.voice_engine_try)) }
                         // frees its space; one that cannot be downloaded again only from a saved settings file
                         androidx.compose.material3.TextButton(onClick = {

@@ -158,4 +158,21 @@ class NaviResumeTest {
         assertNull(NaviResume.current(ctx, held, now + 122_000))
         assertNull(NaviResume.current(ctx, newer, now + 122_000))
     }
+
+    @Test fun aStationOnTheSameStraightIsStillAhead() {
+        val road = listOf(north(0.0), north(10.0))
+        val r = NaviResume.Saved(place, emptyList(), 0L, stops = listOf(stop(4.0)), line = road)
+        assertEquals(listOf(4000.0), r.stopsAhead(north(2.0)).map { it.atM })
+        assertTrue(r.stopsAhead(north(4.0)).isEmpty())
+        assertTrue(r.stopsAhead(north(5.0)).isEmpty())
+    }
+
+    @Test fun aCachedWayRequiresTheSameStopsInOrder() {
+        val stops = listOf(stop(100.0), stop(220.0))
+        val vias = stops.map { NaviSession.Via(it.charger.at, true) }
+        val way = NaviResume.Way(north(0.0), 0L, "FAST", vias, byteArrayOf())
+        assertTrue(way.over(stops))
+        assertTrue(!way.over(stops.reversed()))
+        assertTrue(!way.over(listOf(stops.first(), stops.first())))
+    }
 }

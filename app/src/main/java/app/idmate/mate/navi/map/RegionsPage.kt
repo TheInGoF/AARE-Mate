@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.map
 
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalConfiguration
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import net.prototux.aare.R
 @Composable
 internal fun RegionsPage() {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     var cat by remember { mutableStateOf<RegionPacks.Catalogue?>(null) }
     var failed by remember { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }           // read the states on the device again
@@ -77,7 +80,7 @@ internal fun RegionsPage() {
                 if (orphans.isNotEmpty()) Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val size = orphans.sumOf { RegionPacks.dir(ctx, it).walkTopDown().filter { f -> f.isFile }.sumOf { f -> f.length() } }
-                        Text(stringResource(R.string.regions_orphans, orphans.joinToString(", ") { if (it == RegionPacks.GESAMT) ctx.getString(R.string.regions_old_whole) else it },
+                        Text(stringResource(R.string.regions_orphans, orphans.joinToString(", ") { if (it == RegionPacks.GESAMT) resources.getString(R.string.regions_old_whole) else it },
                             Formatter.formatShortFileSize(ctx, size)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(onClick = { orphans.forEach { RegionPacks.deleteDir(ctx, it) }; version++ }) { Text(stringResource(R.string.regions_delete_singles)) }
                     }
@@ -112,7 +115,7 @@ private fun RegionList(singles: List<RegionPacks.Region>, mapDate: String, versi
         }
     }
     MapDate(mapDate)
-    val collator = java.text.Collator.getInstance(java.util.Locale.getDefault())
+    val collator = java.text.Collator.getInstance(LocalConfiguration.current.locales[0])
     singles.groupBy { it.path.joinToString(" › ") }.toSortedMap(collator).forEach { (path, group) ->
         val rs = group.sortedWith(compareBy(collator) { it.name })
         Card(Modifier.fillMaxWidth()) {
@@ -148,7 +151,7 @@ private fun RegionList(singles: List<RegionPacks.Region>, mapDate: String, versi
 private fun RegionRow(r: RegionPacks.Region, state: RegionPacks.State, running: Boolean, wanted: Boolean, onTick: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     val loads = RegionPacks.Loads
-    val locale = java.util.Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     Column(Modifier.fillMaxWidth().selectable(selected = wanted, onClick = { onTick(!wanted) }).padding(end = 16.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.Checkbox(checked = wanted, onCheckedChange = onTick)
@@ -182,8 +185,9 @@ private fun RegionRow(r: RegionPacks.Region, state: RegionPacks.State, running: 
 /** The map's date on the server (the catalogue sends ISO), in the device's way; nothing when it cannot be read. */
 @Composable
 private fun MapDate(mapDate: String) {
+    val locale = LocalConfiguration.current.locales[0]
     runCatching { java.time.LocalDate.parse(mapDate).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
-        .withLocale(java.util.Locale.getDefault())) }.getOrNull()?.let {
+        .withLocale(locale)) }.getOrNull()?.let {
         Text(stringResource(R.string.regions_map_date, it), style = MaterialTheme.typography.labelLarge)
     }
 }
@@ -194,7 +198,7 @@ private fun WholePackage(r: RegionPacks.Region, mapDate: String, changed: () -> 
     val loads = RegionPacks.Loads
     val state = RegionPacks.state(ctx, r)
     val running = loads.progress.containsKey(r.id) || r.id in loads.waiting
-    val locale = java.util.Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val dates = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

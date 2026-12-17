@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +44,6 @@ import app.idmate.mate.navi.map.CancelButton
 import app.idmate.mate.navi.map.PanelHeader
 import app.idmate.mate.navi.charge.lowFrame
 import app.idmate.mate.theme.Mate
-import java.util.Locale
 import kotlin.math.roundToInt
 import net.prototux.aare.R
 
@@ -137,7 +137,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
             }
             Spacer(Modifier.size(16.dp))
         }
-        val l = Locale.getDefault()
+        val l = LocalConfiguration.current.locales[0]
         // the chosen route's traffic in its time and arrival (one route alone has no choice above: said below the figures)
         val jamNow = options.getOrNull(chosen)?.let { delays[it.first] }
         val arrival = Clock.format(System.currentTimeMillis() + ((p.minutes + (jamNow ?: 0)) * 60_000).toLong())

@@ -38,16 +38,20 @@ internal object NaviJams {
      * The flow along the first [maxM] metres of [line]: slow stretches as (from, to, level) in metres along it
      * (17.11.2026, NaviFlowTiles.levelsAlong). Through the gate and its TomTom budget, as the closures.
      */
-    suspend fun flowAlong(context: android.content.Context, line: List<org.maplibre.spatialk.geojson.Position>, maxM: Double = 30_000.0): List<NaviFlowTiles.Slow> =
+    suspend fun flowAlong(context: android.content.Context, line: List<org.maplibre.spatialk.geojson.Position>, maxM: Double = 30_000.0,
+                          requireComplete: Boolean = false): List<NaviFlowTiles.Slow> =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val base = net.prototux.aare.Settings(context).mapServer.trimEnd('/')
-            if (base.isBlank() || line.size < 2 || TomTomBudget.exhausted(context)) return@withContext emptyList()
+            if (base.isBlank() || line.size < 2 || TomTomBudget.exhausted(context)) {
+                if (requireComplete) throw java.io.IOException("No traffic flow coverage")
+                return@withContext emptyList()
+            }
             val part = ArrayList<org.maplibre.spatialk.geojson.Position>(); var m = 0.0
             for (k in line.indices) { if (k > 0) m += GeoMath.metres(line[k - 1], line[k]); part += line[k]; if (m > maxM) break }
             val client = NaviServer.client(context)
             val fetch: (String) -> ByteArray? = { u -> runCatching { client.newCall(okhttp3.Request.Builder().url(u).build()).execute()
                 .use { if (it.isSuccessful) it.body.bytes() else null } }.getOrNull() }
-            val flows = NaviFlowTiles.flowLines(fetch, base, part)
+            val flows = NaviFlowTiles.flowLines(fetch, base, part, requireComplete)
             NaviFlowTiles.levelsAlong(part, flows).also {
                 // the tile's words for the roads beside the count: which kinds the steps were taken from (Navi I-092)
                 roadsSeen = flows.groupingBy { f -> f.type ?: "unnamed" }.eachCount().toSortedMap().entries.joinToString { (k, n) -> "$k $n" }

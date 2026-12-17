@@ -22,6 +22,7 @@ import net.prototux.aare.R;
  * VoiceMatch) -> spielt es: ein Album von vorn, einen Kuenstler gemischt. Dazu Statistik, Aehnliches und Stimmungen (L-105)
  * und einzelne Titel. Laeuft auf dem Arbeitsfaden der Musik ([MusicService.mIo]).
  */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 final class MusicVoice {
     private final MusicService s;
     /** Wortschatz fuer Sprachwuensche: Kuenstler und Alben der Sammlung, einige Stunden gemerkt. */
@@ -31,7 +32,7 @@ final class MusicVoice {
     MusicVoice(MusicService service) { s = service; }
 
     /** Den Wunsch [text] erfuellen; [done] bekommt auf dem Hauptfaden, was gespielt wird, oder null. */
-    void wish(String text, java.util.function.Consumer<String> done) {
+    void wish(String text, String target, boolean wantsRadio, java.util.function.Consumer<String> done) {
         s.mIo.execute(() -> {
             String said = null;
             try {
@@ -51,7 +52,8 @@ final class MusicVoice {
                     Log.i(TAG, "Wortschatz fuer Sprachwuensche: " + v.size() + " Namen");
                 }
                 /* L-105: Lieblingslieder, Meistgespieltes, "was Aehnliches", eine Stimmung */
-                Object[] special = special(text, plex);
+                VoiceMatch.Hit artist = VoiceMatch.INSTANCE.requestedArtist(target, mVocab);
+                Object[] special = artist == null ? special(text, plex, wantsRadio) : null;
                 if (special != null) {
                     @SuppressWarnings("unchecked") List<MediaItem> items = (List<MediaItem>) special[0];
                     boolean radio = (Boolean) special[2];
@@ -76,7 +78,7 @@ final class MusicVoice {
                     return;
                 }
                 s.mMain.post(() -> s.mRadio = false);
-                VoiceMatch.Hit hit = VoiceMatch.INSTANCE.pick(text, mVocab);
+                VoiceMatch.Hit hit = artist != null ? artist : VoiceMatch.INSTANCE.pick(text, mVocab);
                 Log.i(TAG, "Sprachwunsch \"" + text + "\" -> " + hit);
                 if (hit != null) {
                     VoiceMatch.Name n = hit.getName();
@@ -162,8 +164,8 @@ final class MusicVoice {
 
     /** Ein Sprachwunsch nach Statistik, Aehnlichem oder einer Stimmung; die Warteschlange und das Gesagte, sonst null. */
     @Nullable
-    private Object[] special(String text, Plex plex) throws IOException {
-        String t = text.toLowerCase(java.util.Locale.GERMAN);
+    private Object[] special(String text, Plex plex, boolean wantsRadio) throws IOException {
+        String t = text.toLowerCase(java.util.Locale.ROOT);
         String kind = t.contains("liebling") || t.contains("favorit") ? Plex.FAVORITES
                 : t.contains("meistgespielt") || t.contains("meist gespielt") || t.contains("am meisten") || t.contains("am häufigsten") ? Plex.TOP
                 : t.contains("lange nicht") ? Plex.FORGOTTEN
@@ -175,7 +177,7 @@ final class MusicVoice {
             for (int i = 0; i < l.size(); i++) out.add(s.track("rk:" + l.get(i).key, l.get(i), plex, true));
             return new Object[] { s.mixed("ss:" + kind, out), s.getString(s.statTitle(kind)), false };
         }
-        if (t.contains("ähnlich") || t.contains("aehnlich") || t.contains("mehr davon") || t.contains("so was") || t.contains("sowas") || t.contains("radio")) {
+        if (wantsRadio) {
             String[] k = new String[1];
             java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
             s.mMain.post(() -> { k[0] = keyOf(s.mPlayer.getCurrentMediaItem()); done.countDown(); });

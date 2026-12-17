@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.ui
 
+import androidx.compose.ui.platform.LocalResources
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -109,6 +110,7 @@ internal fun NaviFpsCard(settings: Settings) {
 @Composable
 internal fun LogCard() {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val settings = remember { Settings(ctx) }
     val log by DiagLog.lines.collectAsState()
     val title = stringResource(R.string.setup_section_connection_log)
@@ -138,7 +140,7 @@ internal fun LogCard() {
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
             // the issue log (a public report) leaves the mark where it is
             if (!issue) { DiagLog.saved(lines); savedAt = DiagLog.savedAt() }
-        }.onFailure { Toast.makeText(ctx, ctx.getString(R.string.file_save_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_SHORT).show() }
+        }.onFailure { Toast.makeText(ctx, resources.getString(R.string.file_save_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_SHORT).show() }
     }
     fun saveAs(asIssue: Boolean, all: Boolean = false) {
         issue = asIssue
@@ -202,6 +204,7 @@ internal fun LogCard() {
 @Composable
 internal fun ModelDataCard() {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -211,7 +214,7 @@ internal fun ModelDataCard() {
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        busy = true; note = ctx.getString(R.string.vehicle_data_working)
+        busy = true; note = resources.getString(R.string.vehicle_data_working)
         scope.launch {
             val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching {
                 val known = privateValues(ctx)
@@ -224,8 +227,8 @@ internal fun ModelDataCard() {
                 server != null
             } }
             busy = false
-            note = result.fold({ withServer -> ctx.getString(if (withServer) R.string.vehicle_data_saved else R.string.vehicle_data_saved_without_server) },
-                { ctx.getString(R.string.file_save_failed, it.message ?: it.javaClass.simpleName) })
+            note = result.fold({ withServer -> resources.getString(if (withServer) R.string.vehicle_data_saved else R.string.vehicle_data_saved_without_server) },
+                { resources.getString(R.string.file_save_failed, it.message ?: it.javaClass.simpleName) })
         }
     }
     Section(stringResource(R.string.vehicle_data_title)) {
@@ -343,6 +346,7 @@ private fun LicencesDialog(onClose: () -> Unit) {
 @Composable
 internal fun TransferPage() {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     var note by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     // what is restored right now (17.11.2026: "Wäre gut zu sehen, was er gerade entpackt")
@@ -361,14 +365,14 @@ internal fun TransferPage() {
                 runCatching { work { b -> scope.launch { busy = mb(b) } } }
             }
             busy = null; current = null
-            note = r.map(done).getOrElse { ctx.getString(R.string.transfer_failed, it.message ?: it.toString()) }
+            note = r.map(done).getOrElse { resources.getString(R.string.transfer_failed, it.message ?: it.toString()) }
         }
     }
     val save = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) run({ p -> MateTransfer.export(ctx, uri, withMaps, p, withVoices) }) { ctx.getString(R.string.transfer_saved, it) }
+        if (uri != null) run({ p -> MateTransfer.export(ctx, uri, withMaps, p, withVoices) }) { resources.getString(R.string.transfer_saved, it) }
     }
     val load = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) run({ p -> MateTransfer.import(ctx, uri, p) { w -> scope.launch { current = w } } }) { ctx.getString(R.string.transfer_loaded, it) }
+        if (uri != null) run({ p -> MateTransfer.import(ctx, uri, p) { w -> scope.launch { current = w } } }) { resources.getString(R.string.transfer_loaded, it) }
     }
     androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.transfer_intro), style = MaterialTheme.typography.bodyMedium)
@@ -387,7 +391,7 @@ internal fun TransferPage() {
         androidx.compose.material3.OutlinedButton(enabled = busy == null, onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text(stringResource(R.string.transfer_load)) }
         Text(stringResource(R.string.transfer_secret_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         note?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary) }
-        if (note != null && note!!.startsWith(ctx.getString(R.string.transfer_loaded_prefix))) androidx.compose.material3.Button(onClick = {
+        if (note != null && note!!.startsWith(resources.getString(R.string.transfer_loaded_prefix))) androidx.compose.material3.Button(onClick = {
             restartMate(ctx)
         }) { Text(stringResource(R.string.transfer_restart)) }
     }

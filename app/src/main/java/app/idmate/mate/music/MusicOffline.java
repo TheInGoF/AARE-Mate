@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Abonnierte Listen ohne Netz (Offline): ihre Eintraege und Warteschlangen aus den geladenen Titeln. */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 final class MusicOffline {
     private MusicOffline() { }
 

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.ui
 
+import androidx.compose.ui.platform.LocalResources
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -52,6 +53,7 @@ import net.prototux.aare.Settings
 @Composable
 internal fun MusicOfflineCard(refresh: Int) {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var lists by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -82,7 +84,7 @@ internal fun MusicOfflineCard(refresh: Int) {
     }.value
     val bytes = produceState(0L, tick) { value = withContext(Dispatchers.IO) { Offline.bytes(ctx) } }.value
     fun sync() {
-        progress = ctx.getString(R.string.music_download_starting)
+        progress = resources.getString(R.string.music_download_starting)
         MusicDownload.start(ctx, "by hand")
     }
     Section(stringResource(R.string.music_offline_title)) {
@@ -138,6 +140,7 @@ internal fun MusicOfflineCard(refresh: Int) {
 @Composable
 internal fun MusicFolderCard() {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     // the move is held outside the card (StorageMove): scrolled away and back it is still shown
     val tick = StorageMove.finished.intValue
     val folder = remember(tick) { Storage.musicFolder(ctx) }
@@ -152,7 +155,7 @@ internal fun MusicFolderCard() {
     }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
         val f = uri?.let { runCatching { Storage.folderOf(android.provider.DocumentsContract.getTreeDocumentId(it)) }.getOrNull() }
-        if (uri != null && f == null) error = ctx.getString(R.string.music_folder_unknown)
+        if (uri != null && f == null) error = resources.getString(R.string.music_folder_unknown)
         if (f != null) moveTo(f)
     }
     Section(stringResource(R.string.music_folder_title)) {
@@ -185,7 +188,7 @@ internal fun MusicFolderCard() {
     // back from the settings page: the access is read again
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { access = allFiles(); onPauseOrDispose { } }
 }
-private fun allFiles() = runCatching { android.os.Environment.isExternalStorageManager() }.getOrDefault(false)
+private fun allFiles() = android.os.Build.VERSION.SDK_INT < 30 || runCatching { android.os.Environment.isExternalStorageManager() }.getOrDefault(false)
 /** The built-in music area: where its Plex server is connected. */
 @Composable
 internal fun MusicCard(refresh: Int) {

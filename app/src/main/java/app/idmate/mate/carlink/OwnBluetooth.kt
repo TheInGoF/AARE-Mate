@@ -52,7 +52,7 @@ object OwnBluetooth {
     @android.annotation.SuppressLint("MissingPermission")
     fun phoneState(context: Context): String = runCatching {
         val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
-        val phone = adapter?.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) == android.bluetooth.BluetoothProfile.STATE_CONNECTED
+        val phone = adapter?.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) == android.bluetooth.BluetoothAdapter.STATE_CONNECTED
         if (phone) "the tablet is paired with the car and connected as a phone (hands-free)"
         else "the tablet is paired with the car, but no hands-free connection stands - calls stay on the tablet (connect the car under Bluetooth on the tablet, with \"Anrufe\" switched on)"
     }.getOrElse { "the hands-free connection is not known (${it.javaClass.simpleName})" }

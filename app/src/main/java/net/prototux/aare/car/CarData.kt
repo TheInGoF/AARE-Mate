@@ -99,8 +99,15 @@ object CarData {
     val state: StateFlow<State> = _state
     private val listeners = CopyOnWriteArrayList<Listener>()
     private val lock = Any()
-    /** Whoever last called [discovered]: a quick reconnect's teardown must not [reset] a car the new session already found. */
+    // Claim the shared car before discovery. A previous reader can finish after the next session has started.
     private var owner: Any? = null
+
+    internal fun beginSession(who: Any) = synchronized(lock) {
+        owner = who
+        _state.value = State()
+    }
+
+    internal fun currentSession(who: Any): Boolean = synchronized(lock) { owner === who }
 
     fun addListener(l: Listener) { listeners.addIfAbsent(l) }
     fun removeListener(l: Listener) { listeners.remove(l) }
@@ -110,7 +117,7 @@ object CarData {
         val hu = response.headunitInfo
         val sensors = response.channelsList.firstOrNull { it.hasSensorSourceService() }?.sensorSourceService
         synchronized(lock) {
-            this.owner = owner
+            if (owner != null && this.owner !== owner) return
             _state.value = State(
                 connected = true,
                 identity = Identity(hu.make.ifEmpty { response.make }, hu.model.ifEmpty { response.model },
@@ -122,9 +129,6 @@ object CarData {
             )
         }
     }
-
-    /** Whether another session than [who] owns the car by now (it reconnected while [who] still tears down). */
-    fun ownedByOther(who: Any): Boolean = synchronized(this) { owner != null && owner !== who }
 
     /** The car is gone, but only if [owner] still owns it: a session tearing down after a new one already reconnected must not wipe its data. */
     fun reset(owner: Any? = null) {

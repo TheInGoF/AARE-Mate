@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
-import app.idmate.mate.core.GeoMath
+import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.vehicle.ChargeBuffer
 import app.idmate.mate.navi.vehicle.EnergyModel
 import org.maplibre.spatialk.geojson.Position
@@ -309,10 +309,13 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
         val why = "level %.0f %% instead of the plan's %.0f %%, the car takes x%.2f of the model".format(java.util.Locale.ROOT, soc, expected, scale)
         lastCurrent = current; lastAsIs = current
         // only the next stop decides: the later ones are looked at again on the way, with more known by then
-        if (bestChain.firstOrNull() == chain.firstOrNull()) { proposal = null; return Decision(Kind.KEEP, chain, current, why, asIs = current) }
         // the next stop (or the destination) out of reach with its least level: at once; else only when worth it
         // (the buffer is there for the error of the model: half of it may go before the stop has to change at once)
         val urgent = firstShort(current, drivenM) > firstBuffer(current, drivenM) / 2
+        if (bestChain.firstOrNull() == chain.firstOrNull()) {
+            proposal = null
+            return Decision(if (urgent) Kind.LOW else Kind.KEEP, chain, current, why, urgent, asIs = current)
+        }
         if (firstShort(best, drivenM) > ChargeChain.SHORT_OK && best.shortPercent >= current.shortPercent - ChargeChain.SHORT_OK) {
             proposal = null
             return Decision(if (urgent) Kind.LOW else Kind.KEEP, chain, current, why, urgent, asIs = current)
@@ -352,7 +355,7 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
     /** How much [res] falls short of the least level (with its buffer) at its first stop, or at the destination without one. */
     private fun firstShort(res: ChargeChain.Result, drivenM: Double): Double {
         val l = res.links.firstOrNull()
-        return if (l != null) (if (l.cand.mandatory) 0.0 else rules.atCharger + rules.buffer((l.cand.alongM - drivenM) / 1000) - l.arrive)
+        return if (l != null) (rules.atCharger + rules.buffer((l.cand.alongM - drivenM) / 1000) - l.arrive)
         else rules.atDestination + rules.buffer((track.metres.last() - drivenM) / 1000) - res.arrivePercent
     }
 
@@ -384,9 +387,7 @@ internal class ChargeRolling(track: ChargePlanner.Track, private val car: Energy
     /** Where [c] lies along the present track. */
     fun alongM(c: Charger): Double {
         val t = track
-        var best = 0; var bd = Double.MAX_VALUE
-        for (i in 0 until t.size) { val d = GeoMath.metres(t.points[i], c.at); if (d < bd) { bd = d; best = i } }
-        return t.metres[best]
+        return NaviStops.position(t.points, c.at).sample(t.metres)
     }
 
     companion object {

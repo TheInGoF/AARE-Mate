@@ -73,4 +73,24 @@ class NaviFocusTest {
         // a long gap between two steps does not jump all the way
         assertEquals(64f, NaviFocus.glide(0f, 500f, 5_000), 0.01f)
     }
+
+    @Test fun smallMapAlwaysContainsTheArrow() {
+        for (height in listOf(280f, 320f, 360f, 400f, 480f, 600f, 732f)) {
+            for (width in 240..1680 step 24) {
+                val pad = NaviFocus.pad(width.toFloat(), height, 0f, height)
+                val (x, y) = NaviFocus.at(width.toFloat(), height, pad)
+                assertTrue("Kartenhöhe $height dp, Pfeilmitte bei $y dp", y in half..(height - half))
+                assertTrue(x in half..(width - half))
+            }
+        }
+    }
+
+    @Test fun paddingFromThePreviousWindowIsBoundedImmediately() {
+        val old = NaviFocus.pad(1000f, h, 780f, 450f)
+        val start = NaviFocus.glide(old.start, 0f, 16L).coerceAtMost(NaviFocus.limitStart(240f))
+        val bottom = NaviFocus.glide(300f, 0f, 16L).coerceAtMost(NaviFocus.limitBottom(280f))
+        val (x, y) = NaviFocus.at(240f, 280f, NaviFocus.Pad(start, bottom))
+        assertTrue(x in half..(240f - half))
+        assertTrue(y in half..(280f - half))
+    }
 }

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.ui
 
+import androidx.compose.ui.platform.LocalResources
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -69,6 +70,7 @@ import net.prototux.aare.service.ProjectionService
 @Composable
 internal fun MapServerPage(settings: Settings) {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     var address by remember { mutableStateOf(settings.mapServer) }
     var token by remember { mutableStateOf(settings.mapToken) }
     var result by remember { mutableStateOf<String?>(null) }
@@ -87,14 +89,14 @@ internal fun MapServerPage(settings: Settings) {
         var device by remember { mutableStateOf(settings.mapDevice) }
         var code by remember { mutableStateOf("") }
         fun pairWith(base: String, c: String) {
-            result = ctx.getString(R.string.mapserver_pairing)
+            result = resources.getString(R.string.mapserver_pairing)
             scope.launch {
                 when (val r = NaviServer.pair(ctx, base, c)) {
                     is NaviServer.PairResult.Paired -> {
                         address = settings.mapServer; token = settings.mapToken; device = r.device; code = ""
-                        result = ctx.getString(R.string.mapserver_paired, r.device)
+                        result = resources.getString(R.string.mapserver_paired, r.device)
                     }
-                    is NaviServer.PairResult.Failed -> result = ctx.getString(r.message)
+                    is NaviServer.PairResult.Failed -> result = resources.getString(r.message)
                 }
             }
         }
@@ -105,14 +107,14 @@ internal fun MapServerPage(settings: Settings) {
             NaviServer.pairingFromQr(text)?.let { (base, c) ->
                 address = base; settings.mapServer = base; pairWith(base, c); return@rememberLauncherForActivityResult }
             val got = NaviServer.fromQr(text)
-            if (got == null) { result = ctx.getString(R.string.mapserver_qr_unknown); return@rememberLauncherForActivityResult }
+            if (got == null) { result = resources.getString(R.string.mapserver_qr_unknown); return@rememberLauncherForActivityResult }
             got.first?.let { address = it; settings.mapServer = it }
             got.second?.let { token = it; settings.mapToken = it; NaviServer.rejected.value = false }
-            result = ctx.getString(R.string.mapserver_qr_taken)
+            result = resources.getString(R.string.mapserver_qr_taken)
         }
         androidx.compose.material3.Button(onClick = {
             scan.launch(com.journeyapps.barcodescanner.ScanOptions().setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
-                .setPrompt(ctx.getString(R.string.mapserver_qr_prompt)).setBeepEnabled(false).setOrientationLocked(false)
+                .setPrompt(resources.getString(R.string.mapserver_qr_prompt)).setBeepEnabled(false).setOrientationLocked(false)
                 .setCaptureActivity(ScanActivity::class.java))
         }) { Text(stringResource(R.string.mapserver_qr)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -124,16 +126,16 @@ internal fun MapServerPage(settings: Settings) {
                 Text(stringResource(R.string.mapserver_pair)) }
         }
         androidx.compose.material3.FilledTonalButton(enabled = address.isNotBlank(), onClick = {
-            result = ctx.getString(R.string.mapserver_checking)
+            result = resources.getString(R.string.mapserver_checking)
             scope.launch {
                 result = withContext(Dispatchers.IO) {
                     val url = NaviServer.tiles(ctx).replace("{z}", "0").replace("{x}", "0").replace("{y}", "0")
                     runCatching {
                         NaviServer.client(ctx).newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r ->
-                            if (r.isSuccessful) ctx.getString(R.string.mapserver_ok, (r.body?.contentLength() ?: -1L).coerceAtLeast(0))
-                            else if (r.code == 401) ctx.getString(R.string.mapserver_rejected) else ctx.getString(R.string.mapserver_http, r.code)
+                            if (r.isSuccessful) resources.getString(R.string.mapserver_ok, (r.body?.contentLength() ?: -1L).coerceAtLeast(0))
+                            else if (r.code == 401) resources.getString(R.string.mapserver_rejected) else resources.getString(R.string.mapserver_http, r.code)
                         }
-                    }.getOrElse { ctx.getString(R.string.mapserver_failed, it.message ?: it.javaClass.simpleName) }
+                    }.getOrElse { resources.getString(R.string.mapserver_failed, it.message ?: it.javaClass.simpleName) }
                 }
             }
         }) { Text(stringResource(R.string.mapserver_check)) }

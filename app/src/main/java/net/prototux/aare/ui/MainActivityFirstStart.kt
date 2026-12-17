@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.prototux.aare.ui
 
+import androidx.compose.ui.platform.LocalResources
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,6 +49,7 @@ import net.prototux.aare.Settings
 @Composable
 internal fun FirstStartCard() {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val prefs = remember { ctx.getSharedPreferences("mate_first_start", android.content.Context.MODE_PRIVATE) }
     val fresh = remember {
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).let { it.firstInstallTime == it.lastUpdateTime } }.getOrDefault(false)
@@ -65,7 +67,7 @@ internal fun FirstStartCard() {
             val r = withContext(Dispatchers.IO) { runCatching { MateTransfer.import(ctx, uri, {}) { w -> scope.launch { busy = w } } } }
             busy = null
             restored = r.isSuccess
-            note = r.fold({ ctx.getString(R.string.transfer_loaded, it) }, { ctx.getString(R.string.first_restore_failed, it.message ?: it.javaClass.simpleName) })
+            note = r.fold({ resources.getString(R.string.transfer_loaded, it) }, { resources.getString(R.string.first_restore_failed, it.message ?: it.javaClass.simpleName) })
             restoreAsked = true; prefs.edit().putBoolean("restore_asked", true).apply()
         }
     }

@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.car.app.annotations.ExperimentalCarApi::class)
+
 package net.prototux.aare.host.templates
 
 import android.os.SystemClock

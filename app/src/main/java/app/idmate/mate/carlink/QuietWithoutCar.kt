@@ -55,7 +55,13 @@ internal object QuietWithoutCar {
     private val endCall = Runnable {
         val c = app ?: return@Runnable
         if (!net.prototux.aare.Settings(c).endCallWhenCarGone) return@Runnable
-        val inCall = runCatching { c.getSystemService(android.telecom.TelecomManager::class.java).isInCall }.getOrDefault(false)
+        if (c.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return@Runnable
+        val inCall = try {
+            c.getSystemService(android.telecom.TelecomManager::class.java)?.isInCall == true
+        } catch (_: SecurityException) {
+            // Permission may have been revoked since the disconnect.
+            return@Runnable
+        }
         if (!inCall) return@Runnable
         Calls.end(c)
         net.prototux.aare.DiagLog.add("quiet without the car: the call going on was ended (the car stayed away)")

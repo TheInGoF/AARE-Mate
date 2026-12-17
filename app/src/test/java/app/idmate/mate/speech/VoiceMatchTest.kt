@@ -45,4 +45,14 @@ class VoiceMatchTest {
     /** I-191: a name with "%" (an album "100% Hits") is written into the log as it is, it does not throw. */
     @Test fun hitWithPercentInName() = assertEquals("ALBUM 100% Hits 0.90",
         VoiceMatch.Hit(Name(Kind.ALBUM, "k", "100% Hits"), 0.9).toString())
+
+    @Test fun exactArtistBeforeMoodOrRadio() {
+        val artists = listOf(Name(Kind.ARTIST, "1", "Radiohead"), Name(Kind.ARTIST, "2", "Radio Ga Ga"),
+            Name(Kind.ARTIST, "3", "Kid Rock"))
+        assertEquals("1", VoiceMatch.requestedArtist("radiohead", artists)?.name?.key)
+        assertEquals("2", VoiceMatch.requestedArtist("radio ga ga", artists)?.name?.key)
+        assertEquals("3", VoiceMatch.requestedArtist("kid rock", artists)?.name?.key)
+        assertNull(VoiceMatch.requestedArtist("radio", artists))
+        assertNull(VoiceMatch.requestedArtist("album radiohead", artists))
+    }
 }

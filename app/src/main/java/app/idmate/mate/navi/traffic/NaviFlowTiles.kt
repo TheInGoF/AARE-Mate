@@ -80,7 +80,7 @@ internal object NaviFlowTiles {
      * Every road of the flow tiles the [line] runs through, with its level (17.11.2026: "laut Map sind alle Straßen gelb
      * oder rot" - the route is coloured from the flow, as Google does, not only from TomTom's incident reports).
      */
-    fun flowLines(fetch: (String) -> ByteArray?, base: String, line: List<Position>): List<Flow> {
+    fun flowLines(fetch: (String) -> ByteArray?, base: String, line: List<Position>, requireComplete: Boolean = false): List<Flow> {
         val tiles = LinkedHashSet<Pair<Int, Int>>()
         var last: Position? = null
         for (p in line) { if (last != null && GeoMath.metres(last, p) < 150) continue; last = p; tiles += tileOf(p) }
@@ -88,10 +88,19 @@ internal object NaviFlowTiles {
         val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
         try {
             return tiles.map { (x, y) -> pool.submit<List<Flow>> {
-                val bytes = fetch("$base/verkehr/traffic/map/4/tile/flow/relative/$ZOOM/$x/$y.pbf") ?: return@submit emptyList()
-                runCatching { decodeFlow(bytes, x, y) }.getOrDefault(emptyList())
-            } }.flatMap { runCatching { it.get(30, java.util.concurrent.TimeUnit.SECONDS) }.getOrDefault(emptyList()) }
-        } finally { pool.shutdown() }
+                val bytes = fetch("$base/verkehr/traffic/map/4/tile/flow/relative/$ZOOM/$x/$y.pbf")
+                    ?: throw java.io.IOException("Missing flow tile")
+                decodeFlow(bytes, x, y)
+            } }.flatMap { future ->
+                // The map can use a partial response. An automatic detour needs a fair comparison.
+                try {
+                    future.get(30, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (e: Exception) {
+                    if (requireComplete) throw java.io.IOException("Incomplete traffic flow", e)
+                    emptyList()
+                }
+            }
+        } finally { pool.shutdownNow() }
     }
 
     fun decodeFlow(bytes: ByteArray, tx: Int, ty: Int): List<Flow> {

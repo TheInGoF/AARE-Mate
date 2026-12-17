@@ -42,7 +42,7 @@ internal object NaviFasterLook {
     fun frame(width: Float, height: Float, turnRight: Float, tilesRight: Float, tilesTop: Float, cardBottom: Float, endRoom: Float, bottomRoom: Float): Frame {
         val beside = Frame(maxOf(turnRight, tilesRight) + GAP, cardBottom + GAP, endRoom + GAP, bottomRoom + GAP)
         if (width - beside.start - beside.end >= MIN_W && height - beside.top - beside.bottom >= MIN_H) return beside
-        val between = Frame(GAP, maxOf(cardBottom, if (turnRight > 0f) FOCUS_TOP.value else 0f) + GAP, endRoom + GAP,
+        val between = Frame(GAP, maxOf(cardBottom, if (turnRight > 0f) NaviFocus.top(height) else 0f) + GAP, endRoom + GAP,
             maxOf(if (tilesRight > 0f) height - tilesTop else 0f, bottomRoom) + GAP)
         if (height - between.top - between.bottom >= MIN_H_NARROW) return between
         // nothing fits well: under the card, the rest as it is
@@ -65,10 +65,10 @@ internal object NaviFasterLook {
  * looking at it now (Navi L-080: left alone, it is still taken by itself).
  */
 internal fun NaviScreenState.showFaster(o: app.idmate.mate.navi.guide.NaviFaster.Offer) {
-    if (o.diff == null) return
+    if (o.diff == null || app.idmate.mate.navi.guide.NaviKeep.faster.value !== o || session.route.value !== o.source) return
     val now = android.os.SystemClock.uptimeMillis()
     fasterLook = o; following = false; touchedAt = now
-    app.idmate.mate.navi.guide.NaviKeep.fasterTakeAt.value = now + app.idmate.mate.navi.guide.NaviKeep.FASTER_TAKE_MS
+    app.idmate.mate.navi.guide.NaviKeep.fasterTakeAt.value = app.idmate.mate.navi.guide.NaviFaster.deadline(now)
     net.prototux.aare.DiagLog.add("faster route: shown beside the guided one (%d min faster)".format(java.util.Locale.ROOT, o.minutes), area = "NAVI")
 }
 

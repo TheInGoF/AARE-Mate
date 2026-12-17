@@ -1,5 +1,6 @@
 package net.prototux.aare.notify
 
+import androidx.compose.ui.platform.LocalResources
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -70,6 +71,7 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 @Composable
 internal fun MessagingScreen(app: CarAppEntry, driving: Boolean, runtime: CarRuntime, modifier: Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     LaunchedEffect(Unit) { CarNotificationListener.rebind(context) }
     val changes by CarNotificationListener.changes.collectAsState()
     val listener = CarNotificationListener.instance
@@ -108,7 +110,7 @@ internal fun MessagingScreen(app: CarAppEntry, driving: Boolean, runtime: CarRun
                 conversations == null -> Placeholder(stringResource(R.string.common_loading), loading = true)
                 open != null && replying -> ReplyView(open, onSent = { ok ->
                     replying = false
-                    runtime.notice(open.title, if (ok) context.getString(R.string.msg_reply_sent) else context.getString(R.string.msg_reply_rejected, app.label))
+                    runtime.notice(open.title, if (ok) resources.getString(R.string.msg_reply_sent) else resources.getString(R.string.msg_reply_rejected, app.label))
                 }, onCancel = { replying = false })
                 open != null -> ConversationView(open, driving, onReply = { replying = true }, onMarkedRead = { openKey = null })
                 conversations!!.isEmpty() -> Placeholder(

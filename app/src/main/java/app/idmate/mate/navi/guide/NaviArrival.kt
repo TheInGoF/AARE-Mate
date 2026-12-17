@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.guide
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -54,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import app.idmate.mate.navi.map.MateNaviScreen
 import app.idmate.mate.navi.map.floatEdge
 import app.idmate.mate.theme.Mate
-import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
@@ -111,14 +111,14 @@ internal fun NaviArrival(done: TripDone?, onClose: () -> Unit, modifier: Modifie
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Figure(minutesText(trip.minutes), stringResource(R.string.mate_navi_trip_time))
-                Figure(String.format(Locale.getDefault(), "%.1f km", trip.km), stringResource(R.string.mate_navi_trip_distance))
+                Figure(String.format(LocalConfiguration.current.locales[0], "%.1f km", trip.km), stringResource(R.string.mate_navi_trip_distance))
                 InfoButton(28.dp) { details = !details }
             }
             // more about the trip behind the "i" (wish of 16.11.2026)
             AnimatedVisibility(details, enter = androidx.compose.animation.expandVertically(tween(320)) + fadeIn(tween(320)),
                 exit = androidx.compose.animation.shrinkVertically(tween(260)) + fadeOut(tween(200))) {
                 Column(Modifier.padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val l = Locale.getDefault()
+                    val l = LocalConfiguration.current.locales[0]
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                         Small(trip.kwh100?.let { String.format(l, "%.1f kWh/100 km", it) } ?: "–", stringResource(R.string.mate_navi_trip_consumption))
                         Small(String.format(l, "%.0f km/h", trip.avgKmh), stringResource(R.string.mate_navi_trip_speed))

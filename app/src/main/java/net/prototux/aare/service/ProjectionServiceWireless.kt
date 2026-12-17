@@ -25,6 +25,11 @@ internal fun ProjectionService.connectWireless(address: String) {
     // it did not go wireless): over the cable the car stays wired, as with Android Auto
     if (session != null) { log("wireless: the car offers it, but the cable is in - unplug it to go wireless"); return }
     if (wirelessJob?.isActive == true) return
+    if (android.os.Build.VERSION.SDK_INT >= 31 &&
+        checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        log("wireless: missing permissions BLUETOOTH_CONNECT")
+        return
+    }
     val adapter = getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return
     val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return
     // Pass the phone's stable id as the WPP device serial and phone_info.instance_id: strict head

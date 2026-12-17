@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.charge
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.defaultMinSize
@@ -77,6 +78,7 @@ internal fun NaviPreheatHint(advice: NaviPreheat.Advice?, modifier: androidx.com
                              onDismiss: () -> Unit) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
     // three blinks as it comes (22.11.2026: "wenn das Batterie-Pop-Up vielleicht 3-mal blinken würde"); again when it heats
+    val locale = LocalConfiguration.current.locales[0]
     val flash = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(heating != null) {
         repeat(3) {
@@ -96,14 +98,14 @@ internal fun NaviPreheatHint(advice: NaviPreheat.Advice?, modifier: androidx.com
                 style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = Mate.text)
             val detail = when {
                 heating != null -> androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_preheating_detail,
-                    heating.nowC.roundToInt(), heating.atChargerC.roundToInt(), heating.minutes.roundToInt(), String.format(java.util.Locale.getDefault(), "%.1f", heating.kwh))
+                    heating.nowC.roundToInt(), heating.atChargerC.roundToInt(), heating.minutes.roundToInt(), String.format(locale, "%.1f", heating.kwh))
                 // Navi L-067 (03.12.2026: "er muss aber den Vorteil erkennen ... 18° zeitlich ausreichen"): what the warming saves
                 // at the charger stands first - the target is the coolest that saves as much
                 advice?.saves != null -> androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_preheat_detail_saves,
-                    advice.fromC.roundToInt(), advice.minutes.roundToInt(), String.format(java.util.Locale.getDefault(), "%.1f", advice.kwh), advice.targetC.roundToInt(),
+                    advice.fromC.roundToInt(), advice.minutes.roundToInt(), String.format(locale, "%.1f", advice.kwh), advice.targetC.roundToInt(),
                     advice.saves.roundToInt())
                 advice != null -> androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_preheat_detail,
-                    advice.fromC.roundToInt(), advice.minutes.roundToInt(), String.format(java.util.Locale.getDefault(), "%.1f", advice.kwh), advice.targetC.roundToInt())
+                    advice.fromC.roundToInt(), advice.minutes.roundToInt(), String.format(locale, "%.1f", advice.kwh), advice.targetC.roundToInt())
                 else -> ""
             }
             androidx.compose.material3.Text(detail, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Mate.textDim)

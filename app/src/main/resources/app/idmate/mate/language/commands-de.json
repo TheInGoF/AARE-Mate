@@ -1,6 +1,7 @@
 {
   "lang": "de",
   "note": "Befehlsdatenbank für die Sprachsteuerung (Whisper). Je Befehl Verben (am Satzanfang, längste gewinnt), Füllwörter davor und danach, die vom Ziel abgeschnitten werden. Für eine weitere Sprache: diese Datei übersetzt als befehle-<sprache>.json.",
+  "radio": ["radio", "ähnlich", "ähnliche", "ähnliches", "ähnlichen", "ähnlicher", "mehr davon", "so was", "sowas"],
   "polite": ["hey mate", "hallo mate", "okay mate", "ok mate", "mate", "bitte", "kannst du", "könntest du", "würdest du", "würdest du bitte", "mal", "doch", "jetzt"],
   "articles": ["der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem"],
   "commands": [

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.preview
 
+import androidx.compose.runtime.collectAsState
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -204,7 +205,7 @@ class SplitPreview {
                                                 net.prototux.aare.ui.car.CarAppKind.NAVIGATION -> net.prototux.aare.host.templates.RenderTemplate(template, fakeHost, Modifier.fillMaxSize())
                                                 net.prototux.aare.ui.car.CarAppKind.MATE_NAVI -> MateNaviStandIn(Modifier.fillMaxSize())
                                                 else -> Box(Modifier.fillMaxSize().background(Color(0xFF101418))) {
-                                                    net.prototux.aare.media.NowPlayingView(hub, source, source.state.value) {}
+                                                    net.prototux.aare.media.NowPlayingView(hub, source, source.state.collectAsState().value) {}
                                                 }
                                             }
                                         }

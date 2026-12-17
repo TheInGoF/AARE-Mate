@@ -286,8 +286,6 @@ internal object NaviKeep {
     /** Navi I-115: the other road last said aloud, and when (uptime ms) - the same one offered again soon is not said again. */
     internal var fasterSaid: Pair<Position, Long>? = null
 
-    /** The offer in [faster] is a way round a closed road (not a faster one). */
-    val aroundClosure = mutableStateOf(false)
     /** The closures looked at on this trip: when a way round each was last looked for ([Long.MAX_VALUE]: offered). */
     internal val closuresHandled = HashMap<String, Long>()
     /**

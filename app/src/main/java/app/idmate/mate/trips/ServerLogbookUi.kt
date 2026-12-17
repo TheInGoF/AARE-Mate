@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.trips
 
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +71,7 @@ import net.prototux.aare.R
 @Composable
 internal fun ServerLogbookView() {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var ym by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -92,8 +95,8 @@ internal fun ServerLogbookView() {
             withContext(Dispatchers.IO) {
                 ids.forEach { id -> runCatching { ServerLogbook.edit(ctx, id, fields) }.onFailure { failed++; if (why == null) why = ShownFailure.text(ctx, it) } }
             }
-            assignNote = if (failed == 0) ctx.resources.getQuantityString(R.plurals.logbook_assign_done, ids.size, ids.size)
-                else ctx.getString(R.string.logbook_assign_failed, failed, why.orEmpty())
+            assignNote = if (failed == 0) resources.getQuantityString(R.plurals.logbook_assign_done, ids.size, ids.size)
+                else resources.getString(R.string.logbook_assign_failed, failed, why.orEmpty())
             selected = emptySet(); assigning = false; reload++
             // the counts of the lists follow what was just used
             options = withContext(Dispatchers.IO) { runCatching { ServerLogbook.options(ctx) }.getOrNull() } ?: options
@@ -291,7 +294,7 @@ private fun MonthBar(m: ServerLogbook.Month, pick: (Pair<Int, Int>) -> Unit) {
         IconButton(onClick = { list.getOrNull(i + 1)?.let(::go) }, enabled = i + 1 < list.size) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.logbook_month_prev))
         }
-        Text(YearMonth.of(m.year, m.month).format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())),
+        Text(YearMonth.of(m.year, m.month).format(DateTimeFormatter.ofPattern("LLLL yyyy", LocalConfiguration.current.locales[0])),
             style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         IconButton(onClick = { list.getOrNull(i - 1)?.let(::go) }, enabled = i > 0) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.logbook_month_next))

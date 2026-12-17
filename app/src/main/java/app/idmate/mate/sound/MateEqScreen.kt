@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.sound
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,7 +12,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -63,6 +63,7 @@ import net.prototux.aare.R
 @Composable
 internal fun MateEqScreen(modifier: Modifier) {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     // what plays changes from outside (another app, a kind by hand): looked at again every second
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1_000); tick++ } }
@@ -127,13 +128,13 @@ internal fun MateEqScreen(modifier: Modifier) {
         draft?.let { g ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 EqButton(stringResource(if (current.own) R.string.mate_eq_save else R.string.mate_eq_save_new), true, Modifier.weight(1f)) {
-                    val name = if (current.own) current.name.orEmpty() else ctx.getString(R.string.mate_eq_own_name, CarSound.ownPresets(ctx).size + 1)
+                    val name = if (current.own) current.name.orEmpty() else resources.getString(R.string.mate_eq_own_name, CarSound.ownPresets(ctx).size + 1)
                     val key = CarSound.saveOwn(ctx, name, g)
                     CarSound.tryGains(ctx, null); CarSound.setPreset(ctx, kind, key); draft = null; tick++
                     net.prototux.aare.DiagLog.add("Mate EQ: own preset \"$name\" saved for ${kind.key}", area = "AUDIO")
                 }
                 if (current.own) EqButton(stringResource(R.string.mate_eq_save_new), false, Modifier.weight(1f)) {
-                    val name = ctx.getString(R.string.mate_eq_own_name, CarSound.ownPresets(ctx).size + 1)
+                    val name = resources.getString(R.string.mate_eq_own_name, CarSound.ownPresets(ctx).size + 1)
                     val key = CarSound.saveOwn(ctx, name, g)
                     CarSound.tryGains(ctx, null); CarSound.setPreset(ctx, kind, key); draft = null; tick++
                 }
@@ -190,7 +191,7 @@ private fun EqButton(label: String, on: Boolean, modifier: Modifier, onClick: ()
 private fun BandSlider(db: Float, modifier: Modifier, onChange: (Float) -> Unit) {
     val change by rememberUpdatedState(onChange)
     val accent = Mate.accent; val track = Mate.textDim.copy(alpha = 0.35f); val zero = Mate.textDim
-    BoxWithConstraints(modifier.pointerInput(Unit) {
+    Box(modifier.pointerInput(Unit) {
         fun at(y: Float): Float {
             val f = 1f - (y / size.height).coerceIn(0f, 1f)
             val v = CarEq.MIN_DB + f * (CarEq.MAX_DB - CarEq.MIN_DB)

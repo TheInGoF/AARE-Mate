@@ -439,7 +439,8 @@ private fun placeholderFor(item: MediaItem) = when {
 @Composable
 private fun ItemRow(hub: DefaultMediaHub, item: MediaItem, style: ContentStyle, onClick: () -> Unit) {
     val md = item.mediaMetadata
-    val art = rememberArt(hub.art, md.artworkUri, md.artworkData, hub.connection.value?.packageName, 192)
+    val current by hub.connection.collectAsState()
+    val art = rememberArt(hub.art, md.artworkUri, md.artworkData, current?.packageName, 192)
     // The track that plays is marked in every list it appears in.
     val now = LocalPlayingNow.current
     val playingThis = item.isPlayableItem && !item.isBrowsableItem && now.isIt(item)
@@ -482,7 +483,7 @@ private fun ItemRow(hub: DefaultMediaHub, item: MediaItem, style: ContentStyle, 
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(36.dp))
         } else if (item.isPlayableItem && item.mediaId.let { !it.startsWith("sh:") && !it.startsWith("sa:") && !it.startsWith("sg:") }) {
             // A track of our own music area: behind what plays, without leaving the list.
-            val c = hub.connection.value
+            val c = current
             if (c != null && c.canEnqueue) {
                 var queued by androidx.compose.runtime.remember(item.mediaId) { androidx.compose.runtime.mutableStateOf(false) }
                 LaunchedEffect(queued) { if (queued) { kotlinx.coroutines.delay(1_800); queued = false } }
@@ -503,7 +504,7 @@ private fun ItemRow(hub: DefaultMediaHub, item: MediaItem, style: ContentStyle, 
 @Composable
 private fun Tile(hub: DefaultMediaHub, item: MediaItem, style: ContentStyle, onClick: () -> Unit) {
     val md = item.mediaMetadata
-    val art = rememberArt(hub.art, md.artworkUri, md.artworkData, hub.connection.value?.packageName, 384)
+    val art = rememberArt(hub.art, md.artworkUri, md.artworkData, hub.connection.collectAsState().value?.packageName, 384)
     if (style.isCategory) {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)

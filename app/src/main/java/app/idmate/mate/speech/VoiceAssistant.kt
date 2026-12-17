@@ -207,7 +207,7 @@ object VoiceAssistant {
     /** Music from the collection (MusicService's own matching); Mate Musik is opened first when it does not run yet. */
     private fun play(ctx: Context, c: VoiceCommands.Command, g: VoiceCommands.Grammar, retried: Boolean) {
         phase = Phase.THINK
-        val started = MusicService.voice(c.heard) { r ->
+        val started = MusicService.voice(c.heard, c.target, g.wantsRadio(c.target)) { r ->
             done(if (r != null) ctx.getString(net.prototux.aare.R.string.music_voice_playing, r) else g.say("say_play_none", c.target), r != null)
         }
         if (started) return

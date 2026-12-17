@@ -29,6 +29,13 @@ object VoiceCommands {
         val home = list(o, "home")
         val cancel = list(o, "cancel")
         val confirm = list(o, "confirm")
+        private val radio = list(o, "radio").map { " ${VoiceMatch.fold(it)} " }
+
+        /** Only whole words or phrases. "Radiohead" must still go to the music collection. */
+        fun wantsRadio(text: String): Boolean {
+            val words = " ${VoiceMatch.fold(norm(text))} "
+            return radio.any { it in words }
+        }
         val messengers: Map<String, List<String>> = o.optJSONObject("messengers")?.let { m -> m.keys().asSequence().associateWith { list(m, it) } }.orEmpty()
         val words: Map<String, String> = o.optJSONObject("words")?.let { w -> w.keys().asSequence().associateWith { w.getString(it) } }.orEmpty()
 

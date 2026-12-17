@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
+import androidx.compose.ui.platform.LocalConfiguration
 import app.idmate.mate.core.distance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -216,7 +217,7 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
                             Column(Modifier.weight(1f)) {
                                 Text(NaviTripPlan.chargerName(a.charger, stringResource(R.string.mate_navi_charger)), style = MaterialTheme.typography.titleSmall,
                                     color = Mate.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                val km = String.format(java.util.Locale.getDefault(), "%.0f", Math.abs(a.shiftM) / 1000)
+                                val km = String.format(LocalConfiguration.current.locales[0], "%.0f", Math.abs(a.shiftM) / 1000)
                                 Text(stringResource(if (a.shiftM < 0) R.string.mate_navi_alt_earlier else R.string.mate_navi_alt_later, km),
                                     style = MaterialTheme.typography.bodySmall, color = Mate.textDim)
                             }

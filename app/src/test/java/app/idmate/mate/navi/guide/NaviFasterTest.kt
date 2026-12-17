@@ -88,4 +88,34 @@ class NaviFasterTest {
         // a way round a closure has no fork kept: never gone by that
         assertFalse(NaviFaster.passed(null, 20_000.0, 90_000.0))
     }
+
+    @Test fun countdownStartsWhenAnOfferIsReadyAndResetsOnPreview() {
+        val requested = 100_000L
+        for (latency in listOf(0L, 12_000L, 32_000L)) {
+            val shown = requested + latency
+            assertEquals(30_000L, NaviFaster.deadline(shown) - shown)
+            val preview = shown + 27_000L
+            assertEquals(30_000L, NaviFaster.deadline(preview) - preview)
+        }
+    }
+
+    @Test fun onlyConfirmedClosuresAheadTakePriority() {
+        val point = Position(longitude = 0.0, latitude = 0.0)
+        val incident = NaviTraffic.Incident(8, point, 0, "")
+        val ahead = NaviTraffic.Ahead(incident, 2_500.0, closed = true)
+        val reports = listOf(NaviTraffic.Ahead(incident, 800.0, closed = true),
+            NaviTraffic.Ahead(incident, 1_500.0, closed = false), ahead)
+        assertEquals(ahead, NaviFaster.closureAhead(reports, 1_000.0, false))
+        assertEquals(null, NaviFaster.closureAhead(reports, 1_000.0, true))
+        assertEquals(null, NaviFaster.closureAhead(reports, 3_000.0, false))
+    }
+
+    @Test fun refreshingTheSameClosureDoesNotInvalidateTheDetour() {
+        fun closed(end: Double) = NaviTraffic.Ahead(NaviTraffic.Incident(8, Position(longitude = 0.0, latitude = 0.0), 0, ""),
+            2_500.0, end, closed = true)
+        val before = closed(3_000.0)
+        assertTrue(NaviFaster.sameClosure(before, closed(3_000.0)))
+        assertFalse(NaviFaster.sameClosure(before, null))
+        assertFalse(NaviFaster.sameClosure(before, closed(4_000.0)))
+    }
 }

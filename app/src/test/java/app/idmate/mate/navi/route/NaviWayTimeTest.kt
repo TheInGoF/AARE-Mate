@@ -113,4 +113,14 @@ class NaviWayTimeTest {
         assertEquals(120.0, NaviJams.delayAheadS(jams, 3_000.0), 1e-9)
         assertEquals(0.0, NaviJams.delayAheadS(jams, 9_500.0), 1e-9)
     }
+
+    @Test fun comparisonMatchesTownSurchargeInArrival() {
+        NaviWayTime.surcharge = 0.12
+        val town = uniffi.ferrostar.RouteStep(emptyList(), 15_000.0, 1_800.0, "Test", emptyList(), "", emptyList(),
+            emptyList(), null, emptyList(), null, null)
+        // 30 min each before the surcharge. Six minutes of traffic minus 3.6 minutes in town leaves 2.4.
+        val saved = app.idmate.mate.navi.guide.NaviFaster.savedS(1800.0, 360.0, listOf(town), 0.0)
+        assertEquals(144.0, saved, 0.001)
+        assertTrue(saved < app.idmate.mate.navi.guide.NaviKeep.MIN_SAVING_S)
+    }
 }

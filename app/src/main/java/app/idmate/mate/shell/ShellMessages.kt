@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.shell
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,6 +61,7 @@ internal fun Partners(state: CarUiState) {
     // Looking at the messages is having seen them, those too that come in meanwhile.
     LaunchedEffect(state.history.size) { state.unseen = 0 }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val listener = net.prototux.aare.notify.CarNotificationListener.instance
     val changes by net.prototux.aare.notify.CarNotificationListener.changes.collectAsState()
     val people = remember(changes, state.history.toList(), listener) {
@@ -156,7 +158,7 @@ internal fun Partners(state: CarUiState) {
             stringResource(R.string.idmate_messages_reply_to, p.name), send = { text ->
                 val ok = p.conversation?.let { c -> listener?.reply(c, text) } ?: p.replyTo?.invoke(text) ?: false
                 android.util.Log.i("MateMessages", "answer to a conversation of ${p.app.ifBlank { "the drive" }}: " + if (ok) "sent" else "not sent")
-                say(context.getString(if (ok) R.string.idmate_dictate_sent else R.string.idmate_dictate_not_sent))
+                say(resources.getString(if (ok) R.string.idmate_dictate_sent else R.string.idmate_dictate_not_sent))
             }, close = { answering = null })
     }
     }

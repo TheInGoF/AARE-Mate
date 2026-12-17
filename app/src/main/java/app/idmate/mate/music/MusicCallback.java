@@ -36,6 +36,7 @@ import net.prototux.aare.R;
  * beim Antippen und die eigenen Knoepfe (Mischen, Wiederholen). Vorher die innere Klasse Callback von MusicService
  * (System L-126); sie liest den Dienst ueber [s].
  */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 final class MusicCallback implements MediaLibrarySession.Callback {
     private final MusicService s;
 

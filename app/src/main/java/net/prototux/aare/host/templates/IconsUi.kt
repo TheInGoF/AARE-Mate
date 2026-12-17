@@ -180,6 +180,8 @@ private fun rememberCarIconBitmap(icon: CarIcon, sizePx: Int, key: Any? = null):
  * A key that is equal for equal icon content across deserializations, or null if unknown.
  * Resources resolve differently by day and night, so [night] is part of their key.
  */
+// The host hashes the original pixels across binder calls. Loading a drawable would rasterise adaptive icons.
+@android.annotation.SuppressLint("RestrictedApi")
 private fun contentKey(icon: CarIcon, night: Boolean): String? = runCatching {
     val ic = icon.icon ?: return null
     when (ic.type) {

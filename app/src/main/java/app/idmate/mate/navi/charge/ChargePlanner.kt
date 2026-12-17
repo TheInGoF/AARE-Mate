@@ -5,6 +5,7 @@ package app.idmate.mate.navi.charge
 import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.route.NaviFerries
+import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.vehicle.ChargeEnergy
 import app.idmate.mate.navi.vehicle.EnergyModel
 import app.idmate.mate.navi.vehicle.NaviRain
@@ -67,6 +68,38 @@ internal object ChargePlanner {
                 /** What the energy was made of (climb, wind, temperature, rain), for the log. */
                 val parts: ChargeEnergy.Parts? = null) {
         val size get() = points.size
+
+        /** The station lookup and the solver visit track points. Fill long gaps without changing the model totals. */
+        fun sampled(): Track {
+            fun pieces(i: Int) = kotlin.math.ceil((metres[i] - metres[i - 1]) / TRACK_STEP_M).toInt().coerceIn(1, 4096)
+            val count = 1 + (1 until size).sumOf { pieces(it) }
+            if (size < 2 || count == size) return this
+            val pts = ArrayList<Position>(count)
+            val m = DoubleArray(count)
+            val s = DoubleArray(count)
+            val e = DoubleArray(count)
+            for (i in points.indices) {
+                if (i > 0) {
+                    val n = pieces(i)
+                    val a = points[i - 1]
+                    val b = points[i]
+                    for (j in 1 until n) {
+                        val t = j.toDouble() / n
+                        val at = NaviStops.Along(i, t)
+                        m[pts.size] = at.sample(metres)
+                        s[pts.size] = at.sample(seconds)
+                        e[pts.size] = at.sample(wh)
+                        pts += Position(longitude = a.longitude + t * (b.longitude - a.longitude),
+                            latitude = a.latitude + t * (b.latitude - a.latitude))
+                    }
+                }
+                m[pts.size] = metres[i]
+                s[pts.size] = seconds[i]
+                e[pts.size] = wh[i]
+                pts += points[i]
+            }
+            return Track(pts, m, s, e, parts)
+        }
     }
 
     /** [overLimit]: charged above the driver's highest level, because nothing else reaches on from there (O205). */
@@ -97,29 +130,29 @@ internal object ChargePlanner {
                above: Set<Charger> = emptySet()): Plan {
         val pct = { wh: Double -> wh / car.capacityWh * 100.0 }
         // each stop's place on the new track, in order
-        var from = 0
-        val at = stops.map { c -> ((from until track.size).minByOrNull { GeoMath.metres(track.points[it], c.at) } ?: from).also { from = it } }
-        var level = startPercent; var fromI = 0
+        val at = NaviStops.positions(track.points, stops.map { it.at })
+        var level = startPercent
+        var fromWh = track.wh.first()
         val out = stops.mapIndexed { k, c ->
-            val i = at[k]
-            val arrive = level - pct(track.wh[i] - track.wh[fromI])
+            val wh = at[k].sample(track.wh)
+            val arrive = level - pct(wh - fromWh)
             // a stop the plan had to charge above the highest level (O205) may do so on the new route too
             // Navi L-064: the level the driver set for this charger - at least that, beyond the highest level too
             val wanted = rules.targetAt(c)?.coerceIn(0.0, FULL)
             val cap = if (c in above || wanted != null) FULL else rules.chargeUpTo
-            var leave = minOf(cap, maxOf(arrive, pct(track.wh.last() - track.wh[i]) + rules.atDestination + MARGIN))
+            var leave = maxOf(arrive, minOf(cap, pct(track.wh.last() - wh) + rules.atDestination + MARGIN))
             if (wanted != null) leave = maxOf(leave, minOf(wanted, FULL))
             // enough at least for the next stop with its reserve - a stop moved earlier (F3, another charger chosen)
             // left the next one at 8 % (16.11.2026); more than the highest level only then, marked as over it
             at.getOrNull(k + 1)?.let { j ->
-                val needNext = pct(track.wh[j] - track.wh[i]) + rules.atCharger + MARGIN
+                val needNext = pct(j.sample(track.wh) - wh) + rules.atCharger + MARGIN
                 if (leave < needNext) leave = minOf(FULL, needNext)
             }
             leave = longEnough(leave, rules) { chargeMinutes(arrive, it, c.kw, car) }
-            Stop(c, track.metres[i], arrive, leave, chargeMinutes(arrive, leave, c.kw, car), leave > rules.chargeUpTo + 0.5 && wanted == null)
-                .also { level = leave; fromI = i }
+            Stop(c, at[k].sample(track.metres), arrive, leave, chargeMinutes(arrive, leave, c.kw, car), leave > arrive && leave > rules.chargeUpTo + 0.5 && wanted == null)
+                .also { level = leave; fromWh = wh }
         }
-        return Plan(out, level - pct(track.wh.last() - track.wh[fromI]))
+        return Plan(out, level - pct(track.wh.last() - fromWh))
     }
 
     /** Another charger for a stop: which, and how far before (negative) or after it lies along the route. */
@@ -206,12 +239,13 @@ internal object ChargePlanner {
             if (speed != null) kmh[i] = speed(m, pts[i], kmh[i])
             if (ferry != null) ferry[i] = ferrySteps[k]
         }
-        return ChargeEnergy.track(pts, kmh, car, heights, weather, rainKwh100, ferry = ferry)
+        return ChargeEnergy.track(pts, kmh, car, heights, weather, rainKwh100, ferry = ferry).sampled()
     }
 
     private const val FULL = 100.0
     private const val MARGIN = 3.0          // % on top of the destination's reserve: the model is an estimate
     private const val SAMPLE_M = 1_000.0
+    private const val TRACK_STEP_M = 100.0
 }
 
 /**

@@ -200,9 +200,9 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
             // the least of time plus the jams known on this trip (Valhalla knows no traffic and led back into the jam the
             // driver had just left, I-080)
             val jams = knownJams.filter { android.os.SystemClock.elapsedRealtime() - it.seenAtMs < JAM_KEEP_MS }
-            val pick = NaviJams.pickRoute(routes.map { r -> r.steps.sumOf { it.duration } to r.geometry.map { Position(longitude = it.lng, latitude = it.lat) } }, jams)
+            val pick = NaviJams.pickRoute(routes.map { r -> NaviWayTime.wholeS(r) to r.geometry.map { Position(longitude = it.lng, latitude = it.lat) } }, jams)
             if (routes.size > 1 && jams.isNotEmpty()) {
-                val desc = routes.mapIndexed { i, r -> "%.0f min + %d s jam".format(r.steps.sumOf { it.duration } / 60,
+                val desc = routes.mapIndexed { i, r -> "%.0f min + %d s jam".format(NaviWayTime.wholeS(r) / 60,
                     NaviJams.knownDelayS(r.geometry.map { Position(longitude = it.lng, latitude = it.lat) }, jams)) + if (i == pick) " (taken)" else "" }
                 android.util.Log.i(TAG, "reroute: ${routes.size} routes, ${jams.size} known jam(s): ${desc.joinToString("; ")}")
                 if (pick != 0) net.prototux.aare.DiagLog.add("reroute: not Valhalla's first route but number ${pick + 1}, round a known jam (${desc.joinToString("; ")})")

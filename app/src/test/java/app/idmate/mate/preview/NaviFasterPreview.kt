@@ -57,6 +57,21 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "de-w1920dp-h1080dp-mdpi")
 class NaviFasterPreview {
+    @Test fun smallScreenDecision() {
+        if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        shoot("l078-schmal") {
+            Row(Modifier.fillMaxSize().background(Color(0xFF1B2A33)).padding(top = 140.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                for (width in listOf(240, 300, 360, 420, 520)) {
+                    Column(Modifier.size(width.dp, 960.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        NaviFasterHint(12, 27, 0.9f, Modifier, {}, {}, {})
+                        NaviFasterCompare(12, 3400.0, 15, 4200.0, 27, 0.9f, Modifier, {}, {})
+                    }
+                }
+            }
+        }
+    }
+
     @get:Rule val rule = createComposeRule()
 
     private fun shoot(name: String, content: @Composable () -> Unit) = rule.shootCar(name, content)

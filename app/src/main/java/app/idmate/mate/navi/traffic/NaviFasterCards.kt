@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -21,7 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AltRoute
+import androidx.compose.material.icons.automirrored.rounded.AltRoute
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -31,12 +32,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.idmate.mate.navi.map.floatEdge
 import app.idmate.mate.theme.Mate
 import kotlin.math.abs
@@ -57,21 +60,24 @@ internal val FASTER_LINE = Color.White
 @Composable
 internal fun NaviFasterHint(minutes: Int, seconds: Int?, left: Float, modifier: Modifier, onTake: () -> Unit, onShow: (() -> Unit)?, onDismiss: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
-    Column(modifier.width(460.dp).floatEdge(shape).clip(shape).background(Mate.cardSolid).pointerInput(Unit) { detectTapGestures { } }) {
+    DecisionCard(modifier, 460.dp, shape) { width ->
         Row(Modifier.padding(start = 18.dp, top = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.AltRoute, null, tint = Mate.accent, modifier = Modifier.size(32.dp))
-            Spacer(Modifier.width(14.dp))
+            if (width >= 380.dp) {
+                Icon(Icons.AutoMirrored.Rounded.AltRoute, null, tint = Mate.accent, modifier = Modifier.size(32.dp))
+                Spacer(Modifier.width(14.dp))
+            }
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.traffic_faster_title), color = Mate.text, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold,
+                Text(stringResource(if (width < 380.dp) R.string.traffic_compare_title else R.string.traffic_faster_title), color = Mate.text, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.traffic_faster_min, minutes), color = Mate.accent, fontSize = Mate.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             Icon(Icons.Rounded.Close, stringResource(R.string.traffic_discard), tint = Mate.textDim,
                 modifier = Modifier.clip(CircleShape).clickable(onClick = onDismiss).padding(16.dp).size(28.dp))
         }
-        Row(Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (onShow != null) Key(stringResource(R.string.traffic_show), Mate.plate, Mate.text, onShow)
-            Key(takeWord(seconds), Mate.accent, Mate.onAccent, onTake)
+        Row(Modifier.padding(horizontal = if (width < 300.dp) 8.dp else 14.dp).padding(top = 6.dp, bottom = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (onShow != null) Key(stringResource(R.string.traffic_show), Mate.plate, Mate.text, width, onShow)
+            Key(takeWord(seconds, width), Mate.accent, Mate.onAccent, width, onTake)
         }
         RunOut(seconds, left)
     }
@@ -86,12 +92,14 @@ internal fun NaviFasterHint(minutes: Int, seconds: Int?, left: Float, modifier: 
 @Composable
 internal fun NaviFasterCompare(minutes: Int, moreM: Double, delayMin: Int, forkM: Double?, seconds: Int?, left: Float, modifier: Modifier,
                                onTake: () -> Unit, onDiscard: () -> Unit) {
-    val res = LocalContext.current.resources
+    val res = LocalResources.current
     val shape = RoundedCornerShape(24.dp)
-    Column(modifier.width(520.dp).floatEdge(shape).clip(shape).background(Mate.cardSolid).pointerInput(Unit) { detectTapGestures { } }) {
+    DecisionCard(modifier, 520.dp, shape) { width ->
         Row(Modifier.padding(start = 20.dp, top = 14.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.AltRoute, null, tint = Mate.accent, modifier = Modifier.size(36.dp))
-            Spacer(Modifier.width(14.dp))
+            if (width >= 300.dp) {
+                Icon(Icons.AutoMirrored.Rounded.AltRoute, null, tint = Mate.accent, modifier = Modifier.size(36.dp))
+                Spacer(Modifier.width(14.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.traffic_compare_title), color = Mate.text, fontSize = Mate.title, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -105,41 +113,67 @@ internal fun NaviFasterCompare(minutes: Int, moreM: Double, delayMin: Int, forkM
                 moreM > 0 -> stringResource(R.string.traffic_compare_longer, app.idmate.mate.core.Distances.text(res, moreM, 100))
                 else -> stringResource(R.string.traffic_compare_shorter, app.idmate.mate.core.Distances.text(res, -moreM, 100))
             }
-            Road(FASTER_LINE, Mate.routeEdge, stringResource(R.string.traffic_compare_new),
+            Road(width, FASTER_LINE, Mate.routeEdge, stringResource(R.string.traffic_compare_new),
                 listOfNotNull(stringResource(R.string.traffic_faster_min, minutes), way).joinToString(" · "), Mate.accent)
-            Road(Mate.route, Mate.routeEdge, stringResource(R.string.traffic_compare_now),
+            Road(width, Mate.route, Mate.routeEdge, stringResource(R.string.traffic_compare_now),
                 if (delayMin >= 1) stringResource(R.string.traffic_compare_delay, delayMin) else stringResource(R.string.traffic_compare_slower, minutes),
                 if (delayMin >= 1) Mate.warn else Mate.textDim)
         }
-        Row(Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Key(stringResource(R.string.traffic_discard), Mate.plate, Mate.text, onDiscard)
-            Key(takeWord(seconds), Mate.accent, Mate.onAccent, onTake)
+        Row(Modifier.padding(horizontal = if (width < 300.dp) 8.dp else 14.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Key(stringResource(R.string.traffic_discard), Mate.plate, Mate.text, width, onDiscard)
+            Key(takeWord(seconds, width), Mate.accent, Mate.onAccent, width, onTake)
         }
         RunOut(seconds, left)
     }
 }
 
-/** One road of the comparison: its line as the map draws it, its name, and what speaks for or against it. */
+/** The space left after the map insets, including when a split changes while the timer runs. */
 @Composable
-private fun Road(line: Color, edge: Color, name: String, detail: String, detailColor: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(44.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(line).border(2.dp, edge, RoundedCornerShape(6.dp)))
-        Spacer(Modifier.width(14.dp))
-        Text(name, color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Spacer(Modifier.width(12.dp))
-        Text(detail, color = detailColor, fontSize = Mate.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+private fun DecisionCard(modifier: Modifier, width: Dp, shape: RoundedCornerShape, content: @Composable (Dp) -> Unit) {
+    BoxWithConstraints(modifier.width(width).floatEdge(shape).clip(shape).background(Mate.cardSolid)
+        .pointerInput(Unit) { detectTapGestures { } }) {
+        val available = maxWidth
+        Column(Modifier.fillMaxWidth()) { content(available) }
+    }
+}
+
+/** On a narrow map the figures need their own line. Keep the names and both route colours visible. */
+@Composable
+private fun Road(width: Dp, line: Color, edge: Color, name: String, detail: String, detailColor: Color) {
+    val stacked = width < 500.dp
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(44.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(line).border(2.dp, edge, RoundedCornerShape(6.dp)))
+            Spacer(Modifier.width(14.dp))
+            Text(name, color = Mate.text, fontSize = Mate.body, fontWeight = FontWeight.SemiBold)
+            if (!stacked) {
+                Spacer(Modifier.width(12.dp))
+                Text(detail, color = detailColor, fontSize = Mate.body, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            }
+        }
+        if (stacked) Text(if (width < 300.dp) detail.replace(" · ", "\n") else detail,
+            color = detailColor, fontSize = Mate.body, lineHeight = 20.sp)
     }
 }
 
 @Composable
-private fun takeWord(seconds: Int?) = stringResource(R.string.traffic_take) + (seconds?.let { " · $it" } ?: "")
+private fun takeWord(seconds: Int?, width: Dp): String {
+    val label = stringResource(R.string.traffic_take)
+    return when {
+        seconds == null -> label
+        width < 400.dp -> "$label\n$seconds"
+        else -> "$label · $seconds"
+    }
+}
 
-/** A large key for the car's screen (at least 64 dp high). */
 @Composable
-private fun RowScope.Key(text: String, background: Color, color: Color, onClick: () -> Unit) {
+private fun RowScope.Key(text: String, background: Color, color: Color, width: Dp, onClick: () -> Unit) {
+    val compact = width < 300.dp
     Box(Modifier.weight(1f).heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(background).clickable(onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = color, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        .padding(horizontal = if (compact) 2.dp else 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = color, fontSize = if (compact) Mate.body else Mate.heading, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +38,6 @@ import app.idmate.mate.language.Clock
 import app.idmate.mate.navi.map.NaviPins
 import app.idmate.mate.navi.map.PanelHeader
 import app.idmate.mate.theme.Mate
-import java.util.Locale
 import net.prototux.aare.R
 
 /**
@@ -122,7 +122,7 @@ internal fun NaviRecent(pins: List<NaviPins.Pin>, onPick: (NaviPins.Pin) -> Unit
     Spacer(Modifier.size(12.dp))
     // "Heute, 22:24" / "Gestern, 18:35" / "16.11.2026" - quicker to read than a full stamp (O211)
     val today = stringResource(R.string.mate_navi_today); val yesterday = stringResource(R.string.mate_navi_yesterday)
-    val l = Locale.getDefault()
+    val l = LocalConfiguration.current.locales[0]
     fun whenText(t: Long): String {
         val d = java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault())
         val days = java.time.temporal.ChronoUnit.DAYS.between(d.toLocalDate(), java.time.LocalDate.now())

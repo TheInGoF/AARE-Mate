@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ingo Fredersdorf
 // SPDX-FileCopyrightText: prototux and the AARE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
+@file:androidx.annotation.OptIn(androidx.car.app.annotations.ExperimentalCarApi::class)
+
 package net.prototux.aare.host
 
 import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType

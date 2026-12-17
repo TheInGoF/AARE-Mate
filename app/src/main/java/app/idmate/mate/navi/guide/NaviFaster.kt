@@ -3,6 +3,7 @@
 package app.idmate.mate.navi.guide
 
 import app.idmate.mate.navi.route.NaviRouteDiff
+import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.traffic.NaviTraffic
 import org.maplibre.spatialk.geojson.Position
 
@@ -13,14 +14,32 @@ import org.maplibre.spatialk.geojson.Position
  */
 internal object NaviFaster {
     /**
-     * A faster route found while guiding, until taken or left. [minutes] it saves (for a way round a closed road: what it
-     * costs). [diff]: where it runs apart from the guided route - null for a way round a closure, which is taken at once.
+     * A faster route found while guiding [source], until taken or left. [minutes] it saves.
+     * [diff]: where it runs apart from the guided route.
      * [madeAtM] and [forkAtM]: the guided route's metres where the car was when it was found and where the roads part.
      * [delayMin]: what the guided road costs in jams on the stretch in question. [moreM]: how much longer the other road
      * is (negative: shorter).
      */
-    class Offer(val route: uniffi.ferrostar.Route, val minutes: Int, val diff: NaviRouteDiff.Diff? = null,
+    class Offer(val source: uniffi.ferrostar.Route, val route: uniffi.ferrostar.Route, val minutes: Int, val diff: NaviRouteDiff.Diff? = null,
                 val madeAtM: Double = 0.0, val forkAtM: Double? = null, val delayMin: Int = 0, val moreM: Double = 0.0)
+
+    /** Both roads use the same learned town speeds as the arrival tile. */
+    fun savedS(leftS: Double, delayS: Double, other: List<uniffi.ferrostar.RouteStep>, otherDelayS: Double): Double =
+        leftS + delayS - (other.sumOf { NaviWayTime.seconds(it) } + otherDelayS)
+
+    /** The clock starts when the comparison is ready, and starts afresh on opening the map. */
+    fun deadline(shownAtMs: Long) = shownAtMs + NaviKeep.FASTER_TAKE_MS
+
+    /** A closure has priority even when a time-saving offer is about to be taken. */
+    fun closureAhead(reports: List<NaviTraffic.Ahead>, drivenM: Double, through: Boolean) =
+        if (through) null else reports.firstOrNull {
+            it.closed && it.alongM > drivenM && it.alongM - drivenM < NaviKeep.CLOSURE_AHEAD_M
+        }
+
+    /** A traffic refresh recreates the incident objects, even for an unchanged closed stretch. */
+    fun sameClosure(before: NaviTraffic.Ahead, now: NaviTraffic.Ahead?): Boolean =
+        now != null && now.closed && before.closed && before.incident.start == now.incident.start &&
+            kotlin.math.abs(before.alongM - now.alongM) < 1.0 && kotlin.math.abs(before.endM - now.endM) < 1.0
 
     /** An offer the driver left: the middle of its other road and what it saved then. */
     class Left(val mid: Position, val minutes: Int)
@@ -63,13 +82,13 @@ internal object NaviFaster {
 
     /**
      * Whether the car, [drivenM] along the guided route, has passed where [o]'s road parts from it ([EARLY_M] before it:
-     * no time left to take it). Taken then, the route would lead away from where the car is. Never within [GRACE_M] of
+     * no time left to take it). Taken then, the route would lead away from where the car is. Keep the offer until the fork, even within [GRACE_M] of
      * where it was found: a fork right ahead in a standing jam is the very offer wanted.
      */
     fun passed(o: Offer, drivenM: Double): Boolean = passed(o.forkAtM, o.madeAtM, drivenM)
     fun passed(forkAtM: Double?, madeAtM: Double, drivenM: Double): Boolean {
         val fork = forkAtM ?: return false
-        return drivenM > maxOf(fork - EARLY_M, madeAtM + GRACE_M)
+        return drivenM > fork || drivenM > maxOf(fork - EARLY_M, madeAtM + GRACE_M)
     }
 
     /** How far ahead the car's fork still is, metres; null where unknown or passed. */

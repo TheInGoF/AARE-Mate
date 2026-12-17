@@ -83,10 +83,14 @@ internal object NaviTraffic {
      * F2 step 2: the incidents a route [line] runs into, placed along it (TomTom through the gate, present ones, in
      * stretches as [closuresAlong]); an incident counts when its start lies within [ON_ROUTE_M] of the line.
      */
-    suspend fun incidentsAlong(context: android.content.Context, line: List<org.maplibre.spatialk.geojson.Position>): List<Ahead> =
+    suspend fun incidentsAlong(context: android.content.Context, line: List<org.maplibre.spatialk.geojson.Position>,
+                               requireComplete: Boolean = false): List<Ahead> =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val base = net.prototux.aare.Settings(context).mapServer.trimEnd('/')
-            if (base.isBlank() || line.size < 2) return@withContext emptyList()
+            if (base.isBlank() || line.size < 2) {
+                if (requireComplete) throw java.io.IOException("No traffic coverage")
+                return@withContext emptyList()
+            }
             val cum = DoubleArray(line.size); for (i in 1 until line.size) cum[i] = cum[i - 1] + GeoMath.metres(line[i - 1], line[i])
             val client = NaviServer.client(context)
             val out = ArrayList<Ahead>()
@@ -95,8 +99,12 @@ internal object NaviTraffic {
                     chunk.maxOf { it.longitude } + 0.01, chunk.maxOf { it.latitude } + 0.01)
                 val fields = java.net.URLEncoder.encode("{incidents{geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,delay,roadNumbers,events{description}}}}", "UTF-8")
                 val url = "$base/verkehr/traffic/services/5/incidentDetails?bbox=$box&fields=$fields&categoryFilter=$KINDS&timeValidityFilter=present&language=${Language.tag()}"
-                val body = client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body.string() else null } ?: continue
-                val list = org.json.JSONObject(body).optJSONArray("incidents") ?: continue
+                val body = client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body.string() else null }
+                val list = body?.let { org.json.JSONObject(it).optJSONArray("incidents") }
+                if (list == null) {
+                    if (requireComplete) throw java.io.IOException("Missing incident data for part of the route")
+                    continue
+                }
                 for (i in 0 until list.length()) {
                     val o = list.getJSONObject(i)
                     val coords = o.optJSONObject("geometry")?.takeIf { it.optString("type") == "LineString" }?.optJSONArray("coordinates") ?: continue

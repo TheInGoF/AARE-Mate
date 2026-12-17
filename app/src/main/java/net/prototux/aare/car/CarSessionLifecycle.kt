@@ -23,6 +23,7 @@ import net.prototux.aare.Settings
 
 internal fun CarSession.start() {
     // The head unit is waiting for our version answer: start the protocol before the UI work.
+    CarData.beginSession(this)
     aap.start()
     runtime.microphone = { sink, stopped -> micRouter.open(sink, stopped) }
     // dictation and voice wishes listen through the same router: the car's microphone when it has one (O96)
@@ -84,7 +85,7 @@ internal fun CarSession.start() {
     // the music's level under a prompt, as chosen (System L-106)
     MediaFade.low = settings.promptDuckPercent / 100.0
     // a trip that waited during a short break goes on (System I-082)
-    NaviKeep.scope.launch { NaviKeep.carBack() }
+    NaviKeep.scope.launch { if (CarData.currentSession(this@start)) NaviKeep.carBack() }
     runtime.onPhoneGuidance = { g ->
         guidanceChanged(hosted = false, guiding = g != null)
         navBridge?.updatePhone(g)
@@ -96,12 +97,11 @@ internal fun CarSession.start() {
 internal fun CarSession.teardown() {
     closed = true
     main.removeCallbacks(duckWatch)
-    // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
-    pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA))
     main.removeCallbacks(focusCheck)
-    // System I-172: a new session that already has the car set these for itself - not wiped by the old one ending late
-    val replaced = CarData.ownedByOther(this)
-    if (!replaced) {
+    // Both start and teardown run on the main thread. A late teardown only releases its own resources.
+    val current = CarData.currentSession(this)
+    if (current) {
+        pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA))
         net.prototux.aare.notify.CarNotificationListener.sink = null
         net.prototux.aare.notify.CarNotificationListener.waitingSink = null
         net.prototux.aare.notify.CarNotificationListener.onSpeech = null
@@ -113,11 +113,13 @@ internal fun CarSession.teardown() {
     internetWatch?.stop(); internetWatch = null
     locationFeed.stop()
     // the car is gone: Mate Navi's trip waits up to 10 min for it, then ends (kept for "Fortsetzen") - System I-082
-    if (!replaced) NaviHeadUp.sink = null
-    NaviKeep.carGone()
+    if (current) {
+        NaviHeadUp.sink = null
+        NaviKeep.carGone()
+        Dictation.carMic = null
+    }
     drivingMode.stop()
     cluster?.stop()
-    if (!replaced) Dictation.carMic = null
     micRouter.shutdown()
     teardownVideo()
     runtime.stop()
@@ -141,12 +143,9 @@ internal fun CarSession.phoneBtAddress(): String? {
     val fromSecure = runCatching {
         android.provider.Settings.Secure.getString(context.contentResolver, "bluetooth_address")
     }.getOrNull()
-    val fromAdapter = runCatching {
-        if (context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-            context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.address else null
-    }.getOrNull()
+    // BluetoothAdapter.address requires a privileged permission the app does not hold.
     // typed in, readable, or asked from the system through Shizuku (18.11.2026, OwnBluetooth)
-    return OwnBluetooth.forCar(context, settings, listOf(fromSecure, fromAdapter))
+    return OwnBluetooth.forCar(context, settings, listOf(fromSecure))
 }
 
 internal fun CarSession.icon(size: Int): ByteArray? = runCatching {

@@ -64,6 +64,12 @@ object VoiceMatch {
     @Volatile var lastList: Hit? = null
         private set
 
+    // Check an unambiguous artist before interpreting words in its name as an instruction.
+    fun requestedArtist(target: String, names: List<Name>): Hit? {
+        if (target.isBlank()) return null
+        return names.firstOrNull { it.kind == Kind.ARTIST && it.name.equals(target, ignoreCase = true) }?.let { Hit(it, 1.0) }
+    }
+
     /** What to play, playlists included: a playlist wins when it fits clearly better than the rest. */
     fun pick(text: String, names: List<Name>): Hit? {
         val found = find(text, names)

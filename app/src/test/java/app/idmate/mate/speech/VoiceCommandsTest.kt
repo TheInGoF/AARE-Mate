@@ -82,4 +82,19 @@ class VoiceCommandsTest {
         check("Wie wird das Wetter morgen", Kind.UNKNOWN)
         check("Öffne", Kind.UNKNOWN)
     }
+
+    @Test fun radioOnlyForWholeWords() {
+        for ((request, expected) in listOf(
+            "Spiel Radiohead!" to false,
+            "Spiel Radiowellen" to false,
+            "Spiel Radio!" to true,
+            "Spiel was Ähnliches." to true,
+            "Spiel was Aehnliches" to true,
+            "Spiel mehr davon" to true
+        )) {
+            val command = VoiceCommands.parse(request, g)
+            assertEquals(request, Kind.PLAY, command.kind)
+            assertEquals(request, expected, g.wantsRadio(command.target))
+        }
+    }
 }

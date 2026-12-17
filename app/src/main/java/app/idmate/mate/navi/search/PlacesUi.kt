@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.search
 
+import androidx.compose.ui.platform.LocalResources
 import app.idmate.mate.core.distance
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -278,6 +279,7 @@ private fun PlaceDialog(category: String, onDone: (Places.Place) -> Unit, onCanc
     // Adresse wird ermittelt und eingetragen") through the map server's Photon: a typed address is looked up a moment after
     // the last key; a point chosen on the map gets its address, unless one was typed by hand
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var typed by remember { mutableStateOf(false) }       // the address was typed (not filled in from the map)
     var found by remember { mutableStateOf<String?>(null) }
@@ -293,7 +295,7 @@ private fun PlaceDialog(category: String, onDone: (Places.Place) -> Unit, onCanc
         // into the field instead of what was typed
         val canonical = hit?.let { NaviSearch.address(ctx, it.at) }
         looking = false
-        found = hit?.let { listOf(it.name, it.address).filter { s -> s.isNotBlank() }.joinToString(", ") } ?: ctx.getString(R.string.places_address_unknown)
+        found = hit?.let { listOf(it.name, it.address).filter { s -> s.isNotBlank() }.joinToString(", ") } ?: resources.getString(R.string.places_address_unknown)
         hit?.let { at = it.at }
         if (canonical != null) { typed = false; address = canonical }
     }
@@ -324,7 +326,7 @@ private fun PlaceDialog(category: String, onDone: (Places.Place) -> Unit, onCanc
             scope.launch {
                 val a = NaviSearch.address(ctx, p)
                 looking = false
-                if (a != null) { address = a; typed = false; found = null } else found = ctx.getString(R.string.places_address_unknown)
+                if (a != null) { address = a; typed = false; found = null } else found = resources.getString(R.string.places_address_unknown)
             }
         }
     }, onCancel = { picking = false })
@@ -337,11 +339,14 @@ private const val GEOCODE_WAIT_MS = 900L
 @Composable
 private fun MapPicker(start: Position?, onPick: (Position) -> Unit, onCancel: () -> Unit) {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     Mate.init(ctx)
     // the map server's token on the tiles, as for Mate Navi (System I-140)
-    remember { NaviServer.install(ctx) }
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val style = remember(dark) { BaseStyle.Json(mapStyle(ctx, dark)) }
+    val style = remember(ctx, dark) {
+        NaviServer.install(ctx)
+        BaseStyle.Json(mapStyle(ctx, dark))
+    }
     // 17.11.2026: "Wenn ich auf der Map suche, startet er immer in Berlin ... cooler, wenn er da startet, wo ich mich
     // gerade befinde. Und dann ein Suchfeld ... Dortmund, suchen, und er springt nach Dortmund. Oder sogar an die Adresse"
     val here = remember { start ?: lastKnown(ctx) }
@@ -353,7 +358,7 @@ private fun MapPicker(start: Position?, onPick: (Position) -> Unit, onCancel: ()
         val q = query.trim(); if (q.isEmpty()) return
         scope.launch {
             val hit = NaviSearch.search(ctx, q, camera.position.target)?.firstOrNull()
-            if (hit == null) { searchNote = ctx.getString(R.string.places_address_unknown); return@launch }
+            if (hit == null) { searchNote = resources.getString(R.string.places_address_unknown); return@launch }
             searchNote = null
             camera.animateTo(CameraPosition(target = hit.at, zoom = 16.0), kotlin.time.Duration.parse("900ms"))
         }

@@ -1,6 +1,7 @@
 {
  "lang": "en",
  "note": "Command database for voice control (Whisper). Per command the verbs (at the start of the sentence, the longest wins) and the filler words before and after that are cut from the target. For another language: this file translated as commands-<language>.json, with the same commands and the same words keys.",
+ "radio": ["radio", "similar", "more like this", "more of this"],
  "polite": [
   "hey mate",
   "hello mate",
