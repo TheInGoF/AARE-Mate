@@ -191,12 +191,17 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                             TravelSpeed.Style.FAST -> R.string.mate_navi_style_short_fast
                         }), style = MaterialTheme.typography.titleSmall, color = if (on) Mate.onAccent else Mate.text, fontWeight = FontWeight.SemiBold)
                         // L-061: what the style comes to on this route - the trip in all and its stops (worked out on the tablet)
-                        p.styles[st]?.let { (min, stops) ->
-                            Text(duration(min, short = true) + " · " + androidx.compose.ui.res.pluralStringResource(R.plurals.mate_navi_idmate_stops, stops, stops),
+                        p.styles[st]?.let { estimate ->
+                            val (minutes, stops) = if (on && !p.pending) p.minutes to p.stops.size else estimate
+                            Text(duration(minutes + (jamNow ?: 0), short = true) + " · " + androidx.compose.ui.res.pluralStringResource(R.plurals.mate_navi_idmate_stops, stops, stops),
                                 style = MaterialTheme.typography.bodySmall, color = if (on) Mate.onAccent else Mate.textDim, maxLines = 1)
                         }
                     }
                 }
+            }
+            if (!canPlan) {
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.mate_navi_style_no_car), style = MaterialTheme.typography.bodyMedium, color = Mate.textDim)
             }
         }
         // L-058: a tap on it chooses the travel speed for today

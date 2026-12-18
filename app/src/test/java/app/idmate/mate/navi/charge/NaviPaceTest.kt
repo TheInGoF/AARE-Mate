@@ -40,6 +40,16 @@ class NaviPaceTest {
         return roll.scale(km * 1000.0, soc)
     }
 
+    @Test fun efficientStillCapsThePreviewWhenLimitsAreMissing() {
+        val p = w.pos(1.0)
+        val efficient = NaviPace.preview(null, null, TravelSpeed.Style.EFFICIENT.speeds)
+        val optimal = NaviPace.preview(null, null, TravelSpeed.Style.OPTIMAL.speeds)
+        assertEquals(120.0, efficient(0.0, p, 135.0), 0.001)
+        assertEquals(135.0, optimal(0.0, p, 135.0), 0.001)
+        assertEquals(60.0, efficient(0.0, p, 60.0), 0.001)
+        assertEquals(60.0, optimal(0.0, p, 60.0), 0.001)
+    }
+
     @Test fun drivingFasterIsNoFaultOfTheCar() {
         val without = drive(150.0, 120, withTime = false)
         val with = drive(150.0, 120, withTime = true)

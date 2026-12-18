@@ -139,7 +139,6 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
             if (r == null || !guiding || r === NaviKeep.drawnFor) return@collect
             net.prototux.aare.DiagLog.add("route line: drawn anew for the guided route (%.1f km, new route %d)".format(java.util.Locale.ROOT, r.distance / 1000, session.reroutes), area = "NAVI")
             // the warning "new route" is said from NaviKeep, shown or not
-            show(r)
             drawRoute(r)
             limits = null
             launch { limits = NaviLimits.load(context, raw(r), r) }

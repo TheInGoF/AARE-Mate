@@ -34,7 +34,7 @@ import org.maplibre.spatialk.geojson.Position
  */
 internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List<Charger>, what: String) {
     val o = routeOptions.getOrNull(chosen) ?: return
-    planGen++          // a plan still in the works would undo the driver's change
+    val gen = ++planGen  // a plan still in the works would undo the driver's change
     val (from, to, via) = planFrom ?: return
     val car = CarDataService.car(context) ?: return
     holdStart = true
@@ -45,6 +45,7 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
         val r = runCatching { session.planOne(o.kind, from, to, NaviStops.inOrder(line, waypointsOver(via, chargers.map { it.at })), RouteOptions.of(net.prototux.aare.Settings(context)), like = line) }
             .onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                if (panel !is NaviStep.Preview || planEpoch != epoch || planGen != gen) return@onFailure
                 Log.w(TAG, "charging: $what: $e")
                 // said, and the countdown goes on with the plan as it was (Navi I-052f)
                 planError = context.getString(net.prototux.aare.R.string.mate_navi_stops_change_failed); holdStart = false
@@ -61,9 +62,11 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
             NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent, session.viasOf(r), car), speed?.kmh), removed, speed = speed,
             // Navi L-079: below what the driver wants at the destination the level is framed
             styles = prev.styles, low = plan.arrivePercent < (arriveRelax[o.kind]?.wanted ?: NaviCharge.reservePercent(context))))
-        if (panel !is NaviStep.Preview || planEpoch != epoch) return@launch
+        if (panel !is NaviStep.Preview || planEpoch != epoch || planGen != gen) return@launch
         planError = null
-        routeOptions = routeOptions.toMutableList().also { it[chosen] = updated }
+        val index = routeOptions.indexOfFirst { it.kind == o.kind }
+        if (index < 0) return@launch
+        routeOptions = routeOptions.toMutableList().also { it[index] = updated }
         askDelay(updated)
         pick(chosen)
         chargeLog("charging: $what: " + plan.stops.joinToString { "%s %d kW %.0f%%->%.0f%% %.0f min".format(it.charger.network ?: "other", it.charger.kw, it.arrivePercent, it.leavePercent, it.chargeMinutes) }
@@ -119,6 +122,7 @@ internal fun NaviScreenState.reorderStops(order: List<Pair<Position, String>>) {
     val car = CarDataService.car(context)
     Log.i(TAG, "stops reordered in the preview: ${order.size} place(s), the first ${k} as before, ${kept.size} charging stop(s) kept")
     if (car == null) { purpose = Purpose.NEW; choose(to, newOwn); return }
+    resetPreviewRoads()
     pending = to; pendingOwn = newOwn; holdStart = true; planGen++
     planFrom = Triple(from, newDest.first, newOwn.map { it.first })
     val via = keptRows.mapNotNull { it.charger?.at ?: it.at } + newOwn.drop(keptRows.count { it.kind == NaviTripPlan.Kind.OWN }).map { it.first }
@@ -132,6 +136,7 @@ internal fun NaviScreenState.reorderStops(order: List<Pair<Position, String>>) {
             .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; chargeLog("charging: plan failed after the reorder: ${e.message ?: e}") }
             .getOrNull() ?: NaviSession.Choice(o.kind, r)
         if (panel !is NaviStep.Preview || planEpoch != epoch) return@launch
+        previewRoads = listOf(NaviSession.Choice(o.kind, r))
         routeOptions = listOf(optionOf(c, car, newDest.second, newOwn, newDest.second))
         pick(0)
         chargeLog("charging: reordered, ${kept.size} stop(s) kept from before, now " +

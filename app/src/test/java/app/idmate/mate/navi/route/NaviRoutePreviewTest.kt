@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import app.idmate.mate.navi.charge.ChargeChain
 import app.idmate.mate.navi.charge.ChargeSpeed
 import app.idmate.mate.navi.charge.TravelSpeed
+import app.idmate.mate.navi.map.estimating
 import app.idmate.mate.theme.Mate
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -51,6 +52,22 @@ class NaviRoutePreviewTest {
         // the styles in the same way as the figures (before "3:52 h"), the stops counted right
         rule.onNodeWithText("3 h 52 · 1 Ladestopp").assertIsDisplayed()
         rule.onNodeWithText("3 h 41 · 2 Ladestopps").assertIsDisplayed()
+    }
+
+    @Test fun switchingTravelStylesUpdatesTheMainTimeImmediately() {
+        val p = preview(301.0, 215.0)
+        val selected = androidx.compose.runtime.mutableStateOf(TravelSpeed.Style.OPTIMAL)
+        rule.setContent {
+            Column(Modifier.width(560.dp).height(1060.dp)) {
+                NaviPreview(p.estimating(selected.value, p.styles), null, "Musterstadt", emptyList(), 0, 0,
+                    onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
+                    style = selected.value, onStyle = { selected.value = it })
+            }
+        }
+        for ((key, time) in listOf("Effizient" to "3 h 52", "Schnell" to "3 h 41", "Optimal" to "3 h 35")) {
+            rule.onNodeWithText(key).performClick()
+            rule.onNodeWithText(time).assertIsDisplayed()
+        }
     }
 
     @Test fun aShortRouteInMetres() {

@@ -310,7 +310,8 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
                  /** Navi L-056: the speed recommended per stretch from stop to stop, the plan made with it */
                  val speed: ChargeSpeed.Advice? = null,
                  /** Navi L-061: each travel style's trip on this route - minutes in all and charging stops - for the choice */
-                 val styles: Map<TravelSpeed.Style, Pair<Double, Int>> = emptyMap())
+                 val styles: Map<TravelSpeed.Style, Pair<Double, Int>> = emptyMap(),
+                 val drive: PreviewDrive? = null)
 
     /**
      * Valhalla's options for the driver's route settings (O181: ferries, motorways, borders, tolls) and, for the

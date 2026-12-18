@@ -131,11 +131,12 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                         onForget = { NaviResume.clear(context); resume = null })
                 }
                 // L-009: back to the car, only when the driver moved the map away
-                if (!following && !testDrive) RecenterButton {
-                    following = true
-                    lastPoint?.let { p -> returning = true; scope.launch {
-                        runCatching { camera.animateTo(camera.position.copy(target = p, bearing = 0.0, tilt = 0.0), kotlin.time.Duration.parse("700ms")) }
-                        returning = false } }
+                if (!mapFollow.following && !testDrive) RecenterButton {
+                    lastPoint?.let { p ->
+                        mapFollow.glide(scope, android.os.SystemClock.uptimeMillis()) {
+                            camera.animateTo(camera.position.copy(target = p, bearing = 0.0, tilt = 0.0), kotlin.time.Duration.parse("700ms"))
+                        }
+                    }
                 }
                 NaviDestinationButton(Modifier) {
                     book = Places.load(context); purpose = Purpose.NEW; panel = NaviStep.Lists }
@@ -164,7 +165,7 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                 // the plan closed: back to the guidance at once (the trip went on meanwhile)
                 androidx.compose.runtime.DisposableEffect(Unit) { onDispose {
                     altFor = null; altMarks = emptyList(); altPicked = null
-                    if (planLook != null) { planLook = null; touchedAt = 0L } } }
+                    if (planLook != null) { planLook = null; mapFollow.recenter() } } }
                 NaviTripPlanPanel(rows, onBack = null, onClose = { panel = NaviStep.None },
                     // System L-147 V2 / Navi I-111: a stop, another destination, the route options, the end right here
                     header = steps.planHeader(),
@@ -172,7 +173,7 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                     selected = planLook,
                     altFor = altFor, altCount = altMarks.size, altPicked = altPicked, altList = altMarks,
                     onAltPick = { o ->
-                        altPicked = o; planLook = o.charger.at; following = false; touchedAt = android.os.SystemClock.uptimeMillis()
+                        altPicked = o; planLook = o.charger.at; mapFollow.pause(android.os.SystemClock.uptimeMillis())
                         scope.launch { runCatching { camera.animateTo(CameraPosition(target = o.charger.at, zoom = PLAN_LOOK_ZOOM - 1, bearing = 0.0, tilt = 0.0,
                             padding = PaddingValues(start = 640.dp, top = 80.dp, end = 80.dp, bottom = 160.dp)), kotlin.time.Duration.parse("900ms")) } }
                     },
@@ -181,14 +182,14 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                         altFor = ch; altMarks = opts; altPicked = null
                         Log.i(TAG, "trip plan: ${opts.size} alternative(s) on the map")
                         val pts: List<Position> = opts.map { it.charger.at }.toMutableList().apply { add(ch.at) }
-                        planLook = ch.at; following = false; touchedAt = android.os.SystemClock.uptimeMillis()
+                        planLook = ch.at; mapFollow.pause(android.os.SystemClock.uptimeMillis())
                         if (pts.size > 1) scope.launch { runCatching { camera.animateTo(org.maplibre.spatialk.geojson.BoundingBox(pts.minOf { it.longitude }, pts.minOf { it.latitude },
                             pts.maxOf { it.longitude }, pts.maxOf { it.latitude }), 0.0, 0.0, PaddingValues(start = 680.dp, top = 100.dp, end = 100.dp, bottom = 180.dp)) } }
                     },
                     onAltClose = { altFor = null; altMarks = emptyList(); altPicked = null },
                     onSwap = { old, c -> planLook = c.at; altFor = null; altMarks = emptyList(); altPicked = null; swapGuided(old, c) },
                     onPick = { row -> (row.charger?.at ?: row.at)?.let { p ->
-                        planLook = p; following = false; touchedAt = android.os.SystemClock.uptimeMillis()
+                        planLook = p; mapFollow.pause(android.os.SystemClock.uptimeMillis())
                         Log.i(TAG, "trip plan: showing ${row.kind} on the map")
                         scope.launch { runCatching { camera.animateTo(CameraPosition(target = p, zoom = PLAN_LOOK_ZOOM, bearing = 0.0, tilt = 0.0,
                             padding = PaddingValues(start = 640.dp, top = 80.dp, end = 80.dp, bottom = 160.dp)), kotlin.time.Duration.parse("1200ms")) } }

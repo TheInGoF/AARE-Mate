@@ -66,7 +66,7 @@ internal fun NaviScreenState.routeOver(keep: List<ChargePlanner.Stop>, why: Stri
         // the own stops left out go now that the route without them is in (refused: the route and the list stay as they were)
         if (without.isNotEmpty()) ownStops = ownStops - without
         session.go(nr, simulate = testDrive)
-        show(nr); drawRoute(nr); limits = null
+        drawRoute(nr); limits = null
         scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
         startRolling(nr)
         chargeCheck = null; chargeCheckLeft = null
@@ -167,7 +167,7 @@ internal fun NaviScreenState.swapGuided(old: Charger, charger: Charger) {
         if (!guiding) return@launch     // Navi I-090: ended while the route was asked for
         chargeStops = keep
         session.go(nr, simulate = testDrive)
-        show(nr); drawRoute(nr); limits = null
+        drawRoute(nr); limits = null
         scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
         startRolling(nr)
         chargeCheck = null; chargeCheckLeft = null
@@ -217,12 +217,14 @@ internal suspend fun NaviScreenState.reweighAhead(skip: Charger?, why: String) {
 
 internal fun NaviScreenState.pickSpeed(v: Int?) {
     TravelSpeed.set(context, v)
+    styleNow = TravelSpeed.style(context)
     speedChooser = false
     chargeLog("charging: travel speed for today " + (v?.let { "$it km/h" } ?: "automatic (the quickest arrival)") + " - chosen by the driver")
-    if (guiding) {
+    if (panel is NaviStep.Preview) refreshPreviewPace()
+    else if (guiding) {
         if (v != null) { NaviKeep.speedLegs.value = TravelSpeed.legs(v, chargeStops); NaviKeep.speedStep.value = null; saveTrip() }
         else scope.launch { reweighAhead(null, "automatic travel speed again") }
-    } else if (panel is NaviStep.Preview) recalcStops()
+    }
 }
 
 internal fun NaviScreenState.pickStyle(st: TravelSpeed.Style) {
@@ -230,10 +232,11 @@ internal fun NaviScreenState.pickStyle(st: TravelSpeed.Style) {
     styleNow = st
     speedChooser = false
     chargeLog("charging: travel style for today ${st.name.lowercase()} (${st.speeds.joinToString("/")} km/h) - chosen by the driver")
-    if (guiding) {
+    if (panel is NaviStep.Preview) refreshPreviewPace()
+    else if (guiding) {
         if (st.speeds.size == 1) { NaviKeep.speedLegs.value = TravelSpeed.legs(st.speeds.first(), chargeStops); NaviKeep.speedStep.value = null; saveTrip() }
         else scope.launch { reweighAhead(null, "travel style ${st.name.lowercase()}") }
-    } else if (panel is NaviStep.Preview) recalcStops()
+    }
 }
 
 internal fun NaviScreenState.takeFaster(o: app.idmate.mate.navi.guide.NaviFaster.Offer, why: String) {
@@ -241,7 +244,7 @@ internal fun NaviScreenState.takeFaster(o: app.idmate.mate.navi.guide.NaviFaster
     closeFasterLook()
     // the session's part with the keeper (Navi L-080: it takes an offer by itself too, shown or not)
     if (!NaviKeep.takeFasterNow(session, o, why)) return
-    show(r); drawRoute(r); limits = null
+    drawRoute(r); limits = null
     scope.launch { limits = NaviLimits.load(context, raw(r), r) }
 }
 
@@ -284,7 +287,7 @@ internal fun NaviScreenState.replanForOptions(before: RouteOptions): Boolean {
         }.stops else keep
         session.direction = raw(nr)
         session.go(nr, simulate = testDrive)
-        show(nr); drawRoute(nr); limits = null
+        drawRoute(nr); limits = null
         scope.launch { limits = NaviLimits.load(context, raw(nr), nr) }
         startRolling(nr)
         chargeCheck = null; chargeCheckLeft = null

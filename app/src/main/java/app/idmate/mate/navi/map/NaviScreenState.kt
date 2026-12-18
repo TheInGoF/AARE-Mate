@@ -156,7 +156,15 @@ internal class NaviScreenState(
      * opens nothing - a preview opened again for another place no longer passes for the one it was planned for.
      */
     var planEpoch = 0
-    fun dropPlans() { planEpoch++; planGen++; delayGen++ }
+    // The roads after checking closures, before inserting any automatic charging stops.
+    var previewRoads: List<NaviSession.Choice> = emptyList()
+    var previewCharging: kotlinx.coroutines.Job? = null
+    fun resetPreviewRoads() {
+        previewCharging?.cancel()
+        previewCharging = null
+        previewRoads = emptyList()
+    }
+    fun dropPlans() { resetPreviewRoads(); planEpoch++; planGen++; delayGen++ }
     /** Navi L-076, L-079: per route the destination's levels - what the trip counts with, the level asked about, what the driver wants there. */
     val arriveRelax = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, app.idmate.mate.navi.charge.ArriveLevels>()
     /** Navi L-076: the driver asked for the full reserve at this destination (a stop is planned for it). */
@@ -207,11 +215,9 @@ internal class NaviScreenState(
     // where the car is on the screen: its place on the map through the camera's projection (wish of 16.11.2026: "der
     // pfeil gehört zum standort auf der map nicht zum display view")
     var arrowAt by mutableStateOf<DpOffset?>(null)
-    var following by mutableStateOf(true)
-    var returning by mutableStateOf(false)
+    val mapFollow = NaviFollow()
     // where the car is: the simulation's start until a trip runs (the puck shows there while waiting too)
     var lastPoint by mutableStateOf<Position?>(if (testDrive) testFrom() else null)
-    var touchedAt by mutableStateOf(0L)
     // System L-089: a stop of the trip plan shown on the map - the camera stays there while the plan is open
     var planLook by mutableStateOf<Position?>(null)
     // System L-096 (22.11.2026: "wenn man neben den Routenplaner klickt, soll dieser aufbleiben, weil man hat ja auf die
@@ -222,7 +228,6 @@ internal class NaviScreenState(
     var altFor by mutableStateOf<Charger?>(null)
     var altMarks by mutableStateOf<List<NaviTripPlan.Option>>(emptyList())
     var altPicked by mutableStateOf<NaviTripPlan.Option?>(null)
-    var returnStartedAt by mutableStateOf(0L)
     val driveZoom = doubleArrayOf(NaviZoom.NEAR)
     // Navi I-114: the map's size and how far the tiles at the bottom left reach (from the left, and up from the bottom), in
     // dp - the camera holds the car clear of them ([NaviFocus]); the padding in use glides there (start, bottom)
@@ -245,7 +250,8 @@ internal class NaviScreenState(
     // not drawn (I-083) took the route for drawn; the map kept the line of the route without the stops
     private var shownFor: uniffi.ferrostar.Route? = null
     fun drawRoute(route: uniffi.ferrostar.Route) {
-        if (shownFor !== route || routeJson == null) show(route)
+        // A reroute in the background must not replace the road selected in an open preview.
+        if (panel !is NaviStep.Preview && (shownFor !== route || routeJson == null)) show(route)
         drawnLine = NaviRoute.smooth(raw(route)); NaviKeep.drawnFor = route
     }
     fun show(route: uniffi.ferrostar.Route) {
@@ -262,7 +268,7 @@ internal class NaviScreenState(
         val o = routeOptions.getOrNull(i) ?: return
         chosen = i; planned = o.route; preview = o.preview; show(o.route)
         // Navi L-076: the least level this route was planned with holds for the whole trip
-        arriveRelax[o.kind]?.let { NaviKeep.arriveLeast = it.least }
+        if (!guiding) arriveRelax[o.kind]?.let { NaviKeep.arriveLeast = it.least }
         altJson = routeOptions.filterIndexed { k, _ -> k != i }.takeIf { it.isNotEmpty() }?.let { others ->
             org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray(others.map { org.json.JSONObject(NaviRoute(NaviRoute.smooth(raw(it.route))).geoJson()) })).toString()
         }
@@ -372,7 +378,7 @@ internal class NaviScreenState(
     fun optionOf(c: NaviSession.Choice, car: EnergyModel.Car?, name: String, own: List<Pair<Position, String>>, destination: String,
                  pendingCharge: Boolean = false): RouteOption {
         val r = c.route
-        val wh = car?.let { NaviCharge.energyWh(r.steps, null, it) }
+        val wh = c.drive?.wh ?: car?.let { NaviCharge.energyWh(r.steps, null, it) }
         val plan = c.charging
         val pct = plan?.arrivePercent ?: if (car != null && wh != null) car.socPercent - wh / car.capacityWh * 100 else null
         // Navi L-079: a charge is needed below the least level this route was planned with; below what the driver wants
@@ -380,9 +386,11 @@ internal class NaviScreenState(
         val reserve = NaviCharge.reservePercent(context)
         val wanted = arriveRelax[c.kind]?.wanted ?: reserve
         val least = arriveRelax[c.kind]?.let { it.least ?: it.wanted } ?: reserve
-        return RouteOption(c.kind, r, Preview(name, r.distance / 1000, NaviWayTime.wholeS(r) / 60.0 + (plan?.stayMinutes ?: 0.0),
+        val roadS = NaviWayTime.wholeS(r)
+        val minutes = (c.drive?.seconds(roadS) ?: roadS) / 60.0 + (plan?.stayMinutes ?: 0.0)
+        return RouteOption(c.kind, r, Preview(name, r.distance / 1000, minutes,
             wh?.let { it / 1000 }, pct, pct != null && pct < least, plan?.stops.orEmpty(),
-            NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct, session.viasOf(r), car), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
+            NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct, session.viasOf(r), car, c.drive), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
             styles = c.styles, low = pct != null && pct < wanted))
     }
     /**
@@ -427,6 +435,7 @@ internal class NaviScreenState(
     }
     fun start() {
         val route = planned ?: return
+        previewRoads = emptyList()
         // what a trip going on brings along - for its own destination only
         val back = resumed?.takeIf { r -> pending?.let { it.lat == r.to.lat && it.lon == r.to.lon } == true }
         resumed = null

@@ -34,7 +34,7 @@ import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.RouteOptions
 import app.idmate.mate.navi.search.Places
-import app.idmate.mate.navi.route.Preview
+import app.idmate.mate.navi.route.PreviewDrive
 import app.idmate.mate.navi.traffic.NaviClosures
 import app.idmate.mate.navi.traffic.NaviJams
 import app.idmate.mate.navi.traffic.NaviTraffic
@@ -57,7 +57,7 @@ import uniffi.ferrostar.TripState
  * the new route; the alternative cannot be kept over chargers and is left out then.
  */
 internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyModel.Car, from: Position, to: Position, via: List<Position>, onlyOne: Boolean = false,
-                    fixed: List<Charger> = emptyList()): NaviSession.Choice? {
+                    fixed: List<Charger> = emptyList()): NaviSession.Choice? = kotlinx.coroutines.coroutineScope {
     // the index, IDmate's rain, the heights and the weather side by side, each with a limit (19.11.2026: "Bei langen Routen
     // ... dauert das über 30 Sekunden bis zu einer Minute ... bei schlechter Verbindung"): without an answer in time
     // the plan goes on without it, as it does without the server's heights or the weather
@@ -88,10 +88,12 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
     chargeLog("charging: ${c.kind} speeds: " + (if (planLimits != null) "the map's limits along the route" else "the route's own (limits not in time)") +
         ", open motorway at " + (NaviPace.cruise(context)?.let { "%.0f km/h (learned)".format(java.util.Locale.ROOT, it) } ?: "the route's speed (not learned yet)"))
     // Navi L-056: once the speeds are chosen, the plan counts with them (a fresh walker along the line for each track)
+    val (speeds, tie) = TravelSpeed.speeds(context)
+    val cruise = NaviPace.cruise(context)
     var advised: ChargeSpeed.Advice? = null
-    fun tr(r: uniffi.ferrostar.Route) = ChargePlanner.track(r, car, heights = heights, weather = weather,
-        speed = advised?.let { a -> planLimits?.let { l -> ChargeSpeed.legs(a.kmh, a.endsM, l.walker()) } }
-            ?: NaviPace.along(planLimits?.walker(), NaviPace.cruise(context), emptyList()))
+    fun pace() = advised?.let { a -> planLimits?.let { l -> ChargeSpeed.legs(a.kmh, a.endsM, l.walker()) } }
+        ?: NaviPace.preview(planLimits?.walker(), cruise, speeds)
+    fun tr(r: uniffi.ferrostar.Route) = ChargePlanner.track(r, car, heights = heights, weather = weather, speed = pace())
     val settings = net.prototux.aare.Settings(context)
     // home with a wallbox: the car may arrive with the driver's value for home (O205), it charges there anyway
     val home = Places.isHomeWithWallbox(Places.load(context), to.latitude, to.longitude)
@@ -154,14 +156,14 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
                 solve = { t, ch -> ChargeChain.solve(t, ChargeCorridor.candidates(t, { _, _, _ -> emptyList() }, rules, 0, ownChargers,
                     ch.filter { it !in ownChargers }), car, car.socPercent, rules) },
                 // Navi L-058, L-059: the driver's own travel speed for today, else the travel style's speeds
-                speeds = TravelSpeed.speeds(context).first, tieMin = TravelSpeed.speeds(context).second)
+                speeds = speeds, tieMin = tie)
         }.onFailure { chargeLog("charging: ${c.kind} speed advice failed: ${it.message}") }.getOrNull() }
         chargeLog("charging: ${c.kind} speed advice " + (advised?.describe() ?: "none (too little open road, or no plan at the speeds weighed)") +
             " (%.0f ms)".format(java.util.Locale.ROOT, (System.nanoTime() - t0) / 1e6), net.prototux.aare.DiagLog.Level.INFO)
     }
     // Navi L-061: what each travel style comes to on this route (its rules and speeds, worked out on the tablet - no
     // request to the map server), for the choice in the preview; beside the routing
-    val styleEstimates = if (!overStops) null else scope.async(kotlinx.coroutines.Dispatchers.Default) {
+    val styleEstimates = if (!overStops) null else async(kotlinx.coroutines.Dispatchers.Default) {
         TravelSpeed.Style.entries.associateWith { st -> runCatching {
             val r = ChargePlanner.Rules.of(settings, st, trip = false).copy(atDestination = rules.atDestination)
             val a = planLimits?.let { lim -> ChargeSpeed.advise(trackAt = { fn -> ChargePlanner.track(c.route, car, heights = heights, weather = weather, speed = fn) },
@@ -170,7 +172,9 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
                 solve = { t, ch -> ChargeChain.solve(t, ChargeCorridor.candidates(t, { _, _, _ -> emptyList() }, r, 0, ownChargers,
                     ch.filter { it !in ownChargers }), car, car.socPercent, r) },
                 speeds = st.speeds, tieMin = st.tieMin) }
-            val res = a?.plan ?: ChargeChain.plan(tr(c.route), car, car.socPercent, index::near, r, mandatory = ownChargers)
+            // Apply this style’s cap independently of the style currently selected.
+            val res = a?.plan ?: ChargeChain.plan(ChargePlanner.track(c.route, car, heights = heights, weather = weather,
+                speed = NaviPace.preview(planLimits?.walker(), cruise, st.speeds)), car, car.socPercent, index::near, r, mandatory = ownChargers)
             (res.tripMinutes + res.links.size * ChargePlanner.stopExtraMinutes) to res.links.size
         }.getOrNull() }.filterValues { it != null }.mapValues { it.value!! }
     }
@@ -178,22 +182,26 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
         routing.plan(c.route, car, car.socPercent, index::near, rules, ownChargers, overStops)
     }
     val plan = out.plan
+    val plannedRoad = if (plan.stops.isEmpty()) c.route else out.route
     // one line per plan (L-029 Diagnose): candidates, chain, arrivals, buffer, weather, requests, time on the device
     chargeLog(ChargeRouting.logLine(c.kind.name, out.route.distance / 1000, car.socPercent, out.plan, out, rules, weatherNote))
-    tr(out.route).parts?.let { chargeLog("charging: ${c.kind} energy: $it") }
+    val drive = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        PreviewDrive.measure(plannedRoad.geometry.size, pace()) { fn ->
+            ChargePlanner.track(plannedRoad, car, heights = heights, weather = weather, speed = fn)
+        }
+    }
+    drive.track.parts?.let { chargeLog("charging: ${c.kind} energy: $it") }
     out.notes.forEach { chargeLog("charging: ${c.kind} $it") }
     if (out.first.field.isNotEmpty()) chargeLog("charging: ${c.kind} candidates - ${out.first.field}")
     // a plan that does not reach the destination with its stops: every stop into the log (P-044)
     if (plan.arrivePercent < rules.atDestination - 0.5 && plan.stops.isNotEmpty())
         chargeLog("charging: ${c.kind} falls short - charged up to ${rules.chargeUpTo.toInt()} %, preferred: ${rules.preferred.ifEmpty { setOf("none") }.joinToString()}")
     // the speeds on the route as planned over its chargers (each stretch ends at a stop of the plan)
-    val speed = advised?.along(plan.stops.map { it.atM }, out.route.distance)
+    val speed = advised?.along(plan.stops.map { it.atM }, plannedRoad.distance)
     val styles = styleEstimates?.await().orEmpty()
     if (styles.isNotEmpty()) chargeLog("charging: ${c.kind} travel styles - " + styles.entries.joinToString { (st, v) ->
         "%s %.0f min, %d stop(s)".format(java.util.Locale.ROOT, st.name.lowercase(), v.first, v.second) })
-    if (plan.stops.isEmpty()) return NaviSession.Choice(c.kind, c.route, plan, speed, styles)
-    if (!overStops) return null
-    return NaviSession.Choice(c.kind, out.route, plan, speed, styles)
+    if (plan.stops.isNotEmpty() && !overStops) null else NaviSession.Choice(c.kind, plannedRoad, plan, speed, styles, drive)
 }
 
 /**
@@ -232,7 +240,7 @@ internal fun NaviScreenState.roundClosuresNow(choices: List<NaviSession.Choice>)
         session.direction = raw(free)   // Navi L-068: round the closed road is the road kept from now on
         session.go(free, simulate = testDrive)
         startRolling(free)
-        show(free); drawRoute(free); limits = null
+        drawRoute(free); limits = null
         scope.launch { limits = NaviLimits.load(context, raw(free), free) }
     }
 }
@@ -291,7 +299,7 @@ internal fun NaviScreenState.switchToPlan(c: NaviSession.Choice, car: EnergyMode
  */
 internal fun NaviScreenState.chargePlanned(kind: NaviSession.Kind, out: NaviSession.Choice?, car: EnergyModel.Car, name: String,
                   own: List<Pair<Position, String>>, destination: String, to: Position) {
-    if (startedPending == kind && guiding) {
+    if (startedPending == kind && guiding && panel !is NaviStep.Preview) {
         startedPending = null
         if (out != null) switchToPlan(out, car, to)
     }
@@ -344,6 +352,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
                                     keepArrive: Boolean = false) {
     throughClosure = through
     if (!through) detourKept = null
+    resetPreviewRoads()
     val epoch = ++planEpoch
     arriveRelax.clear()
     // Navi L-076: the full reserve asked for holds for this destination only
@@ -474,12 +483,8 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
         // the routes at once (19.11.2026: "damit die Oberfläche schneller erscheint, damit man schneller losfahren kann"):
         // shown and startable as they come; the charging stops are planned behind them and fill in each route as its
         // plan is done (O182)
-        val gen = ++planGen
-        val shownFirst = routeOptions.isNotEmpty()
-        val keep = chosen
-        routeOptions = choices.map { c -> optionOf(c, car, name, newOwn, to.name, pendingCharge = car != null) }
-        // the routes shown first stay chosen where the driver picked one; the closures may have changed them
-        pick(if (shownFirst) keep.coerceIn(0, routeOptions.size - 1) else 0)
+        previewRoads = choices
+        showRoads(choices, car, name, newOwn, to.name)
         net.prototux.aare.DiagLog.add("route: routes final after %.1f s (closures looked at)".format(java.util.Locale.ROOT,
             (android.os.SystemClock.elapsedRealtime() - askedAt) / 1000.0), area = "NAVI")
         // Navi L-068 (a) (04.12.2026: "Er soll die Route berechnen, er soll danach die Route berechnen mit Stau, diese beiden
@@ -494,18 +499,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
         val b = org.maplibre.spatialk.geojson.BoundingBox(all.minOf { it.longitude }, all.minOf { it.latitude }, all.maxOf { it.longitude }, all.maxOf { it.latitude })
         scope.launch { camera.animateTo(b, 0.0, 0.0, PaddingValues(start = 640.dp, top = 80.dp, end = 80.dp, bottom = 160.dp)) }
         if (car == null) { chargeLog("charging: no car profile or no battery level - no charging planned"); return@launch }
-        val began = android.os.SystemClock.elapsedRealtime()
-        // with the car's profile each route is planned over chargers where the battery would not reach (O182), all side by
-        // side; each on its own (Navi I-003): a failure in one took the charging stops of all of them away
-        val done = kotlinx.coroutines.coroutineScope { choices.map { c -> async {
-            val out = runCatching { charged(c, car, from, toPos, via, onlyOne = choices.size == 1) }
-                .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; Log.w(TAG, "charging plan failed for ${c.kind}", e); chargeLog("charging: plan failed for ${c.kind}, without charging stops: ${e.message ?: e}") }
-                .getOrElse { c }
-            if (planGen == gen && planEpoch == epoch) chargePlanned(c.kind, out, car, name, newOwn, to.name, toPos)
-            out
-        } }.map { it.await() } }
-        chargeLog("charging: from %.0f %% (%s), stops %s, planned in %.1f s".format(car.socPercent, if (CarDataService.debugSoc != null) "test" else "IDmate",
-            done.joinToString { it?.charging?.stops?.size?.toString() ?: "-" }, (android.os.SystemClock.elapsedRealtime() - began) / 1000.0))
+        planPreviewCharges(choices, car, name, newOwn, to.name, from, toPos, via)
     }
 }
 

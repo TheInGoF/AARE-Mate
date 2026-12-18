@@ -188,7 +188,7 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
                         CancelButton(Modifier.heightIn(min = 64.dp), label = net.prototux.aare.R.string.mate_navi_menu_end) { end() }
                         Spacer(Modifier.width(12.dp))
                         // back to the car at once, without waiting for the glide back
-                        if (!following) { RecenterButton { touchedAt = 0L }; Spacer(Modifier.width(12.dp)) }
+                        if (!mapFollow.following) { RecenterButton { mapFollow.recenter() }; Spacer(Modifier.width(12.dp)) }
                         // the voice on or off (F4, as Google's loudspeaker button), beside "Navigation beenden" at the driver's side
                         VoiceButton(voiceMode) { voiceMode = voiceMode.next(); speaker.mode = voiceMode }
                     }

@@ -46,6 +46,13 @@ internal object NaviPace {
         return if (works) minOf(v, WORKS_KMH) else v
     }
 
+    /** Even without speed advice the efficient style or a fixed speed caps the preview.
+     * Missing limit data never makes the route faster. */
+    fun preview(limitAt: ((Position) -> Int?)?, cruise: Double?, speeds: List<Int>): (Double, Position, Double) -> Double {
+        val cap = speeds.singleOrNull()?.toDouble() ?: Double.POSITIVE_INFINITY
+        return { _, p, base -> minOf(cap, speedAt(base, limitAt?.invoke(p), cruise, false)) }
+    }
+
     /**
      * The speed function for a track (ChargePlanner.track): the limits looked up by place ([limitAt], a NaviLimits walker
      * or none), the works as stretches in metres along the route ([worksM]).

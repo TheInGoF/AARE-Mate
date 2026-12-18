@@ -102,6 +102,7 @@
     <string name="mate_navi_style_short_efficient">Efficient</string>
     <string name="mate_navi_style_short_optimal">Optimal</string>
     <string name="mate_navi_style_short_fast">Fast</string>
+    <string name="mate_navi_style_no_car">Comparing travel styles needs the car profile and battery level.</string>
     <string name="mate_navi_speed_chosen">Travel speed: %1$d km/h (chosen)</string>
     <string name="mate_navi_speed_advice_faster">At %1$d km/h: %2$s min%3$s</string>
     <plurals name="mate_navi_speed_advice_stops"><item quantity="one">, %1$s charging stop</item><item quantity="other">, %1$s charging stops</item></plurals>

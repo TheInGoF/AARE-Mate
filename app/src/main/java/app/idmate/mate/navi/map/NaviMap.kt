@@ -45,7 +45,7 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
     with<NaviScreenState, Unit>(st) {
         val altDensity = androidx.compose.ui.platform.LocalDensity.current.density
         androidx.compose.runtime.DisposableEffect(Unit) { app.idmate.mate.core.Memory.alive("navi map", true); onDispose { app.idmate.mate.core.Memory.alive("navi map", false) } }
-        MaplibreMap(modifier = Modifier.fillMaxSize(), baseStyle = style, cameraState = camera, styleState = styleState, options = options,
+        MaplibreMap(modifier = Modifier.fillMaxSize().observeMapGestures(mapFollow), baseStyle = style, cameraState = camera, styleState = styleState, options = options,
             // O217: "lange auf das gewünschte Ziel in der Map drücken" - a pin there and the choice, as Google offers it
             // L-092: a station of the alternatives tapped on the map - the nearest within a finger's width
             onMapClick = { pos, _ ->
@@ -67,7 +67,7 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
                     val hit = altMarks.minByOrNull { GeoMath.metres(it.charger.at, pos) }
                         ?.takeIf { GeoMath.metres(it.charger.at, pos) < 36 * mPerPx }
                     if (hit == null) org.maplibre.compose.util.ClickResult.Pass else {
-                        altPicked = hit; planLook = hit.charger.at; following = false; touchedAt = android.os.SystemClock.uptimeMillis()
+                        altPicked = hit; planLook = hit.charger.at; mapFollow.pause(android.os.SystemClock.uptimeMillis())
                         Log.i(TAG, "trip plan: alternative tapped on the map")
                         org.maplibre.compose.util.ClickResult.Consume
                     }
@@ -190,7 +190,9 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
             // also statt 3 Spuren 2 Spuren ... Es wäre allerdings logischer, wenn er sowas ... als normale Baustelle anzeigt.
             // Ich habe überall die Xe auf der Route") - TomTom marks a carriageway of road works closed while the traffic
             // goes on narrowed or switched over: drawn with the road works sign; closed stretches beside the route keep the X
-            val routeNow = remember(drawnLine, routeJson) { drawnLine.ifEmpty { planned?.let { raw(it) }.orEmpty() } }
+            val routeNow = remember(drawnLine, planned, panel is NaviStep.Preview) {
+                if (panel is NaviStep.Preview) planned?.let { raw(it) }.orEmpty() else drawnLine
+            }
             val (worksLines, closedOnly) = remember(closedLines, routeNow) {
                 closedLines.partition { l -> routeNow.size > 1 && NaviClosures.onClosures(routeNow, listOf(l)) > 0 } }
             fun lineJson(ls: List<List<Position>>) = ls.takeIf { it.isNotEmpty() }?.let {
