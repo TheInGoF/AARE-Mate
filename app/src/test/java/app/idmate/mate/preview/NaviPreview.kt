@@ -39,6 +39,7 @@ import app.idmate.mate.navi.map.MenuTile
 import app.idmate.mate.navi.map.NaviMenu
 import app.idmate.mate.navi.map.NaviStep
 import app.idmate.mate.navi.route.NaviRouteList
+import app.idmate.mate.navi.route.NaviSession.Kind
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.NaviTripPlanPanel
 import app.idmate.mate.navi.route.PlanHeader
@@ -159,6 +160,31 @@ class NaviPreview {
                     }
                     app.idmate.mate.navi.charge.NaviClosureCard("Achtung: Sperrung A9", "Unfall · Route führt darum herum · etwa 38 min länger",
                         Modifier.align(Alignment.TopEnd).padding(16.dp).widthIn(max = 620.dp)) {}
+                }
+            }
+        }
+    }
+
+    /** First change just the style, then choose the other road. */
+    @Test fun naviRoadAndStyle() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val main = Preview("Musterstadt", 30.0, 35.0, 4.7, 35.0, false,
+            styles = TravelSpeed.Style.entries.associateWith { 34.0 to 0 })
+        val delays = mapOf(Kind.FAST to 5, Kind.ALT to 0)
+        shoot("navi-strecke-fahrstil") {
+            CompositionLocalProvider(LocalDensity provides car(0.94f)) {
+                Row(Modifier.fillMaxSize().padding(top = 130.dp, bottom = 130.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    for ((style, chosen) in listOf(TravelSpeed.Style.OPTIMAL to 0, TravelSpeed.Style.EFFICIENT to 0,
+                        TravelSpeed.Style.EFFICIENT to 1)) {
+                        val other = if (style == TravelSpeed.Style.EFFICIENT) Preview("Musterstadt", 33.0, 37.0, 4.9, 35.0, false)
+                            else Preview("Musterstadt", 33.0, 36.0, 5.2, 34.0, false)
+                        val roads = listOf(Kind.FAST to main, Kind.ALT to other)
+                        NaviPanel(Modifier.width(560.dp)) {
+                            NaviRoutePreview(roads[chosen].second, null, "Musterstadt", roads, chosen, 0,
+                                onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
+                                style = style, onStyle = {}, delays = delays)
+                        }
+                    }
                 }
             }
         }

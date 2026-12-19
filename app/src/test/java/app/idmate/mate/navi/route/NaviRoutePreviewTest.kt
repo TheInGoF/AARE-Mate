@@ -5,8 +5,13 @@ package app.idmate.mate.navi.route
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,6 +20,7 @@ import app.idmate.mate.navi.charge.ChargeChain
 import app.idmate.mate.navi.charge.ChargeSpeed
 import app.idmate.mate.navi.charge.TravelSpeed
 import app.idmate.mate.navi.map.estimating
+import app.idmate.mate.navi.route.NaviSession.Kind
 import app.idmate.mate.theme.Mate
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -48,15 +54,16 @@ class NaviRoutePreviewTest {
     @Test fun figuresAsEverywhere() {
         show(preview(301.0, 215.0))
         rule.onNodeWithText("301 km").assertIsDisplayed()          // before: "301,0 km"
-        rule.onNodeWithText("3 h 35").assertIsDisplayed()
-        // the styles in the same way as the figures (before "3:52 h"), the stops counted right
-        rule.onNodeWithText("3 h 52 · 1 Ladestopp").assertIsDisplayed()
-        rule.onNodeWithText("3 h 41 · 2 Ladestopps").assertIsDisplayed()
+        rule.onNodeWithText("Strecke wählen").assertDoesNotExist()
+        rule.onNode(hasText("3 h 35") and hasText("Optimal")).assertIsSelected()
+        // A compact charger icon and count, with spoken singular and plural.
+        rule.onNode(hasText("3 h 52") and hasContentDescription("1 Ladestopp")).assertIsDisplayed()
+        rule.onNode(hasText("3 h 41") and hasContentDescription("2 Ladestopps")).assertIsDisplayed()
     }
 
     @Test fun switchingTravelStylesUpdatesTheMainTimeImmediately() {
         val p = preview(301.0, 215.0)
-        val selected = androidx.compose.runtime.mutableStateOf(TravelSpeed.Style.OPTIMAL)
+        val selected = mutableStateOf(TravelSpeed.Style.OPTIMAL)
         rule.setContent {
             Column(Modifier.width(560.dp).height(1060.dp)) {
                 NaviPreview(p.estimating(selected.value, p.styles), null, "Musterstadt", emptyList(), 0, 0,
@@ -66,14 +73,51 @@ class NaviRoutePreviewTest {
         }
         for ((key, time) in listOf("Effizient" to "3 h 52", "Schnell" to "3 h 41", "Optimal" to "3 h 35")) {
             rule.onNodeWithText(key).performClick()
-            rule.onNodeWithText(time).assertIsDisplayed()
+            rule.onNode(hasText(time) and hasText(key)).assertIsSelected()
+            rule.onNode(hasText(time) and !hasText(key)).assertIsDisplayed()
         }
+    }
+
+    @Test fun roadAndStyleRemainIndependentEvenWhenTrafficArrives() {
+        val style = mutableStateOf(TravelSpeed.Style.OPTIMAL)
+        val chosen = mutableStateOf(0)
+        val delays = mutableStateOf(emptyMap<Kind, Int>())
+        val roads = listOf(
+            Kind.FAST to Preview("Test", 30.0, 35.0, 4.7, 35.0, false,
+                styles = TravelSpeed.Style.entries.associateWith { 34.0 to 0 }),
+            Kind.ALT to Preview("Test", 33.0, 36.0, 5.2, 34.0, false))
+        rule.setContent {
+            Column(Modifier.width(520.dp).height(660.dp)) {
+                NaviPreview(roads[chosen.value].second, null, "Test", roads, chosen.value, 0,
+                    onPick = { chosen.value = it }, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
+                    style = style.value, onStyle = { style.value = it }, delays = delays.value)
+            }
+        }
+        rule.onNodeWithText("Strecke wählen").assertIsDisplayed()
+        rule.onNodeWithText("Fahrstil auf dieser Strecke").assertIsDisplayed()
+        rule.onNodeWithText("Hauptroute").assertIsSelected()
+        rule.onNode(hasText("Optimal") and hasText("Früheste Ankunft")).assertIsSelected()
+        rule.runOnIdle { delays.value = mapOf(Kind.FAST to 5, Kind.ALT to 0) }
+        rule.onNode(hasText("Hauptroute") and hasText("40 min") and hasText("inkl. 5 min Stau")).assertIsSelected()
+        rule.onNode(hasText("Alternative") and hasText("36 min")).assertIsNotSelected()
+        // Identical estimates without stops do not repeat three slightly different times below the route.
+        rule.onNodeWithText("39 min").assertDoesNotExist()
+        rule.onNode(hasText("Schnell") and hasText("Kurze Ladestopps")).performClick()
+        rule.onNodeWithText("Hauptroute").assertIsSelected()
+        rule.onNodeWithText("Alternative").performClick()
+        rule.onNodeWithText("Schnell").assertIsSelected()
+        rule.onNodeWithText("Alternative").assertIsSelected()
+        rule.onNode(hasText("Effizient") and hasText("Bis 120 km/h")).performClick()
+        rule.onNodeWithText("Effizient").assertIsSelected()
+        rule.onNodeWithText("Alternative").assertIsSelected()
+        rule.onNodeWithText("Hauptroute").assertIsNotSelected()
+        rule.onNodeWithText("34 %").assertIsDisplayed()
     }
 
     @Test fun aShortRouteInMetres() {
         show(preview(0.4, 2.0))
         rule.onNodeWithText("400 m").assertIsDisplayed()           // before: "0,4 km", and "0 km" on a route card
-        rule.onNodeWithText("2 min").assertIsDisplayed()
+        rule.onNode(hasText("2 min") and !hasText("Optimal")).assertIsDisplayed()
     }
 
     @Test fun theSpeedSignTakesATap() {

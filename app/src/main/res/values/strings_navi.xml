@@ -93,7 +93,7 @@
     <string name="mate_navi_plan_leg_speed">advised %1$d km/h</string>
     <string name="mate_navi_speed_advice">Advised on the motorway: %1$s km/h</string>
     <string name="mate_navi_travel_speed">Travel style of this journey</string>
-    <string name="mate_navi_travel_speed_hint">For this journey on the open motorway, across midnight too – until the car has rested six hours. Limits stay; the charging plan and the arrival count with it, the route stays the quickest.</string>
+    <string name="mate_navi_travel_speed_hint">Your driving style sets your cruising speed on open motorways and shapes your charging stops. Your route stays selected and speed limits still apply. The setting resets after six hours parked.</string>
     <string name="mate_navi_style_efficient">Efficient – few, longer stops</string>
     <string name="mate_navi_style_optimal">Optimal – quickest arrival</string>
     <string name="mate_navi_style_fast">Fast – short charging stops</string>
@@ -173,8 +173,14 @@
     <string name="mate_navi_searching">Searching…</string>
     <string name="regions_none_yet">The map server is connected but has not built any package yet. Choose the regions on the map server’s page (port 8095).</string>
     <string name="mate_navi_cancel">Cancel</string>
-    <string name="mate_navi_route_fast">Fast</string>
-    <string name="mate_navi_route_eco">Economical</string>
+    <string name="mate_navi_choose_route">Choose route</string>
+    <string name="mate_navi_style_on_route">Driving style for this route</string>
+    <string name="mate_navi_style_cap">Up to %1$d km/h</string>
+    <string name="mate_navi_style_earliest">Earliest arrival</string>
+    <string name="mate_navi_style_short_stops">Shorter stops</string>
+    <string name="mate_navi_destination_battery">Battery at arrival</string>
+    <string name="mate_navi_route_fast">Main route</string>
+    <string name="mate_navi_route_eco">Eco route</string>
     <string name="mate_navi_arrive_more">Plan a stop to arrive with %1$d %%</string>
     <string name="mate_navi_route_jam">incl. %1$d min traffic</string>
     <string name="mate_navi_route_free">no traffic</string>

@@ -2,23 +2,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.AltRoute
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EvStation
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,8 +37,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.core.distance
 import app.idmate.mate.core.duration
@@ -39,10 +58,10 @@ import app.idmate.mate.navi.charge.ChargeSpeed
 import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.charge.PlusPole
 import app.idmate.mate.navi.charge.TravelSpeed
+import app.idmate.mate.navi.charge.lowFrame
 import app.idmate.mate.navi.guide.AdviceSign
 import app.idmate.mate.navi.map.CancelButton
 import app.idmate.mate.navi.map.PanelHeader
-import app.idmate.mate.navi.charge.lowFrame
 import app.idmate.mate.theme.Mate
 import kotlin.math.roundToInt
 import net.prototux.aare.R
@@ -114,48 +133,35 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
     // the middle scrolls when it is taller than the screen allows (with charging stops it is: 16.11.2026 "buttons unten
     // gequetscht. kann man nicht hoch schieben"); the header and the buttons stay where they are
     Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-        // the routes to choose (O180): fast, economical, alternative - the chosen one in the accent
-        if (options.size > 1) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                options.forEachIndexed { i, (kind, o) ->
-                    val sel = i == chosen
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (sel) Mate.accentContainer else Mate.surface)
-                        .clickable { onPick(i) }.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                        Text(stringResource(when (kind) { NaviSession.Kind.FAST -> R.string.mate_navi_route_fast; NaviSession.Kind.ECO -> R.string.mate_navi_route_eco
-                            NaviSession.Kind.ALT -> R.string.mate_navi_route_alt }), style = MaterialTheme.typography.labelLarge, color = if (sel) Mate.onAccentContainer else Mate.textDim)
-                        val jam = delays[kind]
-                        val m = (o.minutes + (jam ?: 0)).roundToInt().coerceAtLeast(1)
-                        Text(duration(m.toDouble(), short = true),
-                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Mate.text)
-                        Text(distance(o.km * 1000) + (o.arrivalPercent?.let { " · ${it.coerceAtLeast(0.0).roundToInt()} %" } ?: ""),
-                            style = MaterialTheme.typography.bodySmall, color = Mate.textDim)
-                        // with the traffic on it now: what it costs, or that the road is free
-                        if (jam != null) Text(if (jam >= 1) stringResource(R.string.mate_navi_route_jam, jam) else stringResource(R.string.mate_navi_route_free),
-                            style = MaterialTheme.typography.bodySmall, color = if (jam >= 1) Mate.warn else Mate.textDim, maxLines = 1)
-                    }
-                }
-            }
-            Spacer(Modifier.size(16.dp))
+        val multiple = options.size > 1
+        if (multiple) {
+            RoadChoices(options, chosen, delays, onPick)
+            Spacer(Modifier.size(14.dp))
         }
         val l = LocalConfiguration.current.locales[0]
         // the chosen route's traffic in its time and arrival (one route alone has no choice above: said below the figures)
         val jamNow = options.getOrNull(chosen)?.let { delays[it.first] }
         val arrival = Clock.format(System.currentTimeMillis() + ((p.minutes + (jamNow ?: 0)) * 60_000).toLong())
-        val min = (p.minutes + (jamNow ?: 0)).roundToInt().coerceAtLeast(1)
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            Figure(distance(p.km * 1000), stringResource(R.string.mate_navi_eta_distance), Mate.text)
-            Figure(duration(min.toDouble(), short = true), stringResource(R.string.mate_navi_eta_time), Mate.text)
-            Figure(arrival, stringResource(R.string.mate_navi_eta_arrival), Mate.accent)
+        // With road cards, distance and time are already visible on the selected card.
+        if (!multiple) {
+            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                Figure(distance(p.km * 1000), stringResource(R.string.mate_navi_eta_distance), Mate.text)
+                Figure(duration(p.minutes + (jamNow ?: 0), short = true), stringResource(R.string.mate_navi_eta_time), Mate.text)
+                Figure(arrival, stringResource(R.string.mate_navi_eta_arrival), Mate.accent)
+            }
+            if (jamNow != null && jamNow >= 1) {
+                Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.mate_navi_route_jam, jamNow), style = MaterialTheme.typography.bodyMedium, color = Mate.warn)
+            }
+            Spacer(Modifier.size(16.dp))
         }
-        if (jamNow != null && jamNow >= 1 && options.size <= 1) {
-            Spacer(Modifier.size(6.dp))
-            Text(stringResource(R.string.mate_navi_route_jam, jamNow), style = MaterialTheme.typography.bodyMedium, color = Mate.warn)
-        }
-        Spacer(Modifier.size(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        // Keep the frame and plus pole beside a low arrival level inside the panel.
+        Row(Modifier.fillMaxWidth().padding(end = 32.dp),
+            horizontalArrangement = if (multiple) Arrangement.SpaceBetween else Arrangement.spacedBy(28.dp)) {
+            if (multiple) Figure(arrival, stringResource(R.string.mate_navi_eta_arrival), Mate.accent)
             Figure(p.kwh?.let { stringResource(R.string.energy_kwh, String.format(l, "%.1f", it)) } ?: "–", stringResource(R.string.mate_navi_trip_energy), Mate.text)
             Box(Modifier.lowFrame(p.low && p.arrivalPercent != null, outX = 10.dp, outY = 5.dp)) {
-                Figure(p.arrivalPercent?.let { "${it.coerceAtLeast(0.0).roundToInt()} %" } ?: "–", stringResource(R.string.mate_navi_charge_at_destination),
+                Figure(p.arrivalPercent?.let { "${it.coerceAtLeast(0.0).roundToInt()} %" } ?: "–", stringResource(R.string.mate_navi_destination_battery),
                     if (p.needsCharge) Mate.warn else Mate.text)
                 // a charge is needed on the way: the plus pole, as on the tile while driving
                 if (p.needsCharge) PlusPole(Modifier.align(Alignment.TopEnd).padding(start = 8.dp).size(24.dp).offset(x = 26.dp, y = (-6).dp))
@@ -168,37 +174,14 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
             Spacer(Modifier.size(14.dp))
             Row(Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(Mate.plate).clickable(onClick = arriveAsk.second)
                 .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.EvStation, null, tint = Mate.warn, modifier = Modifier.size(26.dp))
+                Icon(Icons.Rounded.EvStation, null, tint = Mate.warn, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(stringResource(R.string.mate_navi_arrive_more, arriveAsk.first), style = MaterialTheme.typography.titleSmall, color = Mate.text, fontWeight = FontWeight.SemiBold)
             }
         }
-        // Navi L-056 ("das lohnt sich, wenn du mit 120 bis nach Potsdam fährst … als wenn du mit 150 bis nach Beelitz fährst"):
-        // the speed worth driving on the open motorway, per stretch where they differ, and what the quickest faster one brings
-        // L-059 ("vor der Routenberechnung sagen, man will die Route effizient gestalten, optimal oder schnell"): the
-        // three styles at hand before the start; a pick plans the stops anew
         if (onStyle != null) {
-            Spacer(Modifier.size(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (st in TravelSpeed.Style.entries) {
-                    val on = style == st
-                    Column(Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp))
-                        .background(if (on) Mate.accent else Mate.surface).clickable { onStyle(st) }.padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text(stringResource(when (st) {
-                            TravelSpeed.Style.EFFICIENT -> R.string.mate_navi_style_short_efficient
-                            TravelSpeed.Style.OPTIMAL -> R.string.mate_navi_style_short_optimal
-                            TravelSpeed.Style.FAST -> R.string.mate_navi_style_short_fast
-                        }), style = MaterialTheme.typography.titleSmall, color = if (on) Mate.onAccent else Mate.text, fontWeight = FontWeight.SemiBold)
-                        // L-061: what the style comes to on this route - the trip in all and its stops (worked out on the tablet)
-                        p.styles[st]?.let { estimate ->
-                            val (minutes, stops) = if (on && !p.pending) p.minutes to p.stops.size else estimate
-                            Text(duration(minutes + (jamNow ?: 0), short = true) + " · " + androidx.compose.ui.res.pluralStringResource(R.plurals.mate_navi_idmate_stops, stops, stops),
-                                style = MaterialTheme.typography.bodySmall, color = if (on) Mate.onAccent else Mate.textDim, maxLines = 1)
-                        }
-                    }
-                }
-            }
+            Spacer(Modifier.size(18.dp))
+            StyleChoices(p, style, jamNow ?: 0, onStyle)
             if (!canPlan) {
                 Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.mate_navi_style_no_car), style = MaterialTheme.typography.bodyMedium, color = Mate.textDim)
@@ -236,7 +219,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
         RouteOptionsButton(Modifier.fillMaxWidth(), onOptions)
         // O213: only the chosen networks - said when they do not reach and others are planned
         val ctx = androidx.compose.ui.platform.LocalContext.current
-        val rules = androidx.compose.runtime.remember(p) { ChargePlanner.Rules.of(net.prototux.aare.Settings(ctx)) }
+        val rules = remember(p) { ChargePlanner.Rules.of(net.prototux.aare.Settings(ctx)) }
         if (rules.strict && p.stops.any { rules.outside(it.charger) }) {
             Spacer(Modifier.size(10.dp))
             Text(stringResource(R.string.mate_navi_networks_outside, rules.preferred.mapNotNull { ChargeNetworks.name(it) }.sorted().joinToString(", ")),
@@ -267,6 +250,97 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
             contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.mate_navi_start) + (if (countdown > 0) " · $countdown" else ""),
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = Mate.onAccent)
+        }
+    }
+}
+
+@Composable
+private fun ChoiceHeading(icon: ImageVector, title: String) {
+    Row(Modifier.semantics { heading() }, verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = Mate.textSoft, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Mate.text)
+    }
+    Spacer(Modifier.size(8.dp))
+}
+
+/** The road cards mirror the map. Only these buttons switch between roads. */
+@Composable
+private fun RoadChoices(options: List<Pair<NaviSession.Kind, Preview>>, chosen: Int,
+                        delays: Map<NaviSession.Kind, Int>, onPick: (Int) -> Unit) {
+    ChoiceHeading(Icons.AutoMirrored.Rounded.AltRoute, stringResource(R.string.mate_navi_choose_route))
+    Row(Modifier.selectableGroup().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        options.forEachIndexed { index, (kind, road) ->
+            val selected = index == chosen
+            val shape = RoundedCornerShape(16.dp)
+            val jam = delays[kind]
+            Column(Modifier.weight(1f).fillMaxHeight().clip(shape)
+                .background(if (selected) Mate.accentContainer else Mate.surfaceHigh)
+                .then(if (selected) Modifier.border(2.dp, Mate.onAccentContainer, shape) else Modifier)
+                .selectable(selected, role = Role.RadioButton) { onPick(index) }
+                .padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(when (kind) {
+                        NaviSession.Kind.FAST -> R.string.mate_navi_route_fast
+                        NaviSession.Kind.ECO -> R.string.mate_navi_route_eco
+                        NaviSession.Kind.ALT -> R.string.mate_navi_route_alt
+                    }), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) Mate.onAccentContainer else Mate.textSoft)
+                    if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = Mate.onAccentContainer, modifier = Modifier.size(24.dp))
+                }
+                Text(duration(road.minutes + (jam ?: 0), short = true), style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold, color = Mate.text)
+                Text(distance(road.km * 1000) + (road.arrivalPercent?.let { " · ${it.coerceAtLeast(0.0).roundToInt()} %" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall, color = Mate.textSoft)
+                if (jam != null) {
+                    Text(if (jam > 0) stringResource(R.string.mate_navi_route_jam, jam) else stringResource(R.string.mate_navi_route_free),
+                        style = MaterialTheme.typography.bodySmall, color = if (jam > 0) Mate.warn else Mate.textSoft)
+                }
+            }
+        }
+    }
+}
+
+/** Show travel times when there is a difference to compare or charging stops to plan. */
+@Composable
+private fun StyleChoices(p: Preview, style: TravelSpeed.Style?, delay: Int, onStyle: (TravelSpeed.Style) -> Unit) {
+    ChoiceHeading(Icons.Rounded.Speed, stringResource(R.string.mate_navi_style_on_route))
+    val estimates = p.styles.values
+    val compare = p.stops.isNotEmpty() || estimates.any { it.second > 0 } ||
+        estimates.map { it.first.roundToInt() }.distinct().size > 1
+    Row(Modifier.selectableGroup().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (st in TravelSpeed.Style.entries) {
+            val selected = style == st
+            val detail = if (selected) Mate.onAccent else Mate.textSoft
+            Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp))
+                .background(if (selected) Mate.accent else Mate.surfaceHigh)
+                .selectable(selected, role = Role.RadioButton) { onStyle(st) }.padding(vertical = 8.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                val (name, hint) = when (st) {
+                    TravelSpeed.Style.EFFICIENT -> R.string.mate_navi_style_short_efficient to
+                        stringResource(R.string.mate_navi_style_cap, st.speeds.max())
+                    TravelSpeed.Style.OPTIMAL -> R.string.mate_navi_style_short_optimal to stringResource(R.string.mate_navi_style_earliest)
+                    TravelSpeed.Style.FAST -> R.string.mate_navi_style_short_fast to stringResource(R.string.mate_navi_style_short_stops)
+                }
+                Text(stringResource(name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                    color = if (selected) Mate.onAccent else Mate.text)
+                Text(hint, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, color = detail)
+                if (compare) p.styles[st]?.let { estimate ->
+                    val (minutes, stops) = if (selected && !p.pending) p.minutes to p.stops.size else estimate
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(duration(minutes + delay, short = true), style = MaterialTheme.typography.labelMedium, color = detail)
+                        if (stops > 0) {
+                            Spacer(Modifier.width(8.dp))
+                            val label = pluralStringResource(R.plurals.mate_navi_idmate_stops, stops, stops)
+                            Row(Modifier.clearAndSetSemantics { contentDescription = label }, verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.EvStation, null, tint = detail, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text(stops.toString(), style = MaterialTheme.typography.labelMedium, color = detail)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
