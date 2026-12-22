@@ -17,6 +17,15 @@ class EnergyTripTest {
         val curve = listOf(50.0 to 14.0, 100.0 to 18.0, 130.0 to 23.0)
         assertEquals(EnergyModel.powerW(100.0, car(-5f, curve)), EnergyModel.tripW(100.0, car(-5f, curve)), 1e-9)
     }
+    @Test fun fallingCityCurveDoesNotPredictFreeMotorwayDriving() {
+        val urban = car(15f, listOf(30.0 to 20.0, 50.0 to 14.0))
+        assertEquals(17.0, VehicleModels.kwh100(urban, 40.0), 1e-8)
+        val dragDelta = EnergyModel.dragW(130.0, urban) / 1300 - EnergyModel.dragW(50.0, urban) / 500
+        assertEquals(14.0 + dragDelta, VehicleModels.kwh100(urban, 130.0), 1e-8)
+        val narrow = urban.copy(curve = listOf(49.9999 to 13.0, 50.0 to 14.0))
+        assertEquals(14.0 + dragDelta, VehicleModels.kwh100(narrow, 130.0), 1e-8)
+    }
+
     @Test fun table() {
         assertEquals(2600.0, EnergyModel.climateW(0f), 1.0)
         assertEquals(4600.0, EnergyModel.climateW(-30f), 1.0)

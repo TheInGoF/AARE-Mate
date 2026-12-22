@@ -70,6 +70,31 @@ class NaviPreheatTest {
         assertEquals(0.25, r!!, 1e-9)
     }
 
+    @Test fun missingBandsInterpolateCappedMediansIndependentlyOfStorageOrder() {
+        val cold = "-5:0.19,0.20,0.76"
+        val warm = "10:0.70"
+        for (stored in listOf("$cold;$warm", "$warm;$cold")) {
+            val rates = NaviPreheat.Rates.decode(stored)
+            assertEquals(0.2, rates.at(-8.0), 1e-9)
+            assertEquals(0.3, rates.at(2.0), 1e-9)
+            assertEquals(0.4, rates.at(7.0), 1e-9)
+            assertEquals(0.5, rates.at(12.0), 1e-9)
+            assertEquals(4, rates.estimate(7.0).count)
+            assertEquals(1, rates.estimate(12.0).count)
+            assertEquals(50.0, NaviPreheat.advice(10.0, 2.0, 300, 30.0, rates)!!.minutes, 1e-8)
+        }
+    }
+
+    @Test fun aDamagedSampleDoesNotEraseOtherBands() {
+        val r = NaviPreheat.Rates.decode("0:0.22,broken,NaN;bad:0.3;5:0.35;10:;15:1.45")
+            .learn(Double.NaN, 0.3)
+        assertEquals(2, r.learnedCount())
+        assertEquals(0.22, r.at(1.0), 1e-9)
+        assertEquals(0.35, r.at(9.0), 1e-9)
+        val many = NaviPreheat.Rates.decode("0:" + List(15) { "0.4" }.joinToString(","))
+        assertEquals(NaviPreheat.Rates.KEEP, many.learnedCount())
+    }
+
     @Test fun watchSeesAWarming() {
         val w = NaviPreheat.Watch()
         val t0 = 1_000_000L

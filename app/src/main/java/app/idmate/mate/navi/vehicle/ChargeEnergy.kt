@@ -81,7 +81,7 @@ internal object ChargeEnergy {
      * now (null: not learned - the forecast's rain counts then).
      */
     fun track(points: List<Position>, kmh: DoubleArray, car: EnergyModel.Car, heights: Heights? = null, weather: Weather? = null,
-              learnedRain: ((Position, Double) -> Double)? = null, parts: Parts = Parts(), ferry: BooleanArray? = null): ChargePlanner.Track {
+              learnedRain: ((Position, Double) -> Double?)? = null, parts: Parts = Parts(), ferry: BooleanArray? = null): ChargePlanner.Track {
         val n = points.size
         val m = DoubleArray(n); val s = DoubleArray(n); val e = DoubleArray(n)
         var lastH = points.firstOrNull()?.let { heights?.at(it) }

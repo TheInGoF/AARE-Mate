@@ -13,7 +13,7 @@ import org.maplibre.spatialk.geojson.Position
  * Rain on the way (18.11.2026: "Die Regenberechnung ist fertig" - IDmate 1.2.345 serves its rain raster at /rain and
  * the extra consumption per grade, learned from the car's own trips, in /energy-model): the grade of the raster cell a
  * place lies in at the time the car gets there, and what that costs. Read by the charging plan for every piece of the
- * route ([ChargePlanner.track]); without a learned extra or without rain nothing changes.
+ * route ([ChargePlanner.track]); a wet grade with no learned value falls back to the weather forecast.
  * Not drawn on Mate Navi's map (18.11.2026: "Wetter und Regen nur im Dashboard, nicht in der Navi-Karte. Die Navi-Karte
  * soll so flüssig wie möglich laufen") - the rain is seen on the dashboard's map only.
  */
@@ -42,11 +42,17 @@ internal object NaviRain {
     /** Whether rain can change anything now: a raster and at least one learned grade. */
     val active: Boolean get() = grid != null && extra.any { it > 0 }
 
-    /** Extra kWh/100 km at [at] reached [secondsAhead] from now (0 without rain or a learned grade). */
-    fun kwh100At(at: Position, secondsAhead: Double): Double {
-        val g = grid ?: return 0.0
+    /** A dry cell overrides the forecast. A wet grade without measurements leaves the forecast in force. */
+    fun extraFor(level: Int, values: DoubleArray): Double? = when (level) {
+        0 -> 0.0
+        in 1..3 -> values.getOrNull(level)?.takeIf { it.isFinite() && it > 0.0 }
+        else -> null
+    }
+
+    fun kwh100At(at: Position, secondsAhead: Double): Double? {
+        val g = grid ?: return null
         val level = g.level(at.latitude, at.longitude, System.currentTimeMillis() + (secondsAhead * 1000).toLong())
-        return if (level in 1..3) extra[level] else 0.0
+        return extraFor(level, extra)
     }
 
     class Grid(val rain: DashData.Rain) {

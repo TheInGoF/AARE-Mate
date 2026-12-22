@@ -16,6 +16,22 @@ class TelemetryLiveTest {
     private fun t(src: String, atMs: Long, data: String) =
         """{"v":1,"src":"$src","ts":"${Instant.ofEpochMilli(atMs)}","seq":1,"type":"status","data":$data}"""
 
+    @Test fun badConsumptionCurveDoesNotInvalidateChargingData() {
+        for (point in listOf("""{"v":50,"kwh100":20}""", """{"v":49,"kwh100":18}""",
+            """{"v":90,"kwh100":"NaN"}""", """{"v":90,"kwh100":-1}""", "null")) {
+            val tel = Telemetry()
+            tel.acceptEnergyModel("""{"type":"energy_model","data":{"capacity":0,
+                "consumption":[{"v":50,"kwh100":14},$point],"charging":{"curve":[null,[50,140],[10],["NaN",120]]},
+                "recent":{"distance":51,"speed":0,"consumption":17},"rain":[{"level":1,"kwh100":-1}]}}""")
+            val model = tel.energyModel()
+            assertEquals(0, model.speeds.size)
+            assertEquals(140.0, model.dcKw.single(), 0.0)
+            assertEquals(0.0, model.rain[1], 0.0)
+            assertNull(model.capacityKwh)
+            assertNull(model.recentSpeed)
+        }
+    }
+
     @Test fun stickHoldsAgainstANewerServerValue() {
         val tel = Telemetry()
         val now = System.currentTimeMillis()

@@ -325,12 +325,30 @@
     <string name="mate_navi_tomtom_credit">Traffic © TomTom</string>
     <string name="mate_navi_stops_change_failed">The change could not be planned. The route stays as it was.</string>
     <string name="regions_no_server">No map server set yet – enter one under “Map server” first, then the regions show here.</string>
-    <string name="vehicle_hero">Mate reckons with three models of your car. They learn from your trips, charges and preheatings, and every route is planned with them.</string>
-    <string name="vehicle_fact_trips">Consumption learned from %1$d trips</string>
+    <string name="vehicle_hero">Change speed or battery temperature to compare range, charging time and preheating. These examples leave your route unchanged.</string>
+    <plurals name="vehicle_fact_trips">
+        <item quantity="one">Consumption learned from %1$d trip</item>
+        <item quantity="other">Consumption learned from %1$d trips</item>
+    </plurals>
+    <string name="vehicle_fact_idmate">Consumption curve from IDmate</string>
     <string name="vehicle_fact_physics">Consumption: ID.7 physics</string>
-    <string name="vehicle_fact_hits">Forecast within ±%1$s %% per 100 km (%2$d stretches)</string>
-    <string name="vehicle_fact_heat">Preheating %1$s K/min (%2$d measured)</string>
+    <plurals name="vehicle_fact_hits">
+        <item quantity="one">Typical error per 100 km · %1$s percentage points across %2$d leg</item>
+        <item quantity="other">Typical error per 100 km · %1$s percentage points across %2$d legs</item>
+    </plurals>
+    <plurals name="vehicle_fact_heat">
+        <item quantity="one">Preheating %1$s K/min · %2$d reading</item>
+        <item quantity="other">Preheating %1$s K/min · %2$d readings</item>
+    </plurals>
     <string name="vehicle_fact_heat_start">Preheating: learns the first time</string>
+    <string name="vehicle_speed_control">Driving speed</string>
+    <string name="vehicle_charge_control">Battery at plug-in</string>
+    <string name="vehicle_heat_control">Battery before preheating</string>
+    <string name="vehicle_charge_learned">Charging model adjusted using your IDmate measurements</string>
+    <string name="vehicle_charge_builtin">Standard ID.7 charging model</string>
+    <string name="vehicle_heat_interpolated">At %2$d °C outside, Mate estimates %1$s K/min from measurements in the neighbouring temperature bands (%3$d in total).</string>
+    <string name="vehicle_heat_row_extra">%1$d min longer</string>
+    <string name="vehicle_heat_row_even">No time saved</string>
     <string name="vehicle_cons_title">Consumption and range</string>
     <string name="vehicle_cons_per100">per 100 km at %1$d km/h</string>
     <string name="vehicle_cons_range">range on a full battery</string>
@@ -338,21 +356,24 @@
     <string name="vehicle_temp_now">now %1$d °C</string>
     <string name="vehicle_cons_wind">with 20 km/h head wind</string>
     <string name="vehicle_cons_cold">at %1$d °C outside</string>
-    <string name="vehicle_cons_source_idmate">Learned by IDmate from %1$d trips, heating at %2$d °C included. On the way Mate adds temperature, wind, rain and climbs along the route.</string>
+    <string name="vehicle_cons_source_idmate">The IDmate curve includes heating at %1$d °C. Along the route Mate accounts for temperature changes, wind, rain and climbs.</string>
     <string name="vehicle_cons_source_physics">ID.7 physics, matched to your average of %1$s kWh/100 km. On the way Mate adds temperature, wind, rain and climbs along the route.</string>
     <string name="vehicle_cons_source_plain">ID.7 physics. Once IDmate delivers trips, Mate learns your consumption.</string>
     <string name="vehicle_cons_recent">Last trips: %1$+d %% against the model – Mate evens it out.</string>
     <string name="vehicle_charge_title">Charging power</string>
     <string name="vehicle_charge_time">%1$d → %2$d %% with the battery at %3$d °C</string>
-    <string name="vehicle_charge_peak">peak at 20 %</string>
+    <string name="vehicle_charge_peak">Peak at %1$d %% charge</string>
     <string name="vehicle_axis_charge">kW by level, at %1$d kW</string>
     <string name="vehicle_battery_at">battery %1$d °C</string>
-    <string name="vehicle_charge_warm">warm: %1$d min</string>
-    <string name="vehicle_charge_cold">5 °C: %1$d min</string>
-    <string name="vehicle_charge_source">Charge curve of the ID.7 with %1$d kWh, power by battery temperature – full power from %2$d °C, the battery warms itself while charging. Mate plans every charging stop with it.</string>
+    <string name="vehicle_charge_warm">25 °C · %1$d min</string>
+    <string name="vehicle_charge_cold">5 °C · %1$d min</string>
+    <string name="vehicle_charge_source">The curves show power at a fixed battery temperature. The charging times include warming during the stop.</string>
     <string name="vehicle_heat_title">Preheating the battery</string>
-    <string name="vehicle_heat_rate">Your car warms the battery at %1$s K/min (measured at %2$d °C outside, %3$d preheatings).</string>
-    <string name="vehicle_heat_rate_start">Nothing measured yet: Mate reckons with %1$s K/min and learns with every preheating.</string>
+    <plurals name="vehicle_heat_rate">
+        <item quantity="one">At %2$d °C outside, Mate estimates %1$s K/min from %3$d reading.</item>
+        <item quantity="other">At %2$d °C outside, Mate estimates %1$s K/min from %3$d readings.</item>
+    </plurals>
+    <string name="vehicle_heat_rate_start">Mate starts with %1$s K/min and learns from measured warm-ups.</string>
     <string name="vehicle_heat_pick">Mate: preheat %1$d min, %2$s kWh</string>
     <string name="vehicle_heat_vw">VW: %1$d min, %2$s kWh</string>
     <string name="vehicle_heat_saves">%1$d min less heating, %2$s kWh saved – %3$s</string>
@@ -360,7 +381,7 @@
     <string name="vehicle_heat_slower">only %1$d min slower at the charger.</string>
     <string name="vehicle_heat_none">With the battery at %1$d °C preheating does not pay off for this charge – Mate suggests nothing then.</string>
     <string name="vehicle_heat_row">%1$d min heating</string>
-    <string name="vehicle_heat_row_saves">%1$d min faster charging</string>
+    <string name="vehicle_heat_row_saves">%1$d min saved</string>
     <string name="vehicle_heat_key_warm">Preheating</string>
     <string name="vehicle_heat_key_saves">Time saved at the charger</string>
     <string name="vehicle_heat_example">Example: battery %1$d °C, at %2$d kW from %3$d to %4$d %%, %5$d °C outside.</string>

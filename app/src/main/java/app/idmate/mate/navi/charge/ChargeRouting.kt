@@ -40,10 +40,12 @@ internal class ChargeRouting<R>(
         val refused = HashSet<Charger>()
         val exact = HashMap<Charger, ChargeCorridor.Candidate>()
         fun lookup(p: Position, r: Double, kw: Int) = near(p, r, kw).filter { it !in refused }
-        fun chain(track: ChargePlanner.Track) = ChargeChain.plan(track, car, start, ::lookup, rules, mandatory = own, exact = exact)
-            .also { micros += it.micros }
-        var res = chain(baseTrack)
-        val first = res
+        fun chain(track: ChargePlanner.Track, logCandidates: Boolean = false) =
+            ChargeChain.plan(track, car, start, ::lookup, rules, mandatory = own, exact = exact, logCandidates = logCandidates)
+                .also { micros += it.micros }
+        // Only the original search is logged. Avoid formatting all the candidates again for every alternative.
+        val first = chain(baseTrack, logCandidates = true)
+        var res = first
         fun out(r: R, plan: ChargePlanner.Plan, over: Boolean) = Outcome(r, plan, over, calls, first.candidates, micros, notes, first)
         val others = { r: ChargeChain.Result -> r.links.map { it.cand.charger }.filter { it !in own } }
         if (others(res).isEmpty() || !routeIt) return out(base, ChargePlanner.Plan(res.stops(), res.arrivePercent), false)

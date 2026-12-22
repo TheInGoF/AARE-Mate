@@ -3,6 +3,7 @@
 package app.idmate.mate.navi.vehicle
 
 import app.idmate.mate.debug.ModelBook
+import app.idmate.mate.link.DashData
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargeRolling
 import app.idmate.mate.navi.charge.ChargeTestWorld
@@ -17,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 /**
  * System L-128 (02.12.2026: "die Modelldaten downloadbar machen ... die Datenanalyse nachvollziehen"): the file's own
@@ -44,6 +46,23 @@ class ModelExportTest {
 
     private fun table(o: JSONObject) = o.getJSONArray("columns").let { c -> (0 until c.length()).map { c.getString(it) } } to
         o.getJSONArray("rows").let { r -> (0 until r.length()).map { r.getJSONArray(it) } }
+
+    @Test fun parkedCarKeepsLearnedChargingAndRecentConsumptionWithoutInventingALiveLevel() {
+        val app = RuntimeEnvironment.getApplication()
+        DashData.debugEnergyModel(app, """{"type":"energy_model","data":{
+            "capacity":84.2,"consumption":[{"v":50,"kwh100":14},{"v":100,"kwh100":18}],
+            "recent":{"speed":100,"consumption":19.8,"distance":65},
+            "charging":{"curve":[[50,140]],"share":[[13,0.5]]}}}""")
+        assertNull(CarDataService.car(app))
+        val parked = VehicleModels.carOf(app)
+        assertEquals(84_200, parked.capacityWh)
+        assertEquals(1.1, parked.recentFactor, 1e-8)
+        assertEquals(70.0, VehicleModels.chargeKw(parked, 300, 50.0, 13.0), 1e-8)
+        assertTrue(DashData.debugTelemetry(app, JSONObject().put("soc", 63.0)))
+        val live = CarDataService.car(app)!!
+        assertEquals(63.0, live.socPercent, 0.0)
+        assertEquals(parked.copy(socPercent = 63.0), live)
+    }
 
     @Test fun whatTheModelsSayAndWhatWasLearned() {
         val o = ModelExport.build(input())

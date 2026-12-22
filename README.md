@@ -114,7 +114,7 @@ covers are drawn by the app itself. Mate shows any music app that supports Andro
 
 ## Building
 
-You need a JDK 17-21 and the Android SDK (platform `android-37`).
+You need a JDK 17-21 and the Android SDK (platform `android-37.2`, Build Tools `37.0.0`).
 
 ```sh
 echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # or set ANDROID_HOME

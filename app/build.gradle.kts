@@ -8,8 +8,9 @@ plugins {
 
 android {
     namespace = "net.prototux.aare"
+    buildToolsVersion = "37.0.0"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
@@ -224,6 +225,8 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.18")
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    // Compose pulls Espresso 3.5, which calls the removed InputManager.getInstance() on Android 17.
+    testImplementation(libs.androidx.espresso.core)
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

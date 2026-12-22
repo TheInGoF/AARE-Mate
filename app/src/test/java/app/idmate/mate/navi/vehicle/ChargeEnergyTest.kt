@@ -19,7 +19,7 @@ class ChargeEnergyTest {
     private val kmh = DoubleArray(pts.size) { 120.0 }
 
     private fun total(heights: ChargeEnergy.Heights? = null, weather: ChargeEnergy.Weather? = null, c: EnergyModel.Car = car,
-                      learned: ((Position, Double) -> Double)? = null) =
+                      learned: ((Position, Double) -> Double?)? = null) =
         ChargeEnergy.track(pts, kmh, c, heights, weather, learned).wh.last()
 
     @Test fun flatWithoutWeatherIsTheSpeedCurve() {
@@ -72,6 +72,16 @@ class ChargeEnergyTest {
         // IDmate's learned extra (here none where the car is) takes the forecast's place
         assertEquals(dry, total(weather = { _, _ -> ChargeEnergy.Conditions(rainMmH = 4.0) }, learned = { _, _ -> 0.0 }), 1e-6)
         assertEquals(dry + 2.0 * km * 10, total(learned = { _, _ -> 2.0 }), 1.0)
+    }
+
+    @Test fun missingRainGradeUsesForecastButDryRadarStillWins() {
+        val learned = doubleArrayOf(0.0, 1.5, 0.0, Double.NaN)
+        val wet = ChargeEnergy.Weather { _, _ -> ChargeEnergy.Conditions(rainMmH = 4.0) }
+        fun withGrade(grade: Int) = total(weather = wet, learned = { _, _ -> NaviRain.extraFor(grade, learned) })
+        assertEquals(total(), withGrade(0), 1e-6)
+        assertEquals(total() + 1.5 * km * 10, withGrade(1), 1.0)
+        assertEquals(total(weather = wet), withGrade(2), 1e-6)
+        assertEquals(total(weather = wet), withGrade(3), 1e-6)
     }
 
     @Test fun partsAddUp() {

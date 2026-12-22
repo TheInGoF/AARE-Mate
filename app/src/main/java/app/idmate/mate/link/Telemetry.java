@@ -259,6 +259,42 @@ public final class Telemetry {
 
     private EnergyModel mEnergy;
 
+    /** A malformed consumption curve must not invalidate independent charging or rain data. */
+    private static void readConsumption(org.json.JSONArray curve, EnergyModel model) {
+        if (curve == null || curve.length() < 2) return;
+        double[] speeds = new double[curve.length()], consumption = new double[curve.length()];
+        for (int i = 0; i < curve.length(); i++) {
+            JSONObject point = curve.optJSONObject(i);
+            if (point == null) return;
+            speeds[i] = point.optDouble("v");
+            consumption[i] = point.optDouble("kwh100");
+            // Zero speed can be an anchor. Repeated speeds would divide by zero.
+            if (!(speeds[i] >= 0 && speeds[i] <= 300 && consumption[i] > 0 && consumption[i] <= 200)
+                    || (i > 0 && speeds[i] <= speeds[i - 1])) return;
+        }
+        model.speeds = speeds;
+        model.kwh100 = consumption;
+    }
+
+    /** Read independent [level, kW] or [temperature, share] pairs. The vehicle model applies its own bounds. */
+    private static double[][] chargePoints(org.json.JSONArray rows) {
+        double[][] points = new double[2][rows.length()];
+        int count = 0;
+        for (int i = 0; i < rows.length(); i++) {
+            org.json.JSONArray pair = rows.optJSONArray(i);
+            if (pair == null) continue;
+            double x = pair.optDouble(0), y = pair.optDouble(1);
+            if (!Double.isFinite(x) || !Double.isFinite(y) || y <= 0) continue;
+            points[0][count] = x;
+            points[1][count++] = y;
+        }
+        if (count < rows.length()) {
+            points[0] = java.util.Arrays.copyOf(points[0], count);
+            points[1] = java.util.Arrays.copyOf(points[1], count);
+        }
+        return points;
+    }
+
     /** The answer of /energy-model; anything that is not such a telegram is ignored. */
     synchronized void acceptEnergyModel(String json) {
         try {
@@ -266,41 +302,41 @@ public final class Telemetry {
             if (!"energy_model".equals(t.optString("type"))) return;
             JSONObject d = t.getJSONObject("data");
             EnergyModel m = new EnergyModel();
-            org.json.JSONArray c = d.optJSONArray("consumption");
-            if (c != null) {
-                m.speeds = new double[c.length()];
-                m.kwh100 = new double[c.length()];
-                for (int i = 0; i < c.length(); i++) {
-                    m.speeds[i] = c.getJSONObject(i).getDouble("v");
-                    m.kwh100[i] = c.getJSONObject(i).getDouble("kwh100");
-                }
-            }
-            m.tExt = d.has("t_ext") ? d.getDouble("t_ext") : null;
-            m.capacityKwh = d.has("capacity") ? d.getDouble("capacity") : null;
+            readConsumption(d.optJSONArray("consumption"), m);
+            double outside = d.optDouble("t_ext"), capacity = d.optDouble("capacity");
+            if (outside >= -80 && outside <= 80) m.tExt = outside;
+            if (capacity >= 1 && capacity <= 250) m.capacityKwh = capacity;
             JSONObject r = d.optJSONObject("recent");
-            if (r != null && r.has("consumption") && r.has("speed")) {
-                m.recentKwh100 = r.getDouble("consumption");
-                m.recentSpeed = r.getDouble("speed");
-                m.recentKm = r.has("distance") ? r.getDouble("distance") : null;
+            if (r != null) {
+                double consumption = r.optDouble("consumption"), speed = r.optDouble("speed"), km = r.optDouble("distance");
+                if (consumption > 0 && consumption <= 200 && speed > 0 && speed <= 300 && Double.isFinite(km) && km > 0) {
+                    m.recentKwh100 = consumption;
+                    m.recentSpeed = speed;
+                    m.recentKm = km;
+                }
             }
             JSONObject basis = d.optJSONObject("basis");
             m.trips = basis != null ? basis.optInt("trips") : 0;
             org.json.JSONArray rain = d.optJSONArray("rain");
             if (rain != null) for (int i = 0; i < rain.length(); i++) {
-                JSONObject g = rain.getJSONObject(i);
+                JSONObject g = rain.optJSONObject(i);
+                if (g == null) continue;
                 int level = g.optInt("level");
-                if (level >= 1 && level <= 3) m.rain[level] = g.optDouble("kwh100", 0);
+                double extra = g.optDouble("kwh100");
+                if (level >= 1 && level <= 3 && extra > 0 && Double.isFinite(extra)) m.rain[level] = extra;
             }
             JSONObject ch = d.optJSONObject("charging");
             if (ch != null) {
                 org.json.JSONArray cv = ch.optJSONArray("curve"), sh = ch.optJSONArray("share");
                 if (cv != null) {
-                    m.dcLevel = new double[cv.length()]; m.dcKw = new double[cv.length()];
-                    for (int i = 0; i < cv.length(); i++) { m.dcLevel[i] = cv.getJSONArray(i).getDouble(0); m.dcKw[i] = cv.getJSONArray(i).getDouble(1); }
+                    double[][] levels = chargePoints(cv);
+                    m.dcLevel = levels[0];
+                    m.dcKw = levels[1];
                 }
                 if (sh != null) {
-                    m.shareC = new double[sh.length()]; m.share = new double[sh.length()];
-                    for (int i = 0; i < sh.length(); i++) { m.shareC[i] = sh.getJSONArray(i).getDouble(0); m.share[i] = sh.getJSONArray(i).getDouble(1); }
+                    double[][] temperatures = chargePoints(sh);
+                    m.shareC = temperatures[0];
+                    m.share = temperatures[1];
                 }
             }
             m.receivedMs = System.currentTimeMillis();

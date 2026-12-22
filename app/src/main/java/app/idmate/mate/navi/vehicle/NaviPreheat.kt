@@ -100,12 +100,11 @@ internal object NaviPreheat {
 
     /** Minutes to charge [car] from [fromPct] to [toPct] at a charger of [kw], the battery at [startC] and warming as it charges. */
     fun chargeMinutes(car: EnergyModel.Car, kw: Int, fromPct: Double, toPct: Double, startC: Double): Double {
-        val stepWh = car.capacityWh / 100.0
-        var t = 0.0; var c = startC; var pct = fromPct
-        while (pct < toPct - 1e-9) {
-            val part = minOf(1.0, toPct - pct)
-            val w = minOf(kw * 1000.0, EnergyModel.dcCurveW((pct + part / 2) * stepWh, car) * powerShare(c, car.shareTable)).coerceAtLeast(1_000.0)
-            val dt = stepWh * part / w * 60.0
+        var t = 0.0; var c = startC; var pct = fromPct.coerceIn(0.0, 100.0)
+        val end = toPct.coerceIn(0.0, 100.0)
+        while (pct < end - 1e-9) {
+            val part = minOf(1.0, end - pct)
+            val dt = EnergyModel.dcMinutes(car, kw, pct, part, powerShare(c, car.shareTable))
             t += dt; c = minOf(c + SELF_K_MIN * dt, 30.0); pct += part
         }
         return t
@@ -136,7 +135,7 @@ internal object NaviPreheat {
     fun best(weighed: List<Weighed>): Weighed? {
         val top = weighed.maxOfOrNull { it.saves } ?: return null
         if (top < WORTH_MIN) return null
-        return weighed.filter { it.saves >= top - 1.0 }.minByOrNull { it.targetC }
+        return weighed.filter { it.saves >= maxOf(WORTH_MIN, top - 1.0) }.minByOrNull { it.targetC }
     }
 
     /** The stop the warming is for: the levels at the charger and what the driver allows least there. */
@@ -193,44 +192,59 @@ internal object NaviPreheat {
             else "$head: hint, to ${f(pick.targetC)} °C saves ${f(pick.saves)} min"
     }
 
-    /**
-     * The heating rate learned per outside temperature: each warming seen ([learn]) goes into its band of [BAND_C]
-     * degrees, the rate of a band is the mean of its last [KEEP]; a band without any takes the nearest one, none at all
-     * [START_RATE_K_MIN].
-     */
+    /** Recent heating rates per outside-temperature band, in K/min. */
     class Rates(private val seen: Map<Int, List<Double>> = emptyMap()) {
         private fun band(c: Double) = Math.floorDiv(Math.floor(c).toInt(), BAND_C) * BAND_C
 
-        /** System L-128: the band a warming at [c] outside is kept in (its lower edge), and all that is kept by band. */
         fun bandOf(c: Double) = band(c)
         fun bands(): Map<Int, List<Double>> = seen
 
-        /** The warmings the rate at [outsideC] rests on: its band's, the nearest band's, or all; empty without any. */
-        private fun basis(outsideC: Double?): List<Double> {
-            if (seen.isEmpty()) return emptyList()
-            if (outsideC == null) return seen.values.flatten()
-            val b = band(outsideC)
-            return seen.getValue(seen.keys.minByOrNull { Math.abs(it - b) }!!)
+        data class Estimate(val rate: Double, val count: Int, val interpolated: Boolean = false)
+
+        /** Each band keeps its own outlier resistance and small-sample limit, even when combined with another. */
+        private fun estimate(values: List<Double>): Estimate {
+            val l = values.sorted()
+            val median = (l[(l.size - 1) / 2] + l[l.size / 2]) / 2
+            return Estimate(if (l.size < TRUST_N) minOf(median, CAUTIOUS_RATE) else median, l.size)
         }
 
-        /** The middle one of the warmings seen (one odd reading does not pull it); a few only: at most [CAUTIOUS_RATE]. */
-        fun at(outsideC: Double?): Double {
-            val l = basis(outsideC).sorted()
-            if (l.isEmpty()) return START_RATE_K_MIN
-            val median = if (l.size % 2 == 1) l[l.size / 2] else (l[l.size / 2 - 1] + l[l.size / 2]) / 2
-            return if (l.size < TRUST_N) minOf(median, CAUTIOUS_RATE) else median
+        /**
+         * A missing band between two measured ones used to pick whichever was stored first on a tie.
+         * Interpolate their estimates by band distance. Outside the measured range use the closest
+         * observation, without extrapolating beyond it.
+         */
+        fun estimate(outsideC: Double?): Estimate {
+            if (seen.isEmpty()) return Estimate(START_RATE_K_MIN, 0)
+            if (outsideC == null || !outsideC.isFinite()) return estimate(seen.values.flatten())
+            val b = band(outsideC)
+            seen[b]?.let { return estimate(it) }
+            val lower = seen.keys.filter { it < b }.maxOrNull()
+            val upper = seen.keys.filter { it > b }.minOrNull()
+            if (lower == null || upper == null) return estimate(seen.getValue(lower ?: upper!!))
+            val cold = estimate(seen.getValue(lower))
+            val warm = estimate(seen.getValue(upper))
+            val weight = (b.toDouble() - lower) / (upper.toDouble() - lower)
+            return Estimate(cold.rate + weight * (warm.rate - cold.rate), cold.count + warm.count, interpolated = true)
         }
+
+        fun at(outsideC: Double?): Double = estimate(outsideC).rate
 
         /** What the rate at [outsideC] rests on, for the log. */
         fun said(outsideC: Double?): String {
-            val n = basis(outsideC).size
-            return "%.2f K/min (%s)".format(java.util.Locale.ROOT, at(outsideC),
-                if (n == 0) "start value" else if (n < TRUST_N) "$n warming(s) seen, held back" else "$n warmings seen")
+            val e = estimate(outsideC)
+            val n = e.count
+            val basis = when {
+                n == 0 -> "start value"
+                e.interpolated -> "$n warmings, interpolated"
+                n < TRUST_N -> "$n warming(s) seen, held back"
+                else -> "$n warmings seen"
+            }
+            return "%.2f K/min (%s)".format(java.util.Locale.ROOT, e.rate, basis)
         }
 
         /** A warming of [kPerMin] seen at [outsideC]: kept, unless it is no warming. */
         fun learn(outsideC: Double, kPerMin: Double): Rates {
-            if (kPerMin !in MIN_RATE..MAX_RATE) return this
+            if (!outsideC.isFinite() || kPerMin !in MIN_RATE..MAX_RATE) return this
             val b = band(outsideC)
             return Rates(seen + (b to ((seen[b] ?: emptyList()) + kPerMin).takeLast(KEEP)))
         }
@@ -241,18 +255,23 @@ internal object NaviPreheat {
         fun encode(): String = seen.entries.joinToString(";") { (b, l) -> "$b:" + l.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it) } }
 
         override fun toString() = if (seen.isEmpty()) "start value %.1f K/min".format(java.util.Locale.ROOT, START_RATE_K_MIN)
-            else seen.entries.sortedBy { it.key }.joinToString { (b, l) -> "%d..%d °C %.2f K/min (%d)".format(java.util.Locale.ROOT, b, b + BAND_C, l.average(), l.size) }
+            else seen.entries.sortedBy { it.key }.joinToString { (b, l) -> "%d..%d °C %.2f K/min (%d)".format(java.util.Locale.ROOT, b, b + BAND_C, estimate(l).rate, l.size) }
 
         companion object {
             const val BAND_C = 5
             const val KEEP = 10
-            fun decode(s: String?): Rates = Rates(runCatching {
-                s.orEmpty().split(';').filter { it.contains(':') }.associate { part ->
-                    val (b, l) = part.split(':'); b.toInt() to l.split(',').filter { it.isNotBlank() }.map { it.toDouble() }
-                        // kept before the bounds were narrowed (I-065): what is no heater's warming goes
-                        .filter { it in MIN_RATE..MAX_RATE } }
-                    .filterValues { it.isNotEmpty() }
-            }.getOrDefault(emptyMap()))
+            // Keep good measurements if one value or band in an older backup is malformed.
+            fun decode(s: String?): Rates {
+                val bands = mutableMapOf<Int, List<Double>>()
+                for (part in s.orEmpty().split(';')) {
+                    val b = part.substringBefore(':').toIntOrNull() ?: continue
+                    if (b % BAND_C != 0) continue
+                    val values = part.substringAfter(':', "").split(',').mapNotNull { it.toDoubleOrNull() }
+                        .filter { it in MIN_RATE..MAX_RATE }
+                    if (values.isNotEmpty()) bands[b] = (bands[b].orEmpty() + values).takeLast(KEEP)
+                }
+                return Rates(bands)
+            }
 
             private fun prefs(c: Context) = c.getSharedPreferences("battery_warm", Context.MODE_PRIVATE)
             fun of(c: Context): Rates = decode(prefs(c).getString("rates", null))

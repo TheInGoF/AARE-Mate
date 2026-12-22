@@ -5,14 +5,25 @@ package app.idmate.mate.ux
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import app.idmate.mate.navi.vehicle.ChargeBuffer
+import app.idmate.mate.navi.vehicle.EnergyModel
+import app.idmate.mate.navi.vehicle.NaviPreheat
+import app.idmate.mate.navi.vehicle.VehicleModelsPage
 import app.idmate.mate.theme.MateAccent
 import net.prototux.aare.Settings
 import net.prototux.aare.ui.CarScreenSettings
@@ -45,6 +56,31 @@ class TabletSettingsUxTest {
         settings = Settings(context)
         settings.tabletFollowsNight = false
         settings.mateAccent = "red"
+    }
+
+    @Test
+    @Config(sdk = [37], qualifiers = "de-w360dp-h800dp-mdpi")
+    fun vehicleExamplesRespondToAccessibleActionsAndSurviveRecreation() {
+        val restore = StateRestorationTester(rule)
+        restore.setContent {
+            MaterialTheme {
+                Box(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                    val car = EnergyModel.Car(86_000, 50.0, curve = listOf(50.0 to 14.0, 130.0 to 21.0))
+                    VehicleModelsPage(car, "pros", 0, NaviPreheat.Rates().learn(15.0, 0.3), 8.0, ChargeBuffer(emptyList()))
+                }
+            }
+        }
+        rule.onNodeWithText("Verbrauchskurve von IDmate").assertExists()
+        rule.onNodeWithText("aus 1 Messwert auf", substring = true).assertExists()
+        rule.onNodeWithContentDescription("Geschwindigkeit").performSemanticsAction(SemanticsActions.SetProgress) { it(130f) }
+        rule.onNodeWithText("je 100 km bei 130 km/h").assertExists()
+        rule.onNodeWithContentDescription("Akku bei Ladebeginn").performSemanticsAction(SemanticsActions.SetProgress) { it(25f) }
+        rule.onNodeWithText("199 kW").assertExists()
+        rule.onNodeWithText("Spitze bei 30 % Ladestand").assertExists()
+        rule.onNodeWithContentDescription("Akku vor dem Vorheizen").assertExists()
+        restore.emulateSavedInstanceStateRestore()
+        rule.onNodeWithText("je 100 km bei 130 km/h").assertExists()
+        rule.onNodeWithText("199 kW").assertExists()
     }
 
     /** B12: "Log" is a tile of its own under System, before Erweitert - no longer at the end of Erweitert's four cards. */

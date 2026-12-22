@@ -116,7 +116,8 @@ internal object ChargeChain {
      * O(candidates in reach x candidates x levels); a few hundred candidates take milliseconds.
      */
     fun solve(track: ChargePlanner.Track, cands: List<ChargeCorridor.Candidate>, car: EnergyModel.Car, start: Double,
-              rules: ChargePlanner.Rules, fromIndex: Int = 0, scale: Double = 1.0, step: Double = STEP): Result {
+              rules: ChargePlanner.Rules, fromIndex: Int = 0, scale: Double = 1.0, step: Double = STEP,
+              logCandidates: Boolean = false): Result {
         val t0 = System.nanoTime()
         val m = Model(track, cands, car, start, rules, fromIndex, scale, step)
         val n = m.n; val dest = m.dest; val levels = m.levels
@@ -172,14 +173,14 @@ internal object ChargeChain {
             node = pn; level = pl
         }
         chain.reverse()
-        return exact(m, chain, bestEnd, System.nanoTime() - t0)
+        return exact(m, chain, bestEnd, System.nanoTime() - t0, if (logCandidates) field(m) else "")
     }
 
     /**
      * The chain's levels and times worked out without steps: the arrival as it is, charged up to the step chosen (or
      * not at all where it arrives above it). Also the cost of [chain] by the same rules as [solve] (for the tests).
      */
-    fun exact(m: Model, chain: List<Pair<Int, Int>>, cost: Double = cost(m, chain), nanos: Long = 0): Result {
+    fun exact(m: Model, chain: List<Pair<Int, Int>>, cost: Double = cost(m, chain), nanos: Long = 0, field: String = ""): Result {
         var level = m.start; var prev = 0
         var short = 0.0; var minutes = 0.0
         val links = chain.map { (k, l) ->
@@ -193,7 +194,7 @@ internal object ChargeChain {
         }
         val end = level - m.used(prev, m.dest)
         short = maxOf(short, m.required(m.dest) - end)
-        return Result(links, end, cost, maxOf(0.0, short), m.driveMinutes() + minutes, m.n, nanos / 1000, field(m))
+        return Result(links, end, cost, maxOf(0.0, short), m.driveMinutes() + minutes, m.n, nanos / 1000, field)
     }
 
     /**
@@ -201,7 +202,7 @@ internal object ChargeChain {
      * level it is reached with straight from the start, the level it needs (least + buffer) and the minutes its stop
      * weighs (stop, detour, network, rating), so it can be seen why a charger was or was not taken.
      */
-    fun field(m: Model): String = (1..m.n).joinToString("; ") { k ->
+    private fun field(m: Model): String = (1..m.n).joinToString("; ") { k ->
         "%s: %.0f %% straight, needs %.1f %%, stop %.0f min".format(java.util.Locale.ROOT, m.cands[k - 1], m.start - m.used(0, k), m.required(k), m.stopMinutes(k))
     }
 
@@ -228,10 +229,11 @@ internal object ChargeChain {
      */
     fun plan(track: ChargePlanner.Track, car: EnergyModel.Car, start: Double, near: (Position, Double, Int) -> List<Charger>,
              rules: ChargePlanner.Rules, fromIndex: Int = 0, scale: Double = 1.0, mandatory: List<Charger> = emptyList(),
-             exact: Map<Charger, ChargeCorridor.Candidate> = emptyMap(), keep: List<Charger> = emptyList()): Result {
+             exact: Map<Charger, ChargeCorridor.Candidate> = emptyMap(), keep: List<Charger> = emptyList(),
+             logCandidates: Boolean = false): Result {
         // [exact]: the ways the map server gave (ChargeMatrix) in place of the estimate
         fun with(r: ChargePlanner.Rules) = solve(track, ChargeCorridor.candidates(track, near, r, fromIndex, mandatory, keep).map { c ->
-            exact[c.charger]?.let { e -> c.withDetour(e.detourM, e.detourS) } ?: c }, car, start, r, fromIndex, scale)
+            exact[c.charger]?.let { e -> c.withDetour(e.detourM, e.detourS) } ?: c }, car, start, r, fromIndex, scale, logCandidates = logCandidates)
         var best = with(rules)
         if (best.shortPercent > SHORT_OK && rules.strict) best = better(best, with(rules.copy(only = false)))
         if (best.shortPercent > SHORT_OK) best = better(best, with(rules.copy(only = false, minKw = minOf(rules.minKw, WIDE_KW),
@@ -244,10 +246,8 @@ internal object ChargeChain {
     /** Minutes from empty up to each level step at a charger of [kw], by the car's curve. */
     fun chargeTable(kw: Int, car: EnergyModel.Car, step: Double, levels: Int): DoubleArray {
         val t = DoubleArray(levels + 1)
-        val stepWh = car.capacityWh * step / 100.0
         for (k in 0 until levels) {
-            val w = minOf(kw * 1000.0, EnergyModel.dcCurveW((k + 0.5) * stepWh, car)).coerceAtLeast(1_000.0)
-            t[k + 1] = t[k] + stepWh / w * 60.0
+            t[k + 1] = t[k] + EnergyModel.dcMinutes(car, kw, k * step, step)
         }
         return t
     }

@@ -294,28 +294,35 @@ class CarDataService : Service() {
             // a combustion car has no battery to plan with: no charging stops, no level on arrival (18.11.2026: "dass sich
             // das Dashboard dann dementsprechend und die Navigation daraufhin anpasst")
             if (net.prototux.aare.Settings(context).combustion) return null
-            val soc = debugSoc ?: DashData.socWithin(context, SOC_MAX_AGE_MS) ?: return null
-            val variant = net.prototux.aare.Settings(context).evVariant
+            val override = debugSoc
+            val soc = (override ?: DashData.socWithin(context, SOC_MAX_AGE_MS))?.takeIf { it in 0.0..100.0 } ?: return null
+            val car = modelAt(context, soc)
+            return if (override != null) car else car.copy(socPercent = sinceReading(context, car))
+        }
+
+        /** The same learned curves for navigation, the vehicle page and the model export, even when parked. */
+        internal fun modelAt(context: Context, soc: Double): EnergyModel.Car {
+            val settings = net.prototux.aare.Settings(context)
+            val variant = settings.evVariant
             // IDmate's own model of the car, when its server serves one (IDMate 1.2.341): consumption by speed at the
             // temperature of now, the capacity it learned, and what the last hours really took
             // I-003: the curve can be left out for Maps (a test against the plain model of the test environment)
-            val idmate = DashData.energy(context)?.takeIf { net.prototux.aare.Settings(context).evUseIdmateCurve }
+            val idmate = DashData.energy(context)?.takeIf { settings.evUseIdmateCurve }
             val curve = idmate?.let { m -> m.speeds.indices.map { m.speeds[it] to m.kwh100[it] } }
             val recent = if (idmate != null && curve != null && idmate.recentKwh100 != null && idmate.recentSpeed != null &&
                 (idmate.recentKm ?: 0.0) >= RECENT_MIN_KM
-            ) (idmate.recentKwh100 / EnergyModel.curveKwh100(curve, idmate.recentSpeed)).coerceIn(0.8, 1.3) else 1.0
-            val car = EnergyModel.Car(
+            ) (idmate.recentKwh100 / EnergyModel.curveKwh100(curve, idmate.recentSpeed, variant == "gtx")).coerceIn(0.8, 1.3) else 1.0
+            return EnergyModel.Car(
                 capacityWh = idmate?.capacityKwh?.let { (it * 1000).toInt() } ?: if (variant == "pro") 77_000 else 86_000,
                 gtx = variant == "gtx",
                 socPercent = soc,
-                consumptionKwh100 = DashData.consumption(context),
-                outsideCelsius = (idmate?.tExt ?: DashData.outsideCelsius(context))?.toFloat() ?: 15f,
+                consumptionKwh100 = DashData.consumption(context)?.takeIf { it.isFinite() && it > 0 },
+                outsideCelsius = (idmate?.tExt ?: DashData.outsideCelsius(context))?.takeIf { it in -80.0..80.0 }?.toFloat() ?: 15f,
                 curve = curve,
                 recentFactor = recent,
                 dcCurve = DashData.learnedDcCurve(context)?.let { (l, kw) -> l.indices.map { l[it] to kw[it] * 1000.0 } },
                 tempShare = DashData.learnedTempShare(context)?.let { (c, s) -> c.indices.map { c[it] to s[it] } },
             )
-            return if (debugSoc != null) car else car.copy(socPercent = sinceReading(context, car))
         }
 
         /**

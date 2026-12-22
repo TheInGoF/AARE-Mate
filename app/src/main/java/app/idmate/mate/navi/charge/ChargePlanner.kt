@@ -202,14 +202,14 @@ internal object ChargePlanner {
 
     /** Minutes from [fromPercent] to [toPercent] in 1 % steps at the lower of the charger and the car's curve. */
     fun chargeMinutes(fromPercent: Double, toPercent: Double, chargerKw: Int, car: EnergyModel.Car): Double {
-        var p = fromPercent; var hours = 0.0
-        val stepWh = car.capacityWh / 100.0
-        while (p < toPercent) {
-            val w = minOf(chargerKw * 1000.0, EnergyModel.dcCurveW(p / 100.0 * car.capacityWh, car)).coerceAtLeast(1_000.0)
-            hours += stepWh * minOf(1.0, toPercent - p) / w
+        var p = fromPercent.coerceIn(0.0, FULL)
+        val end = toPercent.coerceIn(0.0, FULL)
+        var minutes = 0.0
+        while (p < end) {
+            minutes += EnergyModel.dcMinutes(car, chargerKw, p, minOf(1.0, end - p))
             p += 1.0
         }
-        return hours * 60.0
+        return minutes
     }
 
     /**
@@ -219,7 +219,7 @@ internal object ChargePlanner {
      * has learned none, the forecast's rain counts instead.
      */
     fun track(route: uniffi.ferrostar.Route, car: EnergyModel.Car,
-              rainKwh100: ((Position, Double) -> Double)? = if (NaviRain.active) NaviRain::kwh100At else null,
+              rainKwh100: ((Position, Double) -> Double?)? = if (NaviRain.active) NaviRain::kwh100At else null,
               heights: ChargeEnergy.Heights? = null, weather: ChargeEnergy.Weather? = null,
               /** Navi L-056: the speed driven at a point instead of the route's (metres along, its place, the route's speed there). */
               speed: ((Double, Position, Double) -> Double)? = null): Track {

@@ -29,6 +29,12 @@ class NaviPreheatTargetTest {
         assertTrue(a.why.contains("°C"))
     }
 
+    @Test fun theCoolerTargetMustAlsoSaveThreeMinutes() {
+        val cooler = NaviPreheat.Weighed(15.0, 20.0, 1.7, 2.7)
+        val warmer = NaviPreheat.Weighed(18.0, 32.0, 2.7, 3.2)
+        assertEquals(warmer, NaviPreheat.best(listOf(cooler, warmer)))
+    }
+
     @Test fun aShortTopUpIsNotWorthTheWarming() {
         val w = NaviPreheat.weigh(car, 150, 45.0, 52.0, 14.0, 0.25, 5.0)
         assertNull(NaviPreheat.best(w))

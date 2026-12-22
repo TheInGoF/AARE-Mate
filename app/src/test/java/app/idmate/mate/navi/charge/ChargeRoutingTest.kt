@@ -79,6 +79,17 @@ class ChargeRoutingTest {
         assertEquals(0, v.calls); assertFalse(o.overStops); assertTrue(o.plan.stops.isEmpty())
     }
 
+    @Test fun onlyTheInitialSearchNeedsCandidateDiagnostics() = runBlocking {
+        val base = w.track(409)
+        val near = w.near(every(409))
+        val first = MockValhalla(base).routing().plan(base, car, 70.0, near, rules).first
+        val comparison = ChargeChain.plan(base, car, 70.0, near, rules)
+        assertTrue(first.field.contains("straight"))
+        assertTrue(comparison.field.isEmpty())
+        assertEquals(first.links.map { it.cand.charger }, comparison.links.map { it.cand.charger })
+        assertEquals(first.tripMinutes, comparison.tripMinutes, 0.0)
+    }
+
     @Test fun oneRequestForTheRouteOverTheStops() = runBlocking {
         val base = w.track(409); val v = MockValhalla(base)
         val o = v.routing().plan(base, car, 70.0, w.near(every(409)), rules)

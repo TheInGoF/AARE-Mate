@@ -36,6 +36,22 @@ class EnergyModelLayoutTest {
         assertTrue("quadratic ${r[2]}", r[2] in 0.15..0.6)       // 0.5 x air x cd x A of an ID.7 is about 0.35
     }
 
+    @Test fun aNegativeQuadraticTermDoesNotDiscardTheLinearTerm() {
+        // Synthetic force with a slightly negative quadratic term. The closest non-negative
+        // fit is the straight line through the means, with its slope at the middle speed.
+        val points = (20..160 step 5).map { speed ->
+            val v = speed / 3.6
+            val wheels = v * (100.0 + 12.0 * v - 0.1 * v * v)
+            val terminals = wheels + EnergyModel.drivetrainLossW(wheels)
+            val watts = terminals + EnergyModel.batteryLossW(terminals) + 400.0
+            speed.toDouble() to watts / (10 * speed)
+        }
+        val r = EnergyModel.roadLoad(physics.copy(curve = points))
+        assertTrue(r.all { it >= 0.0 })
+        assertEquals(12.0 - 0.2 * (90.0 / 3.6), r[1], 1e-6)
+        assertEquals(0.0, r[2], 1e-9)
+    }
+
     @Test fun layout() {
         val top = parse(EnergyModel.build(curve))
         assertEquals(listOf(1, 2, 3, 4, 5, 7, 8), top.map { it.first }.distinct())

@@ -60,7 +60,8 @@ internal object ModelExport {
         val log = net.prototux.aare.DiagLog.lines.value.map(net.prototux.aare.DiagLog::parse)
             .filter { it.area == "CHARGE" || it.text.startsWith("eta:") || it.text.startsWith("trip:") || it.text.startsWith("traffic flow") }
             .takeLast(LOG_LINES).map { "${it.stamp}${it.area} ${scrub(it.text)}" }
-        return Input(System.currentTimeMillis(), version, VehicleModels.carOf(context), CarDataService.car(context) != null, s.evVariant, s.evUseIdmateCurve,
+        val car = CarDataService.car(context)
+        return Input(System.currentTimeMillis(), version, car ?: CarDataService.modelAt(context, 50.0), car != null, s.evVariant, s.evUseIdmateCurve,
             NaviPreheat.Rates.of(context), ChargeBuffer.of(context).samples, NaviPace.cruise(context), NaviWayTime.surcharge,
             ModelBook.telegramKept(), RECORDS.associateWith { ModelBook.read(it) }, log, DashData.batteryCelsius(context),
             runCatching { book?.trips(BOOK_ROWS) }.getOrNull().orEmpty(), runCatching { book?.charges(BOOK_ROWS) }.getOrNull().orEmpty(), fetched)
@@ -85,10 +86,10 @@ internal object ModelExport {
                 "of the moment it was served (model_served), times car.recent_factor (what the last hours took against it, 0.8..1.3); " +
                 "'built-in physics' = rolling and air drag of the car scaled by its trips' average (0.85..1.10). Along a route Mate adds " +
                 "climb, wind, the change of the outside temperature and rain per piece. IDmate fits the curve: see server.about.")
-            .put("charging", "NOT learned: tables.charging is the built-in curve by level times a built-in share by battery temperature. " +
+            .put("charging", "The charge curve and temperature factors use valid IDmate measurements where available and built-in values elsewhere. " +
                 "The trip planning counts with the warm curve only; the share is used for the warming advice and the page.")
             .put("preheating", "learned: the heater's warming rate per band of outside temperature (learned.heating_rates, from records.heatings). " +
-                "Built in: heater power, the share of charging power by battery temperature, the targets weighed (tables.preheating).")
+                "Built in: heater power and the targets weighed (tables.preheating).")
             .put("accuracy", "learned: per stretch between two charges the percent the car took more than the model said (learned.hit_list); " +
                 "since this version each stretch is also kept with its circumstances (records.stretches).")
             .put("arrival_time", "learned: a share more than the route service's time on town roads (learned.town_surcharge), from clock " +
@@ -177,7 +178,7 @@ internal object ModelExport {
         }
         return JSONObject().put("hit_list", hit)
             .put("heating_rates", JSONObject().put("bands", bands).put("at_the_outside_temperature_now_k_per_min", r(i.rates.at(i.car.outsideCelsius.toDouble())))
-                .put("note", "the rate used is the median of a band's last ${NaviPreheat.Rates.KEEP}; a band without any takes the nearest; few only: held back"))
+                .put("note", "the rate used is the median of a band's last ${NaviPreheat.Rates.KEEP}; missing bands interpolate between neighbours or use the nearest at the edges; sparse bands are capped before interpolation"))
             .put("cruise_kmh", i.cruiseKmh?.let { r(it, 1) } ?: JSONObject.NULL)
             .put("town_surcharge", JSONObject().put("share", r(i.townSurcharge, 4)).put("start", NaviWayTime.START)
                 .put("note", "the route service's time x (1 + share x weight), weight 1 up to ${NaviWayTime.TOWN_KMH.toInt()} km/h of a step, " +
@@ -206,7 +207,7 @@ internal object ModelExport {
         }
         return JSONObject()
             .put("consumption", consumption.put("note", "worked out with the planning's own functions for the car above; outside now ${r(now, 1)} C"))
-            .put("charging", charging.put("note", "kW into the battery at a ${VehicleModels.CHARGER_KW} kW charger: built-in curve x built-in share by battery temperature"))
+            .put("charging", charging.put("note", "kW into the battery at a ${VehicleModels.CHARGER_KW} kW charger: effective curve x effective share by battery temperature"))
             .put("charging_time", minutes)
             .put("preheating", JSONObject().put("examples", preheating).put("note", "a charge from ${VehicleModels.HEAT_FROM_PCT.toInt()} to " +
                 "${VehicleModels.TO_PCT.toInt()} % at ${VehicleModels.CHARGER_KW} kW: each target with the minutes and kWh of warming and the minutes it saves all told"))

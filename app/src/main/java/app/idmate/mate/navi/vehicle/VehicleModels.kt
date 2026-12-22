@@ -25,7 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +36,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -73,16 +78,22 @@ internal object VehicleModels {
     /** VW's target (what the car asks for), the one Mate weighs against. */
     const val VW_C = NaviPreheat.TARGET_C
 
-    /** kWh/100 km at [kmh] and [celsius] outside: the planning's own power ([EnergyModel.tripW], the climate's change). */
+    /** A flat 100 km using the planner's full calculation, including the minimum load for heating. */
     fun kwh100(car: EnergyModel.Car, kmh: Double, celsius: Double = car.outsideCelsius.toDouble()): Double =
-        (EnergyModel.tripW(kmh, car) + EnergyModel.climateDeltaW(celsius, car) + EnergyModel.airDeltaW(kmh, celsius, car)) / kmh / 10.0
+        ChargeEnergy.pieceWh(kmh, 100_000.0, 0.0, 0.0, celsius, 0.0, car) / 1000.0
 
     /** Km from a full battery at [kwh100]. */
     fun rangeKm(car: EnergyModel.Car, kwh100: Double): Double = car.capacityWh / 1000.0 / kwh100 * 100.0
 
     /** What a head wind of [WIND_MS] adds at [kmh], in percent. */
-    fun windPercent(car: EnergyModel.Car, kmh: Double): Double = EnergyModel.windW(kmh, WIND_MS, car) / (EnergyModel.tripW(kmh, car) +
-        EnergyModel.airDeltaW(kmh, car.outsideCelsius.toDouble(), car)) * 100.0
+    fun windPercent(car: EnergyModel.Car, kmh: Double): Double {
+        val windy = ChargeEnergy.pieceWh(kmh, 100_000.0, 0.0, WIND_MS, null, 0.0, car)
+        return (windy / 1000.0 / kwh100(car, kmh) - 1) * 100
+    }
+
+    /** Power is linear between support points. The graph and the peak must include every one of them. */
+    fun chargeLine(car: EnergyModel.Car, batteryC: Double): List<Pair<Double, Double>> =
+        (listOf(0.0) + car.dcTable.map { it.first }).map { it to chargeKw(car, CHARGER_KW, it, batteryC) }
 
     /** kW into the battery at [pct] at a charger of [kw], the battery at [batteryC] - as the planning counts it. */
     fun chargeKw(car: EnergyModel.Car, kw: Int, pct: Double, batteryC: Double): Double =
@@ -108,16 +119,7 @@ internal object VehicleModels {
 
     /** The car the planning reckons with now; without a level of late one with a level of half (the models need none). */
     fun carOf(context: Context): EnergyModel.Car =
-        CarDataService.car(context) ?: run {
-            val s = net.prototux.aare.Settings(context)
-            val idmate = DashData.energy(context)?.takeIf { s.evUseIdmateCurve }
-            EnergyModel.Car(
-                capacityWh = idmate?.capacityKwh?.let { (it * 1000).toInt() } ?: if (s.evVariant == "pro") 77_000 else 86_000,
-                socPercent = 50.0, gtx = s.evVariant == "gtx",
-                consumptionKwh100 = DashData.consumption(context),
-                outsideCelsius = (idmate?.tExt ?: DashData.outsideCelsius(context))?.toFloat() ?: 15f,
-                curve = idmate?.let { m -> m.speeds.indices.map { m.speeds[it] to m.kwh100[it] } })
-        }
+        CarDataService.car(context) ?: CarDataService.modelAt(context, 50.0)
 }
 
 /** A line of a chart: its points (x, y), its colour, drawn bold when it is the one that counts now. */
@@ -137,18 +139,32 @@ private fun ModelChart(lines: List<ChartLine>, xs: ClosedFloatingPointRange<Doub
     val markColor = MaterialTheme.colorScheme.onSurface
     val style = TextStyle(fontSize = 11.sp, color = label)
     Canvas(modifier.fillMaxWidth().height(200.dp)) {
-        val left = 44.dp.toPx(); val bottom = 22.dp.toPx(); val top = 6.dp.toPx(); val right = 8.dp.toPx()
+        val xLabels = xTicks.map { measurer.measure(xLabel(it), style) }
+        val yLabels = yTicks.map { measurer.measure(yLabel(it), style) }
+        val left = yLabels.maxOf { it.size.width } + 8.dp.toPx()
+        val right = xLabels.last().size.width / 2f + 6.dp.toPx()
+        val bottom = xLabels.maxOf { it.size.height } + 6.dp.toPx()
+        val top = yLabels.maxOf { it.size.height } / 2f + 2.dp.toPx()
         val w = size.width - left - right; val h = size.height - top - bottom
+        if (w <= 0f || h <= 0f) return@Canvas
         fun x(v: Double) = left + ((v - xs.start) / (xs.endInclusive - xs.start)).toFloat() * w
         fun y(v: Double) = top + h - ((v.coerceIn(ys.start, ys.endInclusive) - ys.start) / (ys.endInclusive - ys.start)).toFloat() * h
-        yTicks.forEach { t ->
+        yTicks.forEachIndexed { index, t ->
             drawLine(grid, Offset(left, y(t)), Offset(left + w, y(t)), strokeWidth = 1f)
-            val m = measurer.measure(yLabel(t), style)
+            val m = yLabels[index]
             drawText(m, topLeft = Offset(left - m.size.width - 6.dp.toPx(), y(t) - m.size.height / 2f))
         }
-        xTicks.forEach { t ->
-            val m = measurer.measure(xLabel(t), style)
-            drawText(m, topLeft = Offset(x(t) - m.size.width / 2f, top + h + 4.dp.toPx()))
+        // Keep both ends legible even with a large system font or a narrow window.
+        var nextLeft = 0f
+        val lastLeft = x(xTicks.last()) - xLabels.last().size.width / 2f
+        xTicks.forEachIndexed { index, t ->
+            val m = xLabels[index]
+            val start = x(t) - m.size.width / 2f
+            val end = start + m.size.width + 6.dp.toPx()
+            if (index == xTicks.lastIndex || (start >= nextLeft && end <= lastLeft)) {
+                drawText(m, topLeft = Offset(start, top + h + 4.dp.toPx()))
+                nextLeft = end
+            }
         }
         lines.sortedBy { it.bold }.forEach { l ->
             if (l.points.size < 2) return@forEach
@@ -210,7 +226,22 @@ private fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-private fun de(v: Double, digits: Int = 1) = String.format(java.util.Locale.GERMANY, "%.${digits}f", v)
+@Composable
+private fun decimal(v: Double, digits: Int = 1) =
+    String.format(LocalConfiguration.current.locales[0], "%.${digits}f", v)
+
+@Composable
+private fun ModelSlider(label: String, value: Float, unit: String, range: IntRange, step: Int = 1, change: (Float) -> Unit) {
+    val shown = "${value.roundToInt()} $unit"
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        Text(shown, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    }
+    Slider(value, { change((it / step).roundToInt() * step.toFloat()) },
+        modifier = Modifier.semantics { contentDescription = label; stateDescription = shown },
+        valueRange = range.first.toFloat()..range.last.toFloat(), steps = (range.last - range.first) / step - 1)
+}
 
 /**
  * The page (System L-119): the car and what Mate knows of it on top, then the three models - consumption, charging,
@@ -228,7 +259,7 @@ internal fun VehicleModelsPage(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         VehicleHeader(car, variant, trips, rates, buffer)
-        ConsumptionCard(car, trips)
+        ConsumptionCard(car)
         ChargeCard(car, batteryC)
         PreheatCard(car, rates, batteryC)
     }
@@ -238,8 +269,9 @@ internal fun VehicleModelsPage(
 @Composable
 private fun VehicleHeader(car: EnergyModel.Car, variant: String, trips: Int, rates: NaviPreheat.Rates, buffer: ChargeBuffer) {
     val accent = MaterialTheme.colorScheme.primary
+    val capacity = decimal(car.capacityWh / 1000.0, if (car.capacityWh % 1000 == 0) 0 else 1)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(22.dp)) {
-        Text(VehicleModels.carName(variant) + " · " + (car.capacityWh / 1000) + " kWh", style = MaterialTheme.typography.headlineMedium,
+        Text(VehicleModels.carName(variant) + " · " + capacity + " kWh", style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.vehicle_hero), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -247,10 +279,14 @@ private fun VehicleHeader(car: EnergyModel.Car, variant: String, trips: Int, rat
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             @Composable fun chip(t: String) = Text(t, style = MaterialTheme.typography.labelLarge, color = accent,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 6.dp))
-            chip(if (car.curve != null && trips > 0) stringResource(R.string.vehicle_fact_trips, trips) else stringResource(R.string.vehicle_fact_physics))
-            buffer.missPer100?.let { chip(stringResource(R.string.vehicle_fact_hits, de(it), buffer.stretches)) }
-            val learned = rates.learnedCount()
-            chip(if (learned > 0) stringResource(R.string.vehicle_fact_heat, de(rates.at(car.outsideCelsius.toDouble()), 2), learned)
+            chip(when {
+                car.curve == null -> stringResource(R.string.vehicle_fact_physics)
+                trips > 0 -> pluralStringResource(R.plurals.vehicle_fact_trips, trips, trips)
+                else -> stringResource(R.string.vehicle_fact_idmate)
+            })
+            buffer.missPer100?.let { chip(pluralStringResource(R.plurals.vehicle_fact_hits, buffer.stretches, decimal(it), buffer.stretches)) }
+            val estimate = rates.estimate(car.outsideCelsius.toDouble())
+            chip(if (estimate.count > 0) pluralStringResource(R.plurals.vehicle_fact_heat, estimate.count, decimal(estimate.rate, 2), estimate.count)
                 else stringResource(R.string.vehicle_fact_heat_start))
         }
     }
@@ -258,26 +294,29 @@ private fun VehicleHeader(car: EnergyModel.Car, variant: String, trips: Int, rat
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConsumptionCard(car: EnergyModel.Car, trips: Int) {
-    var kmh by remember { mutableFloatStateOf(120f) }
-    val now = car.outsideCelsius.toDouble().roundToInt().toDouble()
+private fun ConsumptionCard(car: EnergyModel.Car) {
+    var kmh by rememberSaveable { mutableFloatStateOf(120f) }
+    val now = car.outsideCelsius.toDouble()
     val cold = minOf(0.0, now - 10); val warm = maxOf(20.0, now + 10)
     val main = MaterialTheme.colorScheme.primary
     val coldC = Color(0xFF3D8BD9); val warmC = Color(0xFFE0A030)
     fun line(c: Double) = VehicleModels.SPEEDS.map { it to VehicleModels.kwh100(car, it, c) }
     val lines = listOf(ChartLine(line(warm), warmC), ChartLine(line(cold), coldC), ChartLine(line(now), main, bold = true))
-    val top = (lines.flatMap { l -> l.points.map { it.second } }.maxOrNull() ?: 30.0).let { Math.ceil(it / 5) * 5 }
+    val low = minOf(10, lines.minOf { line -> line.points.minOf { it.second } }.toInt() / 5 * 5)
+    val high = lines.maxOf { line -> line.points.maxOf { it.second } }
+    val tick = maxOf(1, kotlin.math.ceil((high - low) / 30).toInt()) * 5
+    val top = low + maxOf(1, kotlin.math.ceil((high - low) / tick).toInt()) * tick
     val at = VehicleModels.kwh100(car, kmh.toDouble())
     ModelCard(stringResource(R.string.vehicle_cons_title)) {
         Row {
-            Figure(de(at) + " kWh", stringResource(R.string.vehicle_cons_per100, kmh.roundToInt()), modifier = Modifier.weight(1f))
+            Figure(decimal(at) + " kWh", stringResource(R.string.vehicle_cons_per100, kmh.roundToInt()), modifier = Modifier.weight(1f))
             Figure(VehicleModels.rangeKm(car, at).roundToInt().toString() + " km", stringResource(R.string.vehicle_cons_range), modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
-        ModelChart(lines, 50.0..160.0, 10.0..top, listOf(60.0, 80.0, 100.0, 120.0, 140.0, 160.0), (10..top.toInt() step 5).map { it.toDouble() },
+        ModelChart(lines, 50.0..160.0, low.toDouble()..top.toDouble(), listOf(60.0, 80.0, 100.0, 120.0, 140.0, 160.0), (low..top step tick).map { it.toDouble() },
             { "${it.roundToInt()}" }, { "${it.roundToInt()}" }, marker = kmh.toDouble())
         Text(stringResource(R.string.vehicle_axis_cons), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Slider(kmh, { kmh = (it / 5).roundToInt() * 5f }, valueRange = 50f..160f)
+        ModelSlider(stringResource(R.string.vehicle_speed_control), kmh, "km/h", 50..160, 5) { kmh = it }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Key(main, stringResource(R.string.vehicle_temp_now, now.roundToInt()), bold = true)
             Key(coldC, "${cold.roundToInt()} °C"); Key(warmC, "${warm.roundToInt()} °C")
@@ -290,8 +329,8 @@ private fun ConsumptionCard(car: EnergyModel.Car, trips: Int) {
         }
         Spacer(Modifier.height(10.dp))
         Note(when {
-            car.curve != null -> stringResource(R.string.vehicle_cons_source_idmate, trips, now.roundToInt())
-            car.consumptionKwh100 != null -> stringResource(R.string.vehicle_cons_source_physics, de(car.consumptionKwh100))
+            car.curve != null -> stringResource(R.string.vehicle_cons_source_idmate, now.roundToInt())
+            car.consumptionKwh100 != null -> stringResource(R.string.vehicle_cons_source_physics, decimal(car.consumptionKwh100))
             else -> stringResource(R.string.vehicle_cons_source_plain)
         })
         if (car.curve != null && Math.abs(car.recentFactor - 1) >= 0.02)
@@ -302,60 +341,74 @@ private fun ConsumptionCard(car: EnergyModel.Car, trips: Int) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChargeCard(car: EnergyModel.Car, batteryNow: Double?) {
-    var bc by remember { mutableFloatStateOf((batteryNow ?: 10.0).toFloat().coerceIn(-5f, 30f)) }
+    var bc by rememberSaveable { mutableFloatStateOf((batteryNow ?: 10.0).roundToInt().coerceIn(-5, 30).toFloat()) }
     val main = MaterialTheme.colorScheme.primary
     val warmC = Color(0xFF2EA86B); val coldC = Color(0xFF3D8BD9)
-    fun line(c: Double) = VehicleModels.LEVELS.map { it to VehicleModels.chargeKw(car, VehicleModels.CHARGER_KW, it, c) }
-    val lines = listOf(ChartLine(line(25.0), warmC, dashed = true), ChartLine(line(5.0), coldC, dashed = true), ChartLine(line(bc.toDouble()), main, bold = true))
+    val selected = VehicleModels.chargeLine(car, bc.toDouble())
+    val peak = selected.maxBy { it.second }
+    val warm = VehicleModels.chargeLine(car, 25.0)
+    val top = kotlin.math.ceil(warm.maxOf { it.second } / 50).toInt() * 50
+    val lines = listOf(ChartLine(warm, warmC, dashed = true), ChartLine(VehicleModels.chargeLine(car, 5.0), coldC, dashed = true),
+        ChartLine(selected, main, bold = true))
     val warmMin = VehicleModels.chargeMinutes(car, 25.0); val coldMin = VehicleModels.chargeMinutes(car, 5.0)
     val nowMin = VehicleModels.chargeMinutes(car, bc.toDouble())
     ModelCard(stringResource(R.string.vehicle_charge_title)) {
         Row {
             Figure("${nowMin.roundToInt()} min", stringResource(R.string.vehicle_charge_time, VehicleModels.FROM_PCT.toInt(), VehicleModels.TO_PCT.toInt(), bc.roundToInt()), modifier = Modifier.weight(1f))
-            Figure("${VehicleModels.chargeKw(car, VehicleModels.CHARGER_KW, 20.0, bc.toDouble()).roundToInt()} kW", stringResource(R.string.vehicle_charge_peak), modifier = Modifier.weight(1f))
+            Figure("${peak.second.roundToInt()} kW", stringResource(R.string.vehicle_charge_peak, peak.first.roundToInt()), modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
-        ModelChart(lines, 0.0..100.0, 0.0..220.0, listOf(0.0, 20.0, 40.0, 60.0, 80.0, 100.0), listOf(0.0, 50.0, 100.0, 150.0, 200.0),
-            { "${it.roundToInt()} %" }, { "${it.roundToInt()}" })
+        ModelChart(lines, 0.0..100.0, 0.0..top.toDouble(), listOf(0.0, 20.0, 40.0, 60.0, 80.0, 100.0), (0..top step 50).map { it.toDouble() },
+            { "${it.roundToInt()} %" }, { "${it.roundToInt()}" }, marker = peak.first)
         Text(stringResource(R.string.vehicle_axis_charge, VehicleModels.CHARGER_KW), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Slider(bc, { bc = it.roundToInt().toFloat() }, valueRange = -5f..30f)
+        ModelSlider(stringResource(R.string.vehicle_charge_control), bc, "°C", -5..30) { bc = it }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Key(main, stringResource(R.string.vehicle_battery_at, bc.roundToInt()), bold = true)
             Key(warmC, stringResource(R.string.vehicle_charge_warm, warmMin.roundToInt()))
             Key(coldC, stringResource(R.string.vehicle_charge_cold, coldMin.roundToInt()))
         }
         Spacer(Modifier.height(10.dp))
-        Note(stringResource(R.string.vehicle_charge_source, car.capacityWh / 1000, NaviPreheat.FULL_POWER_C.roundToInt()))
+        val adjusted = car.dcTable != EnergyModel.dcTable(car.capacityWh, null) || car.shareTable != NaviPreheat.shareTable(null)
+        Text(stringResource(if (adjusted) R.string.vehicle_charge_learned else R.string.vehicle_charge_builtin),
+            style = MaterialTheme.typography.labelLarge)
+        Note(stringResource(R.string.vehicle_charge_source))
     }
 }
 
 @Composable
 private fun PreheatCard(car: EnergyModel.Car, rates: NaviPreheat.Rates, batteryNow: Double?) {
-    var bc by remember { mutableFloatStateOf((batteryNow?.takeIf { it < NaviPreheat.FULL_POWER_C - NaviPreheat.CLOSE_C } ?: VehicleModels.EXAMPLE_BATTERY_C).toFloat().coerceIn(-5f, 18f)) }
+    var bc by rememberSaveable {
+        val example = batteryNow?.takeIf { it < NaviPreheat.FULL_POWER_C - NaviPreheat.CLOSE_C } ?: VehicleModels.EXAMPLE_BATTERY_C
+        mutableFloatStateOf(example.roundToInt().coerceIn(-5, 18).toFloat())
+    }
     val out = car.outsideCelsius.toDouble()
-    val rate = rates.at(out)
+    val estimate = rates.estimate(out)
+    val rate = estimate.rate
     val heat = VehicleModels.heat(car, bc.toDouble(), rate)
     val main = MaterialTheme.colorScheme.primary
     val dim = MaterialTheme.colorScheme.outline
     val saveC = Color(0xFF2EA86B)
     ModelCard(stringResource(R.string.vehicle_heat_title)) {
-        val learned = rates.learnedCount()
-        Note(if (learned > 0) stringResource(R.string.vehicle_heat_rate, de(rate, 2), out.roundToInt(), learned)
-            else stringResource(R.string.vehicle_heat_rate_start, de(rate, 2)))
+        Note(when {
+            estimate.count == 0 -> stringResource(R.string.vehicle_heat_rate_start, decimal(rate, 2))
+            estimate.interpolated -> stringResource(R.string.vehicle_heat_interpolated, decimal(rate, 2), out.roundToInt(), estimate.count)
+            else -> pluralStringResource(R.plurals.vehicle_heat_rate, estimate.count, decimal(rate, 2), out.roundToInt(), estimate.count)
+        })
+        ModelSlider(stringResource(R.string.vehicle_heat_control), bc, "°C", -5..18) { bc = it }
         Spacer(Modifier.height(10.dp))
         val pick = heat.pick
         val vw = heat.vw
         if (pick == null) Note(stringResource(R.string.vehicle_heat_none, bc.roundToInt()))
         else {
             Row {
-                Figure("${pick.targetC.roundToInt()} °C", stringResource(R.string.vehicle_heat_pick, pick.minutes.roundToInt(), de(pick.kwh)), modifier = Modifier.weight(1f))
+                Figure("${pick.targetC.roundToInt()} °C", stringResource(R.string.vehicle_heat_pick, pick.minutes.roundToInt(), decimal(pick.kwh)), modifier = Modifier.weight(1f))
                 if (vw != null && vw !== pick)
-                    Figure(VW_TEXT, stringResource(R.string.vehicle_heat_vw, vw.minutes.roundToInt(), de(vw.kwh)), dim, Modifier.weight(1f))
+                    Figure(VW_TEXT, stringResource(R.string.vehicle_heat_vw, vw.minutes.roundToInt(), decimal(vw.kwh)), dim, Modifier.weight(1f))
             }
             if (vw != null && vw !== pick) {
                 Spacer(Modifier.height(6.dp))
                 val slower = (vw.saves - pick.saves).coerceAtLeast(0.0)
-                Text(stringResource(R.string.vehicle_heat_saves, (vw.minutes - pick.minutes).roundToInt(), de(vw.kwh - pick.kwh),
+                Text(stringResource(R.string.vehicle_heat_saves, (vw.minutes - pick.minutes).roundToInt(), decimal(vw.kwh - pick.kwh),
                     if (slower < 0.5) stringResource(R.string.vehicle_heat_same) else stringResource(R.string.vehicle_heat_slower, slower.roundToInt())),
                     style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             }
@@ -365,6 +418,7 @@ private fun PreheatCard(car: EnergyModel.Car, rates: NaviPreheat.Rates, batteryN
         val longest = heat.weighed.maxOfOrNull { maxOf(it.minutes, it.saves) }?.coerceAtLeast(1.0) ?: 1.0
         heat.weighed.forEach { w ->
             val isPick = w === pick
+            val saved = w.saves.roundToInt()
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${w.targetC.roundToInt()} °C", style = MaterialTheme.typography.labelLarge, fontWeight = if (isPick) FontWeight.Bold else FontWeight.Normal,
                     color = if (isPick) main else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(52.dp))
@@ -372,21 +426,24 @@ private fun PreheatCard(car: EnergyModel.Car, rates: NaviPreheat.Rates, batteryN
                     Box(Modifier.fillMaxWidth((w.minutes / longest).toFloat().coerceIn(0.02f, 1f)).height(10.dp).clip(CircleShape)
                         .background(if (isPick) main else dim.copy(alpha = 0.6f)))
                     Spacer(Modifier.height(3.dp))
-                    Box(Modifier.fillMaxWidth((w.saves.coerceAtLeast(0.0) / longest).toFloat().coerceIn(0.02f, 1f)).height(6.dp).clip(CircleShape)
+                    Box(Modifier.fillMaxWidth(if (saved > 0) (w.saves / longest).toFloat() else 0f).height(6.dp).clip(CircleShape)
                         .background(saveC.copy(alpha = if (isPick) 1f else 0.5f)))
                 }
                 Column(Modifier.padding(start = 12.dp).width(132.dp)) {
                     Text(stringResource(R.string.vehicle_heat_row, w.minutes.roundToInt()) + if (w.targetC == VehicleModels.VW_C) " · VW" else "",
                         style = MaterialTheme.typography.labelMedium, color = if (isPick) main else MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(R.string.vehicle_heat_row_saves, w.saves.roundToInt()), style = MaterialTheme.typography.labelMedium, color = saveC)
+                    Text(when {
+                        saved > 0 -> stringResource(R.string.vehicle_heat_row_saves, saved)
+                        saved < 0 -> stringResource(R.string.vehicle_heat_row_extra, -saved)
+                        else -> stringResource(R.string.vehicle_heat_row_even)
+                    }, style = MaterialTheme.typography.labelMedium, color = if (saved > 0) main else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Key(main, stringResource(R.string.vehicle_heat_key_warm), bold = true); Key(saveC, stringResource(R.string.vehicle_heat_key_saves))
         }
-        Slider(bc, { bc = it.roundToInt().toFloat() }, valueRange = -5f..18f)
         Note(stringResource(R.string.vehicle_heat_example, bc.roundToInt(), VehicleModels.CHARGER_KW, VehicleModels.HEAT_FROM_PCT.toInt(), VehicleModels.TO_PCT.toInt(), out.roundToInt()))
     }
 }

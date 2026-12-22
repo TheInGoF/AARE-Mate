@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.vehicle
 
+import app.idmate.mate.navi.charge.ChargeChain
 import app.idmate.mate.navi.charge.ChargePlanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -33,7 +34,22 @@ class ChargeCurveTest {
         // warm battery, counted by the warming model: the same
         assertEquals(24.3, NaviPreheat.chargeMinutes(big, 400, 10.0, 80.0, 30.0), 0.3)
         // 150 kW, the small battery: the charger holds it back up to about 42 %
-        assertEquals(25.83, ChargePlanner.chargeMinutes(10.0, 80.0, 150, small), 0.01)
+        // Reference integration with 0.001 % intervals gives 25.9625 min.
+        assertEquals(25.9625, ChargePlanner.chargeMinutes(10.0, 80.0, 150, small), 0.001)
+    }
+
+    @Test fun plannedReplayedAndDisplayedTimesAgree() {
+        for (car in listOf(big, small, big.copy(dcCurve = listOf(50.0 to 128_000.0)))) {
+            for (kw in listOf(50, 150, 300)) {
+                val table = ChargeChain.chargeTable(kw, car, 1.0, 100)
+                val replay = ChargePlanner.chargeMinutes(10.0, 80.0, kw, car)
+                assertEquals(table[80] - table[10], replay, 1e-8)
+                assertEquals(replay, VehicleModels.chargeMinutes(car, 25.0, kw = kw), 1e-8)
+            }
+        }
+        // Only the half percent still missing can be charged, even when a caller asks for more.
+        assertEquals(0.005 * 86.0 / 11.0 * 60, ChargePlanner.chargeMinutes(99.5, 101.0, 11, big), 1e-9)
+        assertEquals(0.0, ChargePlanner.chargeMinutes(80.0, 50.0, 300, big), 0.0)
     }
 
     /** Navi L-067 (03.12.2026: "effizienter ist, 30 min vor der Ladung zu heizen, weil 18° zeitlich ausreichen"). */

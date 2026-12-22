@@ -50,10 +50,11 @@ internal object EnergyModel {
         /** The share by battery temperature: the built-in table with the measured temperatures in their place. */
         val shareTable: List<Pair<Double, Double>> by lazy { NaviPreheat.shareTable(tempShare) }
         val massKg get() = if (gtx) 2450.0 else 2300.0
-        val efficiency get() = if (gtx) 0.85 else 0.88
+        val efficiency get() = EnergyModel.efficiency(gtx)
     }
 
     // VW ID.7: rolling resistance, drag area (cd 0.23 x 2.46 m2); mass with driver and drivetrain efficiency by variant
+    private fun efficiency(gtx: Boolean) = if (gtx) 0.85 else 0.88
     private const val ROLLING = 0.008
     private const val DRAG_AREA = 0.566
     private const val AIR_DENSITY = 1.225
@@ -66,20 +67,30 @@ internal object EnergyModel {
     private const val MIX_AUX_W = 1000.0
 
     /** kWh/100 km of [curve] at [kmh]: between its points in a line, beyond them along speed squared. */
-    fun curveKwh100(curve: List<Pair<Double, Double>>, kmh: Double): Double {
+    fun curveKwh100(curve: List<Pair<Double, Double>>, kmh: Double, gtx: Boolean = false): Double {
         if (kmh <= curve.first().first) return curve.first().second
         val i = curve.indexOfLast { it.first <= kmh }.coerceAtMost(curve.size - 2)
         val (v0, c0) = curve[i]
         val (v1, c1) = curve[i + 1]
-        return if (kmh <= v1) c0 + (c1 - c0) * (kmh - v0) / (v1 - v0)
-        else c0 + (c1 - c0) * (kmh * kmh - v0 * v0) / (v1 * v1 - v0 * v0)      // drag grows with the square
+        if (kmh <= v1) return c0 + (c1 - c0) * (kmh - v0) / (v1 - v0)
+
+        // A sparse curve can end on a falling city segment. Projecting that slope up to
+        // motorway speeds could leave only the electronics. Keep the last measurement and
+        // add the physical increase in drag if the fitted slope is negative or implausibly steep.
+        val slope = (c1 - c0) / (v1 * v1 - v0 * v0)
+        val physical = 0.5 * AIR_DENSITY * DRAG_AREA / (3.6 * 3.6 * 3.6 * 10 * efficiency(gtx))
+        // Check the whole range once against the same 200 kWh/100 km limit as the read API.
+        val upperKmh = maxOf(200.0, kmh)
+        val projected = c1 + slope * (upperKmh * upperKmh - v1 * v1)
+        val growth = if (slope >= 0 && projected <= 200.0) slope else physical
+        return c1 + growth * (kmh * kmh - v1 * v1)
     }
 
     /** Power the car takes at [kmh] in W, as the model is told: IDmate's curve when there is one, else the physics. */
     fun powerW(kmh: Double, car: Car): Double {
         val curve = car.curve ?: return BASE_W + (drivingW(kmh, car) - BASE_W) * factor(car)
         // kWh/100 km x km/h x 10 = W; standing still the electronics remain
-        return maxOf(BASE_W, curveKwh100(curve, kmh) * kmh * 10.0 * car.recentFactor)
+        return maxOf(BASE_W, curveKwh100(curve, kmh, car.gtx) * kmh * 10.0 * car.recentFactor)
     }
 
     /**
@@ -185,6 +196,14 @@ internal object EnergyModel {
         val (x0, y0) = t[i]
         val (x1, y1) = t[i + 1]
         return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    }
+
+    /** One interval of the charging curve. Evaluate at the midpoint, including a partial last percent. */
+    fun dcMinutes(car: Car, chargerKw: Int, fromPct: Double, stepPct: Double, share: Double = 1.0): Double {
+        val whPerPct = car.capacityWh / 100.0
+        val power = dcCurveW((fromPct + stepPct / 2) * whPerPct, car) * share
+        val watts = minOf(chargerKw * 1000.0, power).coerceAtLeast(1_000.0)
+        return whPerPct * stepPct / watts * 60.0
     }
 
     /**
@@ -322,30 +341,48 @@ internal object EnergyModel {
 
     /**
      * Road load coefficients (N, N per m/s, N per (m/s)^2) whose power at the wheels plus the losses meets
-     * [powerW] from 20 to 160 km/h: least squares on the force, falling back to no linear part if a
-     * coefficient would come out negative.
+     * [powerW] from 20 to 160 km/h: least squares with non-negative coefficients.
      */
     internal fun roadLoad(car: Car): DoubleArray {
-        val aux = BASE_W                                            // [powerW] holds the electronics
         val pts = (20..160 step 5).map { kmh ->
             val v = kmh / 3.6
-            val terminals = wheelsFromBattery(powerW(kmh.toDouble(), car) - aux)
-            v to maxOf(0.0, terminals) / v
+            val wheels = wheelsFromBattery(powerW(kmh.toDouble(), car) - BASE_W)
+            v to maxOf(0.0, wheels) / v
         }
-        fun fit(withLinear: Boolean): DoubleArray {
-            // normal equations for F = c0 + c1 v + c2 v^2 (or without c1)
-            val cols = if (withLinear) 3 else 2
-            val ata = Array(cols) { DoubleArray(cols) }
-            val atb = DoubleArray(cols)
-            for ((v, f) in pts) {
-                val row = if (withLinear) doubleArrayOf(1.0, v, v * v) else doubleArrayOf(1.0, v * v)
-                for (i in 0 until cols) { atb[i] += row[i] * f; for (j in 0 until cols) ata[i][j] += row[i] * row[j] }
+        // F = c0 + c1 v + c2 v². If the unconstrained fit is infeasible, the optimum has
+        // at least one zero coefficient. With just three terms we can try all subsets exactly.
+        val gram = Array(3) { DoubleArray(3) }
+        val rhs = DoubleArray(3)
+        for ((v, force) in pts) {
+            val row = doubleArrayOf(1.0, v, v * v)
+            for (i in row.indices) {
+                rhs[i] += row[i] * force
+                for (j in row.indices) gram[i][j] += row[i] * row[j]
             }
-            val x = solve(ata, atb)
-            return if (withLinear) x else doubleArrayOf(x[0], 0.0, x[1])
         }
-        val full = fit(true)
-        return if (full.all { it >= 0 }) full else fit(false).map { maxOf(0.0, it) }.toDoubleArray()
+        val full = solve(gram, rhs)
+        if (full.all { it >= 0 }) return full
+
+        fun error(c: DoubleArray) = pts.sumOf { (v, f) ->
+            val residual = c[0] + v * (c[1] + v * c[2]) - f
+            residual * residual
+        }
+        var best = DoubleArray(3)
+        var leastError = error(best)
+        for (mask in 1..6) {
+            val terms = rhs.indices.filter { mask and (1 shl it) != 0 }
+            val a = Array(terms.size) { i -> DoubleArray(terms.size) { j -> gram[terms[i]][terms[j]] } }
+            val fit = solve(a, DoubleArray(terms.size) { rhs[terms[it]] })
+            if (fit.any { it < 0 }) continue
+            val candidate = DoubleArray(3)
+            terms.forEachIndexed { i, term -> candidate[term] = fit[i] }
+            val loss = error(candidate)
+            if (loss < leastError) {
+                leastError = loss
+                best = candidate
+            }
+        }
+        return best
     }
 
     /** Power at the wheels for [batteryW] at the terminals of the battery... inverted from the loss models. */

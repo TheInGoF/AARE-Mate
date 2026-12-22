@@ -19,6 +19,21 @@ class VehicleModelsTest {
         assertTrue("head wind takes more", VehicleModels.windPercent(car, 120.0) > 5)
     }
 
+    @Test fun graphIncludesLearnedPeaksBetweenEvenLevels() {
+        val learned = car.copy(dcCurve = listOf(25.0 to 225_000.0))
+        val peak = VehicleModels.chargeLine(learned, 25.0).maxBy { it.second }
+        assertEquals(25.0, peak.first, 0.0)
+        assertEquals(225.0, peak.second, 1e-6)
+        assertEquals(30.0, VehicleModels.chargeLine(car, 25.0).maxBy { it.second }.first, 0.0)
+    }
+
+    @Test fun flatRoadExampleIncludesThePlannersIdleLoad() {
+        val sparse = car.copy(outsideCelsius = -20f, curve = listOf(30.0 to 8.0, 60.0 to 9.0))
+        val shown = VehicleModels.kwh100(sparse, 50.0)
+        assertEquals(2 * EnergyModel.idleW(-20.0, sparse) / 1000.0, shown, 1e-8)
+        assertTrue(VehicleModels.rangeKm(sparse, shown) > 0)
+    }
+
     @Test fun aWarmBatteryChargesFaster() {
         assertTrue(VehicleModels.chargeKw(car, 300, 20.0, 25.0) > VehicleModels.chargeKw(car, 300, 20.0, 5.0))
         assertTrue("at most what the charger gives", VehicleModels.chargeKw(car, 50, 20.0, 25.0) <= 50.0)
