@@ -61,6 +61,8 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.automirrored.rounded.StarHalf
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,9 +74,14 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 /**
  * Now playing: big art, title/artist/album, progress (seekable when the app allows it), transport
  * buttons, the app's extra buttons and a queue button. Side by side in landscape, stacked in portrait.
+ *
+ * System I-199 (23.12.2026: "dann lädt immer das Cover des Bildes kurz und dann springt das Cover in klein"): at a new title
+ * the length, the album and the stars come one after the other, and the stacked cover takes the room they leave - it shrank
+ * with each. What comes late has its room from the start now: the cover keeps its size.
  */
 @Composable
-internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state: SourceState, setView: (MediaView) -> Unit) {
+internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state: SourceState,
+                            rate: ((Int) -> Unit)? = (source as? MediaConnection)?.let { c -> { n -> c.rate(n) } }, setView: (MediaView) -> Unit) {
     val info = state.info
     if (info == null) {
         // right after a tap the app needs a moment to resolve the item: wait before saying "nothing"
@@ -104,18 +111,24 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
         }
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
             val portrait = maxHeight > maxWidth
+            // a quarter of the car's screen: narrow and low - closer together, or hardly any room is left for the cover
+            val compact = portrait && maxHeight < COMPACT_BELOW
             val artMax = maxWidth * 0.4f
+            // stars: the room is kept where the source has shown some (Mate's own music has them at every title)
+            val rated = remember(source) { booleanArrayOf(source.packageName == net.prototux.aare.BuildConfig.APPLICATION_ID) }
+            if (state.halfStars != null) rated[0] = true
+            val fit = Fit(stacked = portrait, compact = compact, stars = rate != null && rated[0])
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (portrait) {
-                    ArtBox(info.art, Icons.Rounded.MusicNote, Modifier.weight(1f, fill = false).sizeIn(maxWidth = 420.dp).aspectRatio(1f), RoundedCornerShape(28.dp))
-                    Spacer(Modifier.height(20.dp))
-                    Column(Modifier.fillMaxWidth()) { Details(state, info, source) }
+                    ArtBox(info.art, Icons.Rounded.MusicNote, Modifier.weight(1f, fill = false).sizeIn(maxWidth = 420.dp).aspectRatio(1f).testTag(COVER_TAG), RoundedCornerShape(28.dp))
+                    Spacer(Modifier.height(if (compact) 12.dp else 20.dp))
+                    Column(Modifier.fillMaxWidth()) { Details(state, info, source, rate, fit) }
                 } else {
                     Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         // at most 40 % of the width: in a half of the split view the title had no room beside it
-                        ArtBox(info.art, Icons.Rounded.MusicNote, Modifier.widthIn(max = artMax).aspectRatio(1f, matchHeightConstraintsFirst = true), RoundedCornerShape(28.dp))
+                        ArtBox(info.art, Icons.Rounded.MusicNote, Modifier.widthIn(max = artMax).aspectRatio(1f, matchHeightConstraintsFirst = true).testTag(COVER_TAG), RoundedCornerShape(28.dp))
                         Spacer(Modifier.width(28.dp))
-                        Column(Modifier.weight(1f)) { Details(state, info, source) }
+                        Column(Modifier.weight(1f)) { Details(state, info, source, rate, fit) }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -125,47 +138,59 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
     }
 }
 
+/** How the details are laid out: [stacked] under the cover, [compact] in a low pane, with the room for the [stars]. */
+private class Fit(val stacked: Boolean, val compact: Boolean, val stars: Boolean)
+
 @Composable
-private fun Details(state: SourceState, info: PlaybackInfo, source: PlaybackSource) {
+private fun Details(state: SourceState, info: PlaybackInfo, source: PlaybackSource, rate: ((Int) -> Unit)?, fit: Fit) {
     state.error?.let {
         ErrorCard(it, Modifier.fillMaxWidth())
         Spacer(Modifier.height(12.dp))
     }
-    Text(info.title, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    if (info.artist.isNotEmpty()) {
+    val type = MaterialTheme.typography
+    val title = if (fit.compact) type.titleLarge else type.headlineMedium
+    // under the cover the lines have their room whether there or not (a short title, an album that comes later)
+    val lines = with(LocalDensity.current) { title.lineHeight.toDp() * 2 + type.titleMedium.lineHeight.toDp() + if (fit.compact) 0.dp else type.bodyMedium.lineHeight.toDp() }
+    Column(if (fit.stacked) Modifier.heightIn(min = lines) else Modifier) {
+        Text(info.title, style = title, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // over the cover's dimmed picture the grey of a second line was hard to read: light, a step below the title
-        Text(info.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val second = if (fit.compact) listOf(info.artist, info.album).filter { it.isNotEmpty() }.joinToString(" · ") else info.artist
+        if (second.isNotEmpty()) {
+            Text(second, style = type.titleMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (info.album.isNotEmpty() && !fit.compact) {
+            Text(info.album, style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
-    if (info.album.isNotEmpty()) {
-        Text(info.album, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (fit.stars) {
+        if (!fit.compact) Spacer(Modifier.height(10.dp))
+        Box(Modifier.height(LocalCarDimens.current.touchTarget * 0.9f)) { state.halfStars?.let { Stars(it, rate ?: {}) } }
     }
-    // Five stars, as the collection knows them: a tap sets that many, a tap on the one set takes the rating away.
-    val stars = state.halfStars
-    if (stars != null && source is MediaConnection) {
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            for (n in 1..5) {
-                val full = stars >= n * 2
-                val half = !full && stars == n * 2 - 1
-                Box(
-                    Modifier.size(LocalCarDimens.current.touchTarget * 0.9f).clip(CircleShape)
-                        .clickable { source.rate(if (stars == n * 2) 0 else n * 2) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        if (full) Icons.Rounded.Star else if (half) Icons.AutoMirrored.Rounded.StarHalf else Icons.Rounded.StarBorder,
-                        stringResource(R.string.media_rating_stars, n),
-                        tint = if (full || half) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(34.dp),
-                    )
-                }
+    if (!fit.compact) Spacer(Modifier.height(16.dp))
+    Progress(info, state.canSeek, source::seekTo, fit.compact)
+}
+
+/** Five stars, as the collection knows them: a tap sets that many, a tap on the one set takes the rating away. */
+@Composable
+private fun Stars(stars: Int, rate: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        for (n in 1..5) {
+            val full = stars >= n * 2
+            val half = !full && stars == n * 2 - 1
+            Box(
+                Modifier.size(LocalCarDimens.current.touchTarget * 0.9f).clip(CircleShape)
+                    .clickable { rate(if (stars == n * 2) 0 else n * 2) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (full) Icons.Rounded.Star else if (half) Icons.AutoMirrored.Rounded.StarHalf else Icons.Rounded.StarBorder,
+                    stringResource(R.string.media_rating_stars, n),
+                    tint = if (full || half) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(34.dp),
+                )
             }
         }
     }
-    Spacer(Modifier.height(16.dp))
-    Progress(info, state.canSeek, source::seekTo)
 }
 
 /**
@@ -201,12 +226,21 @@ private fun Controls(hub: DefaultMediaHub, source: PlaybackSource, state: Source
 
 private val PLAY_SIZE = 96.dp
 
+/** Stacked and lower than this: the compact form (a quarter of the car's screen leaves some 490 dp). */
+private val COMPACT_BELOW = 640.dp
+
+/** The cover, for the test that it keeps its size (System I-199). */
+internal const val COVER_TAG = "now-playing-cover"
+
 /** An app's own button for winding (Podimo: "Zurückspulen"): then no second one of ours. */
 private val WIND = Regex("rewind|forward|replay|skip_?back|skip_?forward|seek|spul|zurück|vorwärts|\\b10\\b|\\b15\\b|\\b30\\b", RegexOption.IGNORE_CASE)
 
-/** Position extrapolated from the last sample while playing; a slider when seeking is allowed. */
+/**
+ * Position extrapolated from the last sample while playing; a slider when seeking is allowed. The bar's room is there
+ * before the length is known (System I-199); [compact]: the times close under the bar.
+ */
 @Composable
-private fun Progress(info: PlaybackInfo, canSeek: Boolean, seekTo: (Long) -> Unit) {
+private fun Progress(info: PlaybackInfo, canSeek: Boolean, seekTo: (Long) -> Unit, compact: Boolean) {
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(info.playing, info.sampledAtMs) {
         now = SystemClock.elapsedRealtime()
@@ -219,22 +253,25 @@ private fun Progress(info: PlaybackInfo, canSeek: Boolean, seekTo: (Long) -> Uni
     val pos = if (info.durationMs > 0) raw.coerceIn(0, info.durationMs) else raw.coerceAtLeast(0)
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
-    if (info.durationMs > 0) {
-        val fraction = pos.toFloat() / info.durationMs
-        if (canSeek) {
-            Slider(
-                value = if (dragging) dragValue else fraction,
-                onValueChange = { dragging = true; dragValue = it },
-                onValueChangeFinished = {
-                    seekTo((dragValue * info.durationMs).toLong())
-                    dragging = false
-                },
-                // the bar drawn as before, grabbed over a full touch height (18.11.2026: 48 dp were 7.6 mm)
-                modifier = Modifier.fillMaxWidth().height(LocalCarDimens.current.touchTarget),
-            )
-        } else {
-            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)))
-            Spacer(Modifier.height(8.dp))
+    val touch = LocalCarDimens.current.touchTarget
+    // compact: the lowest part of the bar's touch area holds nothing drawn - the times go up into it
+    Box(Modifier.fillMaxWidth().height(if (compact) touch - 12.dp else touch), contentAlignment = Alignment.Center) {
+        if (info.durationMs > 0) {
+            val fraction = pos.toFloat() / info.durationMs
+            if (canSeek) {
+                Slider(
+                    value = if (dragging) dragValue else fraction,
+                    onValueChange = { dragging = true; dragValue = it },
+                    onValueChangeFinished = {
+                        seekTo((dragValue * info.durationMs).toLong())
+                        dragging = false
+                    },
+                    // the bar drawn as before, grabbed over a full touch height (18.11.2026: 48 dp were 7.6 mm)
+                    modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                )
+            } else {
+                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)))
+            }
         }
     }
     Row(Modifier.fillMaxWidth()) {

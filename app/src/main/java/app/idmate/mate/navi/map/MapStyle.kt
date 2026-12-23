@@ -28,8 +28,12 @@ internal const val VEIL_ID = "fuehrung-schleier"
 internal const val VEIL_NONE = """{"type":"FeatureCollection","features":[]}"""
 /** The whole world (Web Mercator's latitudes) - while guiding. */
 internal const val VEIL_WORLD = """{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-180,-85.05],[180,-85.05],[180,85.05],[-180,85.05],[-180,-85.05]]]}}"""
-/** How strongly the other roads step back while guiding (L-047): the land's colour over the base map. */
-private const val GUIDE_VEIL = 0.35f
+/**
+ * How strongly the other roads step back while guiding (L-047): the land's colour over the base map. By night only
+ * (Navi I-116, 23.12.2026: "ich habe eine abgedunkelte Map, obwohl es ja jetzt eigentlich Tagansicht ist ... wäre cool,
+ * wenn die Map in vollen Tagfarben erstrahlt"): the veil's colour is the dark land's - over the day map it greyed all of it.
+ */
+internal fun guideVeil(night: Boolean): Float = if (night) 0.35f else 0f
 /** O237: the jam's sign, "+4 min" in white on the map's jam red, as Google's; nothing for an empty [text]. */
 internal fun jamSign(text: String, night: Boolean) = pillSign(text, if (night) 0xFFB3261E.toInt() else 0xFFD93025.toInt())
 /** Navi L-078: the signs of the two roads compared - the faster one's saving on green, the guided one's name on grey. */
@@ -73,22 +77,23 @@ internal fun mapStyle(context: Context, night: Boolean, offline: RegionPacks.Loc
     }
     // the land's colour for the guiding veil, from the context (Mate's colours may not be set up yet, e.g. in the phone app)
     val land = String.format("#%06X", context.getColor(net.prototux.aare.R.color.mate_map_land) and 0xFFFFFF)
-    if (offline == null) return withVeil(if (net.prototux.aare.Settings(context).trafficShown && !TomTomBudget.exhausted(context)) withTraffic(context, styled, night) else styled, land)
+    if (offline == null) return withVeil(if (net.prototux.aare.Settings(context).trafficShown && !TomTomBudget.exhausted(context)) withTraffic(context, styled, night) else styled, land, guideVeil(night))
     // without the net: the same style on the region packages on the device - all of them at once, through Mate's own
     // tile service (OfflineTiles), so the regions meet without gaps
     val o = org.json.JSONObject(styled)
     o.getJSONObject("sources").getJSONObject("pm").apply { put("tiles", org.json.JSONArray().put(OfflineTiles.url(context))) }
-    return withVeil(o.toString(), land)
+    return withVeil(o.toString(), land, guideVeil(night))
 }
 /**
  * The guiding veil (L-047) in [style] itself: an empty GeoJSON source and a fill in the land's colour right under the
- * first label layer (over the traffic, as before). Mate Navi gives it the world's extent while guiding.
+ * first label layer (over the traffic, as before), as strong as [opacity] (none by day, [guideVeil]). Mate Navi gives it
+ * the world's extent while guiding.
  */
-internal fun withVeil(style: String, land: String): String = runCatching {
+internal fun withVeil(style: String, land: String, opacity: Float): String = runCatching {
     val o = org.json.JSONObject(style)
     o.getJSONObject("sources").put(VEIL_ID, org.json.JSONObject("""{"type":"geojson","data":$VEIL_NONE}"""))
     val layers = o.getJSONArray("layers")
-    val veil = org.json.JSONObject("""{"id":"$VEIL_ID","type":"fill","source":"$VEIL_ID","paint":{"fill-color":"$land","fill-opacity":$GUIDE_VEIL}}""")
+    val veil = org.json.JSONObject("""{"id":"$VEIL_ID","type":"fill","source":"$VEIL_ID","paint":{"fill-color":"$land","fill-opacity":$opacity}}""")
     val at = (0 until layers.length()).firstOrNull { layers.getJSONObject(it).optString("type") == "symbol" } ?: layers.length()
     val out = org.json.JSONArray()
     for (i in 0 until layers.length()) { if (i == at) out.put(veil); out.put(layers.get(i)) }

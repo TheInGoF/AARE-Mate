@@ -62,6 +62,25 @@ internal fun MediaConnection.updateState() {
         halfStars = (b.mediaMetadata.userRating as? androidx.media3.common.StarRating)?.takeIf { it.maxStars == 5 }
             ?.let { if (it.isRated) Math.round(it.starRating * 2) else 0 },
     )
+    warmCovers(b)
+}
+
+/**
+ * System I-199: the covers of the next and the previous title fetched while this one plays - at the change the new cover is
+ * there at once, without the empty square before it. Once per place in the queue; each in the loader's small cache.
+ */
+internal fun MediaConnection.warmCovers(b: MediaBrowser) {
+    if (!b.isCommandAvailable(Player.COMMAND_GET_TIMELINE)) return
+    val near = listOf(b.nextMediaItemIndex, b.previousMediaItemIndex).filter { it in 0 until b.mediaItemCount }.distinct()
+    val place = near.joinToString("|") { "$it:${b.getMediaItemAt(it).mediaId}" }
+    if (place == warmedFor) return
+    warmedFor = place
+    val covers = near.map { b.getMediaItemAt(it).mediaMetadata }
+    warmJob?.cancel()
+    warmJob = scope.launch {
+        artJob?.join()    // the one shown first
+        for (md in covers) if (md.artworkUri != null || md.artworkData != null) art.art(md.artworkUri, md.artworkData, packageName)
+    }
 }
 
 /** Current art, loading it in the background when the metadata points at new art. */

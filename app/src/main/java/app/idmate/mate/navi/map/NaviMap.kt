@@ -79,7 +79,7 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
                 if (panel == NaviStep.Plan || panel is NaviStep.Preview) sidePick = p else panel = p
                 org.maplibre.compose.util.ClickResult.Consume
             }) {
-            // Navi L-047: while guiding the other roads step back - a veil in the land's colour over the base map, under
+            // Navi L-047: while guiding the other roads step back (by night, I-116) - a veil in the land's colour over the base map, under
             // its labels and the route. It lies in the style itself (withVeil), empty, and only gets its extent here:
             // anchored from Compose below a label layer it brought Mate down at every start of a guidance (21.11.2026,
             // "Die App stürzt beim Navigieren oder beim Berechnen der Route ab": "Layer ID 'gewaessername' not found in

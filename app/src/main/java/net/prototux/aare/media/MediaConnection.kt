@@ -112,6 +112,8 @@ internal class MediaConnection(
     internal var artKey: String? = null
     internal var artBitmap: Bitmap? = null
     internal var artJob: Job? = null
+    internal var warmJob: Job? = null
+    internal var warmedFor: String? = null
     internal var notice: MediaError? = null
     private var noticeJob: Job? = null
 
