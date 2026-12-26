@@ -171,7 +171,11 @@ internal object DashMapCache {
         val wind = windRaw?.let { w -> RangeWind.mean((0 until w.length()).mapNotNull { i -> w.optJSONObject(i)?.let { p ->
             val kmh = p.optDouble("kmh", Double.NaN); val dir = p.optDouble("dir", Double.NaN)
             if (kmh.isNaN() || dir.isNaN()) null else kmh to dir } }) }
-        if (wind == null || wind.ms < RangeWind.CALM_MS) return DashMapGeo.area(raw, scale = scale)
+        // System I-200: what Mate moved is brought back onto the land - the coast stays where it is
+        val land = LandRaster.of(context)
+        val cut: ((List<List<DoubleArray>>, List<List<DoubleArray>>) -> List<List<DoubleArray>>)? = if (scale == null || land == null) null
+            else { moved, drawn -> RangeCoast.cut(moved, drawn, doubleArrayOf(cLon!!, cLat!!), f, land) }
+        if (wind == null || wind.ms < RangeWind.CALM_MS) return DashMapGeo.area(raw, scale = scale, cut = cut)
         val t = VehicleHub.get(context).telemetry
         val lat = t.number("lat"); val lon = t.number("lon")
         val car = CarDataService.car(context) ?: EnergyModel.Car(capacityWh = 77_000, socPercent = 50.0)
@@ -184,6 +188,9 @@ internal object DashMapCache {
                 if (inside) doubleArrayOf(lon!!, lat!!) else doubleArrayOf(ring.map { it[0] }.average(), ring.map { it[1] }.average())
             }.also { center = it }
             RangeWind.deform(ring, c, wind, car)
+        }, cut = { moved, drawn ->
+            val c = center
+            if (c == null || land == null) cut?.invoke(moved, drawn) ?: moved else RangeCoast.cut(moved, drawn, c, null, land)
         })
         // only when Mate did put it in: IDmate's outline (kind "line", nearly always) has the wind already
         if (made != null && center == null) net.prototux.aare.DiagLog.add("dashboard map: range as IDmate drew it (its outline has the wind in it)")

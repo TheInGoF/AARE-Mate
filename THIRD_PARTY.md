@@ -68,6 +68,7 @@ Not part of the repository or the app package; fetched on the device when the us
 | What | Licence |
 |---|---|
 | Towns, service areas and fast chargers (`app/src/main/assets/navi/*.tsv`), derived from OpenStreetMap | © OpenStreetMap contributors, Open Database License 1.0 (ODbL); the tables are derived databases under the ODbL as well |
+| Land and sea of Europe for the range line (`app/src/main/assets/dash/land.bin`), made with `scripts/land-raster.py` from Natural Earth 1:10m land | public domain (naturalearthdata.com); taken as TopoJSON from world-atlas 2.0.2, © Michael Bostock, ISC |
 | Map tiles, routing data and place search of the own map server (`kartenserver/`), from Geofabrik extracts of OpenStreetMap | © OpenStreetMap contributors, ODbL 1.0 |
 | Map style (`app/src/main/assets/navi/map-style-v4.json`), made from Protomaps basemaps | map design CC0-1.0, Protomaps code BSD-3-Clause; data ODbL |
 | Weather along the route, Open-Meteo (open-meteo.com) | data CC BY 4.0; the free API is for non-commercial use only |
