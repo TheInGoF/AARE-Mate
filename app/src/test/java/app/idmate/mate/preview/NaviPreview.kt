@@ -190,14 +190,37 @@ class NaviPreview {
         }
     }
 
+    /** Navi L-081: the best, the fastest and the shortest - before the traffic, with a jam on the fastest, and only two. */
+    @Test fun naviBestFastestShortest() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        fun road(km: Double, minutes: Double, kwh: Double, at: Double) = Preview("Musterstadt", km, minutes, kwh, at, false,
+            styles = TravelSpeed.Style.entries.associateWith { minutes to 0 })
+        val roads = listOf(Kind.BEST to road(82.4, 80.5, 14.1, 61.0), Kind.FAST to road(94.1, 77.9, 18.3, 55.0), Kind.SHORT to road(75.4, 85.6, 12.6, 63.0))
+        shoot("navi-optimal-schnellste-kuerzeste") {
+            CompositionLocalProvider(LocalDensity provides car(0.94f)) {
+                Row(Modifier.fillMaxSize().padding(top = 130.dp, bottom = 130.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    for ((shown, chosen, delays) in listOf(Triple(roads, 0, emptyMap<Kind, Int>()),
+                        Triple(roads, 0, mapOf(Kind.BEST to 0, Kind.FAST to 12, Kind.SHORT to 0)),
+                        Triple(listOf(roads[0], Kind.ALT to road(97.6, 89.0, 17.0, 57.0)), 0, emptyMap()))) {
+                        NaviPanel(Modifier.width(560.dp)) {
+                            NaviRoutePreview(shown[chosen].second, null, "Musterstadt", shown, chosen, 0,
+                                onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true,
+                                style = TravelSpeed.Style.OPTIMAL, onStyle = {}, delays = delays)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** Navi L-068 (a), L-069 (b): the routes to choose with the traffic on each, and the choice at a closed road. */
     @Test fun naviRouteChoice() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         val fast = Preview("Musterstadt", 301.0, 215.0, 52.3, 24.0, false)
         val eco = Preview("Musterstadt", 296.0, 228.0, 48.9, 29.0, false)
         val alt = Preview("Musterstadt", 322.0, 231.0, 55.0, 19.0, false)
-        val opts = listOf(app.idmate.mate.navi.route.NaviSession.Kind.FAST to fast, app.idmate.mate.navi.route.NaviSession.Kind.ECO to eco, app.idmate.mate.navi.route.NaviSession.Kind.ALT to alt)
-        val delays = mapOf(app.idmate.mate.navi.route.NaviSession.Kind.FAST to 38, app.idmate.mate.navi.route.NaviSession.Kind.ECO to 12, app.idmate.mate.navi.route.NaviSession.Kind.ALT to 0)
+        val opts = listOf(Kind.FAST to fast, Kind.SHORT to eco, Kind.ALT to alt)
+        val delays = mapOf(Kind.FAST to 38, Kind.SHORT to 12, Kind.ALT to 0)
         shoot("navi-routenwahl") {
             CompositionLocalProvider(LocalDensity provides car(1f)) {
                 Row(Modifier.padding(start = 16.dp, top = 130.dp, bottom = 130.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {

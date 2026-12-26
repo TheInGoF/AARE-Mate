@@ -68,18 +68,21 @@ object NaviDirection {
         return like.subList(nearest(like, here), like.size)
     }
 
-    /** How much of [like] the route [line] runs along, 0..1: of points every two kilometres, those with the line close by. */
-    fun share(like: List<Position>, line: List<Position>): Double {
+    /**
+     * How much of [like] the route [line] runs along, 0..1: of points every two kilometres ([sampleM]), those with the line
+     * close by ([nearM]).
+     */
+    fun share(like: List<Position>, line: List<Position>, sampleM: Double = SAMPLE_M, nearM: Double = NEAR_M): Double {
         if (like.size < 2 || line.size < 2) return 0.0
         // the route's points in a grid, so each sample only looks at the stretch near it
         val cell = 0.05
         fun key(p: Position) = Math.floor(p.longitude / cell).toLong() * 100_000L + Math.floor(p.latitude / cell).toLong()
         val grid = HashMap<Long, ArrayList<Int>>()
         for (i in line.indices) grid.getOrPut(key(line[i])) { ArrayList() }.add(i)
-        var n = 0; var near = 0; var since = SAMPLE_M
+        var n = 0; var near = 0; var since = sampleM
         for (i in like.indices) {
             if (i > 0) since += GeoMath.metres(like[i - 1], like[i])
-            if (since < SAMPLE_M) continue
+            if (since < sampleM) continue
             since = 0.0; n++
             val p = like[i]
             var hit = false
@@ -87,7 +90,7 @@ object NaviDirection {
                 val k = (Math.floor(p.longitude / cell).toLong() + dx) * 100_000L + Math.floor(p.latitude / cell).toLong() + dy
                 for (j in grid[k].orEmpty()) {
                     val seg = line.subList(maxOf(0, j - 1), minOf(line.size, j + 2))
-                    if (NaviStops.offLineM(seg, p) <= NEAR_M) { hit = true; break@loop }
+                    if (NaviStops.offLineM(seg, p) <= nearM) { hit = true; break@loop }
                 }
             }
             if (hit) near++

@@ -269,6 +269,8 @@ private fun ChoiceHeading(icon: ImageVector, title: String) {
 private fun RoadChoices(options: List<Pair<NaviSession.Kind, Preview>>, chosen: Int,
                         delays: Map<NaviSession.Kind, Int>, onPick: (Int) -> Unit) {
     ChoiceHeading(Icons.AutoMirrored.Rounded.AltRoute, stringResource(R.string.mate_navi_choose_route))
+    // Navi L-081: named by the figures on the cards - with the traffic and the charging stops as they come in
+    val roles = NaviRouteChoices.roles(options.map { it.second.km }, options.map { (kind, road) -> road.minutes + (delays[kind] ?: 0) })
     Row(Modifier.selectableGroup().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         options.forEachIndexed { index, (kind, road) ->
             val selected = index == chosen
@@ -280,11 +282,11 @@ private fun RoadChoices(options: List<Pair<NaviSession.Kind, Preview>>, chosen: 
                 .selectable(selected, role = Role.RadioButton) { onPick(index) }
                 .padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(when (kind) {
-                        NaviSession.Kind.FAST -> R.string.mate_navi_route_fast
-                        NaviSession.Kind.ECO -> R.string.mate_navi_route_eco
-                        NaviSession.Kind.ALT -> R.string.mate_navi_route_alt
-                    }), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                    Text(roles[index].map { role -> stringResource(when (role) {
+                        NaviRouteChoices.Role.BEST -> R.string.mate_navi_route_best
+                        NaviRouteChoices.Role.FASTEST -> R.string.mate_navi_route_fastest
+                        NaviRouteChoices.Role.SHORTEST -> R.string.mate_navi_route_shortest
+                    }) }.joinToString(" · ").ifEmpty { stringResource(R.string.mate_navi_route_alt) }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                         color = if (selected) Mate.onAccentContainer else Mate.textSoft)
                     if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = Mate.onAccentContainer, modifier = Modifier.size(24.dp))
                 }

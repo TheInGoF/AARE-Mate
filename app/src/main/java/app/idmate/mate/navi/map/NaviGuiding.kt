@@ -269,7 +269,7 @@ internal fun NaviScreenState.replanForOptions(before: RouteOptions): Boolean {
     val ownAhead = ownStops.map { it.first }.filter { ahead(it, OWN_SNAP_M) }
     val keep = chargeStops.filter { s -> s.charger !in NaviKeep.visited && ahead(s.charger.at, NaviStops.STOP_MATCH_M) }
     val via = NaviStops.inOrder(raw(r), waypointsOver(ownAhead, keep.map { it.charger.at }))
-    val kind = tripKind ?: NaviSession.Kind.FAST
+    val kind = session.roadKind
     net.prototux.aare.DiagLog.add("route: route options changed by the driver while guiding (avoiding ${before.describe()} -> ${now.describe()}) - " +
         "planned anew from here, ${ownAhead.size} own stop(s) and ${keep.size} charging stop(s) kept", area = "NAVI")
     scope.launch {

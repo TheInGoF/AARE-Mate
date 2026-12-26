@@ -47,20 +47,20 @@ internal suspend fun NaviSession.planOne(kind: Kind, from: Position, to: Positio
     // Navi L-068: along the road chosen - its points to drive through between the stops
     val anchors = anchorsFor(like, from, via + listOf(to))
     if (anchors.isNotEmpty()) {
-        val kept = runCatching { planner(options(kind == Kind.ECO, 0, o, keptPoints, keptAreas)).getRoutes(here, through(stops, anchors)).first() }
+        val kept = runCatching { planner(options(kind, 0, o, keptPoints, keptAreas)).getRoutes(here, through(stops, anchors)).first() }
             .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e
                 net.prototux.aare.DiagLog.add("route over the stops: refused along the road chosen (${anchors.size} point(s) to drive through) - asked without them", area = "NAVI") }
             .getOrNull()?.let { plain(it, anchors) }?.takeIf { it.waypoints.size == stops.size + 1 }
         if (kept != null) { keepVias(kept, viasFrom(via, chargers)); return@withContext kept }
     }
-    val json = options(kind == Kind.ECO, 0, o, keptPoints, keptAreas)
+    val json = options(kind, 0, o, keptPoints, keptAreas)
     val r = try { planner(json).getRoutes(here, points).first() }
     catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException) throw e
         explain(json, places, "route over the stops")
         if (keptPoints.isEmpty() && keptAreas.isEmpty()) throw e
         net.prototux.aare.DiagLog.add("route over the stops: refused with ${keptPoints.size} closure point(s) and ${keptAreas.size} area(s) - asked again without them")
-        planner(options(kind == Kind.ECO, 0, o, emptyList(), emptyList())).getRoutes(here, points).first()
+        planner(options(kind, 0, o, emptyList(), emptyList())).getRoutes(here, points).first()
     }
     keepVias(r, viasFrom(via, chargers))
     r
@@ -89,13 +89,13 @@ internal suspend fun NaviSession.wayOn(kind: Kind, from: Position, to: Position,
         val bytes = routeHttp.newCall(b.build()).execute().use { r -> if (!r.isSuccessful) error("status ${r.code}"); r.body.bytes() }
         return a.parseResponse(bytes).first() to bytes
     }
-    if (anchors.isNotEmpty()) runCatching { ask(options(kind == Kind.ECO, 0, routeOptions, keptPoints, keptAreas), through(points, anchors)) }
+    if (anchors.isNotEmpty()) runCatching { ask(options(kind, 0, routeOptions, keptPoints, keptAreas), through(points, anchors)) }
         .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
         ?.let { (r, bytes) -> plain(r, anchors).takeIf { it.waypoints.size == points.size + 1 }?.let { it to bytes } }
         ?.let { kept -> keepVias(kept.first, viasFrom(via, chargers)); return@withContext kept }
-    val out = runCatching { ask(options(kind == Kind.ECO, 0, routeOptions, keptPoints, keptAreas)) }
+    val out = runCatching { ask(options(kind, 0, routeOptions, keptPoints, keptAreas)) }
         .recoverCatching { e -> if (e is kotlinx.coroutines.CancellationException || (keptPoints.isEmpty() && keptAreas.isEmpty())) throw e
-            ask(options(kind == Kind.ECO, 0, routeOptions, emptyList(), emptyList())) }.getOrThrow()
+            ask(options(kind, 0, routeOptions, emptyList(), emptyList())) }.getOrThrow()
     keepVias(out.first, viasFrom(via, chargers))
     out
 }

@@ -28,7 +28,8 @@ internal fun Preview.estimating(style: TravelSpeed.Style?, estimates: Map<Travel
 internal fun NaviScreenState.showRoads(roads: List<NaviSession.Choice>, car: EnergyModel.Car?, name: String,
                                        own: List<Pair<Position, String>>, destination: String, changingStyle: Boolean = false) {
     val previous = routeOptions
-    val selected = previous.getOrNull(chosen)?.kind
+    // Navi L-081: the fastest alone, shown first on a long trip, was nobody's choice - the first of the list is chosen then
+    val selected = previous.getOrNull(chosen)?.kind.takeIf { roadPicked || changingStyle }
     val style = styleNow.takeIf { changingStyle && TravelSpeed.today(context) == null }
     routeOptions = roads.map { c ->
         val road = optionOf(c, car, name, own, destination, pendingCharge = car != null)

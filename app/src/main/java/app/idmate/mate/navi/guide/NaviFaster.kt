@@ -27,6 +27,14 @@ internal object NaviFaster {
     fun savedS(leftS: Double, delayS: Double, other: List<uniffi.ferrostar.RouteStep>, otherDelayS: Double): Double =
         leftS + delayS - (other.sumOf { NaviWayTime.seconds(it) } + otherDelayS)
 
+    /**
+     * Whether another road is worth offering: [savedS] in all, and on a road the driver chose though it is slower by itself
+     * ([chosen]: the best, the shortest, an alternative - Navi L-068, L-081) the jams alone must be worth it ([jamS] ours,
+     * [otherJamS] there) - else the minutes he accepted would bring the fastest road back after the first small jam.
+     */
+    fun worth(savedS: Double, jamS: Double, otherJamS: Double, chosen: Boolean): Boolean =
+        savedS >= NaviKeep.MIN_SAVING_S && (!chosen || jamS - otherJamS >= NaviKeep.MIN_SAVING_S)
+
     /** The clock starts when the comparison is ready, and starts afresh on opening the map. */
     fun deadline(shownAtMs: Long) = shownAtMs + NaviKeep.FASTER_TAKE_MS
 

@@ -21,6 +21,8 @@ class NaviPreviewPlanningTest {
         assertEquals(1, selectedRoad(listOf(Kind.FAST, Kind.ALT), Kind.ALT))
         assertEquals(0, selectedRoad(listOf(Kind.FAST, Kind.ECO), Kind.ALT))
         assertEquals(1, selectedRoad(listOf(Kind.FAST, Kind.ECO, Kind.ALT), Kind.ECO))
+        // nothing picked by the driver: the first, the best (Navi L-081)
+        assertEquals(0, selectedRoad(listOf(Kind.BEST, Kind.FAST, Kind.SHORT), null))
     }
 
     @Test fun successivePicksReplaceTheTimeAndNeverReuseTheOldBattery() {

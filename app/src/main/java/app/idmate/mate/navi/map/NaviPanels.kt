@@ -265,7 +265,7 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                 onLevel = { ch, pct -> NaviKeep.setChargeTarget(ch, pct)
                     chargeLog("charging: level at ${NaviTripPlan.chargerName(ch)} set in the preview: " + (pct?.let { "%.0f %%".format(java.util.Locale.ROOT, it) } ?: "as planned"))
                     recalcStops() }, levelFor = { NaviKeep.chargeTargetFor(it) },
-                onOptions = { panel = NaviStep.Options(st) }, onPick = { pick(it) }, onStart = { start() },
+                onOptions = { panel = NaviStep.Options(st) }, onPick = { roadPicked = true; pick(it) }, onStart = { start() },
                 onSpeed = { holdStart = true; speedChooser = true }, style = styleNow.takeIf { TravelSpeed.today(context) == null },
                 onStyle = { holdStart = true; pickStyle(it) },
                 onBack = { panel = book.categories.firstOrNull { it.id == st.place.category }?.let { NaviStep.List(it) } ?: NaviStep.Lists; dropPreview() },

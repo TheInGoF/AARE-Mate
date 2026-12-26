@@ -23,8 +23,6 @@ import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.job
@@ -115,7 +113,7 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
         val json = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return@Interceptor chain.proceed(req)
         // System L-147 V2 / Navi I-111: with the route options as the driver set them now - the provider below was made with
         // those of the session's start, and a new route after leaving the guided one went on with them
-        val optionsNow = withRouteOptions(json, routeOptions)
+        val optionsNow = withRouteOptions(json, routeOptions, roadKind.byDistance)
         if (optionsNow) android.util.Log.i(TAG, "route request: the route options now put in (avoiding ${routeOptions.describe()})")
         fun asked(j: org.json.JSONObject) = req.newBuilder().method(req.method, j.toString().toRequestBody(body.contentType())).build()
         // the request as it goes without closures (made now, before they are put in)
@@ -152,7 +150,7 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
         // with the driver's route settings, so that a new route after leaving it keeps them too (O181) - those of now, put in
         // by closuresIn when they changed since (System L-147 V2)
         // up to three routes on a new route after leaving the guided one: the one with the least known jam is taken (I-080)
-        WellKnownRouteProvider.Valhalla("$valhalla/route", "auto", options(false, REROUTE_ALTERNATES, routeOptions)),
+        WellKnownRouteProvider.Valhalla("$valhalla/route", "auto", options(Kind.FAST, REROUTE_ALTERNATES, routeOptions)),
         OkHttpClientProvider(routeHttp),
         positions,
         config,
@@ -178,6 +176,8 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
      * null: free (no trip, or the car left that road for good).
      */
     @Volatile var direction: List<Position>? = null
+    /** Which of the routes that road was (Navi L-081): a new route after leaving the shortest is asked for as the shortest. */
+    @Volatile var roadKind: Kind = Kind.FAST
     /** Jams met on this trip with their place and direction (NaviKeep), for choosing a new route (I-080). */
     @Volatile var knownJams: List<NaviTraffic.KnownJam> = emptyList()
 
@@ -296,7 +296,7 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
         val past = GeographicCoordinate(b.lat + dLat, b.lng + dLng)
         val here = trip.userLocation
         val detour = withContext(Dispatchers.IO) {
-            planner(options(false, 0, routeOptions)).getRoutes(here, listOf(Waypoint(past, WaypointKind.BREAK, null))).first()
+            planner(options(Kind.FAST, 0, routeOptions)).getRoutes(here, listOf(Waypoint(past, WaypointKind.BREAK, null))).first()
         }
         simulated.setRoute(detour, LocationBias.None)
         if (NaviDebug.offlineAfterMiss) { NaviDebug.offlineAfterMiss = false; NaviDebug.offline = true; android.util.Log.i(TAG, "test: offline now") }
@@ -304,8 +304,13 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
         return "straight on past: ${step.instruction}"
     }
 
-    /** What the driver chooses between (O180): the fastest, an economical one (fast too), an alternative. */
-    enum class Kind { FAST, ECO, ALT }
+    /**
+     * What the driver chooses between (Navi L-081): the best, the fastest, the shortest, an alternative; the economical
+     * one comes with trips kept from before and planned in IDmate. [byDistance]: how much Valhalla weighs the distance
+     * against the time (its use_distance, 0..1) - 0.33 is half a minute per kilometre ([NaviRouteChoices.MIN_PER_KM]).
+     * The shortest is not asked with 1.0 nor with "shortest": those lead over farm tracks for a few metres less.
+     */
+    enum class Kind(val byDistance: Double? = null) { FAST, ECO, ALT, BEST(0.33), SHORT(0.9) }
     class Choice(val kind: Kind, val route: Route, val charging: ChargePlanner.Plan? = null,
                  /** Navi L-056: the speed recommended per stretch from stop to stop, the plan made with it */
                  val speed: ChargeSpeed.Advice? = null,
@@ -318,11 +323,12 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
      * economical route, a top speed of 120: the time is reckoned with it, so the economical route stays on the
      * motorway instead of crawling over country roads (O180 "sparsam soll nicht bewirken dass er über land kriechen will").
      */
-    internal fun options(eco: Boolean, alternates: Int, o: RouteOptions,
+    internal fun options(kind: Kind, alternates: Int, o: RouteOptions,
                          points: List<Position> = closures, areas: List<List<Position>> = closureAreas): String {
         val auto = org.json.JSONObject()
         putRouteOptions(auto, o)
-        if (eco) auto.put("top_speed", 120)
+        if (kind == Kind.ECO) auto.put("top_speed", 120)
+        kind.byDistance?.let { auto.put(USE_DISTANCE, it) }
         // no date_time: with it Valhalla gives no alternative routes (17.11.2026, the preview had only one) - the live
         // speeds of O218 are for the map server to bring in without it (handover)
         return org.json.JSONObject().put("language", Language.tag()).apply {
@@ -343,39 +349,18 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
 
     internal fun line(r: Route) = r.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
 
-    private fun startAt(from: Position) = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
+    internal fun startAt(from: Position) = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
     /** The own stops [via] and the destination [to] as Ferrostar's waypoints. */
-    private fun waypointsTo(to: Position, via: List<Position>) =
+    internal fun waypointsTo(to: Position, via: List<Position>) =
         via.map { p -> GeographicCoordinate(p.latitude, p.longitude).let { if (ownChargerAt(p)) chargerWaypoint(it) else Waypoint(it, WaypointKind.BREAK, null) } } +
             Waypoint(GeographicCoordinate(to.latitude, to.longitude), WaypointKind.BREAK, null)
-
-    internal suspend fun planChoicesOnce(from: Position, to: Position, via: List<Position>, o: RouteOptions): List<Choice> = coroutineScope {
-        val here = startAt(from)
-        val points = waypointsTo(to, via)
-        val t0 = android.os.SystemClock.elapsedRealtime()
-        var fastMs = 0L; var ecoMs = 0L
-        val fast = async(Dispatchers.IO) { planner(options(false, 2, o)).getRoutes(here, points).also { fastMs = android.os.SystemClock.elapsedRealtime() - t0 } }
-        val eco = async(Dispatchers.IO) { runCatching { planner(options(true, 0, o)).getRoutes(here, points).firstOrNull() }.getOrNull()
-            .also { ecoMs = android.os.SystemClock.elapsedRealtime() - t0 } }
-        val f = fast.await()
-        val out = mutableListOf(Choice(Kind.FAST, f.first()))
-        val e = eco.await()
-        e?.let { if (!same(it, f.first())) out += Choice(Kind.ECO, it) }
-        f.drop(1).firstOrNull { a -> out.none { same(it.route, a) } }?.let { out += Choice(Kind.ALT, it) }
-        // I-081: the driver's own stops, none a charger planned
-        out.forEach { keepVias(it.route, viasFrom(via, emptyList())) }
-        // a slow planning: how long each of the two requests took in all (its "route request" lines tell the server's part)
-        if (maxOf(fastMs, ecoMs) >= NaviRouteTiming.SLOW_MS) net.prototux.aare.DiagLog.add(
-            NaviRouteTiming.planned(f.first().distance / 1000, f.size, fastMs, e?.let { it.distance / 1000 }, ecoMs), area = "NAVI")
-        out
-    }
 
     /**
      * The fastest route alone, without alternatives and without the economical one: the route server's quickest answer,
      * shown first on a long trip while the routes to choose from are still planned ([planChoices], Navi I-107).
      */
     internal suspend fun planFastest(from: Position, to: Position, via: List<Position>, o: RouteOptions): Route = withContext(Dispatchers.IO) {
-        planner(options(false, 0, o)).getRoutes(startAt(from), waypointsTo(to, via)).first().also { keepVias(it, viasFrom(via, emptyList())) }
+        planner(options(Kind.FAST, 0, o)).getRoutes(startAt(from), waypointsTo(to, via)).first().also { keepVias(it, viasFrom(via, emptyList())) }
     }
 
     /**
@@ -389,7 +374,7 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
             if (chargers.any { GeoMath.metres(it, w) < CHARGER_SAME_M } || ownChargerAt(w)) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null) } }
         // no exclusions right at the car: Valhalla finds no start on an excluded road and answers 400 (17.11.2026); the
         // points only, the areas are for the planning - given to this request, the trip's own closures stay as they are
-        val json = options(false, 2, routeOptions, closures.filter { GeoMath.metres(it, from) > NEAR_CAR_M }, emptyList())
+        val json = options(Kind.FAST, 2, routeOptions, closures.filter { GeoMath.metres(it, from) > NEAR_CAR_M }, emptyList())
         // the waypoints here are where Valhalla put them on the road: a planned charger within its distance (Navi I-088)
         runCatching { planner(json).getRoutes(here, points).also { rs -> rs.forEach { keepVias(it, viasFrom(waypoints.dropLast(1), chargers, CHARGER_SAME_M)) } } }.getOrElse { e ->
             // Valhalla's own words for the log (Ferrostar keeps only the status)
@@ -452,8 +437,6 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
         uniffi.ferrostar.ValhallaWaypointProperties(searchCutoff = CHARGER_CUTOFF_M,
             searchFilter = uniffi.ferrostar.ValhallaLocationSearchFilter(maxRoadClass = uniffi.ferrostar.ValhallaRoadClass.PRIMARY)))
 
-    private fun same(a: Route, b: Route) = Math.abs(a.distance - b.distance) < 50 && Math.abs(a.geometry.size - b.geometry.size) < 5
-
     /** Starts the guidance on a planned [route]: [simulate] - the simulated car sets off at its start, else the real one. */
     fun go(route: Route, simulate: Boolean = true) {
         simulating = simulate || provider == null
@@ -467,7 +450,7 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
         _route.value = route
     }
 
-    fun stop() { core.stopNavigation(); _route.value = null; direction = null; refused = emptyList(); refusedRoute = null; lastRerouteAt = 0L }
+    fun stop() { core.stopNavigation(); _route.value = null; direction = null; roadKind = Kind.FAST; refused = emptyList(); refusedRoute = null; lastRerouteAt = 0L }
 
     /** The session is done with (made anew): the guidance stopped, its collectors ended, the planning cores let go. */
     fun close() {

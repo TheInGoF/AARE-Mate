@@ -19,6 +19,7 @@ class NaviRouteTimingTest {
     @Test fun whatARequestAsksFor() {
         assertEquals("fastest with 2 alternative(s), 2 points, 111 km straight", NaviRouteTiming.what("""{"alternates":2,$at}"""))
         assertEquals("economical, 2 points, 111 km straight", NaviRouteTiming.what("""{"costing_options":{"auto":{"top_speed":120}},$at}"""))
+        assertEquals("distance weighed 0.90, 2 points, 111 km straight", NaviRouteTiming.what("""{"costing_options":{"auto":{"use_distance":0.9}},$at}"""))
         assertEquals("fastest alone, 2 points, 111 km straight, 1 closure point(s) and 0 area(s) kept out",
             NaviRouteTiming.what("""{"exclude_locations":[{"lat":53.5,"lon":10.0}],$at}"""))
         assertEquals("unread", NaviRouteTiming.what(null))
@@ -28,8 +29,8 @@ class NaviRouteTimingTest {
     @Test fun theLinesOfTheLog() {
         assertEquals("route request (fastest alone): 9.5 s - the server's answer after 8.0 s, its download 1.5 s (2.0 MB unpacked, sent gzip), status 200",
             NaviRouteTiming.asked("fastest alone", 200, 8_000, 1_500, 2L * 1_048_576, "gzip"))
-        assertEquals("route: planned - fastest 552 km (3 route(s)) there after 27.1 s, economical none after 4.0 s (the requests' own lines tell the server's part)",
-            NaviRouteTiming.planned(552.3, 3, 27_100, null, 4_000))
+        assertEquals("route: planned - fastest 552 km (3 route(s)) there after 27.1 s, best 560 km and shortest none after 4.0 s (the requests' own lines tell the server's part)",
+            NaviRouteTiming.planned(552.3, 3, 27_100, 560.0, null, 4_000))
     }
 
     /** Only a long trip gets the fastest route asked alone first. */

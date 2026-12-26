@@ -95,23 +95,40 @@ class NaviRoutePreviewTest {
         }
         rule.onNodeWithText("Strecke wählen").assertIsDisplayed()
         rule.onNodeWithText("Fahrstil auf dieser Strecke").assertIsDisplayed()
-        rule.onNodeWithText("Hauptroute").assertIsSelected()
+        // 30 km in 35 min against 33 km in 36: one road is all three, the other an alternative
+        rule.onNodeWithText("Schnellste · Kürzeste").assertIsSelected()
         rule.onNode(hasText("Optimal") and hasText("Früheste Ankunft")).assertIsSelected()
         rule.runOnIdle { delays.value = mapOf(Kind.FAST to 5, Kind.ALT to 0) }
-        rule.onNode(hasText("Hauptroute") and hasText("40 min") and hasText("inkl. 5 min Stau")).assertIsSelected()
-        rule.onNode(hasText("Alternative") and hasText("36 min")).assertIsNotSelected()
+        // with the jam the other road is the faster one: the names follow the times on the cards, the choice stays
+        rule.onNode(hasText("Kürzeste") and hasText("40 min") and hasText("inkl. 5 min Stau")).assertIsSelected()
+        rule.onNode(hasText("Optimal · Schnellste") and hasText("36 min")).assertIsNotSelected()
         // Identical estimates without stops do not repeat three slightly different times below the route.
         rule.onNodeWithText("39 min").assertDoesNotExist()
         rule.onNode(hasText("Schnell") and hasText("Kurze Ladestopps")).performClick()
-        rule.onNodeWithText("Hauptroute").assertIsSelected()
-        rule.onNodeWithText("Alternative").performClick()
+        rule.onNodeWithText("Kürzeste").assertIsSelected()
+        rule.onNodeWithText("Optimal · Schnellste").performClick()
         rule.onNodeWithText("Schnell").assertIsSelected()
-        rule.onNodeWithText("Alternative").assertIsSelected()
+        rule.onNodeWithText("Optimal · Schnellste").assertIsSelected()
         rule.onNode(hasText("Effizient") and hasText("Bis 120 km/h")).performClick()
         rule.onNodeWithText("Effizient").assertIsSelected()
-        rule.onNodeWithText("Alternative").assertIsSelected()
-        rule.onNodeWithText("Hauptroute").assertIsNotSelected()
+        rule.onNodeWithText("Optimal · Schnellste").assertIsSelected()
+        rule.onNodeWithText("Kürzeste").assertIsNotSelected()
         rule.onNodeWithText("34 %").assertIsDisplayed()
+    }
+
+    /** Navi L-081: the three roads to Ganzlin beside each other, each with its name. */
+    @Test fun theBestTheFastestAndTheShortest() {
+        val roads = listOf(Kind.BEST to Preview("Test", 82.4, 80.5, 14.0, 60.0, false), Kind.FAST to Preview("Test", 94.1, 77.9, 18.0, 55.0, false),
+            Kind.SHORT to Preview("Test", 75.4, 85.6, 12.5, 62.0, false))
+        rule.setContent {
+            Column(Modifier.width(520.dp).height(660.dp)) {
+                NaviPreview(roads[0].second, null, "Test", roads, 0, 0, onPick = {}, onStart = {}, onBack = {}, onClose = {}, canPlan = true)
+            }
+        }
+        rule.onNode(hasText("Optimal") and hasText("1 h 21")).assertIsSelected()
+        rule.onNode(hasText("Schnellste") and hasText("1 h 18")).assertIsDisplayed()
+        rule.onNode(hasText("Kürzeste") and hasText("1 h 26")).assertIsDisplayed()
+        rule.onNodeWithText("Alternative").assertDoesNotExist()
     }
 
     @Test fun aShortRouteInMetres() {

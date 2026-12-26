@@ -129,15 +129,8 @@ internal suspend fun NaviSession.planChoices(from: Position, to: Position, via: 
     android.util.Log.i("MateNavi", "closures: ${all.size} stretches; routes free of them: ${free.size} of ${choices.size}")
     if (all.isNotEmpty()) net.prototux.aare.DiagLog.add("closures: ${all.size} stretch(es) along the routes, ${closures.size} point(s), ${closureAreas.size} area(s) kept out; routes free of them: ${free.size} of ${choices.size}")
     choices.firstOrNull()?.route?.steps?.take(5)?.let { st -> android.util.Log.i("MateNavi", "first steps: " + st.joinToString { "%s %.0f m".format(it.roadName ?: "-", it.distance) }) }
-    // a free one instead only when it is not much longer (17.11.2026: a 422 km detour was taken for 40 m on a closure
-    // at the start of a 300 km trip - a start on a closed stretch cannot be helped)
-    val fastest = choices.minOf { it.route.steps.sumOf { s -> s.duration } }
-    val shortest = choices.minOf { it.route.distance }
-    // Navi I-064 (24.11.2026, a closed road in town on a 2.6 km trip): 15 % more way is a few hundred metres there - a way
-    // round a closed street was thrown away; now the share or a fixed allowance (5 km, 10 min), whichever is more
-    val fair = free.filter { it.route.steps.sumOf { s -> s.duration } <= maxOf(fastest * 1.1 + 300, fastest + 600) &&
-        it.route.distance <= maxOf(shortest * 1.15, shortest + 5_000) }
-    val out = if (fair.isNotEmpty() && fair.size < choices.size) fair else choices
+    val out = NaviRouteChoices.roundClosures(choices.map { c -> NaviRouteChoices.Way(c.route.distance / 1000,
+        c.route.steps.sumOf { s -> s.duration } / 60, emptyList()) }, choices.map { it in free }).map { choices[it] }
     // Navi L-069: the first routes ran over a closed road and the route now goes round it - said to the driver
     val hit = all.filter { l -> firstLines.any { NaviClosures.onClosures(it, listOf(l)) > 0 } }
     if (hit.isNotEmpty() && NaviClosures.onClosures(line(out.first().route), all) == 0.0) {

@@ -179,8 +179,9 @@
     <string name="mate_navi_style_earliest">Earliest arrival</string>
     <string name="mate_navi_style_short_stops">Shorter stops</string>
     <string name="mate_navi_destination_battery">Battery at arrival</string>
-    <string name="mate_navi_route_fast">Main route</string>
-    <string name="mate_navi_route_eco">Eco route</string>
+    <string name="mate_navi_route_best">Best</string>
+    <string name="mate_navi_route_fastest">Fastest</string>
+    <string name="mate_navi_route_shortest">Shortest</string>
     <string name="mate_navi_arrive_more">Plan a stop to arrive with %1$d %%</string>
     <string name="mate_navi_route_jam">incl. %1$d min traffic</string>
     <string name="mate_navi_route_free">no traffic</string>

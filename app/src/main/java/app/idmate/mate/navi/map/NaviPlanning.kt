@@ -360,7 +360,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
     detourAgain = null
     // Navi I-086: an own stop being replaced (held in the trip plan) - the place picked takes its place
     val replacing = replacingStop; replacingStop = null
-    panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList(); routeDelays.clear(); delayGen++
+    panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList(); roadPicked = false; routeDelays.clear(); delayGen++
     detourNote = if (through) detourKept?.let { "$it · " + context.getString(net.prototux.aare.R.string.detour_through) } else null
     detourSay = null; NaviKeep.closureNotice.value = null
     // from where the car is now; a stop goes before the destination that is guided to

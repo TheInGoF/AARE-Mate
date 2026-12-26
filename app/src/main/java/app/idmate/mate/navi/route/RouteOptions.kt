@@ -29,6 +29,9 @@ internal data class RouteOptions(val avoidFerries: Boolean = false, val avoidMot
  */
 internal fun optionsReplanNeeded(before: RouteOptions, now: RouteOptions, guiding: Boolean): Boolean = guiding && before != now
 
+/** Valhalla's weight of the distance against the time, 0 (time only) to 1. */
+internal const val USE_DISTANCE = "use_distance"
+
 /** The driver's route settings [o] put into Valhalla's costing options [auto] (the "auto" object of costing_options). */
 internal fun putRouteOptions(auto: JSONObject, o: RouteOptions) {
     o.costing().forEach { (k, v) -> if (v != null) auto.put(k, v) }
@@ -38,16 +41,17 @@ internal fun putRouteOptions(auto: JSONObject, o: RouteOptions) {
  * System L-147 V2 / Navi I-111: a route request for Valhalla ([json], as Ferrostar sends it) with the driver's route
  * settings as they are now ([o]) - the guidance's own provider was made with those of the session's start, so a new route
  * after leaving the guided one kept avoiding (or not avoiding) what the driver had changed since. Other costing values (the
- * economical route's top speed) stay. Returns whether the request changed.
+ * economical route's top speed) stay. [byDistance]: how much the distance weighs on the road the driver chose (Navi
+ * L-081). Returns whether the request changed.
  */
-internal fun withRouteOptions(json: JSONObject, o: RouteOptions): Boolean {
+internal fun withRouteOptions(json: JSONObject, o: RouteOptions, byDistance: Double? = null): Boolean {
     val costing = json.optJSONObject("costing_options") ?: JSONObject()
     val auto = costing.optJSONObject("auto") ?: JSONObject()
-    val want = o.costing()
+    val want = o.costing() + (USE_DISTANCE to byDistance)
     val same = want.all { (k, v) -> if (v == null) !auto.has(k) else auto.has(k) && auto.optDouble(k) == v.toDouble() }
     if (same) return false
     want.keys.forEach { auto.remove(it) }
-    putRouteOptions(auto, o)
+    want.forEach { (k, v) -> if (v != null) auto.put(k, v) }
     if (auto.length() > 0) costing.put("auto", auto) else costing.remove("auto")
     if (costing.length() > 0) json.put("costing_options", costing) else json.remove("costing_options")
     return true

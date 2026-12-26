@@ -57,6 +57,17 @@ class RouteOptionsTest {
         assertEquals(before, json.toString())
     }
 
+    /** Navi L-081: off the shortest route the new one is asked for as the shortest too, off the fastest without a weight. */
+    @Test fun theDistanceWeighsOnTheRoadChosen() {
+        val json = request()
+        assertTrue(withRouteOptions(json, RouteOptions(avoidTolls = true), NaviSession.Kind.SHORT.byDistance))
+        val auto = json.getJSONObject("costing_options").getJSONObject("auto")
+        assertEquals(0.9, auto.getDouble("use_distance"), 0.0); assertEquals(0.0, auto.getDouble("use_tolls"), 0.0)
+        assertFalse("already in", withRouteOptions(json, RouteOptions(avoidTolls = true), NaviSession.Kind.SHORT.byDistance))
+        assertTrue(withRouteOptions(json, RouteOptions(), NaviSession.Kind.FAST.byDistance))
+        assertFalse(json.has("costing_options"))
+    }
+
     @Test fun describedForTheLog() {
         assertEquals("nothing", RouteOptions().describe())
         assertEquals("motorways, tolls", RouteOptions(avoidMotorways = true, avoidTolls = true).describe())

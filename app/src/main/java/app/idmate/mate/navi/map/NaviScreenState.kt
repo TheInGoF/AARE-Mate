@@ -145,6 +145,8 @@ internal class NaviScreenState(
     /** Navi L-077 (d): a stop driven past was dropped by Mate - the next check may ask at once (not "just planned"). */
     var askAfterDrop = false
     var routeOptions by mutableStateOf<List<RouteOption>>(emptyList())
+    /** The driver tapped one of the routes: it stays chosen when the list is made anew, else the first (Navi L-081). */
+    var roadPicked = false
     /** Navi L-068 (a): the traffic's delay now on each route to choose, in minutes; a route not in it is not looked at yet. */
     val routeDelays = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, Int>()
     /** Counts the destinations planned: an answer for an older one is not taken ([askDelay]). */
@@ -429,7 +431,7 @@ internal class NaviScreenState(
         if (testDrive) return
         val p = target ?: pending ?: return
         val g = session.route.value
-        runCatching { NaviResume.save(context, p, ownStops, kind = tripKind?.name, stops = chargeStops, line = g?.let { raw(it) }.orEmpty(),
+        runCatching { NaviResume.save(context, p, ownStops, kind = tripKind?.let { session.roadKind.name }, stops = chargeStops, line = g?.let { raw(it) }.orEmpty(),
             speeds = NaviKeep.speedLegs.value, arriveLeast = NaviKeep.arriveLeast, learned = NaviKeep.rolling?.learned() ?: learnedHeld,
             asked = app.idmate.mate.navi.charge.NaviChargeAsk.memory.save()) }
     }
@@ -474,11 +476,12 @@ internal class NaviScreenState(
         else if (!NaviKeep.continuing) app.idmate.mate.navi.charge.NaviChargeAsk.reset()
         // Navi L-068: this is the road the driver chose - every later route of the trip keeps to it
         session.direction = raw(route)
+        // kept for "Fortsetzen" over a lost connection - a real trip only; with its charging stops and its line (L-055)
+        tripKind = routeOptions.getOrNull(chosen)?.kind ?: tripKind ?: NaviSession.Kind.FAST
+        session.roadKind = tripKind ?: NaviSession.Kind.FAST
         session.go(route, simulate = testDrive)
         learnedHeld = null
         startRolling(route, earlier = earlier)
-        // kept for "Fortsetzen" over a lost connection - a real trip only; with its charging stops and its line (L-055)
-        tripKind = routeOptions.getOrNull(chosen)?.kind ?: tripKind ?: NaviSession.Kind.FAST
         // Navi I-082: the way on and the charge target kept at a stop belong to the trip that goes on, not to a new one
         if (!NaviKeep.continuing && !testDrive) { runCatching { NaviResume.clearKept(context) }; NaviKeep.keptTarget.value = null }
         saveTrip()

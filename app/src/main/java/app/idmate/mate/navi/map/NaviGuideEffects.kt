@@ -192,7 +192,7 @@ internal fun NaviScreenState.GuideEffects(guided: uniffi.ferrostar.Route?, trip:
                         val ownAhead = ownStops.map { it.first }.filter { p -> t.remainingWaypoints.any { w ->
                             GeoMath.metres(Position(longitude = w.coordinate.lng, latitude = w.coordinate.lat), p) < OWN_SNAP_M } }
                         val via = NaviStops.inOrder(line, waypointsOver(ownAhead, ahead.map { it.charger.at }))
-                        val nr = runCatching { session.planOne(tripKind ?: NaviSession.Kind.FAST, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)),
+                        val nr = runCatching { session.planOne(session.roadKind, here, end, via, RouteOptions.of(net.prototux.aare.Settings(context)),
                             ahead.map { it.charger.at }) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
                         val reaches = nr != null && ahead.all { NaviStops.offLineM(raw(nr), it.charger.at) <= STOP_OFF_ROUTE_M }
                         if (nr != null && reaches && guiding) {

@@ -23,7 +23,9 @@ internal object NaviRouteTiming {
     fun what(body: String?): String {
         val json = body?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return "unread"
         val alternates = json.optInt("alternates", 0)
-        val eco = json.optJSONObject("costing_options")?.optJSONObject("auto")?.has("top_speed") == true
+        val auto = json.optJSONObject("costing_options")?.optJSONObject("auto")
+        val eco = auto?.has("top_speed") == true
+        val byDistance = auto?.optDouble(USE_DISTANCE, 0.0) ?: 0.0
         val at = json.optJSONArray("locations")
         val n = at?.length() ?: 0
         val km = if (at == null || n < 2) 0.0 else {
@@ -33,7 +35,7 @@ internal object NaviRouteTiming {
         val points = json.optJSONArray("exclude_locations")?.length() ?: 0
         val areas = json.optJSONArray("exclude_polygons")?.length() ?: 0
         return listOfNotNull(
-            if (eco) "economical" else if (alternates > 0) "fastest with $alternates alternative(s)" else "fastest alone",
+            if (eco) "economical" else if (byDistance > 0) "distance weighed %.2f".format(Locale.ROOT, byDistance) else if (alternates > 0) "fastest with $alternates alternative(s)" else "fastest alone",
             "%d points, %.0f km straight".format(Locale.ROOT, n, km),
             if (points > 0 || areas > 0) "$points closure point(s) and $areas area(s) kept out" else null).joinToString(", ")
     }
@@ -45,11 +47,13 @@ internal object NaviRouteTiming {
 
     /**
      * The log line of one planning of the routes to choose from: the fastest with its alternatives ([routes] in all) and
-     * the economical one, asked side by side - each with the time until it was read on the device.
+     * the best and the shortest ([restMs]: the later of the two), asked side by side - read on the device by then.
      */
-    fun planned(fastKm: Double, routes: Int, fastMs: Long, ecoKm: Double?, ecoMs: Long): String =
-        "route: planned - fastest %.0f km (%d route(s)) there after %.1f s, economical %s after %.1f s (the requests' own lines tell the server's part)"
-            .format(Locale.ROOT, fastKm, routes, fastMs / 1000.0, ecoKm?.let { "%.0f km".format(Locale.ROOT, it) } ?: "none", ecoMs / 1000.0)
+    fun planned(fastKm: Double, routes: Int, fastMs: Long, bestKm: Double?, shortKm: Double?, restMs: Long): String {
+        fun km(v: Double?) = v?.let { "%.0f km".format(Locale.ROOT, it) } ?: "none"
+        return "route: planned - fastest %.0f km (%d route(s)) there after %.1f s, best %s and shortest %s after %.1f s (the requests' own lines tell the server's part)"
+            .format(Locale.ROOT, fastKm, routes, fastMs / 1000.0, km(bestKm), km(shortKm), restMs / 1000.0)
+    }
 
     /** Times Valhalla's route requests; put last, so that the wait ends with the server's answer and not with a reader of it. */
     val interceptor = Interceptor { chain ->

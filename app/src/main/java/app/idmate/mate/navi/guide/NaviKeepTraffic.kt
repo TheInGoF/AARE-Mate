@@ -84,7 +84,7 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
     // our road from the car on, and the jams known on it (reports and flow, each place once)
     val all = r.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
     val jams = NaviJams.jams(reports, flows, driven) { m -> freeMs(r, m) }
-    class Other(val route: uniffi.ferrostar.Route, val diff: NaviRouteDiff.Diff, val savedS: Double, val countedS: Double)
+    class Other(val route: uniffi.ferrostar.Route, val diff: NaviRouteDiff.Diff, val savedS: Double, val countedS: Double, val ownS: Double)
     val others = ArrayList<Other>(); val told = ArrayList<String>()
     for (a in alts) {
         val line = a.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
@@ -107,14 +107,14 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
         }
         val counted = NaviFaster.delayS(reports, jams, driven, NaviFaster.counted(driven, d, TRAFFIC_AHEAD_M)) + (NaviDebug.fakeDelayS ?: 0)
         val saved = NaviFaster.savedS(driveS, counted, a.steps, own)
-        others += Other(a, d, saved, counted)
+        others += Other(a, d, saved, counted, own)
         told += "another road %.1f km on (%.1f km for our %.1f km): our delay there %.0f min, its own %.0f min, saves %.0f min".format(java.util.Locale.ROOT,
             d.forkM / 1000, (d.otherJoinM - d.otherForkM) / 1000, (d.joinM - d.forkM) / 1000, counted / 60, own / 60, saved / 60)
     }
     currentCoroutineContext().ensureActive()
     val nowDriven = drivenNow(session, r) ?: return
     if (closureAhead(nowDriven) != null || TomTomBudget.exhausted(app) || !net.prototux.aare.Settings(app).trafficShown) return
-    val worth = others.filter { it.countedS >= MIN_DELAY_S && it.savedS >= MIN_SAVING_S && !NaviFaster.passed(driven + it.diff.forkM, driven, nowDriven) }.sortedByDescending { it.savedS }
+    val worth = others.filter { it.countedS >= MIN_DELAY_S && NaviFaster.worth(it.savedS, it.countedS, it.ownS, session.roadKind != NaviSession.Kind.FAST) && !NaviFaster.passed(driven + it.diff.forkM, driven, nowDriven) }.sortedByDescending { it.savedS }
     val pick = worth.firstOrNull { !NaviFaster.leftBefore(fasterLeft, it.diff, Math.round(it.savedS / 60).toInt()) }
     net.prototux.aare.DiagLog.add("faster route: now %.0f min with %.0f min delay (%.0f reported); %d route(s) from here: %s%s".format(java.util.Locale.ROOT,
         (driveS + delay) / 60, delay / 60, reported / 60, alts.size, told.joinToString("; ").ifEmpty { "none" },
@@ -145,6 +145,7 @@ internal fun NaviKeep.takeFasterNow(session: NaviSession, o: NaviFaster.Offer, w
 /** The map follows session.route, including a change made while another panel is open. */
 private fun NaviKeep.takeTrafficRoute(session: NaviSession, route: uniffi.ferrostar.Route, why: String) {
     session.direction = route.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
+    session.roadKind = NaviSession.Kind.FAST
     session.go(route, simulate = session.simulating)
     net.prototux.aare.DiagLog.add("route: %s taken: %.1f km".format(java.util.Locale.ROOT, why, route.distance / 1000), area = "NAVI")
 }

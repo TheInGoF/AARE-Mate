@@ -179,8 +179,9 @@
     <string name="mate_navi_style_earliest">Früheste Ankunft</string>
     <string name="mate_navi_style_short_stops">Kurze Ladestopps</string>
     <string name="mate_navi_destination_battery">Akku am Ziel</string>
-    <string name="mate_navi_route_fast">Hauptroute</string>
-    <string name="mate_navi_route_eco">Ökoroute</string>
+    <string name="mate_navi_route_best">Optimal</string>
+    <string name="mate_navi_route_fastest">Schnellste</string>
+    <string name="mate_navi_route_shortest">Kürzeste</string>
     <string name="mate_navi_arrive_more">Ladestopp planen für Ankunft mit %1$d %%</string>
     <string name="mate_navi_route_jam">inkl. %1$d min Stau</string>
     <string name="mate_navi_route_free">frei</string>
