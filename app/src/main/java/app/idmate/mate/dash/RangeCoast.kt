@@ -29,9 +29,10 @@ internal object RangeCoast {
 
     /**
      * [moved], the closed rings ([lon, lat]) of the area stretched by [factor] from [center], cut at the coast; [drawn] the
-     * same rings as IDmate drew them. [factor] null: bent unevenly (RangeWind), only cut. [moved] itself when nothing is left.
+     * same rings as IDmate drew them around [origin]. [factor] null: bent unevenly (RangeWind), only cut. [moved] itself when nothing is left.
      */
-    fun cut(moved: List<List<DoubleArray>>, drawn: List<List<DoubleArray>>, center: DoubleArray, factor: Double?, land: LandRaster): List<List<DoubleArray>> {
+    fun cut(moved: List<List<DoubleArray>>, drawn: List<List<DoubleArray>>, center: DoubleArray, factor: Double?, land: LandRaster,
+            origin: DoubleArray = center): List<List<DoubleArray>> {
         val all = moved + drawn
         if (moved.isEmpty() || all.any { it.size < 4 }) return moved
         val k = cos(Math.toRadians(center[1]))
@@ -43,20 +44,23 @@ internal object RangeCoast {
             ceil(LandRaster.colOf(east)).toInt() + 4, ceil(LandRaster.rowOf(south)).toInt() + 4)
         if (g.nx.toLong() * g.ny > MAX_CELLS) return moved
         val inMoved = g.fill(moved); val inDrawn = g.fill(drawn)
-        val rim = if (factor != null && g.has(inDrawn, center)) energyRim(drawn, center, k, land) else null
+        val shifted = !origin.contentEquals(center)
+        val originalK = cos(Math.toRadians(origin[1]))
+        val rim = if (factor != null && g.has(inDrawn, origin)) energyRim(drawn, origin, originalK, land) else null
         val keep = BooleanArray(inMoved.size)
         for (j in 0 until g.ny) for (i in 0 until g.nx) {
             val c = j * g.nx + i
             if (!land.land(g.col0 + i, g.row0 + j)) continue
             // less range than drawn: nothing beyond what was drawn; more: all of that stays in reach
-            if (factor != null && factor < 1 && !inDrawn[c]) continue
-            keep[c] = inMoved[c] || (factor != null && factor >= 1 && inDrawn[c])
+            // After driving, the old outline is neither a lower nor an upper bound on the new one.
+            if (!shifted && factor != null && factor < 1 && !inDrawn[c]) continue
+            keep[c] = inMoved[c] || (!shifted && factor != null && factor >= 1 && inDrawn[c])
             if (keep[c] || factor == null || rim == null) continue
             // the area ended at the coast on this bearing, or the place lies on water when brought back to where IDmate drew
             // it: the water kept it out, not the energy
             val dx = LandRaster.lonOf(g.col0 + i + 0.5) - center[0]; val dy = LandRaster.latOf(g.row0 + j + 0.5) - center[1]
             val x = dx * k * KM_PER_DEG; val y = dy * KM_PER_DEG; val b = binOf(x, y)
-            keep[c] = hypot(x, y) <= rim.km[b] * factor && (rim.coast[b] || !land.landAt(center[0] + dx / factor, center[1] + dy / factor))
+            keep[c] = hypot(x, y) <= rim.km[b] * factor && (rim.coast[b] || !land.landAt(origin[0] + dx * k / originalK / factor, origin[1] + dy / factor))
         }
         g.connected(keep, inDrawn)
         g.closeNarrows(keep)

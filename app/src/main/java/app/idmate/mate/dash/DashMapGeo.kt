@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.dash
 
+import app.idmate.mate.core.GeoMath
 import org.json.JSONArray
+import kotlin.math.cos
 import org.json.JSONObject
 
 /**
@@ -74,9 +76,20 @@ internal object DashMapGeo {
         return pts
     }
 
-    /** [ring] stretched by [factor] from [center] (lon, lat): IDmate's area brought to the car's own range (System L-087). */
-    fun stretch(ring: List<DoubleArray>, center: DoubleArray, factor: Double): List<DoubleArray> =
-        ring.map { p -> doubleArrayOf(center[0] + (p[0] - center[0]) * factor, center[1] + (p[1] - center[1]) * factor) }
+    /** System N-051: the range is measured from the car now, the source offsets from where IDmate drew it.
+     * A degree of longitude changes length with latitude. All points here are [lon, lat]. */
+    fun stretch(ring: List<DoubleArray>, center: DoubleArray, factor: Double, origin: DoubleArray = center): List<DoubleArray> {
+        val x = factor * cos(Math.toRadians(origin[1])) / cos(Math.toRadians(center[1]))
+        return ring.map { p -> doubleArrayOf(center[0] + (p[0] - origin[0]) * x, center[1] + (p[1] - origin[1]) * factor) }
+    }
+
+    fun location(lon: Double?, lat: Double?): DoubleArray? =
+        if (lon != null && lat != null && lon in -180.0..180.0 && lat in -85.0..85.0 && (lon != 0.0 || lat != 0.0))
+            doubleArrayOf(lon, lat) else null
+
+    /** No need to rasterise the coast again for GPS jitter below the raster's resolution. */
+    fun moved(from: DoubleArray?, to: DoubleArray?) = to != null &&
+        (from == null || GeoMath.metres(from[1], from[0], to[1], to[0]) >= 1_000.0)
 
     /**
      * The area of /api/range-area/last ("geojson"): road contours (Polygon/MultiPolygon with "contour" km, the largest

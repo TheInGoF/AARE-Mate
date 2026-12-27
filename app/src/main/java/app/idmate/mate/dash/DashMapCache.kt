@@ -108,8 +108,10 @@ internal object DashMapCache {
 
     @Volatile private var windRaw: JSONArray? = null
     /** IDmate's last range area as it came, made anew when the wind changes (RangeWind). */
-    @Volatile private var areaRaw: JSONObject? = null
-    @Volatile private var areaTs: String? = null
+    private class Source(val raw: JSONObject, val origin: DoubleArray?, val km: Double?, val backendKm: Double?)
+    private var areaSource: Source? = null
+    private var centerUsed: DoubleArray? = null
+    private var areaTs: String? = null
     @Volatile private var rainAt = 0L
     @Volatile private var windAt = 0L
     @Volatile private var data: DashMapData? = null
@@ -131,19 +133,7 @@ internal object DashMapCache {
     /** A round now (the dashboard opened), off the main thread. */
     fun refreshSoon(context: Context) { val app = context.applicationContext; scope.launch { round(app) } }
 
-    /**
-     * IDmate's area with the wind put in by Mate where IDmate left it out (RangeWind): stretched from the car's place
-     * (else the middle of the area) by the mean of IDmate's wind points.
-     */
-    /**
-     * System L-087: IDmate's area drawn to the car's own range (stick) - stretched from the car's place by car range /
-     * IDmate's range, within 0.7..1.4; 1 without both or with the car outside the area. The factor last used is kept,
-     * so a round can tell when the car's range has moved enough to draw anew.
-     */
-    @Volatile private var areaKm: Double? = null
-    /** IDmate's range when the area it drew was taken: what the area stands for (System I-147). */
-    @Volatile private var areaBackendKm: Double? = null
-    @Volatile private var stretchUsed = 1.0
+    private var stretchUsed = 1.0
 
     /**
      * The range now against the range the area was drawn for. System I-147 (27.11.2026: "Ich lade gerade live … aber die
@@ -151,50 +141,66 @@ internal object DashMapCache {
      * charge as the car's does - nothing moved until IDmate drew anew (every 10 min at most). Now the base is the range
      * the area was drawn for, the car's own range (stick) or else IDmate's of now against it; 0.5..2.5.
      */
-    private fun stretchFactor(context: Context): Double {
+    private fun stretchFactor(context: Context, source: Source): Double {
         val backendNow = DashData.rangeKmFrom(context, "backend", 6 * 3600_000L)
         val now = DashData.rangeKmFrom(context, "stick", Telemetry.LIVE_HOLD_MS) ?: backendNow ?: return 1.0
-        val base = areaBackendKm ?: backendNow ?: areaKm ?: return 1.0
+        val base = source.backendKm ?: backendNow ?: source.km ?: return 1.0
         if (base < 5) return 1.0
         return (now / base).coerceIn(0.5, 2.5)
     }
 
-    private fun makeArea(context: Context, raw: JSONObject): DashMapGeo.Area? {
-        val f = stretchFactor(context)
-        val t0 = VehicleHub.get(context).telemetry
-        val cLat = t0.number("lat"); val cLon = t0.number("lon")
+    private fun position(context: Context): DoubleArray? {
+        val t = VehicleHub.get(context).telemetry
+        return DashMapGeo.location(t.number("lon"), t.number("lat"))
+    }
+
+    private fun drawArea(context: Context, source: Source, here: DoubleArray?): Boolean {
+        val factor = stretchFactor(context, source)
+        val f = if (Math.abs(factor - 1) < 0.01) 1.0 else factor
+        val made = makeArea(context, source, here, f) ?: return false
+        if (f != 1.0 && (here != null || source.origin != null)) net.prototux.aare.DiagLog.add(
+            "dashboard map: range area stretched to the car's range (x%.3f)".format(java.util.Locale.ROOT, f))
+        _area.value = made
+        areaSource = source
+        centerUsed = here
+        stretchUsed = f
+        return true
+    }
+
+    private fun makeArea(context: Context, source: Source, here: DoubleArray?, f: Double): DashMapGeo.Area? {
+        val raw = source.raw
+        val origin = source.origin ?: here
+        val move = source.origin != null && DashMapGeo.moved(origin, here)
+        val center = if (move) here else origin
         val scale: ((List<DoubleArray>) -> List<DoubleArray>)? =
-            if (Math.abs(f - 1) < 0.01 || cLat == null || cLon == null) null
-            else { ring -> DashMapGeo.stretch(ring, doubleArrayOf(cLon, cLat), f) }
-        stretchUsed = if (scale == null) 1.0 else f
-        if (scale != null) net.prototux.aare.DiagLog.add("dashboard map: range area stretched to the car's range (x%.3f)".format(java.util.Locale.ROOT, f))
+            if (center == null || origin == null || (!move && f == 1.0)) null
+            else { ring -> DashMapGeo.stretch(ring, center, f, origin) }
         val wind = windRaw?.let { w -> RangeWind.mean((0 until w.length()).mapNotNull { i -> w.optJSONObject(i)?.let { p ->
             val kmh = p.optDouble("kmh", Double.NaN); val dir = p.optDouble("dir", Double.NaN)
             if (kmh.isNaN() || dir.isNaN()) null else kmh to dir } }) }
         // System I-200: what Mate moved is brought back onto the land - the coast stays where it is
         val land = LandRaster.of(context)
-        val cut: ((List<List<DoubleArray>>, List<List<DoubleArray>>) -> List<List<DoubleArray>>)? = if (scale == null || land == null) null
-            else { moved, drawn -> RangeCoast.cut(moved, drawn, doubleArrayOf(cLon!!, cLat!!), f, land) }
+        val cut: ((List<List<DoubleArray>>, List<List<DoubleArray>>) -> List<List<DoubleArray>>)? = if (scale == null || land == null || center == null || origin == null) null
+            else { moved, drawn -> RangeCoast.cut(moved, drawn, center, f, land, origin) }
         if (wind == null || wind.ms < RangeWind.CALM_MS) return DashMapGeo.area(raw, scale = scale, cut = cut)
-        val t = VehicleHub.get(context).telemetry
-        val lat = t.number("lat"); val lon = t.number("lon")
+        val lat = origin?.get(1); val lon = origin?.get(0)
         val car = CarDataService.car(context) ?: EnergyModel.Car(capacityWh = 77_000, socPercent = 50.0)
-        var center: DoubleArray? = null
+        var windCenter: DoubleArray? = null
         val made = DashMapGeo.area(raw, scale = scale, deform = { ring ->
             // the car's place when it lies in the area (it was made around it), else the area's middle: an area of
             // earlier with the car far off since would be stretched around a point outside it
-            val c = center ?: run {
+            val c = windCenter ?: run {
                 val inside = lat != null && lon != null && lon in ring.minOf { it[0] }..ring.maxOf { it[0] } && lat in ring.minOf { it[1] }..ring.maxOf { it[1] }
-                if (inside) doubleArrayOf(lon!!, lat!!) else doubleArrayOf(ring.map { it[0] }.average(), ring.map { it[1] }.average())
-            }.also { center = it }
+                if (inside) doubleArrayOf(lon, lat) else doubleArrayOf(ring.map { it[0] }.average(), ring.map { it[1] }.average())
+            }.also { windCenter = it }
             RangeWind.deform(ring, c, wind, car)
         }, cut = { moved, drawn ->
-            val c = center
+            val c = windCenter
             if (c == null || land == null) cut?.invoke(moved, drawn) ?: moved else RangeCoast.cut(moved, drawn, c, null, land)
         })
         // only when Mate did put it in: IDmate's outline (kind "line", nearly always) has the wind already
-        if (made != null && center == null) net.prototux.aare.DiagLog.add("dashboard map: range as IDmate drew it (its outline has the wind in it)")
-        if (made != null && center != null) net.prototux.aare.DiagLog.add("dashboard map: range with the wind from %.0f° at %.0f km/h put in by Mate (%.2f..%.2f of the range)".format(
+        if (made != null && windCenter == null) net.prototux.aare.DiagLog.add("dashboard map: range as IDmate drew it (its outline has the wind in it)")
+        if (made != null && windCenter != null) net.prototux.aare.DiagLog.add("dashboard map: range with the wind from %.0f° at %.0f km/h put in by Mate (%.2f..%.2f of the range)".format(
             java.util.Locale.ROOT, wind.fromDeg, wind.ms * 3.6, RangeWind.factor(wind.fromDeg, wind, car), RangeWind.factor((wind.fromDeg + 180) % 360, wind, car)))
         return made
     }
@@ -208,20 +214,21 @@ internal object DashMapCache {
         try {
             val d = client(context)
             val got = d.area()
-            if (got != null) {
-                val ts = got.optString("ts")
-                if (ts != areaTs) {
-                    val raw = got.optJSONObject("geojson")
-                    areaKm = got.optJSONArray("kms")?.let { k -> (0 until k.length()).maxOfOrNull { k.optDouble(it, 0.0) } }?.takeIf { it > 0 }
-                    areaBackendKm = DashData.rangeKmFrom(context, "backend", 6 * 3600_000L)
-                    val made = raw?.let { makeArea(context, it) }
-                    net.prototux.aare.DiagLog.add("dashboard map: range area " + (if (made != null) "taken (${got.optJSONArray("kms")} km)" else "not readable"))
-                    if (made != null) { _area.value = made; areaTs = ts; areaRaw = raw }
-                }
+            val here = position(context)
+            if (got != null && got.optString("ts") != areaTs) {
+                val origin = DashMapGeo.location(got.optDouble("lon"), got.optDouble("lat"))
+                val km = got.optJSONArray("kms")?.let { k -> (0 until k.length()).maxOfOrNull { k.optDouble(it, 0.0) } }?.takeIf { it > 0 }
+                val source = got.optJSONObject("geojson")?.let { Source(it, origin, km, DashData.rangeKmFrom(context, "backend", 6 * 3600_000L)) }
+                val taken = source != null && drawArea(context, source, here)
+                net.prototux.aare.DiagLog.add("dashboard map: range area " + (if (taken) "taken (${got.optJSONArray("kms")} km)" else "not readable"))
+                if (taken) areaTs = got.optString("ts")
             }
-            // the car's range moved off what the area was drawn for: drawn anew (System L-087)
-            if (areaTs != null && Math.abs(stretchFactor(context) - stretchUsed) > 0.015)
-                areaRaw?.let { raw -> makeArea(context, raw)?.let { _area.value = it } }
+            // Recompute from the original, never from an already moved or scaled area.
+            areaSource?.let { source ->
+                if (Math.abs(stretchFactor(context, source) - stretchUsed) > 0.015 ||
+                    (here != null && centerUsed == null) ||
+                    (source.origin != null && DashMapGeo.moved(centerUsed, here))) drawArea(context, source, here ?: centerUsed)
+            }
             _ferriesOffered.value = d.ferriesOffered
             d.trail()?.let { _trail.value = DashMapGeo.trail(it) }
             val now = System.currentTimeMillis()
@@ -229,7 +236,7 @@ internal object DashMapCache {
             if (now - windAt > WIND_EVERY_MS) d.wind()?.let { w ->
                 windRaw = w; _wind.value = DashMapGeo.wind(w); _windSeen.value = w.length() > 0; windAt = now
                 // the range drawn anew with the new wind
-                areaRaw?.let { raw -> makeArea(context, raw)?.let { _area.value = it } }
+                areaSource?.let { drawArea(context, it, here ?: centerUsed) }
             }
         } catch (e: Exception) {
             Log.w(TAG, "dashboard map: a round failed: ${e.javaClass.simpleName}")

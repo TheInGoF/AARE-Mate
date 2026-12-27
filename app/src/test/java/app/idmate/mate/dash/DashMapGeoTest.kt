@@ -35,6 +35,28 @@ class DashMapGeoTest {
         assertEquals(0.0, s.first()[0], 0.0); assertEquals(2.0, s.last()[0], 0.0)
     }
 
+    @Test fun positionChangesUseTheResolutionOfTheLandRaster() {
+        val origin = DashMapGeo.location(10.0, 51.0)
+        assertNull(DashMapGeo.location(10.0, Double.NaN))
+        assertNull(DashMapGeo.location(null, 51.0))
+        assertNull(DashMapGeo.location(0.0, 0.0))
+        assertTrue(!DashMapGeo.moved(origin, null))
+        assertTrue(!DashMapGeo.moved(origin, DashMapGeo.location(10.0, 51.001)))
+        assertTrue(DashMapGeo.moved(origin, DashMapGeo.location(10.0, 51.02)))
+        assertTrue(DashMapGeo.moved(null, origin))
+    }
+
+    @Test fun rangeIsMeasuredFromTheMovingCar() {
+        val origin = doubleArrayOf(10.0, 51.0)
+        val degree = app.idmate.mate.core.GeoMath.M_PER_DEG / 1000
+        val car = doubleArrayOf(10.0, 51.0 + 20 / degree)
+        val ahead = listOf(doubleArrayOf(10.0, 51.0 + 200 / degree))
+        for (factor in listOf(0.9, 1.0, 1.1)) {
+            val edge = DashMapGeo.stretch(ahead, car, factor, origin).single()
+            assertEquals(200 * factor, (edge[1] - car[1]) * degree, 0.001)
+        }
+    }
+
     @Test fun twoContoursMakeOuterInnerAndShade() {
         val gj = JSONObject().put("type", "FeatureCollection").put("features", JSONArray()
             .put(polygon(square(13.0, 52.0, 1.0), 300.0)).put(polygon(square(13.0, 52.0, 0.5), 200.0)))

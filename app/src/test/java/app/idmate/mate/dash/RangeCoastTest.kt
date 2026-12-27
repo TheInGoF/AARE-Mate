@@ -106,6 +106,24 @@ class RangeCoastTest {
         }
     }
 
+    @Test fun drivingMovesBothEdgesButNotTheCoast() {
+        val origin = doubleArrayOf(9.5, 51.3)
+        val now = doubleArrayOf(9.5, 51.5)
+        val ring = drawn(origin, 100.0)
+        for (f in listOf(0.9, 1.0, 1.1)) {
+            val moved = DashMapGeo.stretch(ring, now, f, origin)
+            val out = RangeCoast.cut(listOf(moved), listOf(ring), now, f, land, origin).flatten()
+            assertEquals(now[1] + 100 * f / 111.2, out.maxOf { it[1] }, 0.02)
+            assertEquals(now[1] - 100 * f / 111.2, out.minOf { it[1] }, 0.02)
+        }
+        val north = doubleArrayOf(car[0], car[1] + 0.18)
+        val coastal = drawn(car, 150.0)
+        val shifted = DashMapGeo.stretch(coastal, north, 0.9, car)
+        val cut = RangeCoast.cut(listOf(shifted), listOf(coastal), north, 0.9, land, car)
+        assertEquals(0.0, atSea(cut), 0.0)
+        assertTrue(cut.has(54.12, 11.9))
+    }
+
     /** IDmate's answer through the map's own way: the line and the shade are the cut ones. */
     @Test fun theMapDrawsItCut() {
         val ring = drawn(car, 150.0)
