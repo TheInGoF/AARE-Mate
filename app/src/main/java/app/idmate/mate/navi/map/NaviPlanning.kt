@@ -344,22 +344,32 @@ internal fun NaviScreenState.askDelay(o: RouteOption) {
 /** From this many minutes of jam on the chosen route it is said at the start (Navi L-069). */
 internal const val JAM_SAY_MIN = 5
 
+/** Resolve an intermediate pick and the destination used for subsequent edits together. */
+internal class PreviewChoice(place: Places.Place, purpose: Purpose, target: Places.Place?, resuming: Boolean) {
+    val stop = !resuming && purpose == Purpose.STOP && target != null
+    val destination = if (stop) target!! else place
+    val panel = NaviStep.Preview(destination, place.category)
+}
+
 internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Position, String>>? = null,
                                     /** Navi L-069 (b): the driver's choice to stay on the route through a closed road */
                                     through: Boolean = false,
                                     /** Navi L-076: planned again for the same place with the choice about the reserve kept */
                                     keepArrive: Boolean = false) {
+    val choice = PreviewChoice(place, purpose, target, resumeOwn != null)
+    val stop = choice.stop
+    val to = choice.destination
     throughClosure = through
     if (!through) detourKept = null
     resetPreviewRoads()
     val epoch = ++planEpoch
     arriveRelax.clear()
     // Navi L-076: the full reserve asked for holds for this destination only
-    if (pending?.let { it.lat != place.lat || it.lon != place.lon } != false && !keepArrive) arriveFull = false
+    if (pending?.let { it.lat != to.lat || it.lon != to.lon } != false && !keepArrive) arriveFull = false
     detourAgain = null
     // Navi I-086: an own stop being replaced (held in the trip plan) - the place picked takes its place
     val replacing = replacingStop; replacingStop = null
-    panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList(); roadPicked = false; traffic.clear()
+    panel = choice.panel; preview = null; planned = null; planError = null; routeOptions = emptyList(); roadPicked = false; traffic.clear()
     detourNote = if (through) detourKept?.let { "$it · " + context.getString(net.prototux.aare.R.string.detour_through) } else null
     detourSay = null; NaviKeep.closureNotice.value = null
     // from where the car is now; a stop goes before the destination that is guided to
@@ -367,9 +377,6 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
         // no position yet (no GPS fix from the car nor the phone): said, not planned from somewhere
         planError = context.getString(net.prototux.aare.R.string.mate_navi_no_position); null
     }
-    if (from == null) { Log.i(TAG, "route: no position yet"); return }
-    val stop = purpose == Purpose.STOP && target != null
-    val to = if (stop) target!! else place
     // a stop joins the driver's own stops still ahead (O222: several stops - a new one replaced the last before)
     // an own stop counts as ahead while a waypoint within OWN_SNAP_M is left - Valhalla puts a stop off the road onto
     // the nearest one, so its waypoint can lie a few hundred metres off (17.11.: the first stop got lost)
@@ -390,6 +397,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
     pending = to
     pendingOwn = newOwn
     holdStart = false
+    if (from == null) { planFrom = null; Log.i(TAG, "route: no position yet"); return }
     planFrom = Triple(from, Position(longitude = to.lon, latitude = to.lat), via)
     scope.launch {
         val askedAt = android.os.SystemClock.elapsedRealtime()

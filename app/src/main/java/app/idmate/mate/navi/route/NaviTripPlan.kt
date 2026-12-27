@@ -21,13 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DirectionsBoat
-import androidx.compose.material.icons.rounded.DragIndicator
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -44,16 +39,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.idmate.mate.core.GeoMath
-import app.idmate.mate.language.Clock
 import app.idmate.mate.navi.charge.ChargeNetworks
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargeSpeed
 import app.idmate.mate.navi.charge.Charger
-import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.charge.ChargerPlaces
 import app.idmate.mate.navi.charge.NetworkLogo
 import app.idmate.mate.navi.map.OWN_SNAP_M
-import app.idmate.mate.navi.search.NaviSearch
 import app.idmate.mate.navi.map.PanelHeader
 import app.idmate.mate.theme.Mate
 import kotlin.math.roundToInt
@@ -78,9 +70,17 @@ internal object NaviTripPlan {
               /** a ferry: the minutes over the sea (the clock time is when the car reaches its port) */
               val ferryMinutes: Double? = null, val seaM: Double? = null,
               /** Navi L-056: the speed recommended on the stretch that ends here */
-              val legKmh: Int? = null) {
+              val legKmh: Int? = null,
+              /** A charger can also stand for a stop chosen by the driver. Keep the original pin and label. */
+              val ownStop: Pair<Position, String>? = if (kind == Kind.OWN && at != null) at to name else null) {
+        fun place(withCharge: Boolean, destination: Boolean = false): Pair<Position, String>? = ownStop ?: when {
+            destination && kind == Kind.DESTINATION && at != null -> at to name
+            withCharge && kind == Kind.CHARGE && charger != null -> charger.at to name
+            else -> null
+        }
+
         fun withLeg(kmh: Int?) = Row(kind, name, arriveAtMillis, metresLeft, arrivePercent, leavePercent, chargeMinutes, network, at, charger,
-            overLimit, ferryMinutes, seaM, kmh)
+            overLimit, ferryMinutes, seaM, kmh, ownStop)
     }
 
     /**
@@ -182,8 +182,11 @@ internal object NaviTripPlan {
                 ?.takeIf { GeoMath.metres(it.charger.at, v.at) < SAME_M } } ?: chargeAt[k].takeIf { exact.charger } else chargeAt[k]
             if (c != null && !shown.add(c)) continue
             if (c != null) {
+                val ownStop = if (exact != null) own.firstOrNull { GeoMath.metres(it.first, exact.at) < 1.0 }
+                    else own.minByOrNull { GeoMath.metres(it.first, c.charger.at) }
+                        ?.takeIf { GeoMath.metres(it.first, c.charger.at) < OWN_AT_CHARGER_M }
                 out += Row(Kind.CHARGE, chargerName(c.charger), arrive, m.metres - drivenM, c.arrivePercent, c.leavePercent, c.chargeMinutes, c.charger.network,
-                    charger = c.charger, overLimit = c.overLimit)
+                    charger = c.charger, overLimit = c.overLimit, ownStop = ownStop)
                 chargedS += c.stayMinutes * 60
             } else {
                 val mine = exact?.let { v -> own.firstOrNull { GeoMath.metres(it.first, v.at) < 1.0 } }
@@ -274,23 +277,25 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                                /** Navi L-064: the level set for a charging stop (null: as planned), and the one set now */
                                onLevel: ((Charger, Double?) -> Unit)? = null, levelFor: (Charger) -> Double? = { null }) {
     PanelHeader(stringResource(R.string.mate_navi_plan), onBack, onClose)
-    // System L-097 (22.11.2026: "wenn wir unten auf das Ziel und das Zwischenziel drücken, dann geht erst der Routenplaner auf
-    // und von dem Routenplaner aus kommen wir auf den Auswahlpanel … wie bei Tesla"): the usual steps right at the top
-    if (header != null) {
-        Spacer(Modifier.size(12.dp))
-        NaviTripPlanHeader(header)
-    }
-    Spacer(Modifier.size(12.dp))
-    // System L-089 (22.11.2026: "dass wir angezeigt bekommen, wie viele Kilometer fahren wir gerade, dann kommt ein
-    // Ladestopp, wie viele Kilometer fahren wir dazwischen … bis zum Ziel. Dass wir wirklich einen Reiseplan sehen"):
-    // a line from here through each stop to the destination, each stretch with its kilometres and driving time
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.foundation.layout.Box(Modifier.size(32.dp * 1.6f, 28.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.layout.Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Mate.accent))
+    @Composable fun start() {
+        // System L-097 (22.11.2026: "wenn wir unten auf das Ziel und das Zwischenziel drücken, dann geht erst der Routenplaner auf
+        // und von dem Routenplaner aus kommen wir auf den Auswahlpanel … wie bei Tesla"): the usual steps right at the top
+        if (header != null) {
+            Spacer(Modifier.size(12.dp))
+            NaviTripPlanHeader(header)
         }
-        Spacer(Modifier.width(16.dp))
-        Text(stringResource(R.string.mate_navi_plan_start), style = MaterialTheme.typography.titleMedium, color = Mate.text, modifier = Modifier.weight(1f))
-        if (nowPercent != null) Text(pct(nowPercent), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Mate.text)
+        Spacer(Modifier.size(12.dp))
+        // System L-089 (22.11.2026: "dass wir angezeigt bekommen, wie viele Kilometer fahren wir gerade, dann kommt ein
+        // Ladestopp, wie viele Kilometer fahren wir dazwischen … bis zum Ziel. Dass wir wirklich einen Reiseplan sehen"):
+        // a line from here through each stop to the destination, each stretch with its kilometres and driving time
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Box(Modifier.size(48.dp, 28.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.layout.Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Mate.accent))
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.mate_navi_plan_start), style = MaterialTheme.typography.titleMedium, color = Mate.text, modifier = Modifier.weight(1f))
+            if (nowPercent != null) Text(pct(nowPercent), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Mate.text)
+        }
     }
     var dragKey by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     // while a row is held the plan stays as it was taken (Navi I-052d: recomputed every 50 m while driving, the gesture
@@ -306,15 +311,16 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
     fun own(x: NaviTripPlan.Row) = x.kind == NaviTripPlan.Kind.OWN && x.at != null
     fun grabbable(x: NaviTripPlan.Row) = own(x) || (x.kind == NaviTripPlan.Kind.CHARGE && x.charger != null)
     var withCharge by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    fun orderOf(l: List<NaviTripPlan.Row>) = l.filter { if (withCharge) grabbable(it) else own(it) }.map { (it.charger?.at ?: it.at!!) to it.name }
+    fun orderOf(l: List<NaviTripPlan.Row>) = l.mapNotNull { it.place(withCharge) }
     val sortable = shown.count(::grabbable) >= 2
-    val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) { (88.dp + LEG_H + 4.dp).toPx() }
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.toPx() }
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
     // one key per row of the plan, kept while rows move (two charging stops of one network have the same name - the
     // same key brought Mate down, 17.11.2026)
     val keys = androidx.compose.runtime.remember(shown) { java.util.IdentityHashMap<NaviTripPlan.Row, String>().apply { shown.forEachIndexed { i, r -> put(r, "$i") } } }
     fun key(r: NaviTripPlan.Row) = keys[r] ?: r.hashCode().toString()
     val startedAt = androidx.compose.runtime.remember(shown) { System.currentTimeMillis() }
-    LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val stops: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         items(list, key = { key(it) }) { r ->
             val dragging = dragKey == key(r)
             // Navi I-086: held without moving, an own stop is put another in its place (held and moved: it moves, O222)
@@ -329,16 +335,16 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
             val legM = (r.metresLeft - (prev?.metresLeft ?: 0.0)).coerceAtLeast(0.0)
             val leftAt = prev?.let { it.arriveAtMillis + (((it.chargeMinutes ?: 0.0) + (it.ferryMinutes ?: 0.0)) * 60_000).toLong() } ?: startedAt
             val legMin = ((r.arriveAtMillis - leftAt) / 60_000.0).coerceAtLeast(0.0)
-            Row(Modifier.fillMaxWidth().height(LEG_H).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.foundation.layout.Box(Modifier.size(32.dp * 1.6f, LEG_H), contentAlignment = Alignment.Center) {
+            Row(Modifier.fillMaxWidth().heightIn(min = LEG_H).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Box(Modifier.size(48.dp, LEG_H), contentAlignment = Alignment.Center) {
                     androidx.compose.foundation.layout.Box(Modifier.size(4.dp, LEG_H).clip(RoundedCornerShape(2.dp)).background(Mate.textFaint))
                 }
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(12.dp))
                 Text(stringResource(R.string.mate_navi_plan_leg, distance(legM), duration(legMin)) +
                     (r.legKmh?.let { " · " + androidx.compose.ui.res.stringResource(R.string.mate_navi_plan_leg_speed, it) } ?: ""), style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold, color = Mate.textDim)
             }
-            Row(Modifier.graphicsLayer { val sc = if (dragging) 1.03f else 1f; scaleX = sc; scaleY = sc }
+            val rowModifier = Modifier.graphicsLayer { val sc = if (dragging) 1.03f else 1f; scaleX = sc; scaleY = sc }
                 .fillMaxWidth().heightIn(min = 88.dp).clip(RoundedCornerShape(18.dp)).background(if (dragging || isSelected) Mate.surfaceHigh else Mate.surface)
                 .then(if (isSelected) Modifier.border(2.dp, Mate.accent, RoundedCornerShape(18.dp)) else Modifier)
                 .then(if (onPick != null && place != null) Modifier.clickable { onPick(r) } else Modifier)
@@ -349,15 +355,12 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                             ch.consume()
                             dragY += d.y; movedPx += Math.abs(d.y) + Math.abs(d.x)
                             val cur = list.indexOfFirst { key(it) == key(r) }
-                            // past half a row: it takes the place of the next own stop that way (charging stops are passed over)
-                            val target = when {
-                                dragY > stepPx / 2 -> (cur + 1 until list.size).firstOrNull { if (withCharge) grabbable(list[it]) else own(list[it]) }
-                                dragY < -stepPx / 2 -> (cur - 1 downTo 0).firstOrNull { if (withCharge) grabbable(list[it]) else own(list[it]) }
-                                else -> null
-                            }
-                            if (target != null) {
+                            val visible = scroll.layoutInfo.visibleItemsInfo
+                            stopMove(list, cur, dragY, gap, withCharge, destination = false) { row ->
+                                visible.firstOrNull { it.key == key(row) }?.size
+                            }?.let { (target, shift) ->
                                 list = list.toMutableList().apply { add(target, removeAt(cur)) }
-                                dragY -= stepPx * (target - cur)
+                                dragY -= shift
                             }
                         },
                         onDragEnd = {
@@ -368,63 +371,27 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                         },
                         onDragCancel = { dragKey = null; dragY = 0f; list = shown })
                 })
-                .padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                // a charging stop: its network's logo (O210); the others in a slot of the same width, so the names line up
-                if (r.kind == NaviTripPlan.Kind.CHARGE) NetworkLogo(r.network, 32.dp)
-                else androidx.compose.foundation.layout.Box(Modifier.size(32.dp * 1.6f, 32.dp), contentAlignment = Alignment.Center) {
-                    Icon(when (r.kind) { NaviTripPlan.Kind.OWN -> Icons.Rounded.Flag; NaviTripPlan.Kind.FERRY -> Icons.Rounded.DirectionsBoat; else -> Icons.Rounded.Place },
-                        null, tint = Mate.accent, modifier = Modifier.size(32.dp))
+            val remove: (() -> Unit)? = when {
+                r.kind == NaviTripPlan.Kind.CHARGE && r.charger != null && onDropCharge != null -> ({ onDropCharge(r.charger) })
+                r.kind == NaviTripPlan.Kind.OWN && r.at != null && onDropOwn != null ->
+                    ({ onDropOwn(shown.filterNot { it === r }.mapNotNull { it.ownStop }) })
+                else -> null
+            }
+            StopRow(rowModifier, r, canDrag,
+                if (r.kind == NaviTripPlan.Kind.CHARGE) R.string.mate_navi_plan_remove_charge else R.string.mate_navi_plan_remove_own, remove) {
+                // Navi L-051: where the charger stands, small under its name ("Hermsdorf · A 9")
+                r.charger?.let { ch ->
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    androidx.compose.runtime.LaunchedEffect(ch) { ChargerPlaces.load(ctx, ch) }
+                    ChargerPlaces.of(ch)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Mate.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(r.name.ifBlank { stringResource(R.string.mate_navi_plan_stop) }, style = MaterialTheme.typography.titleMedium,
-                        color = Mate.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    // Navi L-051: where the charger stands, small under its name ("Hermsdorf · A 9")
-                    r.charger?.let { ch ->
-                        val ctx = androidx.compose.ui.platform.LocalContext.current
-                        androidx.compose.runtime.LaunchedEffect(ch) { ChargerPlaces.load(ctx, ch) }
-                        ChargerPlaces.of(ch)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Mate.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    }
-                    val detail = when (r.kind) {
-                        NaviTripPlan.Kind.CHARGE -> stringResource(R.string.mate_navi_plan_charge, pct(r.arrivePercent), (r.chargeMinutes ?: 0.0).roundToInt(), pct(r.leavePercent))
-                        NaviTripPlan.Kind.DESTINATION -> r.arrivePercent?.let { stringResource(R.string.mate_navi_plan_destination, pct(it)) }
-                        NaviTripPlan.Kind.OWN -> r.arrivePercent?.let { stringResource(R.string.mate_navi_plan_own, pct(it)) }
-                        NaviTripPlan.Kind.FERRY -> ferryDetail(r)
-                    }
-                    if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = Mate.textDim, maxLines = 1)
+                val detail = when (r.kind) {
+                    NaviTripPlan.Kind.CHARGE -> stringResource(R.string.mate_navi_plan_charge, pct(r.arrivePercent), (r.chargeMinutes ?: 0.0).roundToInt(), pct(r.leavePercent))
+                    NaviTripPlan.Kind.DESTINATION -> r.arrivePercent?.let { stringResource(R.string.mate_navi_plan_destination, pct(it)) }
+                    NaviTripPlan.Kind.OWN -> r.arrivePercent?.let { stringResource(R.string.mate_navi_plan_own, pct(it)) }
+                    NaviTripPlan.Kind.FERRY -> ferryDetail(r)
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(Clock.format(r.arriveAtMillis), style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold, color = Mate.accent)
-                    Text(distance(r.metresLeft), style = MaterialTheme.typography.bodyMedium, color = Mate.textDim)
-                }
-                // 19.11.2026 ("Im Reiseplan der Navi-App möchte ich Ladestationen entfernen, damit ich auch ohne festgelegte
-                // Ladestops reisen kann"): a charging stop taken out right here, the route goes on without it
-                if (r.kind == NaviTripPlan.Kind.CHARGE && r.charger != null && onDropCharge != null) {
-                    Spacer(Modifier.width(8.dp))
-                    androidx.compose.foundation.layout.Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Mate.surfaceHigh)
-                        .clickable { onDropCharge(r.charger) }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Close, stringResource(R.string.mate_navi_plan_remove_charge), tint = Mate.text, modifier = Modifier.size(28.dp))
-                    }
-                }
-                // Navi I-086 (29.11.2026: "Zwischenziele brauchen genauso das X wie Ladestopps"): an own stop taken out, the
-                // route planned anew over the ones left
-                if (r.kind == NaviTripPlan.Kind.OWN && r.at != null && onDropOwn != null) {
-                    Spacer(Modifier.width(8.dp))
-                    androidx.compose.foundation.layout.Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Mate.surfaceHigh)
-                        .clickable { onDropOwn(shown.filter { it.kind == NaviTripPlan.Kind.OWN && it.at != null && it !== r }.map { it.at!! to it.name }) },
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Close, stringResource(R.string.mate_navi_plan_remove_own), tint = Mate.text, modifier = Modifier.size(28.dp))
-                    }
-                }
-                // the grip: here a stop can be held and moved
-                // the grip (O227: six dots for what can be moved, narrow - it takes little room)
-                if (canDrag) {
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Rounded.DragIndicator, stringResource(R.string.mate_navi_plan_grip), tint = Mate.textDim,
-                        modifier = Modifier.size(width = 22.dp, height = 32.dp))
-                }
+                if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = Mate.textDim, maxLines = 3)
             }
             // System L-092 (22.11.2026: "wenn ich auf die Ladesäule drücke … dass ich dann noch sagen kann, Alternativen anzeigen
             // … andere aus meinem Filter zugelassene Ladesäulen in der Nähe, die ich noch erreichen kann … und dann will ich
@@ -437,7 +404,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
             // Navi L-064: the stop tapped - its level to leave with, as planned or set once
             if (r.kind == NaviTripPlan.Kind.CHARGE && ch != null && onLevel != null && isSelected) {
                 Spacer(Modifier.size(8.dp))
-                ChargeLevelChips(r.leavePercent, levelFor(ch), Modifier.padding(start = 40.dp)) { onLevel(ch, it) }
+                ChargeLevelChips(r.leavePercent, levelFor(ch)) { onLevel(ch, it) }
             }
             if (r.kind == NaviTripPlan.Kind.CHARGE && ch != null && onAlternatives != null && onSwap != null && (isSelected || altFor === ch)) {
                 Spacer(Modifier.size(6.dp))
@@ -487,21 +454,49 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
             }
         }
     }
-    // all charging stops out at once: on to the destination on what the battery holds
-    if (onDropCharge != null && rows.count { it.kind == NaviTripPlan.Kind.CHARGE } >= 1) {
-        Spacer(Modifier.size(16.dp))
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(18.dp)).background(Mate.surface)
-            .clickable { onDropCharge(null) }, contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.mate_navi_plan_no_charging), style = MaterialTheme.typography.titleMedium, color = Mate.text)
+    @Composable fun actions() {
+        // all charging stops out at once: on to the destination on what the battery holds
+        if (onDropCharge != null && rows.any { it.kind == NaviTripPlan.Kind.CHARGE }) {
+            Spacer(Modifier.size(16.dp))
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(18.dp)).background(Mate.surface)
+                .clickable { onDropCharge(null) }, contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.mate_navi_plan_no_charging), style = MaterialTheme.typography.titleMedium, color = Mate.text)
+            }
+        }
+        // L-035: take charging stops out or in, or plan them anew - in the preview of the route from here
+        if (onEdit != null) {
+            Spacer(Modifier.size(16.dp))
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(18.dp)).background(Mate.surface)
+                .clickable { onEdit(rows.mapNotNull { it.ownStop }) },
+                contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.mate_navi_plan_edit), style = MaterialTheme.typography.titleMedium, color = Mate.text)
+            }
         }
     }
-    // L-035: take charging stops out or in, or plan them anew - in the preview of the route from here
-    if (onEdit != null) {
-        Spacer(Modifier.size(16.dp))
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(18.dp)).background(Mate.surface)
-            .clickable { onEdit(rows.filter { it.kind == NaviTripPlan.Kind.OWN && it.at != null }.map { it.at!! to it.name }) },
-            contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.mate_navi_plan_edit), style = MaterialTheme.typography.titleMedium, color = Mate.text)
+
+    // The title and close button stay put. On low displays the fixed controls otherwise leave the
+    // list with zero height. Scroll the menu, stops and actions together there.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+        val compact = maxHeight < 540.dp
+        Column {
+            if (!compact) start()
+            val bar = if (!compact) Modifier else Modifier.drawWithContent {
+                drawContent()
+                // In the smallest split the menu can occupy almost the whole first screen.
+                val indicator = scroll.scrollIndicatorState ?: return@drawWithContent
+                val range = indicator.contentSize - indicator.viewportSize
+                if (range <= 0 || indicator.viewportSize <= 0) return@drawWithContent
+                val length = (size.height * indicator.viewportSize / indicator.contentSize).coerceAtLeast(20.dp.toPx()).coerceAtMost(size.height)
+                val top = (size.height - length) * (indicator.scrollOffset.toFloat() / range).coerceIn(0f, 1f)
+                val x = size.width - 2.dp.toPx()
+                drawLine(Mate.textFaint, Offset(x, top), Offset(x, top + length), strokeWidth = 4.dp.toPx())
+            }.padding(end = 8.dp)
+            LazyColumn(Modifier.weight(1f, fill = false).then(bar), state = scroll, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (compact) item(key = "start") { Column { start() } }
+                stops()
+                if (compact) item(key = "actions") { Column { actions() } }
+            }
+            if (!compact) actions()
         }
     }
 }
@@ -517,12 +512,14 @@ internal fun ChargeLevelChips(planned: Double?, chosen: Double?, modifier: Modif
     Column(modifier) {
         Text(stringResource(R.string.mate_navi_plan_level), style = MaterialTheme.typography.bodyMedium, color = Mate.textDim)
         Spacer(Modifier.size(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
             @Composable fun Chip(label: String, on: Boolean, pick: () -> Unit) =
                 androidx.compose.foundation.layout.Box(Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp))
                     .background(if (on) Mate.accent else Mate.surface).clickable(onClick = pick).padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.titleSmall, color = if (on) Mate.surface else Mate.text, maxLines = 1)
+                    Text(label, style = MaterialTheme.typography.titleSmall, color = if (on) Mate.onAccent else Mate.text,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             Chip(stringResource(R.string.mate_navi_plan_level_planned, pct(planned)), chosen == null) { onPick(null) }
             for (v in LEVEL_CHOICES) Chip("$v %", chosen != null && Math.round(chosen).toInt() == v) { onPick(v.toDouble()) }

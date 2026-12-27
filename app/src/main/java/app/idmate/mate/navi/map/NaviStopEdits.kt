@@ -42,7 +42,8 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
     val chargers = NaviStops.inOrder(line, chargers0.map { it.at }).map { p -> chargers0.first { it.at == p } }
     val epoch = planEpoch
     scope.launch {
-        val r = runCatching { session.planOne(o.kind, from, to, NaviStops.inOrder(line, waypointsOver(via, chargers.map { it.at })), RouteOptions.of(net.prototux.aare.Settings(context)), like = line) }
+        val r = runCatching { session.planOne(o.kind, from, to, NaviStops.inOrder(line, waypointsOver(via, chargers.map { it.at })), RouteOptions.of(net.prototux.aare.Settings(context)),
+            chargers = chargers.map { it.at }, like = line) }
             .onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 if (panel !is NaviStep.Preview || planEpoch != epoch || !plans.current(o.kind, gen)) return@onFailure
@@ -97,6 +98,22 @@ internal fun NaviScreenState.removeAllStops() {
     setChargers(emptyList(), o.preview.removed + o.preview.stops.map { it.charger }, "all stops taken out by the driver")
 }
 
+internal data class ReorderedStops(val unchanged: Int, val fixed: List<Charger>, val via: List<Position>)
+
+internal fun reorderedStops(rows: List<NaviTripPlan.Row>, order: List<Pair<Position, String>>): ReorderedStops? {
+    if (order.isEmpty()) return null
+    val places = rows.filter { it.place(withCharge = false, destination = true) != null }
+    // Moving a charger makes all the chargers explicit stops. The order already includes them.
+    val newOwn = order.dropLast(1)
+    if (order.size > places.size) return ReorderedStops(0, emptyList(), newOwn.map { it.first })
+    val k = order.indices.firstOrNull { places[it].place(false, destination = true)?.first != order[it].first } ?: return null
+    val keptRows = if (k == 0) emptyList() else rows.take(rows.indexOf(places[k - 1]) + 1)
+    // An own stop at a charger is already mandatory and must keep the original pin.
+    val kept = keptRows.filter { it.ownStop == null }.mapNotNull { it.charger }
+    val via = keptRows.mapNotNull { it.ownStop?.first ?: it.charger?.at } + newOwn.drop(k).map { it.first }
+    return ReorderedStops(k, kept, via)
+}
+
 /**
  * Own stops and destination in a new order from the preview's list ([order], the destination last; L-035, 19.11.2026:
  * "dass dann das Zwischenziel zum Endziel wird ... dass er bei solchen Änderungen quasi nicht immer die komplette Route
@@ -108,34 +125,30 @@ internal fun NaviScreenState.removeAllStops() {
 internal fun NaviScreenState.reorderStops(order: List<Pair<Position, String>>) {
     val o = routeOptions.getOrNull(chosen) ?: return
     val (from, _, _) = planFrom ?: return
-    if (order.isEmpty()) return
-    val rows = o.preview.plan
-    val places = rows.filter { (it.kind == NaviTripPlan.Kind.OWN || it.kind == NaviTripPlan.Kind.DESTINATION) && it.at != null }
-    val k = order.indices.firstOrNull { places.getOrNull(it)?.at != order[it].first } ?: return
-    // the route as it was up to the place before the first one moved: its waypoints (own stops and chargers) kept
-    val keepTo = if (k == 0) -1 else rows.indexOf(places[k - 1])
-    // an own stop without its place is left out (rows elsewhere check "at != null" too; it.at!! below took Mate down)
-    val keptRows = rows.take(keepTo + 1).filter { (it.kind == NaviTripPlan.Kind.OWN && it.at != null) || (it.kind == NaviTripPlan.Kind.CHARGE && it.charger != null) }
-    val kept = keptRows.mapNotNull { it.charger }
+    val (k, kept, via) = reorderedStops(o.preview.plan, order) ?: return
     val newDest = order.last(); val newOwn = order.dropLast(1)
     val to = Places.Place("map", "", newDest.second, "", newDest.first.latitude, newDest.first.longitude)
     val car = CarDataService.car(context)
     Log.i(TAG, "stops reordered in the preview: ${order.size} place(s), the first ${k} as before, ${kept.size} charging stop(s) kept")
     if (car == null) { purpose = Purpose.NEW; choose(to, newOwn); return }
     resetPreviewRoads()
+    arriveRelax.clear()
+    if (o.preview.plan.lastOrNull()?.at != newDest.first) arriveFull = false
+    throughClosure = false; detourAgain = null; NaviKeep.closureNotice.value = null
     pending = to; pendingOwn = newOwn; holdStart = true; plans.begin()
     // Options and map picks return to the panel's destination. It may now be a former stop.
     purpose = Purpose.NEW; panel = NaviStep.Preview(to); sidePick = null
     traffic.clear(); planError = null; planned = null
     detourNote = null; detourKept = null; detourSay = null
     planFrom = Triple(from, newDest.first, newOwn.map { it.first })
-    val via = keptRows.mapNotNull { it.charger?.at ?: it.at } + newOwn.drop(keptRows.count { it.kind == NaviTripPlan.Kind.OWN }).map { it.first }
     preview = null
     val epoch = ++planEpoch
     scope.launch {
-        val r = runCatching { session.planOne(o.kind, from, newDest.first, via, RouteOptions.of(net.prototux.aare.Settings(context))) }
+        val r = runCatching { session.planOne(o.kind, from, newDest.first, via, RouteOptions.of(net.prototux.aare.Settings(context)),
+            chargers = kept.map { it.at }) }
             .onFailure { e -> Log.w(TAG, "route: reorder: $e"); if (planEpoch == epoch) planError = context.getString(net.prototux.aare.R.string.mate_navi_route_none) }
             .getOrNull() ?: return@launch
+        if (panel !is NaviStep.Preview || planEpoch != epoch) return@launch
         val c = runCatching { charged(NaviSession.Choice(o.kind, r), car, from, newDest.first, newOwn.map { it.first }, onlyOne = true, fixed = kept) }
             .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; chargeLog("charging: plan failed after the reorder: ${e.message ?: e}") }
             .getOrNull() ?: NaviSession.Choice(o.kind, r)

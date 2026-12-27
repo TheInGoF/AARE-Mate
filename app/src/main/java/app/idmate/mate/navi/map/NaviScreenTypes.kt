@@ -25,7 +25,8 @@ internal sealed interface NaviStep {
     /** The route settings (O188); [back] is where the panel came from - a preview is planned again on return. */
     data class Options(val back: NaviStep) : NaviStep
     data class List(val category: Places.Category) : NaviStep
-    data class Preview(val place: Places.Place) : NaviStep
+    /** [place] is always the destination. Back still returns to the list the last pick came from. */
+    data class Preview(val place: Places.Place, val sourceCategory: String = place.category) : NaviStep
 }
 /** What a place chosen in the lists is for: a new trip, another destination, or a stop on the way. */
 internal enum class Purpose { NEW, CHANGE, STOP }

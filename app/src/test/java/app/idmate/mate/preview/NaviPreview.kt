@@ -44,6 +44,7 @@ import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.NaviTripPlanPanel
 import app.idmate.mate.navi.route.PlanHeader
 import app.idmate.mate.navi.map.NaviPanel
+import app.idmate.mate.navi.map.NaviPickPanel
 import app.idmate.mate.navi.route.NaviPreview as NaviRoutePreview
 import app.idmate.mate.navi.search.NaviSearchPanelPreview
 import app.idmate.mate.navi.route.Preview
@@ -141,6 +142,56 @@ class NaviPreview {
                     }
                     NaviPanel(Modifier.size(560.dp, 830.dp)) {
                         NaviRouteList(rows, listOf(enbw), true, { emptyList() }, false, {}, { _, _ -> }, {}, {}, {}, {}, {})
+                    }
+                }
+            }
+        }
+    }
+
+    private fun sampleStops(): List<NaviTripPlan.Row> {
+        fun at(lat: Double) = org.maplibre.spatialk.geojson.Position(longitude = 12.0, latitude = lat)
+        val c = Charger(at(51.5), 350, 6, "IONITY")
+        return listOf(
+            NaviTripPlan.Row(NaviTripPlan.Kind.OWN, "Bäckerei", 0L, 31_000.0, at = at(50.9)),
+            NaviTripPlan.Row(NaviTripPlan.Kind.CHARGE, NaviTripPlan.chargerName(c), 0L, 158_000.0, 14.0, 62.0, 21.0, c.network, charger = c),
+            NaviTripPlan.Row(NaviTripPlan.Kind.DESTINATION, "Musterstadt", 0L, 301_000.0, arrivePercent = 24.0, at = at(52.3)))
+    }
+
+    @Test fun shortDisplays() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val plan = sampleStops()
+        shoot("navi-stopps-niedrig") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Row(Modifier.padding(start = 16.dp, top = 120.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    for (width in listOf(404, 560)) {
+                        NaviPanel(Modifier.size(width.dp, 360.dp)) {
+                            NaviTripPlanPanel(plan, onBack = null, onClose = {}, nowPercent = 55.0,
+                                header = PlanHeader({}, {}, {}, {}, {}), onEdit = {}, onDropCharge = {}, onDropOwn = {})
+                        }
+                    }
+                    Box(Modifier.size(480.dp, 320.dp)) {
+                        NaviPickPanel {
+                            app.idmate.mate.navi.map.NaviMapPick("Ladepark", true, {}, {}, {}, plan[1].charger)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun stopWidths() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val plan = sampleStops()
+        shoot("navi-stopps-geteilt") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Row(Modifier.padding(start = 16.dp, top = 120.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    for (width in listOf(230, 320, 560)) {
+                        NaviPanel(Modifier.size(width.dp, 700.dp)) {
+                            NaviRouteList(plan, emptyList(), true, { emptyList() }, false, {}, { _, _ -> }, {}, {}, {}, {}, {}, onRemoveOwn = {})
+                        }
+                    }
+                    NaviPanel(Modifier.size(420.dp, 700.dp)) {
+                        app.idmate.mate.navi.route.ChargeLevelChips(62.0, null) {}
                     }
                 }
             }

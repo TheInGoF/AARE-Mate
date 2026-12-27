@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import app.idmate.mate.navi.charge.ChargePlanner
 import app.idmate.mate.navi.charge.ChargerIndex
 import app.idmate.mate.navi.charge.NaviChargers
@@ -57,9 +58,9 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
         val steps = remember(st) { st.steps() }
         // destination: the button while no trip runs, the panel at the driver's side over the map
         // the chosen route starts by itself after 15 s (O180); choosing another starts the count again, leaving stops it
-        LaunchedEffect(panel, planned, holdStart) {
+        LaunchedEffect(panel, planned, holdStart, sidePick) {
             countdown = 0
-            if (panel !is NaviStep.Preview || planned == null || guiding || holdStart) return@LaunchedEffect
+            if (panel !is NaviStep.Preview || planned == null || guiding || holdStart || sidePick != null) return@LaunchedEffect
             for (i in 15 downTo 1) { countdown = i; kotlinx.coroutines.delay(1000) }
             countdown = 0
             start()
@@ -98,8 +99,7 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
         }
         // L-096: the picked place beside the open trip plan or preview - both stay open
         sidePick?.takeIf { panel == NaviStep.Plan || panel is NaviStep.Preview }?.let { sp ->
-            NaviPanel(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp,
-                bottom = net.prototux.aare.host.templates.LocalCarBottomInset.current + 12.dp).width(480.dp)) {
+            NaviPickPanel {
                 PickCard(sp, onDone = { sidePick = null }, onPicked = { sidePick = null })
             }
         }
@@ -241,13 +241,13 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                 noteAction = if (detourKept == null) null else (if (throughClosure) net.prototux.aare.R.string.detour_take_round else net.prototux.aare.R.string.detour_stay) to {
                     val go = !throughClosure
                     net.prototux.aare.DiagLog.add("closure: the driver chose ${if (go) "the route through it" else "the way round again"}", area = "NAVI")
-                    choose(st.place, if (purpose == Purpose.STOP) null else pendingOwn, through = go) },
+                    choose(st.place, pendingOwn, through = go) },
                 // Navi L-076: asked instead of a stop planned for the reserve alone
                 arriveAsk = routeOptions.getOrNull(chosen)?.let { arriveRelax[it.kind] }?.takeIf { it.asked != null }?.let { a ->
                     Math.round(a.wanted).toInt() to {
                         net.prototux.aare.DiagLog.add("charging: the driver wants %.0f %% at the destination - planned with a stop for it".format(java.util.Locale.ROOT, a.wanted), area = "NAVI")
                         arriveFull = true
-                        choose(st.place, if (purpose == Purpose.STOP) null else pendingOwn, through = throughClosure, keepArrive = true) } },
+                        choose(st.place, pendingOwn, through = throughClosure, keepArrive = true) } },
                 alternatives = { ch ->
                     val o = routeOptions.getOrNull(chosen); val car = CarDataService.car(context)
                     val stop = o?.preview?.stops?.firstOrNull { it.charger === ch }
@@ -268,7 +268,7 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                 onOptions = { panel = NaviStep.Options(st) }, onPick = { roadPicked = true; pick(it) }, onStart = { start() },
                 onSpeed = { holdStart = true; speedChooser = true }, style = styleNow.takeIf { TravelSpeed.today(context) == null },
                 onStyle = { holdStart = true; pickStyle(it) },
-                onBack = { panel = book.categories.firstOrNull { it.id == st.place.category }?.let { NaviStep.List(it) } ?: NaviStep.Lists; dropPreview() },
+                onBack = { panel = book.categories.firstOrNull { it.id == st.sourceCategory }?.let { NaviStep.List(it) } ?: NaviStep.Lists; dropPreview() },
                 onClose = { panel = NaviStep.None; dropPreview() }) }
         }
     }
@@ -305,7 +305,7 @@ internal fun NaviScreenState.steps(): NaviSteps = object : NaviSteps {
     override fun optionsLeft(back: NaviStep, closed: Boolean) {
         when {
             // a preview is planned again with what is avoided now, keeping the own stops it had (Navi I-052b)
-            !closed && back is NaviStep.Preview -> st.choose(back.place, if (st.purpose == Purpose.STOP) null else st.pendingOwn)
+            !closed && back is NaviStep.Preview -> st.choose(back.place, st.pendingOwn)
             !closed -> st.panel = back
             else -> {
                 st.panel = NaviStep.None
@@ -314,4 +314,11 @@ internal fun NaviScreenState.steps(): NaviSteps = object : NaviSteps {
             }
         }
     }
+}
+
+/** In a split this panel overlaps the trip plan. Keep both the card and its touch targets on top. */
+@Composable
+internal fun BoxScope.NaviPickPanel(content: @Composable () -> Unit) {
+    NaviPanel(Modifier.align(Alignment.TopEnd).zIndex(1f).padding(top = 16.dp, end = 16.dp,
+        bottom = net.prototux.aare.host.templates.LocalCarBottomInset.current + 12.dp).width(480.dp)) { content() }
 }

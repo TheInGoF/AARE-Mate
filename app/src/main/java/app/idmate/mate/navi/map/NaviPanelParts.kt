@@ -4,6 +4,8 @@ package app.idmate.mate.navi.map
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -122,16 +123,21 @@ internal fun NaviMapPick(name: String, guiding: Boolean, onGo: () -> Unit, onSto
                          /** a charger tapped on the map (System L-096): the stop is "Hier laden", planned as a charging stop */
                          charger: Charger? = null) {
     PanelHeader(name, null, onClose)
-    Spacer(Modifier.size(16.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (charger != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            NetworkLogo(charger.network, 30.dp)
-            Spacer(Modifier.width(12.dp))
-            Text(androidx.compose.ui.res.pluralStringResource(R.plurals.mate_navi_pick_charger_info, charger.points, charger.kw, charger.points), style = MaterialTheme.typography.bodyMedium, color = Mate.textDim)
+    androidx.compose.foundation.layout.BoxWithConstraints {
+        val low = maxHeight < 240.dp
+        val buttonHeight = if (low) 64.dp else 80.dp
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(top = if (low) 8.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (low) 8.dp else 12.dp)) {
+            if (charger != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                NetworkLogo(charger.network, 30.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(androidx.compose.ui.res.pluralStringResource(R.plurals.mate_navi_pick_charger_info, charger.points, charger.kw, charger.points),
+                    style = MaterialTheme.typography.bodyMedium, color = Mate.textDim)
+            }
+            if (guiding) MenuRow(if (charger != null) Icons.Rounded.EvStation else Icons.Rounded.AddLocationAlt,
+                stringResource(if (charger != null) R.string.mate_navi_pick_charge_here else R.string.mate_navi_pick_stop), buttonHeight, onStop)
+            MenuRow(Icons.Rounded.Navigation, stringResource(R.string.mate_navi_pick_go), buttonHeight, onGo)
         }
-        if (guiding) MenuRow(if (charger != null) Icons.Rounded.EvStation else Icons.Rounded.AddLocationAlt,
-            stringResource(if (charger != null) R.string.mate_navi_pick_charge_here else R.string.mate_navi_pick_stop), Mate.text, onStop)
-        MenuRow(Icons.Rounded.Navigation, stringResource(R.string.mate_navi_pick_go), Mate.text, onGo)
     }
 }
 
@@ -147,11 +153,11 @@ internal fun NaviDestinationButton(modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MenuRow(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).clip(RoundedCornerShape(18.dp)).background(Mate.surface).clickable(onClick = onClick)
+private fun MenuRow(icon: ImageVector, label: String, height: Dp, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = height).clip(RoundedCornerShape(18.dp)).background(Mate.surface).clickable(onClick = onClick)
         .padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(32.dp))
+        Icon(icon, null, tint = Mate.text, modifier = Modifier.size(32.dp))
         Spacer(Modifier.width(16.dp))
-        Text(label, style = MaterialTheme.typography.titleLarge, color = color)
+        Text(label, style = MaterialTheme.typography.titleLarge, color = Mate.text)
     }
 }
