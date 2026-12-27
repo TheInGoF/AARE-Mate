@@ -326,8 +326,8 @@ internal fun NaviScreenState.chargePlanned(kind: NaviSession.Kind, out: NaviSess
  * before stayed, or none came). An answer for a destination planned before is not taken.
  */
 internal fun NaviScreenState.askDelay(o: RouteOption) {
+    if (!traffic.request(o.kind, o.route)) return
     if (!trafficShown || offlineMap != null) return
-    val gen = delayGen
     scope.launch {
         if (app.idmate.mate.navi.traffic.TomTomBudget.exhausted(context)) return@launch
         val line = raw(o.route)
@@ -335,8 +335,7 @@ internal fun NaviScreenState.askDelay(o: RouteOption) {
         val flow = runCatching { NaviJams.flowAlong(context, line) }.getOrNull().orEmpty()
         val delayS = NaviJams.routeDelayS(inc, flow) { m -> freeMs(o.route, m) }
         // only for the route still shown for its kind
-        if (delayGen != gen || routeOptions.none { it.route === o.route }) return@launch
-        routeDelays[o.kind] = Math.round(delayS / 60).toInt()
+        if (!traffic.received(o.kind, o.route, Math.round(delayS / 60).toInt())) return@launch
         net.prototux.aare.DiagLog.add("route %s: %.0f min of traffic now (%d report(s), %d slow stretch(es) on the first km)".format(java.util.Locale.ROOT,
             o.kind, delayS / 60, inc.size, flow.size), area = "NAVI")
     }
@@ -360,7 +359,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
     detourAgain = null
     // Navi I-086: an own stop being replaced (held in the trip plan) - the place picked takes its place
     val replacing = replacingStop; replacingStop = null
-    panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList(); roadPicked = false; routeDelays.clear(); delayGen++
+    panel = NaviStep.Preview(place); preview = null; planned = null; planError = null; routeOptions = emptyList(); roadPicked = false; traffic.clear()
     detourNote = if (through) detourKept?.let { "$it · " + context.getString(net.prototux.aare.R.string.detour_through) } else null
     detourSay = null; NaviKeep.closureNotice.value = null
     // from where the car is now; a stop goes before the destination that is guided to
@@ -487,11 +486,6 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
         showRoads(choices, car, name, newOwn, to.name)
         net.prototux.aare.DiagLog.add("route: routes final after %.1f s (closures looked at)".format(java.util.Locale.ROOT,
             (android.os.SystemClock.elapsedRealtime() - askedAt) / 1000.0), area = "NAVI")
-        // Navi L-068 (a) (04.12.2026: "Er soll die Route berechnen, er soll danach die Route berechnen mit Stau, diese beiden
-        // Alternativrouten quasi vergleichen, damit ich wählen kann, welche von diesen Routen ist jetzt die schnellere"):
-        // each route with the traffic's delay on it now - the reports along the whole way, the flow on the first km - as
-        // the arrival counts it while driving; shown in the choice and counted into its time
-        routeOptions.forEach { askDelay(it) }
         Log.i(TAG, "routes to choose: " + routeOptions.joinToString { "%s %.1f km %.0f min".format(it.kind, it.preview.km, it.preview.minutes) } +
             (if (car != null) " - charging stops planned behind them" else ""))
         // all routes in the picture beside the panel

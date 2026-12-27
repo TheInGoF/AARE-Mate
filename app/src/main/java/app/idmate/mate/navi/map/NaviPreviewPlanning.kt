@@ -15,6 +15,43 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import org.maplibre.spatialk.geojson.Position
 
+/** A new preview replaces every plan. A manual edit supersedes only calculations for that road. */
+internal class PreviewPlans {
+    class Ticket
+    private var batch = Ticket()
+    private val edited = mutableMapOf<NaviSession.Kind, Ticket>()
+
+    fun begin(): Ticket {
+        edited.clear()
+        batch = Ticket()
+        return batch
+    }
+
+    fun edit(kind: NaviSession.Kind) = Ticket().also { edited[kind] = it }
+    fun current(kind: NaviSession.Kind, ticket: Ticket) = (edited[kind] ?: batch) === ticket
+}
+
+/** A road can change under the same name when stops change. Keep no delay until that road has answered. */
+internal class PreviewTraffic<R : Any> {
+    private val roads = mutableMapOf<NaviSession.Kind, R>()
+    val minutes = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, Int>()
+
+    fun clear() { roads.clear(); minutes.clear() }
+
+    fun request(kind: NaviSession.Kind, route: R): Boolean {
+        if (roads[kind] === route) return false
+        roads[kind] = route
+        minutes.remove(kind)
+        return true
+    }
+
+    fun received(kind: NaviSession.Kind, route: R, delay: Int): Boolean {
+        if (roads[kind] !== route) return false
+        minutes[kind] = delay
+        return true
+    }
+}
+
 /** The charging style changes the stops on the selected road, not which road the driver picked. */
 internal fun selectedRoad(kinds: List<NaviSession.Kind>, picked: NaviSession.Kind?) =
     kinds.indexOfFirst { it == picked }.coerceAtLeast(0)
@@ -37,6 +74,7 @@ internal fun NaviScreenState.showRoads(roads: List<NaviSession.Choice>, car: Ene
         if (style == null || old == null || car == null) road
         else RouteOption(c.kind, c.route, road.preview.estimating(style, old.preview.styles))
     }
+    routeOptions.forEach { askDelay(it) }
     pick(selectedRoad(roads.map { it.kind }, selected))
 }
 
@@ -66,7 +104,7 @@ internal fun NaviScreenState.refreshPreviewPace() {
 internal fun NaviScreenState.planPreviewCharges(choices: List<NaviSession.Choice>, car: EnergyModel.Car, name: String,
                                                 own: List<Pair<Position, String>>, destination: String,
                                                 from: Position, to: Position, via: List<Position>) {
-    val gen = ++planGen
+    val gen = plans.begin()
     val epoch = planEpoch
     previewCharging = scope.launch {
         val began = SystemClock.elapsedRealtime()
@@ -80,7 +118,7 @@ internal fun NaviScreenState.planPreviewCharges(choices: List<NaviSession.Choice
                 chargeLog("charging: plan failed for ${c.kind}, without charging stops: ${e.message ?: e}")
                 c
             }
-            if (planGen == gen && planEpoch == epoch) chargePlanned(c.kind, out, car, name, own, destination, to)
+            if (plans.current(c.kind, gen) && planEpoch == epoch) chargePlanned(c.kind, out, car, name, own, destination, to)
             out?.charging?.stops?.size
         } }.awaitAll()
         chargeLog("charging: from %.0f %% (%s), stops %s, planned in %.1f s".format(car.socPercent,

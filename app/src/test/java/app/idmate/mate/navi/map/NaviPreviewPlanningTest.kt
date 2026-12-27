@@ -12,11 +12,45 @@ import app.idmate.mate.navi.route.PreviewDrive
 import app.idmate.mate.navi.vehicle.ChargeEnergy
 import app.idmate.mate.navi.vehicle.EnergyModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NaviPreviewPlanningTest {
+    @Test fun editingOneRoadDoesNotLeaveOtherChargingPlansPending() {
+        val plans = PreviewPlans()
+        val initial = plans.begin()
+        val edit = plans.edit(Kind.FAST)
+        assertFalse(plans.current(Kind.FAST, initial))
+        assertTrue(plans.current(Kind.SHORT, initial))
+        assertTrue(plans.current(Kind.FAST, edit))
+        val next = plans.edit(Kind.FAST)
+        assertFalse(plans.current(Kind.FAST, edit))
+        plans.begin()
+        assertFalse(plans.current(Kind.FAST, next))
+        assertFalse(plans.current(Kind.SHORT, initial))
+    }
+
+    @Test fun aNewRouteDoesNotInheritThePreviousRoutesJam() {
+        val traffic = PreviewTraffic<Any>()
+        val first = Any(); val changed = Any()
+        traffic.request(Kind.FAST, first)
+        traffic.received(Kind.FAST, first, 18)
+        traffic.request(Kind.SHORT, first)
+        traffic.received(Kind.SHORT, first, 7)
+        traffic.request(Kind.FAST, changed)
+        assertNull(traffic.minutes[Kind.FAST])
+        assertFalse(traffic.request(Kind.SHORT, first))
+        assertEquals(7, traffic.minutes[Kind.SHORT])
+        traffic.received(Kind.FAST, changed, 0)
+        traffic.received(Kind.FAST, first, 18)
+        assertEquals(0, traffic.minutes[Kind.FAST])
+        traffic.clear()
+        traffic.received(Kind.FAST, changed, 12)
+        assertTrue(traffic.minutes.isEmpty())
+    }
+
     @Test fun keepThePickedRoadEvenIfAnotherOneDisappears() {
         assertEquals(1, selectedRoad(listOf(Kind.FAST, Kind.ALT), Kind.ALT))
         assertEquals(0, selectedRoad(listOf(Kind.FAST, Kind.ECO), Kind.ALT))

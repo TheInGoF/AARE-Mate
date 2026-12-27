@@ -34,9 +34,9 @@ import org.maplibre.spatialk.geojson.Position
  */
 internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List<Charger>, what: String) {
     val o = routeOptions.getOrNull(chosen) ?: return
-    val gen = ++planGen  // a plan still in the works would undo the driver's change
     val (from, to, via) = planFrom ?: return
     val car = CarDataService.car(context) ?: return
+    val gen = plans.edit(o.kind)  // a plan still in the works would undo the driver's change
     holdStart = true
     val line = raw(o.route)
     val chargers = NaviStops.inOrder(line, chargers0.map { it.at }).map { p -> chargers0.first { it.at == p } }
@@ -45,7 +45,7 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
         val r = runCatching { session.planOne(o.kind, from, to, NaviStops.inOrder(line, waypointsOver(via, chargers.map { it.at })), RouteOptions.of(net.prototux.aare.Settings(context)), like = line) }
             .onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                if (panel !is NaviStep.Preview || planEpoch != epoch || planGen != gen) return@onFailure
+                if (panel !is NaviStep.Preview || planEpoch != epoch || !plans.current(o.kind, gen)) return@onFailure
                 Log.w(TAG, "charging: $what: $e")
                 // said, and the countdown goes on with the plan as it was (Navi I-052f)
                 planError = context.getString(net.prototux.aare.R.string.mate_navi_stops_change_failed); holdStart = false
@@ -62,7 +62,7 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
             NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent, session.viasOf(r), car), speed?.kmh), removed, speed = speed,
             // Navi L-079: below what the driver wants at the destination the level is framed
             styles = prev.styles, low = plan.arrivePercent < (arriveRelax[o.kind]?.wanted ?: NaviCharge.reservePercent(context))))
-        if (panel !is NaviStep.Preview || planEpoch != epoch || planGen != gen) return@launch
+        if (panel !is NaviStep.Preview || planEpoch != epoch || !plans.current(o.kind, gen)) return@launch
         planError = null
         val index = routeOptions.indexOfFirst { it.kind == o.kind }
         if (index < 0) return@launch
@@ -123,7 +123,11 @@ internal fun NaviScreenState.reorderStops(order: List<Pair<Position, String>>) {
     Log.i(TAG, "stops reordered in the preview: ${order.size} place(s), the first ${k} as before, ${kept.size} charging stop(s) kept")
     if (car == null) { purpose = Purpose.NEW; choose(to, newOwn); return }
     resetPreviewRoads()
-    pending = to; pendingOwn = newOwn; holdStart = true; planGen++
+    pending = to; pendingOwn = newOwn; holdStart = true; plans.begin()
+    // Options and map picks return to the panel's destination. It may now be a former stop.
+    purpose = Purpose.NEW; panel = NaviStep.Preview(to); sidePick = null
+    traffic.clear(); planError = null; planned = null
+    detourNote = null; detourKept = null; detourSay = null
     planFrom = Triple(from, newDest.first, newOwn.map { it.first })
     val via = keptRows.mapNotNull { it.charger?.at ?: it.at } + newOwn.drop(keptRows.count { it.kind == NaviTripPlan.Kind.OWN }).map { it.first }
     preview = null
@@ -138,6 +142,7 @@ internal fun NaviScreenState.reorderStops(order: List<Pair<Position, String>>) {
         if (panel !is NaviStep.Preview || planEpoch != epoch) return@launch
         previewRoads = listOf(NaviSession.Choice(o.kind, r))
         routeOptions = listOf(optionOf(c, car, newDest.second, newOwn, newDest.second))
+        askDelay(routeOptions.single())
         pick(0)
         chargeLog("charging: reordered, ${kept.size} stop(s) kept from before, now " +
             (c.charging?.stops?.joinToString { NaviTripPlan.chargerName(it.charger) }?.ifEmpty { null } ?: "no stops"))

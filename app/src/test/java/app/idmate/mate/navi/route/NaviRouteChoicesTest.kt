@@ -108,6 +108,13 @@ class NaviRouteChoicesTest {
         assertEquals(listOf(setOf(Role.FASTEST, Role.SHORTEST), setOf()), NaviRouteChoices.roles(listOf(21.9, 22.9), listOf(21.4, 20.6)))
     }
 
+    @Test fun shortestLabelNeverGoesToAVisiblyLongerRoad() {
+        // Within 1%, but the cards show 100 and 101 km. The third road used to make the second "shortest".
+        val roles = NaviRouteChoices.roles(listOf(100.1, 100.9, 118.0), listOf(95.0, 90.0, 85.0))
+        assertTrue(Role.SHORTEST in roles[0])
+        assertFalse(Role.SHORTEST in roles[1])
+    }
+
     /** A closure's way round is no reason to drop a road that is only longer than the shortest. */
     @Test fun nothingLeftOutWithoutAClosedRoad() {
         val three = listOf(goldberg, motorway, short)

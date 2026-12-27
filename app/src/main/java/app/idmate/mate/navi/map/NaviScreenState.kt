@@ -148,9 +148,8 @@ internal class NaviScreenState(
     /** The driver tapped one of the routes: it stays chosen when the list is made anew, else the first (Navi L-081). */
     var roadPicked = false
     /** Navi L-068 (a): the traffic's delay now on each route to choose, in minutes; a route not in it is not looked at yet. */
-    val routeDelays = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, Int>()
-    /** Counts the destinations planned: an answer for an older one is not taken ([askDelay]). */
-    var delayGen = 0
+    val traffic = PreviewTraffic<uniffi.ferrostar.Route>()
+    val routeDelays get() = traffic.minutes
     /**
      * Navi I-104 (06.12.2026: "dass er im Hintergrund noch irgendwelche Berechnungen ausführt, die er dann auf einmal
      * aufruft, obwohl ich schon 1000-mal abgebrochen habe"): counts every plan begun and every one dropped (the preview
@@ -166,7 +165,7 @@ internal class NaviScreenState(
         previewCharging = null
         previewRoads = emptyList()
     }
-    fun dropPlans() { resetPreviewRoads(); planEpoch++; planGen++; delayGen++ }
+    fun dropPlans() { resetPreviewRoads(); planEpoch++; plans.begin(); traffic.clear() }
     /** Navi L-076, L-079: per route the destination's levels - what the trip counts with, the level asked about, what the driver wants there. */
     val arriveRelax = androidx.compose.runtime.mutableStateMapOf<NaviSession.Kind, app.idmate.mate.navi.charge.ArriveLevels>()
     /** Navi L-076: the driver asked for the full reserve at this destination (a stop is planned for it). */
@@ -186,7 +185,7 @@ internal class NaviScreenState(
     var planFrom by mutableStateOf<Triple<Position, Position, List<Position>>?>(null)
     var holdStart by mutableStateOf(false)
     // the plans in the works belong to the newest preview only; a trip started before its charging plan was done waits for it
-    var planGen by mutableIntStateOf(0)
+    val plans = PreviewPlans()
     var startedPending by mutableStateOf<NaviSession.Kind?>(null)
     // the closures of the routes shown are still being looked at (L-095: shown before); a trip started meanwhile is
     // checked against them once they are known (24.11.2026, fault mark 19:26: led into a road it showed as closed)

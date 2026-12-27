@@ -106,7 +106,8 @@ internal object NaviRouteChoices {
         val fastest = km.indices.minWith(compareBy({ shown[it] }, { km[it] }))
         val least = km.min()
         // of those as short as the shortest the quicker one; none is the shortest where all are about the same length
-        val shortest = km.indices.filter { !shorter(least, km[it]) }.minWith(compareBy({ shown[it] }, { km[it] })).takeIf { i -> km.any { shorter(km[i], it) } }
+        val shortest = km.indices.filter { km[it] == least }.minBy { shown[it] }
+            .takeIf { km.any { shorter(least, it) } }
         val best = if (fastest == shortest) fastest else km.indices.minBy { score(km[it], shown[it]) }
         return km.indices.map { i -> buildSet {
             // the fastest and the shortest at once is the best without saying so
