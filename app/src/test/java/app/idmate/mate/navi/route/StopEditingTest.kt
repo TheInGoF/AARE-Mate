@@ -92,6 +92,16 @@ class StopEditingTest {
         assertEquals(true, go)
     }
 
+    @Test fun shortDisplayKeepsAllFourActionsAtTheWidthBoundary() {
+        rule.setContent { CarTheme(night = true) {
+            Column(Modifier.size(300.dp, 440.dp)) {
+                NaviTripPlanPanel(rows, onBack = null, onClose = {}, header = PlanHeader({}, {}, {}, {}, {}))
+            }
+        } }
+        rule.onNodeWithText("Routenoptionen").assertIsDisplayed()
+        rule.onNodeWithText("Beenden").assertIsDisplayed()
+    }
+
     @Test fun shortDisplayLeavesRoomToScrollThroughTheTrip() {
         var edited = false
         rule.setContent { CarTheme(night = true) {

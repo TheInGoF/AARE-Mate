@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -488,9 +489,11 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviTripPlanPanel(ro
                 if (range <= 0 || indicator.viewportSize <= 0) return@drawWithContent
                 val length = (size.height * indicator.viewportSize / indicator.contentSize).coerceAtLeast(20.dp.toPx()).coerceAtMost(size.height)
                 val top = (size.height - length) * (indicator.scrollOffset.toFloat() / range).coerceIn(0f, 1f)
-                val x = size.width - 2.dp.toPx()
+                // Use the panel's existing side inset. Taking width from the list would hide
+                // two of the header buttons at the 300 dp breakpoint.
+                val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) size.width + 8.dp.toPx() else -8.dp.toPx()
                 drawLine(Mate.textFaint, Offset(x, top), Offset(x, top + length), strokeWidth = 4.dp.toPx())
-            }.padding(end = 8.dp)
+            }
             LazyColumn(Modifier.weight(1f, fill = false).then(bar), state = scroll, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (compact) item(key = "start") { Column { start() } }
                 stops()
@@ -514,9 +517,11 @@ internal fun ChargeLevelChips(planned: Double?, chosen: Double?, modifier: Modif
         Spacer(Modifier.size(6.dp))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Keep the five keys on one line in the usual 520 dp panel so the alternatives stay
+            // in view. In a split they wrap, always with a full touch target.
             @Composable fun Chip(label: String, on: Boolean, pick: () -> Unit) =
-                androidx.compose.foundation.layout.Box(Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp))
-                    .background(if (on) Mate.accent else Mate.surface).clickable(onClick = pick).padding(horizontal = 14.dp),
+                androidx.compose.foundation.layout.Box(Modifier.widthIn(min = 56.dp).heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (on) Mate.accent else Mate.surface).clickable(onClick = pick).padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center) {
                     Text(label, style = MaterialTheme.typography.titleSmall, color = if (on) Mate.onAccent else Mate.text,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
