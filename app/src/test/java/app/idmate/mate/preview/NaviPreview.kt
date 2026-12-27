@@ -238,6 +238,29 @@ class NaviPreview {
         }
     }
 
+    /** Same route preview in a quarter, a third, a low split with a closure and the full panel. */
+    @Test fun splitRouteChoice() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val roads = listOf(Kind.BEST to Preview("Musterstadt", 82.4, 80.5, 14.0, 60.0, false),
+            Kind.FAST to Preview("Musterstadt", 94.1, 77.9, 18.0, 55.0, false),
+            Kind.SHORT to Preview("Musterstadt", 75.4, 85.6, 12.5, 62.0, false))
+        shoot("navi-routenwahl-geteilt") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Row(Modifier.padding(start = 16.dp, top = 120.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    for (width in listOf(230, 320, 350, 560)) {
+                        val low = width == 350
+                        NaviPanel(Modifier.size(width.dp, if (low) 420.dp else 700.dp)) {
+                            NaviRoutePreview(roads.first().second, null, "Musterstadt", roads, 0, 15, onPick = {}, onStart = {}, onBack = {}, onClose = {},
+                                note = if (low) "Sperrung wegen Straßenbauarbeiten zwischen zwei Anschlussstellen · Route führt darum herum · etwa 38 min länger" else null,
+                                noteAction = if (low) net.prototux.aare.R.string.detour_stay to {} else null,
+                                style = TravelSpeed.Style.OPTIMAL, onStyle = {})
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** Navi L-071: the route options as the car shows them. */
     @Test fun naviOptions() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())

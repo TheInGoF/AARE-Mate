@@ -80,6 +80,7 @@
     <string name="mate_navi_other_places">Others</string>
     <string name="mate_navi_order_no_position">Position not known yet – by frequency</string>
     <string name="mate_navi_planning">Planning the route…</string>
+    <string name="mate_navi_start_short">Start</string>
     <string name="mate_navi_start">Start navigation</string>
     <string name="mate_navi_menu">Navigation</string>
     <string name="mate_navi_menu_stop">Add a waypoint</string>

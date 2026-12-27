@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.navi.charge.ChargeChain
 import app.idmate.mate.navi.charge.ChargeSpeed
@@ -22,6 +23,7 @@ import app.idmate.mate.navi.charge.TravelSpeed
 import app.idmate.mate.navi.map.estimating
 import app.idmate.mate.navi.route.NaviSession.Kind
 import app.idmate.mate.theme.Mate
+import net.prototux.aare.ui.theme.CarTheme
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -29,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** I-188: the route's preview - one way for distances and times, the speed sign takes a tap, the plurals. */
 @RunWith(RobolectricTestRunner::class)
@@ -129,6 +132,46 @@ class NaviRoutePreviewTest {
         rule.onNode(hasText("Schnellste") and hasText("1 h 18")).assertIsDisplayed()
         rule.onNode(hasText("Kürzeste") and hasText("1 h 26")).assertIsDisplayed()
         rule.onNodeWithText("Alternative").assertDoesNotExist()
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun longClosureCanScrollWithoutHidingStartOrCancel() {
+        var started = false
+        rule.setContent {
+            CarTheme(night = true) {
+                Column(Modifier.width(310.dp).height(380.dp)) {
+                    NaviPreview(preview(42.0, 57.0), null, "Test", emptyList(), 0, 0,
+                        onPick = {}, onStart = { started = true }, onBack = {}, onClose = {},
+                        note = "Vollsperrung wegen Straßenbauarbeiten zwischen zwei Anschlussstellen. ".repeat(6),
+                        noteAction = net.prototux.aare.R.string.detour_stay to {})
+                }
+            }
+        }
+        rule.onNode(hasText("Abbrechen") or hasContentDescription("Abbrechen")).assertIsDisplayed()
+        rule.onNode(hasContentDescription("Navigation starten") and hasText("Start")).assertIsDisplayed()
+        rule.onNodeWithText("Auf der Strecke bleiben").performScrollTo().assertIsDisplayed()
+        rule.onNode(hasContentDescription("Navigation starten") and hasText("Start")).performClick()
+        assertEquals(true, started)
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun quarterWidthStillShowsTheSelectedRoadAndStart() {
+        val roads = listOf(Kind.BEST to preview(82.4, 80.5), Kind.FAST to preview(94.1, 77.9), Kind.SHORT to preview(75.4, 85.6))
+        val chosen = mutableStateOf(0)
+        rule.setContent {
+            CarTheme(night = true) {
+                Column(Modifier.width(190.dp).height(520.dp)) {
+                    NaviPreview(roads[chosen.value].second, null, "Test", roads, chosen.value, 15,
+                        onPick = { chosen.value = it }, onStart = {}, onBack = {}, onClose = {})
+                }
+            }
+        }
+        rule.onNode(hasContentDescription("Navigation starten · 15") and hasText("Start · 15")).assertIsDisplayed()
+        rule.onNodeWithText("Optimal", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Kürzeste").performScrollTo().performClick()
+        rule.onNodeWithText("Kürzeste", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Kürzeste").assertIsSelected()
+        rule.onNodeWithText("Akku am Ziel").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun aShortRouteInMetres() {

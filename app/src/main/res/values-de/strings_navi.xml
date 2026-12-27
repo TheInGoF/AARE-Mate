@@ -80,6 +80,7 @@
     <string name="mate_navi_other_places">Weitere</string>
     <string name="mate_navi_order_no_position">Standort noch unbekannt – nach Häufigkeit</string>
     <string name="mate_navi_planning">Route wird berechnet …</string>
+    <string name="mate_navi_start_short">Start</string>
     <string name="mate_navi_start">Navigation starten</string>
     <string name="mate_navi_menu">Navigation</string>
     <string name="mate_navi_menu_stop">Zwischenziel hinzufügen</string>
