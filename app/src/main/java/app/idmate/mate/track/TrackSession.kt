@@ -66,7 +66,6 @@ internal class TrackSession(known: List<KnownTrack>, best: Map<DragKind, DragRes
         // no speed at all: from the way between two positions, for the laps alone - too rough for the drag
         val v = own ?: view.speedKmh?.takeIf { t - speedAt <= OWN_SPEED_S }?.div(3.6) ?: between(t, lat, lon)
         if (t - speedAt > OWN_SPEED_S) view = view.copy(speedKmh = v * 3.6)
-        place = doubleArrayOf(t, lat, lon)
         val before = finder.laps.size
         val news = finder.add(t, lat, lon, v)
         val here = finder.last
@@ -84,9 +83,14 @@ internal class TrackSession(known: List<KnownTrack>, best: Map<DragKind, DragRes
     }
 
     private var place: DoubleArray? = null
+    private var placeSpeed = 0.0
     private fun between(t: Double, lat: Double, lon: Double): Double {
-        val (t0, lat0, lon0) = place ?: return 0.0
-        return if (t <= t0) 0.0 else GeoMath.metres(lat0, lon0, lat, lon) / (t - t0)
+        val (t0, lat0, lon0) = place ?: doubleArrayOf(t, lat, lon).also { place = it }
+        // two positions shortly after one another (handed on late) give any speed: only over half a second and more
+        if (t - t0 < 0.5) return placeSpeed
+        placeSpeed = if (t - t0 > 5) 0.0 else GeoMath.metres(lat0, lon0, lat, lon) / (t - t0)
+        place = doubleArrayOf(t, lat, lon)
+        return placeSpeed
     }
 
     /** As many points as a line on the screen needs. */

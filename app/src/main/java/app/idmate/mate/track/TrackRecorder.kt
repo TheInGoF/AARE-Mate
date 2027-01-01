@@ -5,6 +5,7 @@ package app.idmate.mate.track
 import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
 import android.annotation.SuppressLint
 import android.content.Context
+import android.location.Location
 import android.os.SystemClock
 import app.idmate.mate.navi.guide.NaviLiveLocation
 import app.idmate.mate.navi.vehicle.EnergyModel
@@ -45,6 +46,10 @@ internal object TrackRecorder {
     /** Seconds into the recording, as [TrackView.now] counts them. */
     fun now(): Double = (SystemClock.elapsedRealtimeNanos() - startedNs) / 1e9
 
+    /** When the position was taken, not when it got here; null: from before the recording (the last one known). */
+    private fun at(l: Location): Double? =
+        if (l.elapsedRealtimeNanos == 0L) now() else ((l.elapsedRealtimeNanos - startedNs) / 1e9).takeIf { it >= 0 }?.coerceAtMost(now())
+
     private val speeds = CarData.Listener { state, changed ->
         if (CarData.Kind.SPEED in changed) state.speed?.value?.metersPerSecond?.let { v ->
             val t = now()
@@ -74,7 +79,7 @@ internal object TrackRecorder {
             // the car's position; the tablet's own while the car sends none
             jobs = listOf(launch {
                 NaviLiveLocation(app).locationUpdates(TABLET_EVERY_MS).collect { l ->
-                    val t = now(); placeRate.add(t); val v = if (l.hasSpeed()) l.speed.toDouble() else null
+                    val t = at(l) ?: return@collect; placeRate.add(t); val v = if (l.hasSpeed()) l.speed.toDouble() else null
                     if (session?.position(t, l.latitude, l.longitude, v, l.altitude.takeIf { l.hasAltitude() }) == true) lapDone()
                     // without a speed of its own the one worked out from the places: driving is not taken for standing
                     moving(t, (session?.view?.speedKmh ?: 0.0) / 3.6)

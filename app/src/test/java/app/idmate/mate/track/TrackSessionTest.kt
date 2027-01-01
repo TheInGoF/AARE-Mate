@@ -81,6 +81,8 @@ class TrackSessionTest {
         while (d < 2.3 * TrackSample.METRES) { val (la, lo) = TrackSample.place(d); s.position(t, la, lo, null, null); d += 30.0; t += 1.0 }
         assertEquals(2, s.view.laps.size); assertEquals(30.0, s.view.laps[1].vMean, 0.3); assertEquals(108.0, s.view.speedKmh!!, 2.0)
         assertEquals(TrackSample.METRES / 30, s.view.laps[1].seconds, 0.3); assertTrue(s.view.drag.isEmpty())
+        // one handed on a moment after the last: no thousands of km/h
+        val (la, lo) = TrackSample.place(d); s.position(t - 0.99, la, lo, null, null); assertEquals(108.0, s.view.speedKmh!!, 3.0)
     }
 
     @Test fun timesAsText() {
