@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Ingo Fredersdorf -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Track: laps and drag values (System L-156) -->
+<resources>
+    <string name="track_label">Track</string>
+    <string name="track_tab_laps">Laps</string>
+    <string name="track_tab_drag">Drag</string>
+    <string name="track_start">Start</string>
+    <string name="track_stop">Stop</string>
+    <string name="track_closed_only">Only on closed tracks. On public roads racing and measuring runs are forbidden.</string>
+    <string name="track_speed">Speed</string>
+    <string name="track_power">Power</string>
+    <string name="track_power_peak">Highest power</string>
+    <string name="track_g">Acceleration</string>
+    <string name="track_lap_now">Lap %1$d</string>
+    <string name="track_lap_last">Last lap</string>
+    <string name="track_lap_best">Best lap</string>
+    <string name="track_looking">Just drive. The track is recognised after the first lap, and that lap counts too.</string>
+    <string name="track_laps_hint">Press Start and drive. Laps count by themselves.</string>
+    <string name="track_known">Track known from before, best lap then: %1$s</string>
+    <string name="track_col_lap">Lap</string>
+    <string name="track_col_time">Time</string>
+    <string name="track_col_top">Top</string>
+    <string name="track_col_low">Lowest</string>
+    <string name="track_col_mean">Mean</string>
+    <string name="track_laps_unit">Speeds in km/h</string>
+    <string name="track_line_empty">The track appears here as you drive.</string>
+    <string name="track_drag_hint">Press Start. Then every run from a standstill is measured by itself.</string>
+    <string name="track_drag_running">Measures by itself: accelerate or brake.</string>
+    <string name="track_drag_best">Best: %1$s</string>
+    <string name="track_drag_from_to">%1$d–%2$d km/h</string>
+    <string name="track_drag_top">100 km/h to top</string>
+    <string name="track_drag_eighth">1/8 mile</string>
+    <string name="track_drag_quarter">1/4 mile</string>
+    <string name="track_drag_brake">Braking 100–0</string>
+    <string name="track_load">Passengers and luggage: %1$d kg</string>
+    <string name="track_load_hint">Power on the road, worked out with %1$d kg: the car with its driver, and the load.</string>
+    <string name="track_clear">Delete best values and tracks</string>
+    <string name="track_clear_sure">Really delete?</string>
+</resources>

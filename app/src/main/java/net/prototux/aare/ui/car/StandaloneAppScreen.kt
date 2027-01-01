@@ -40,7 +40,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.idmate.mate.shell.BlackPicture
 import app.idmate.mate.shell.CINEMA_ASPECT
+import app.idmate.mate.shell.ProtectedHint
 import app.idmate.mate.shell.TvApps
 import app.idmate.mate.shell.TvPicture
 import app.idmate.mate.shell.tvDisplaySize
@@ -83,6 +85,16 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
     // a television app's display keeps the size it was started with, the picture is only drawn larger or smaller: a new
     // size means a new density, and with it many apps start their screen - and the film - anew
     val tvDisplay = remember(packageName) { IntArray(2) }
+    // System L-155: the app keeps its film from Mate's display (Prime Video and the like): said so instead of a black screen
+    var hidden by remember(packageName) { mutableStateOf(false) }
+    val picture = remember(packageName) { arrayOfNulls<TextureView>(1) }
+    androidx.compose.runtime.LaunchedEffect(packageName, started) {
+        hidden = false
+        if (started) BlackPicture.watch({ picture[0] }) { on ->
+            hidden = on
+            net.prototux.aare.DiagLog.add("cinema: $packageName - " + (if (on) "sound but a black picture: the app shows its film on the tablet's own screen only" else "the picture is seen again"), area = "CAR")
+        }
+    }
     val leave: () -> Unit = { cinemaMenu?.invoke() ?: run { runtime.ui.screen = CarScreen.Launcher } }
     // left (onDispose): a connect still waiting in its thread must not start a display nobody stops
     val cancelled = remember(packageName) { java.util.concurrent.atomic.AtomicBoolean(false) }
@@ -148,6 +160,7 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
             androidx.compose.ui.viewinterop.AndroidView(
                 factory = { ctx ->
                     TextureView(ctx).apply {
+                        picture[0] = this
                         // the surface on this view's texture, one for its whole life; gone with the texture
                         var surface: Surface? = null
                         // one flag per texture: a start still waiting for an earlier texture of this view stays stopped
@@ -235,6 +248,7 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
             })
             if (failed) Placeholder(stringResource(R.string.standalone_failed), loading = false)
             else if (!started) Placeholder(stringResource(R.string.standalone_starting), loading = true)
+            else if (hidden) ProtectedHint(mini)
             // On-screen keys (19.11.2026: "weil ich habe ja keine On-Screen-Tasten"): since System L-124/L-125 in the shell's rail
             // at the driver's side (CinemaControls) - the app's back (held: the app closed), the menu, Android's keys
                 } else {

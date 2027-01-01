@@ -63,6 +63,7 @@ internal object UxTasks {
         Task("A45", "Musik suchen (Tastatur)", "Noten-Zeichen → Suche → tippen → Treffer", 4, 4, 5, "",
             "Suche im Player braucht MediaBrowser, nicht im JVM-Test"),
         Task("A46", "Benachrichtigungen ansehen", "Bereiche → Apps → Benachrichtigungen", 3, 3, 5, "AreasUxTest.a46Notifications"),
+        Task("A47", "Track-Aufzeichnung starten", "Bereiche → Apps → Track → Start", null, 4, 5, "TrackUxTest.a47StartTrack", "L-156: danach kein Tipp mehr nötig"),
         Task("B03", "Ansicht anlegen (Navi + Musik)", "im Auto: Bereiche → Ansichten (Lesezeichen) → Lesezeichen mit Plus", 7, 3, 3,
             "ViewsUxTest.b03SaveCurrentView", "V6, L-152; Formular am Tablet bleibt"),
         Task("B22", "App aktualisieren am Tablet", "Einstellungen → App aktualisieren → Herunterladen und installieren", null, 3, 3,

@@ -19,6 +19,7 @@ import net.prototux.aare.host.CarRuntime.Companion.CAR_DATA_ID
 import net.prototux.aare.host.CarRuntime.Companion.DEBUG_ID
 import net.prototux.aare.host.CarRuntime.Companion.EXIT_ID
 import net.prototux.aare.host.CarRuntime.Companion.MATE_EQ_ID
+import net.prototux.aare.host.CarRuntime.Companion.MATE_TRACK_ID
 import net.prototux.aare.host.CarRuntime.Companion.MATE_NAVI_ID
 import net.prototux.aare.host.CarRuntime.Companion.NOTIFICATIONS_ID
 import net.prototux.aare.host.CarRuntime.Companion.PHONE_ID
@@ -156,6 +157,7 @@ internal fun CarRuntime.applyApps(scan: AppScan) {
     entries += CarAppEntry(MATE_NAVI_ID, context.packageName, context.getString(R.string.mate_navi_label), builtinIcon(R.drawable.ic_car_mate_navi), CarAppKind.MATE_NAVI)
     // System L-118: Mate EQ, the sound's presets and bands on the car screen
     entries += CarAppEntry(MATE_EQ_ID, context.packageName, context.getString(R.string.mate_eq_label), builtinIcon(R.drawable.ic_car_mate_eq), CarAppKind.MATE_EQ)
+    entries += CarAppEntry(MATE_TRACK_ID, context.packageName, context.getString(R.string.track_label), builtinIcon(R.drawable.ic_car_mate_track), CarAppKind.MATE_TRACK)
     if (settings.carDataApp) {
         entries += CarAppEntry(CAR_DATA_ID, context.packageName, context.getString(R.string.car_data_app_label), builtinIcon(R.drawable.ic_car_data), CarAppKind.CAR_DATA)
     }

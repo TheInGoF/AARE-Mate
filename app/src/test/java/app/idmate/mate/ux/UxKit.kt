@@ -41,6 +41,7 @@ import app.idmate.mate.link.IdmateCarService
 import app.idmate.mate.shell.IdmateShell
 import app.idmate.mate.sound.CarSound
 import app.idmate.mate.sound.MateEqScreen
+import app.idmate.mate.track.TrackScreen
 import app.idmate.mate.update.AppUpdateDaily
 import app.idmate.mate.update.AppUpdater
 import net.prototux.aare.Settings
@@ -110,6 +111,7 @@ internal object Sample {
             CarAppEntry(dashboard(context), own, "Mate-Dashboard", null, CarAppKind.TEMPLATED),
             CarAppEntry(MATE_NAVI, own, "Mate Navi", null, CarAppKind.MATE_NAVI),
             CarAppEntry(CarRuntime.MATE_EQ_ID, own, "Mate EQ", null, CarAppKind.MATE_EQ),
+            CarAppEntry(CarRuntime.MATE_TRACK_ID, own, "Track", null, CarAppKind.MATE_TRACK),
         )
     }
 
@@ -185,6 +187,7 @@ internal fun UxContent(state: CarUiState, app: CarAppEntry, modifier: Modifier) 
             when (app.kind) {
                 CarAppKind.SETTINGS -> CarSettingsScreen(remember { Settings(context) }, m)
                 CarAppKind.MATE_EQ -> MateEqScreen(m)
+                CarAppKind.MATE_TRACK -> TrackScreen(m)
                 CarAppKind.NOTIFICATIONS -> NotificationsScreen(state, m)
                 CarAppKind.MATE_NAVI, CarAppKind.NAVIGATION, CarAppKind.PROJECTED ->
                     Box(m.background(Color(0xFF2B3A2E)), contentAlignment = Alignment.Center) { Text(shownMap(app.label), color = Color.White) }

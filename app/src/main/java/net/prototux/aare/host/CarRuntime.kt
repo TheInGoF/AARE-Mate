@@ -534,6 +534,7 @@ class CarRuntime(
         const val CAR_DATA_ID = "car-data"
         const val MATE_NAVI_ID = "mate-navi"
         const val MATE_EQ_ID = "mate-eq"
+        const val MATE_TRACK_ID = "mate-track"
         const val PHONE_ID = "phone"
         const val SETTINGS_ID = "car-settings"
         const val NOTIFICATIONS_ID = "notifications"

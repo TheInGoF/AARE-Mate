@@ -30,6 +30,7 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 | `navi/vehicle/` | vehicle model: energy, heights, weather, preheating; the model data as a file | `EnergyModel`, `ChargeEnergy`, `NaviPreheat`, `VehicleModels`, `ModelExport`, `ModelRecords` |
 | `music/` | Mate Music: Plex, offline, shuffle - one media app among others; what Android Auto asks of it in `MusicCallback`; voice wishes in `MusicVoice`, the level per title in `MusicLevel`, subscribed lists without a net in `MusicOffline` | `MusicService`, `MusicCallback`, `MusicVoice`, `MusicLevel`, `MusicOffline`, `Plex`, `Offline` |
 | `sound/` | Mate Sound: equaliser, measuring, presets, loudness, fades | `CarEq`, `CarSound`, `Loudness` |
+| `track/` | the app Track: laps found in the positions, drag values, power at the road | `LapFinder`, `DragMeter`, `TrackRecorder`, `TrackScreen` |
 | `link/` | connections: IDmate server (read API, logbook, plans) and IDTelemetry stick, IDmate Auto (the car app behind the dashboard) | `VehicleHub`, `Telemetry`, `ReadApi`, `StickLink`, `ServerLogbook` |
 
 `media/` (AARE) is not `music/`: `media/` is the player on the car screen for every media app (Spotify,

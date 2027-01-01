@@ -23,6 +23,7 @@ class BoundaryTest {
         "debug" to BASE - "debug",
         "input" to BASE - "input",
         "sound" to BASE,
+        "track" to BASE + "navi",
         "speech" to BASE + "sound",
         "music" to BASE + setOf("sound", "speech"),
         "link" to BASE,

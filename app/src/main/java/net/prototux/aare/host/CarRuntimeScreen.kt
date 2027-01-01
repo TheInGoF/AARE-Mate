@@ -16,6 +16,7 @@ import app.idmate.mate.shell.DrivingApps
 import app.idmate.mate.shell.IdmateShell
 import app.idmate.mate.shell.isDash
 import app.idmate.mate.sound.MateEqScreen
+import app.idmate.mate.track.TrackScreen
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.mirror.MirrorScreen
@@ -109,6 +110,7 @@ internal fun CarRuntime.Root(modifier: Modifier = Modifier) {
                                 CarAppKind.CAR_DATA -> CarDataScreen(mod)
                                 CarAppKind.MATE_NAVI -> MateNaviScreen(mod, ui.drivingRestricted, ui.headUnitName, ui.driverOnRight)
                                 CarAppKind.MATE_EQ -> MateEqScreen(mod)
+                                CarAppKind.MATE_TRACK -> TrackScreen(mod)
                                 CarAppKind.PHONE -> PhoneScreen(this@Root, mod)
                                 CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod)
                                 CarAppKind.NOTIFICATIONS -> NotificationsScreen(ui, mod)

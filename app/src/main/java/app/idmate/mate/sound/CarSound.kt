@@ -165,7 +165,7 @@ object CarSound {
     private val BOOK_APPS = Regex("audible|audiobook|h(ö|oe)rb(u|ü|ue)ch|storytel|bookbeat|librivox|nextory|bookmate", RegexOption.IGNORE_CASE)
     private val PODCAST_APPS = Regex("podcast|podimo|pocketcast|antennapod|castbox|podbean|spreaker|overcast|castro|podcastaddict", RegexOption.IGNORE_CASE)
     /** System L-146: well-known film and video apps by package or label (YouTube Music is kept out by [MUSIC_NAMES]). */
-    private val FILM_APPS = Regex("youtube|netflix|prime ?video|amazon\\.avod|disney|joyn|zdf|mediathek|rtl ?(\\+|plus)|magentatv|waipu|" +
+    private val FILM_APPS = Regex("youtube|netflix|prime ?video|amazon\\.(avod|amazonvideo)|disney|joyn|zdf|mediathek|rtl ?(\\+|plus)|magentatv|waipu|" +
         "de\\.sky\\.|skygo|sky go|paramount|dazn|smart ?tube", RegexOption.IGNORE_CASE)
     /** A name that says music is never a film app, whatever else it says ("com.google.android.apps.youtube.music"). */
     private val MUSIC_NAMES = Regex("musi[ck]", RegexOption.IGNORE_CASE)

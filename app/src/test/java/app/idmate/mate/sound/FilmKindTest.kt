@@ -30,6 +30,8 @@ class FilmKindTest {
         // System L-154: the television's apps
         assertEquals(CarSound.Kind.FILM, CarSound.kindOfName("com.google.android.youtube.tv"))
         assertEquals(CarSound.Kind.FILM, CarSound.kindOfName("SmartTube"))
+        assertEquals(CarSound.Kind.FILM, CarSound.kindOfName("com.amazon.amazonvideo.livingroom"))
+        assertNull("Amazon Music is no film app", CarSound.kindOfName("com.amazon.mp3"))
         assertEquals(CarSound.Kind.FILM, CarSound.autoKindOf("com.google.android.youtube", "YouTube", none, cinema = false))
     }
 

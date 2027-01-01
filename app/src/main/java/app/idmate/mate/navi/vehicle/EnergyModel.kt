@@ -124,6 +124,13 @@ internal object EnergyModel {
      */
     fun airShare(celsius: Double): Double = (273.15 + STANDARD_AIR_C) / (273.15 + celsius.coerceIn(-40.0, 50.0))
 
+    /**
+     * Power at the road, in W, of a car of [massKg] at [v] m/s that gains [a] m/s2 on a road rising by [grade] per metre, in
+     * air of [celsius]: speeding up, rolling, the climb and the air, without the drive's losses (System L-156, Track).
+     */
+    fun roadW(v: Double, a: Double, grade: Double, massKg: Double, celsius: Double): Double =
+        v * (massKg * (a + 9.81 * (ROLLING + grade)) + 0.5 * AIR_DENSITY * airShare(celsius) * DRAG_AREA * v * v)
+
     /** Power against the air alone at [kmh] in standard air, in W at the battery (the ID.7's drag through the drive's losses). */
     fun dragW(kmh: Double, car: Car): Double {
         val v = kmh / 3.6

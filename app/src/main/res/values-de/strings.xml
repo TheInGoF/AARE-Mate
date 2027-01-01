@@ -906,6 +906,8 @@
     <string name="cinema_home">Startseite</string>
     <string name="cinema_tv_app">%1$s (TV)</string>
     <string name="cinema_tap_ok">Tippen ist OK</string>
+    <string name="cinema_protected">Kein Bild? Diese App zeigt ihre Filme nur auf dem Bildschirm des Tablets, nicht auf anderen Anzeigen. Der Ton läuft weiter.</string>
+    <string name="cinema_protected_short">Geschützter Film: hier kein Bild</string>
     <string name="cinema_tap_touch">Tippen an der Stelle</string>
     <string name="cinema_recents">Letzte Apps</string>
     <string name="distance_m">%1$d m</string>

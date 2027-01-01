@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Ingo Fredersdorf -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Track: Runden und Drag-Werte (System L-156) -->
+<resources>
+    <string name="track_label">Track</string>
+    <string name="track_tab_laps">Runden</string>
+    <string name="track_tab_drag">Drag</string>
+    <string name="track_start">Start</string>
+    <string name="track_stop">Stopp</string>
+    <string name="track_closed_only">Nur auf abgesperrten Strecken. Im Straßenverkehr sind Rennen und Messfahrten verboten.</string>
+    <string name="track_speed">Tempo</string>
+    <string name="track_power">Leistung</string>
+    <string name="track_power_peak">Höchste Leistung</string>
+    <string name="track_g">Beschleunigung</string>
+    <string name="track_lap_now">Runde %1$d</string>
+    <string name="track_lap_last">Letzte Runde</string>
+    <string name="track_lap_best">Beste Runde</string>
+    <string name="track_looking">Einfach fahren. Nach der ersten Runde ist die Strecke erkannt, und die Runde zählt mit.</string>
+    <string name="track_laps_hint">Auf Start tippen und fahren. Runden zählen von selbst.</string>
+    <string name="track_known">Strecke von früher bekannt, beste Runde damals: %1$s</string>
+    <string name="track_col_lap">Runde</string>
+    <string name="track_col_time">Zeit</string>
+    <string name="track_col_top">Max.</string>
+    <string name="track_col_low">Min.</string>
+    <string name="track_col_mean">Ø</string>
+    <string name="track_laps_unit">Tempo in km/h</string>
+    <string name="track_line_empty">Hier entsteht die Strecke beim Fahren.</string>
+    <string name="track_drag_hint">Auf Start tippen. Danach misst Track jeden Start aus dem Stand von selbst.</string>
+    <string name="track_drag_running">Misst von selbst: einfach beschleunigen oder bremsen.</string>
+    <string name="track_drag_best">Beste: %1$s</string>
+    <string name="track_drag_from_to">%1$d–%2$d km/h</string>
+    <string name="track_drag_top">100 bis Spitze</string>
+    <string name="track_drag_eighth">Achtelmeile</string>
+    <string name="track_drag_quarter">Viertelmeile</string>
+    <string name="track_drag_brake">Bremsen 100–0</string>
+    <string name="track_load">Mitfahrer und Gepäck: %1$d kg</string>
+    <string name="track_load_hint">Leistung auf der Straße, gerechnet mit %1$d kg: Auto mit Fahrer und Zuladung.</string>
+    <string name="track_clear">Bestwerte und Strecken löschen</string>
+    <string name="track_clear_sure">Wirklich löschen?</string>
+</resources>
