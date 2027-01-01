@@ -36,6 +36,8 @@ import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.route.Preview
+import app.idmate.mate.navi.route.RouteOptions
+import app.idmate.mate.navi.route.TripRules
 import app.idmate.mate.navi.traffic.NaviTraffic
 import app.idmate.mate.navi.vehicle.CarDataService
 import app.idmate.mate.navi.vehicle.ChargeBuffer
@@ -135,6 +137,11 @@ internal class NaviScreenState(
                   val asked: app.idmate.mate.navi.charge.NaviChargeAskRules.Saved?)
     // taken by start() for that destination; gone with a preview dropped, another destination started or the trip ended
     var resumed: Resumed? = null
+    /**
+     * Navi L-082: what the trip being previewed (or about to go on) was planned with in IDmate; null: as set in Mate. The
+     * guided trip's are [NaviKeep.tripRules], [start] hands them over - another destination looked at meanwhile has none.
+     */
+    var planRules by mutableStateOf<TripRules?>(null)
     /** What [r] brings along, for the trip about to start: all of it going on over its stops ([over]), else (planned anew) what the car took and the answers. */
     fun resumeWith(r: NaviResume.Saved, over: Boolean) {
         resumed = Resumed(r.place, r.speeds.takeIf { over }, r.arriveLeast.takeIf { over }, r.learned, r.asked)
@@ -333,9 +340,11 @@ internal class NaviScreenState(
         ChargePlanner.track(r, car, heights = NaviKeep.heights, weather = NaviKeep.weather, speed = paceOf(r))
     /**
      * Navi L-077 (c): the least level at the destination where it is not the reserve - a charger there (the least level of
-     * a charging stop, L-076), home with a wallbox (the driver's value for home); null: the reserve.
+     * a charging stop, L-076), home with a wallbox (the driver's value for home); null: the reserve. Navi L-082: the level
+     * a trip from IDmate was planned with goes before all of them.
      */
     fun destinationLeast(dest: Position): Double? {
+        NaviKeep.tripRules.value?.atDestination?.let { return it }
         val s = net.prototux.aare.Settings(context)
         if (Places.isHomeWithWallbox(book, dest.latitude, dest.longitude)) return s.chargeMinAtHome.toDouble()
         if (ChargerIndex.get(context).near(dest, OWN_CHARGER_M, 0).isNotEmpty()) return ChargePlanner.Rules.of(s, trip = false).atCharger
@@ -359,7 +368,7 @@ internal class NaviScreenState(
             // Navi L-079: what the driver wants at this destination - below it the level on the tile is framed
             NaviKeep.arriveWanted = there
             if (NaviKeep.arriveLeast == null && there != null) { NaviKeep.arriveLeast = there
-                chargeLog("charging on the way: at least %.0f %% at the destination (a charger or home there), not the reserve".format(java.util.Locale.ROOT, there)) }
+                chargeLog("charging on the way: at least %.0f %% at the destination (a charger or home there, or as planned in IDmate), not the reserve".format(java.util.Locale.ROOT, there)) }
         }
         // Navi L-077 (e): what the car took against the model so far on this trip goes on with the new plan
         earlier?.let { e -> if (e.km >= 1 && e.modelPercent > 0) chargeLog("charging on the way: the plan goes on with what the car took so far - %.1f %% against the model's %.1f %% over %.0f km (x%.2f)"
@@ -384,7 +393,7 @@ internal class NaviScreenState(
         val pct = plan?.arrivePercent ?: if (car != null && wh != null) car.socPercent - wh / car.capacityWh * 100 else null
         // Navi L-079: a charge is needed below the least level this route was planned with; below what the driver wants
         // at the destination the level is framed only
-        val reserve = NaviCharge.reservePercent(context)
+        val reserve = NaviCharge.reservePercent(context, rulesShown)
         val wanted = arriveRelax[c.kind]?.wanted ?: reserve
         val least = arriveRelax[c.kind]?.let { it.least ?: it.wanted } ?: reserve
         val roadS = NaviWayTime.wholeS(r)
@@ -402,7 +411,7 @@ internal class NaviScreenState(
         dropPlans()
         val g = session.route.value
         preview = null; routeOptions = emptyList(); altJson = null
-        resumed = null
+        resumed = null; planRules = null; styleNow = TravelSpeed.style(context)
         if (guiding && g != null) show(g) else routeJson = null
     }
     fun end() {
@@ -412,6 +421,7 @@ internal class NaviScreenState(
         startedPending = null
         dropPlans(); NaviKeep.arriveLeast = null; NaviKeep.arriveWanted = null
         app.idmate.mate.navi.charge.NaviChargeAsk.reset(); resumed = null; learnedHeld = null
+        NaviKeep.tripRules.value = null; planRules = null
         session.stop(); guiding = false; panel = NaviStep.None; routeJson = null; drawnLine = emptyList(); NaviKeep.drawnFor = null; target = null; limits = null
         NaviKeep.rolling = null
         NaviKeep.speedLegs.value = null; NaviKeep.speedStep.value = null
@@ -432,7 +442,7 @@ internal class NaviScreenState(
         val g = session.route.value
         runCatching { NaviResume.save(context, p, ownStops, kind = tripKind?.let { session.roadKind.name }, stops = chargeStops, line = g?.let { raw(it) }.orEmpty(),
             speeds = NaviKeep.speedLegs.value, arriveLeast = NaviKeep.arriveLeast, learned = NaviKeep.rolling?.learned() ?: learnedHeld,
-            asked = app.idmate.mate.navi.charge.NaviChargeAsk.memory.save()) }
+            asked = app.idmate.mate.navi.charge.NaviChargeAsk.memory.save(), rules = NaviKeep.tripRules.value) }
     }
     fun start() {
         val route = planned ?: return
@@ -440,6 +450,10 @@ internal class NaviScreenState(
         // what a trip going on brings along - for its own destination only
         val back = resumed?.takeIf { r -> pending?.let { it.lat == r.to.lat && it.lon == r.to.lon } == true }
         resumed = null
+        // Navi L-082: what this trip was planned with in IDmate holds from now on, or nothing of the trip before
+        NaviKeep.tripRules.value = planRules; planRules = null
+        styleNow = TravelSpeed.style(context)
+        session.routeOptions = RouteOptions.of(net.prototux.aare.Settings(context))
         // Navi L-077 (e): what the car took against the model goes on with the same trip only - kept with it (going on
         // after a stop or a restart of Mate), or the trip guided now planned again for its destination (stops added or
         // reordered, planned anew on a question); a new destination starts from nothing

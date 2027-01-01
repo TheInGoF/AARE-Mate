@@ -217,7 +217,8 @@ internal suspend fun NaviScreenState.reweighAhead(skip: Charger?, why: String) {
 
 internal fun NaviScreenState.pickSpeed(v: Int?) {
     TravelSpeed.set(context, v)
-    styleNow = TravelSpeed.style(context)
+    changeTrip { it.withoutPace() }  // Navi L-082: the driver's own choice goes before the one a trip from IDmate brought
+    styleNow = TravelSpeed.style(context, trip = rulesShown)
     speedChooser = false
     chargeLog("charging: travel speed for today " + (v?.let { "$it km/h" } ?: "automatic (the quickest arrival)") + " - chosen by the driver")
     if (panel is NaviStep.Preview) refreshPreviewPace()
@@ -229,6 +230,7 @@ internal fun NaviScreenState.pickSpeed(v: Int?) {
 
 internal fun NaviScreenState.pickStyle(st: TravelSpeed.Style) {
     TravelSpeed.setStyle(context, st)
+    changeTrip { it.withoutPace() }
     styleNow = st
     speedChooser = false
     chargeLog("charging: travel style for today ${st.name.lowercase()} (${st.speeds.joinToString("/")} km/h) - chosen by the driver")

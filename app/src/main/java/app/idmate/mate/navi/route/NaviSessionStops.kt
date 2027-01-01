@@ -30,7 +30,9 @@ import uniffi.ferrostar.WellKnownRouteProvider
  * asked once more without the closures.
  */
 internal suspend fun NaviSession.planOne(kind: Kind, from: Position, to: Position, via: List<Position>, o: RouteOptions,
-                                         chargers: List<Position> = emptyList(), like: List<Position>? = direction): Route = withContext(Dispatchers.IO) {
+                                         chargers: List<Position> = emptyList(), like: List<Position>? = direction,
+                                         /** Navi L-082 (a): an alternative goes on as it was on its short stretches too */
+                                         close: Boolean = false): Route = withContext(Dispatchers.IO) {
     val here = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
     val stops = (via + listOf(to)).map { p ->
         val at = GeographicCoordinate(p.latitude, p.longitude)
@@ -45,12 +47,11 @@ internal suspend fun NaviSession.planOne(kind: Kind, from: Position, to: Positio
     if (keptPoints.size < closures.size || keptAreas.size < closureAreas.size)
         net.prototux.aare.DiagLog.add("route over the stops: ${closures.size - keptPoints.size} closure point(s) and ${closureAreas.size - keptAreas.size} area(s) near a stop left out")
     // Navi L-068: along the road chosen - its points to drive through between the stops
-    val anchors = anchorsFor(like, from, via + listOf(to))
-    if (anchors.isNotEmpty()) {
+    for ((anchors, line) in roads(like, from, via + listOf(to), close && kind == Kind.ALT)) {
         val kept = runCatching { planner(options(kind, 0, o, keptPoints, keptAreas)).getRoutes(here, through(stops, anchors)).first() }
             .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e
                 net.prototux.aare.DiagLog.add("route over the stops: refused along the road chosen (${anchors.size} point(s) to drive through) - asked without them", area = "NAVI") }
-            .getOrNull()?.let { plain(it, anchors) }?.takeIf { it.waypoints.size == stops.size + 1 }
+            .getOrNull()?.let { plain(it, anchors) }?.takeIf { it.waypoints.size == stops.size + 1 && (line == null || NaviDirection.fits(line, it.distance)) }
         if (kept != null) { keepVias(kept, viasFrom(via, chargers)); return@withContext kept }
     }
     val json = options(kind, 0, o, keptPoints, keptAreas)
@@ -80,7 +81,7 @@ internal suspend fun NaviSession.wayOn(kind: Kind, from: Position, to: Position,
     }
     val (keptPoints, keptAreas) = awayFrom(listOf(from) + via + listOf(to), closures, closureAreas, NEAR_STOP_M)
     // Navi L-068: the way on along the road chosen - its points to drive through between the stops
-    val anchors = anchorsFor(direction, from, via + listOf(to))
+    val roads = roads(direction, from, via + listOf(to), kind == Kind.ALT)
     fun ask(json: String, over: List<Waypoint>? = null): Pair<Route, ByteArray> {
         val a = uniffi.ferrostar.RouteAdapter.fromWellKnownRouteProvider(WellKnownRouteProvider.Valhalla("$valhalla/route", "auto", json))
         val q = a.generateRequest(here, over ?: points) as? uniffi.ferrostar.RouteRequest.HttpPost ?: error("no request")
@@ -89,9 +90,9 @@ internal suspend fun NaviSession.wayOn(kind: Kind, from: Position, to: Position,
         val bytes = routeHttp.newCall(b.build()).execute().use { r -> if (!r.isSuccessful) error("status ${r.code}"); r.body.bytes() }
         return a.parseResponse(bytes).first() to bytes
     }
-    if (anchors.isNotEmpty()) runCatching { ask(options(kind, 0, routeOptions, keptPoints, keptAreas), through(points, anchors)) }
+    for ((anchors, line) in roads) runCatching { ask(options(kind, 0, routeOptions, keptPoints, keptAreas), through(points, anchors)) }
         .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
-        ?.let { (r, bytes) -> plain(r, anchors).takeIf { it.waypoints.size == points.size + 1 }?.let { it to bytes } }
+        ?.let { (r, bytes) -> plain(r, anchors).takeIf { it.waypoints.size == points.size + 1 && (line == null || NaviDirection.fits(line, it.distance)) }?.let { it to bytes } }
         ?.let { kept -> keepVias(kept.first, viasFrom(via, chargers)); return@withContext kept }
     val out = runCatching { ask(options(kind, 0, routeOptions, keptPoints, keptAreas)) }
         .recoverCatching { e -> if (e is kotlinx.coroutines.CancellationException || (keptPoints.isEmpty() && keptAreas.isEmpty())) throw e
@@ -124,10 +125,16 @@ private fun NaviSession.explain(json: String, places: List<Position>, what: Stri
 /** Closures this close to the start, a stop or the destination are not sent with a route over stops. */
 private val NEAR_STOP_M = 1500.0
 
-/** Navi L-068: the points of the chosen road [like] to drive through on the way from [from] over [stops] (the last the destination). */
-private fun anchorsFor(like: List<Position>?, from: Position, stops: List<Position>): List<Pair<Int, Position>> {
+/**
+ * Navi L-068: the points of the chosen road [like] to drive through on the way from [from] over [stops] (the last the
+ * destination), none where it needs none. Navi L-082 (a): with [close] first those that keep the short stretches on it
+ * too, with the line the answer is measured against ([NaviDirection.fits]) - a point led astray: the usual ones.
+ */
+private fun roads(like: List<Position>?, from: Position, stops: List<Position>, close: Boolean): List<Pair<List<Pair<Int, Position>>, List<Position>?>> {
     val ahead = like?.let { NaviDirection.ahead(it, from) } ?: return emptyList()
-    return NaviDirection.anchors(ahead, listOf(from) + stops)
+    val usual = NaviDirection.anchors(ahead, listOf(from) + stops) to null
+    val near = if (close) NaviDirection.anchors(ahead, listOf(from) + stops, close = true) to ahead else usual
+    return listOf(near, usual).distinctBy { it.first }.filter { it.first.isNotEmpty() }
 }
 
 /** [stops] with the points to drive through put in before the stop each belongs to (index 1 = the first stop). */

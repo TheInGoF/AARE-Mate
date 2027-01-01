@@ -41,28 +41,31 @@ import app.idmate.mate.navi.traffic.TomTomBudget
 import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 import net.prototux.aare.Settings
+import kotlin.math.roundToInt
 
 /**
  * The route settings at the car (O188, 16.11.2026: "routen optionen sollten schon über ein zahnrad in der app sichtbar
  * sein. da will man nicht fürs grundmenü aufs tablet zurück"): the same four as on the phone's page Navi (O181), kept in
  * the same settings - a change counts for the next planning and for the next new route while guiding. System L-147 V2 /
  * Navi I-111: [onChanged] after each change of what is avoided - while guiding the route is planned anew with it
- * (NaviOptionsStep).
+ * (NaviOptionsStep). Navi L-082: for a trip from IDmate ([trip]) what it was planned with is shown, and a change of the
+ * road or the charging holds for that trip only ([onTrip]) - the settings stay as they are.
  */
 @Composable
-internal fun NaviRouteOptions(onBack: () -> Unit, onClose: () -> Unit, onChanged: () -> Unit = {}) {
+internal fun NaviRouteOptions(onBack: () -> Unit, onClose: () -> Unit, trip: TripRules? = null, onTrip: ((TripRules) -> TripRules) -> Unit = {},
+                              onChanged: () -> Unit = {}) {
     val s = Settings(LocalContext.current)
     PanelHeader(stringResource(R.string.navi_options), onBack, onClose)  // named as the button that opens it (O211)
     Spacer(Modifier.size(12.dp))
     Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        var ferries by remember { mutableStateOf(s.avoidFerries) }
-        var motorways by remember { mutableStateOf(s.avoidMotorways) }
-        var tolls by remember { mutableStateOf(s.avoidTolls) }
-        var borders by remember { mutableStateOf(s.avoidBorders) }
-        OptionRow(stringResource(R.string.navi_avoid_motorways), motorways) { motorways = it; s.avoidMotorways = it; onChanged() }
-        OptionRow(stringResource(R.string.navi_avoid_tolls), tolls) { tolls = it; s.avoidTolls = it; onChanged() }
-        OptionRow(stringResource(R.string.navi_avoid_ferries), ferries) { ferries = it; s.avoidFerries = it; onChanged() }
-        OptionRow(stringResource(R.string.navi_avoid_borders), borders) { borders = it; s.avoidBorders = it; onChanged() }
+        if (trip != null) Text(stringResource(R.string.navi_options_trip), style = MaterialTheme.typography.bodyMedium, color = Mate.textDim,
+            modifier = Modifier.padding(start = 8.dp, bottom = 4.dp))
+        var avoid by remember { mutableStateOf(RouteOptions.of(s, trip)) }
+        fun avoid(o: RouteOptions) { avoid = o; if (trip != null) onTrip { it.copy(avoid = o) } else o.keep(s); onChanged() }
+        OptionRow(stringResource(R.string.navi_avoid_motorways), avoid.avoidMotorways) { avoid(avoid.copy(avoidMotorways = it)) }
+        OptionRow(stringResource(R.string.navi_avoid_tolls), avoid.avoidTolls) { avoid(avoid.copy(avoidTolls = it)) }
+        OptionRow(stringResource(R.string.navi_avoid_ferries), avoid.avoidFerries) { avoid(avoid.copy(avoidFerries = it)) }
+        OptionRow(stringResource(R.string.navi_avoid_borders), avoid.avoidBorders) { avoid(avoid.copy(avoidBorders = it)) }
         // F2: the traffic on the map (TomTom through the map server)
         var traffic by remember { mutableStateOf(s.trafficShown) }
         // with the day's TomTom calls under it (TomTomBudget)
@@ -74,17 +77,25 @@ internal fun NaviRouteOptions(onBack: () -> Unit, onClose: () -> Unit, onChanged
         // the highest level - the same settings as the phone app's Routenplanung (O205, O213)
         Spacer(Modifier.size(10.dp))
         Text(stringResource(R.string.navi_charging), style = MaterialTheme.typography.titleSmall, color = Mate.textDim, modifier = Modifier.padding(start = 8.dp))
-        val chosen = s.chargeNetworks
+        val chosen = trip?.preferred ?: s.chargeNetworks
         if (chosen.isNotEmpty()) {
-            var only by remember { mutableStateOf(s.chargeNetworksOnly) }
-            OptionRow(stringResource(R.string.navi_networks_only, chosen.mapNotNull { ChargeNetworks.name(it) }.sorted().joinToString(", ")), only) { only = it; s.chargeNetworksOnly = it }
+            var only by remember { mutableStateOf(if (trip?.preferred != null) trip.only else s.chargeNetworksOnly) }
+            OptionRow(stringResource(R.string.navi_networks_only, chosen.mapNotNull { ChargeNetworks.name(it) }.sorted().joinToString(", ")), only) {
+                only = it; if (trip != null) onTrip { t -> t.copy(preferred = chosen, only = it) } else s.chargeNetworksOnly = it }
         }
-        var atDest by remember { mutableStateOf(s.chargeMinAtDestination) }
-        ChoiceRow(stringResource(R.string.navi_min_destination), listOf(5, 10, 15, 20, 30), atDest) { atDest = it; s.chargeMinAtDestination = it }
-        var upTo by remember { mutableStateOf(s.chargeMaxLevel) }
-        ChoiceRow(stringResource(R.string.navi_max_level), listOf(70, 80, 90, 100), upTo) { upTo = it; s.chargeMaxLevel = it }
+        // a level from IDmate may lie between the usual ones: offered too
+        val destNow = remember { trip?.atDestination?.roundToInt() ?: s.chargeMinAtDestination }
+        var atDest by remember { mutableStateOf(destNow) }
+        ChoiceRow(stringResource(R.string.navi_min_destination), levels(listOf(5, 10, 15, 20, 30), destNow, trip), atDest) {
+            atDest = it; if (trip != null) onTrip { t -> t.copy(atDestination = it.toDouble()) } else s.chargeMinAtDestination = it }
+        val upToNow = remember { trip?.chargeUpTo?.roundToInt() ?: s.chargeMaxLevel }
+        var upTo by remember { mutableStateOf(upToNow) }
+        ChoiceRow(stringResource(R.string.navi_max_level), levels(listOf(70, 80, 90, 100), upToNow, trip), upTo) {
+            upTo = it; if (trip != null) onTrip { t -> t.copy(chargeUpTo = it.toDouble()) } else s.chargeMaxLevel = it }
     }
 }
+
+private fun levels(usual: List<Int>, now: Int, trip: TripRules?) = if (trip == null) usual else (usual + now).distinct().sorted()
 
 /** A setting with a few values in percent, side by side, large enough to hit while the car stands. */
 @Composable
@@ -120,8 +131,8 @@ private fun OptionRow(title: String, on: Boolean, sub: String? = null, onChange:
 
 /** The gear that opens them: what is avoided now, or that nothing is. */
 @Composable
-internal fun RouteOptionsButton(modifier: Modifier, onClick: () -> Unit) {
-    val s = Settings(LocalContext.current)
+internal fun RouteOptionsButton(modifier: Modifier, trip: TripRules? = null, onClick: () -> Unit) {
+    val s = RouteOptions.of(Settings(LocalContext.current), trip)
     val avoided = listOfNotNull(
         stringResource(R.string.navi_short_motorways).takeIf { s.avoidMotorways }, stringResource(R.string.navi_short_tolls).takeIf { s.avoidTolls },
         stringResource(R.string.navi_short_ferries).takeIf { s.avoidFerries }, stringResource(R.string.navi_short_borders).takeIf { s.avoidBorders })

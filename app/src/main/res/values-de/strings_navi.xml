@@ -113,6 +113,7 @@
     <string name="mate_navi_stop_rerouted_say">Die Route führt jetzt über den Ladestopp %1$s.</string>
     <string name="mate_navi_stop_off_route_say">Achtung: Der Ladestopp %1$s liegt nicht auf der Route. Bitte im Reiseplan prüfen.</string>
     <string name="mate_navi_idmate_plan">Route aus IDmate</string>
+    <string name="mate_navi_idmate_plan_later">Route aus IDmate · Abfahrt %1$s</string>
     <string name="mate_navi_target">Laden bis %1$d %% · noch %2$d min</string>
     <string name="mate_navi_target_ready">Weiterfahren möglich – genug geladen</string>
     <string name="mate_navi_target_arrive">Ankunft %1$s mit %2$d %%</string>
@@ -273,6 +274,7 @@
     <string name="mate_navi_search_for">Ergebnisse für „%1$s“</string>
     <string name="mate_navi_charge_over">Über deinen %1$d %% – sonst reicht kein Lader weiter</string>
     <string name="navi_options">Routenoptionen</string>
+    <string name="navi_options_trip">Route aus IDmate: Änderungen an Strecke und Laden gelten nur für diese Fahrt.</string>
     <string name="traffic_accident">Unfall</string>
     <string name="traffic_jam">Stau</string>
     <string name="traffic_lane_closed">Fahrstreifen gesperrt</string>

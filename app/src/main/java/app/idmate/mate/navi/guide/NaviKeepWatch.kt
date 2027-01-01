@@ -133,7 +133,7 @@ internal fun NaviKeep.watch(app: Context, session: NaviSession, speaker: NaviSpe
         session.state.collect { st ->
             // arrived, shown or not: nothing left to go on with (it was offered again after an arrival behind the
             // music and the car switched off)
-            if (guiding.value && st.tripState is TripState.Complete) { NaviResume.clear(app); notePin(app); etaArrived(app); chargeOverrides.value = emptyList(); noCharge.value = emptyList() }
+            if (guiding.value && st.tripState is TripState.Complete) { NaviResume.clear(app); notePin(app); etaArrived(app); chargeOverrides.value = emptyList(); noCharge.value = emptyList(); tripRules.value = null }
             val t = if (guiding.value) st.tripState as? TripState.Navigating else null
             if (t != null) session.route.value?.let { r ->
                 noteProgress(r, r.distance, t.progress.distanceRemaining)

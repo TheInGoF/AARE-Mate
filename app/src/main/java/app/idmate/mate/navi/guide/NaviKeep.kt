@@ -20,6 +20,7 @@ import app.idmate.mate.navi.route.NaviSession
 import app.idmate.mate.navi.route.NaviStops
 import app.idmate.mate.navi.route.NaviTripPlan
 import app.idmate.mate.navi.route.RouteOptions
+import app.idmate.mate.navi.route.TripRules
 import app.idmate.mate.navi.search.Places
 import app.idmate.mate.navi.traffic.NaviFlowTiles
 import app.idmate.mate.navi.traffic.NaviJams
@@ -274,6 +275,8 @@ internal object NaviKeep {
      * orange frame - a charge is looked for only below [arriveLeast].
      */
     @Volatile var arriveWanted: Double? = null
+    /** Navi L-082: what the guided trip was planned with in IDmate, in place of Mate's settings; null: a trip of Mate's own. */
+    val tripRules = mutableStateOf<TripRules?>(null)
     internal const val CLOSURE_NOTICE_MS = 30_000L
 
     /** F2: a faster route found while guiding, until taken or left ([NaviFaster.Offer]). */

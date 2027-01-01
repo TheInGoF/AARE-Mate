@@ -20,6 +20,9 @@ object NaviDirection {
     private const val SHORT_M = 40_000.0
     /** About one point to drive through per this length of a stretch. */
     private const val EVERY_M = 120_000.0
+    /** Navi L-082 (a): the same kept close to the line ([anchors] close) - a short alternative has nothing else that keeps it. */
+    private const val CLOSE_SHORT_M = 3_000.0
+    private const val CLOSE_EVERY_M = 10_000.0
     /** A stop further from the chosen line than this is not on it: no points for the stretches at it. */
     private const val ON_LINE_M = 5_000.0
     /** The car this far from the chosen line has left that road for good ([left]). */
@@ -36,9 +39,10 @@ object NaviDirection {
     /**
      * For a route from [stops] first over the others to the last (the car or start, the stops, the destination - in the
      * order along [like]): the points of the chosen line to drive through, each with the index of the stop it comes
-     * before. None where a stop is not on the line or lies behind the one before it.
+     * before. None where a stop is not on the line or lies behind the one before it. [close]: points on the short
+     * stretches too, closer together.
      */
-    fun anchors(like: List<Position>, stops: List<Position>): List<Pair<Int, Position>> {
+    fun anchors(like: List<Position>, stops: List<Position>, close: Boolean = false): List<Pair<Int, Position>> {
         if (like.size < 3 || stops.size < 2) return emptyList()
         val cum = along(like)
         val at = stops.map { p -> nearest(like, p).takeIf { GeoMath.metres(like[it], p) <= ON_LINE_M || NaviStops.offLineM(like, p) <= ON_LINE_M } }
@@ -47,8 +51,8 @@ object NaviDirection {
             val a = at[k - 1] ?: continue
             val b = at[k] ?: continue
             val len = cum[b] - cum[a]
-            if (len < SHORT_M) continue
-            val n = Math.ceil(len / EVERY_M).toInt()
+            if (len < if (close) CLOSE_SHORT_M else SHORT_M) continue
+            val n = Math.ceil(len / if (len < SHORT_M) CLOSE_EVERY_M else EVERY_M).toInt()
             var last = a
             for (i in 1..n) {
                 val want = cum[a] + len * i / (n + 1)
@@ -60,6 +64,9 @@ object NaviDirection {
         }
         return out
     }
+
+    /** Whether a route of [metres] kept close to [like] is about as long as that line - else a point to drive through led astray. */
+    fun fits(like: List<Position>, metres: Double) = metres <= along(like).last() * 1.15 + 2_000
 
     /** The part of [like] from where [here] is on it; null when the car is further than [LEFT_M] from it (it left that road). */
     fun ahead(like: List<Position>, here: Position): List<Position>? {

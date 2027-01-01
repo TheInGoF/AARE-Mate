@@ -3,7 +3,9 @@
 package app.idmate.mate.navi.charge
 
 import app.idmate.mate.core.GeoMath
+import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.guide.NaviLimits
+import app.idmate.mate.navi.route.TripRules
 import app.idmate.mate.navi.vehicle.EnergyModel
 import org.maplibre.spatialk.geojson.Position
 
@@ -241,7 +243,8 @@ internal object TravelSpeed {
     const val SHORT_UP_TO = 65.0
 
     /** The style the plans go by: the journey's; with one fixed speed chosen, the quickest arrival's rules. */
-    fun planStyle(c: android.content.Context): Style = if (today(c) != null) Style.OPTIMAL else style(c)
+    fun planStyle(c: android.content.Context, trip: TripRules? = NaviKeep.tripRules.value): Style =
+        if (today(c, trip = trip) != null) Style.OPTIMAL else style(c, trip = trip)
 
     /**
      * Navi L-060 (29.11.2026: "dass er nach Mitternacht auf Automatik zurückspringt … Problem ist, dass ich sehr oft über
@@ -259,9 +262,12 @@ internal object TravelSpeed {
         if (alive(c, nowMs)) prefs(c).edit().putLong("active", nowMs).apply()
     }
 
-    /** The travel style of this journey (OPTIMAL, the quickest arrival, unless another was chosen). */
-    fun style(c: android.content.Context, nowMs: Long = System.currentTimeMillis()): Style =
-        if (!alive(c, nowMs)) Style.OPTIMAL
+    /**
+     * The travel style of this journey (OPTIMAL, the quickest arrival, unless another was chosen). Navi L-082: a trip from
+     * IDmate brings its own, and its own speed ([trip], the one guided unless given) - the journey's choice stays beside it.
+     */
+    fun style(c: android.content.Context, nowMs: Long = System.currentTimeMillis(), trip: TripRules? = NaviKeep.tripRules.value): Style =
+        trip?.style ?: if (!alive(c, nowMs)) Style.OPTIMAL
         else runCatching { Style.valueOf(prefs(c).getString("style", null) ?: "OPTIMAL") }.getOrDefault(Style.OPTIMAL)
 
     fun setStyle(c: android.content.Context, s: Style, nowMs: Long = System.currentTimeMillis()) {
@@ -269,12 +275,12 @@ internal object TravelSpeed {
     }
 
     /** What the plan weighs now: the one speed chosen, else the style's speeds and its tie. */
-    fun speeds(c: android.content.Context): Pair<List<Int>, Double> =
-        today(c)?.let { listOf(it) to 0.0 } ?: style(c).let { it.speeds to it.tieMin }
+    fun speeds(c: android.content.Context, trip: TripRules? = NaviKeep.tripRules.value): Pair<List<Int>, Double> =
+        today(c, trip = trip)?.let { listOf(it) to 0.0 } ?: style(c, trip = trip).let { it.speeds to it.tieMin }
 
     /** The travel speed chosen for this journey, null: a style. */
-    fun today(c: android.content.Context, nowMs: Long = System.currentTimeMillis()): Int? =
-        prefs(c).getInt("kmh", 0).takeIf { it > 0 && alive(c, nowMs) }
+    fun today(c: android.content.Context, nowMs: Long = System.currentTimeMillis(), trip: TripRules? = NaviKeep.tripRules.value): Int? =
+        if (trip?.kmh != null || trip?.style != null) trip.kmh else prefs(c).getInt("kmh", 0).takeIf { it > 0 && alive(c, nowMs) }
 
     fun set(c: android.content.Context, kmh: Int?, nowMs: Long = System.currentTimeMillis()) {
         prefs(c).edit().apply { if (kmh == null) clear() else clear().putInt("kmh", kmh).putLong("active", nowMs) }.apply()

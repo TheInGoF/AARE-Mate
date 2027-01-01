@@ -91,9 +91,7 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
         // Navi L-055: kept with its line (from 2.5.19 on) - on as it was, over the same stops; else planned anew from here
         if (r.line.size >= 2) { continueTrip(r); return@LaunchedEffect }
         net.prototux.aare.DiagLog.add("navigation: the trip goes on after the stop (saved ${(System.currentTimeMillis() - r.atMillis) / 60_000} min ago, ${r.own.size} own stop(s)) - planned anew from here", area = "NAVI")
-        purpose = Purpose.NEW
-        choose(r.place, r.own)
-        resumeWith(r, over = false)
+        planAnew(r)
     }
     // Navi I-086: back to the map or the plan without a place picked - no stop is being replaced any more
     LaunchedEffect(panel) { if (panel == NaviStep.None || panel == NaviStep.Plan) replacingStop = null }
@@ -150,7 +148,7 @@ internal fun NaviScreenState.TripEffects(guided: uniffi.ferrostar.Route?, charge
     // trip plan open) every charger of the driver's filter in a wide strip, otherwise the near strong ones as before
     LaunchedEffect(chargeRoute, chargeAt, planningMap) {
         val r = chargeRoute ?: run { chargerJson = null; chargerOthers = emptyList(); restJson = null; return@LaunchedEffect }
-        val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context))
+        val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context), own = rulesShown)
         val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             if (planningMap) NaviChargers.along(raw(r), chargeAt, ChargerIndex.get(context)::near, NaviChargers.PLAN_M, rules.minKw,
                 { c -> !rules.outside(c) }, NaviChargers.PLAN_MAX)

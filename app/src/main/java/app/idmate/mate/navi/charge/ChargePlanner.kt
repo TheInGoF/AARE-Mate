@@ -6,6 +6,7 @@ import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.route.NaviFerries
 import app.idmate.mate.navi.route.NaviStops
+import app.idmate.mate.navi.route.TripRules
 import app.idmate.mate.navi.vehicle.ChargeEnergy
 import app.idmate.mate.navi.vehicle.EnergyModel
 import app.idmate.mate.navi.vehicle.NaviRain
@@ -50,14 +51,15 @@ internal object ChargePlanner {
             /**
              * The driver's own values from the phone app (O205), shaped by the journey's travel style (Navi L-061:
              * short stops, or few long ones) - every plan of the trip, before it and on the way, goes by the same.
+             * Navi L-082: [own] what a trip from IDmate was planned with, in place of the settings (the one guided unless given).
              */
-            fun of(s: net.prototux.aare.Settings, style: TravelSpeed.Style = TravelSpeed.planStyle(s.appContext),
+            fun of(s: net.prototux.aare.Settings, style: TravelSpeed.Style? = null,
                    /** Navi L-076: for the trip chosen - with the destination's least level as that trip was planned ([NaviKeep.arriveLeast]) */
-                   trip: Boolean = true) = style.shape(
+                   trip: Boolean = true, own: TripRules? = NaviKeep.tripRules.value) = (style ?: TravelSpeed.planStyle(s.appContext, own)).shape(
                 Rules(s.chargeMinAtCharger.toDouble(), s.chargeMinAtDestination.toDouble(),
                 s.chargeMaxLevel.toDouble(), preferred = s.chargeNetworks, only = s.chargeNetworksOnly,
                 rating = { ch -> ChargerVisits.rating(s.appContext, ch) }, minMinutes = s.chargeMinMinutes.toDouble(),
-                targetAt = { ch -> NaviKeep.chargeTargetFor(ch) }))
+                targetAt = { ch -> NaviKeep.chargeTargetFor(ch) }).let { own?.over(it) ?: it })
                 .let { r -> NaviKeep.arriveLeast?.takeIf { trip }?.let { r.copy(atDestination = it) } ?: r }
                 .also { stopExtraMinutes = s.chargeStopExtraMin.toDouble() }
         }

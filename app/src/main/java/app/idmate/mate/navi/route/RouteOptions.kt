@@ -2,12 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.route
 
+import app.idmate.mate.navi.guide.NaviKeep
 import org.json.JSONObject
 
 /** The driver's route settings (O181), from the phone app's page Navi and the route options at the car. */
 internal data class RouteOptions(val avoidFerries: Boolean = false, val avoidMotorways: Boolean = false, val avoidTolls: Boolean = false, val avoidBorders: Boolean = false) {
     companion object {
-        fun of(s: net.prototux.aare.Settings) = RouteOptions(s.avoidFerries, s.avoidMotorways, s.avoidTolls, s.avoidBorders)
+        /** As set in Mate - or as the trip says that brought its own ([trip], Navi L-082; the one guided unless given). */
+        fun of(s: net.prototux.aare.Settings, trip: TripRules? = NaviKeep.tripRules.value) =
+            trip?.avoid ?: RouteOptions(s.avoidFerries, s.avoidMotorways, s.avoidTolls, s.avoidBorders)
+    }
+
+    /** Kept as the driver's settings. */
+    fun keep(s: net.prototux.aare.Settings) {
+        s.avoidFerries = avoidFerries; s.avoidMotorways = avoidMotorways; s.avoidTolls = avoidTolls; s.avoidBorders = avoidBorders
     }
 
     /** For the log: what is avoided ("motorways, tolls"), "nothing" when nothing is. */

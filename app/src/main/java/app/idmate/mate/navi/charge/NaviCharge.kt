@@ -28,8 +28,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.map.floatEdge
 import app.idmate.mate.navi.route.NaviFerries
+import app.idmate.mate.navi.route.TripRules
 import app.idmate.mate.navi.vehicle.CarDataService
 import app.idmate.mate.navi.vehicle.EnergyModel
 import app.idmate.mate.theme.Mate
@@ -45,9 +47,10 @@ import uniffi.ferrostar.RouteStep
  */
 internal object NaviCharge {
     /** The driver's least level at the destination (O205, as the planning's [ChargePlanner.Rules.atDestination]). */
-    fun reservePercent(context: Context): Double = net.prototux.aare.Settings(context).chargeMinAtDestination.toDouble()
+    fun reservePercent(context: Context, trip: TripRules? = NaviKeep.tripRules.value): Double =
+        trip?.atDestination ?: net.prototux.aare.Settings(context).chargeMinAtDestination.toDouble()
     /** The driver's least level at a charger (O205, [ChargePlanner.Rules.atCharger]): below it the tile turns to the warning colour. */
-    fun chargerWarnPercent(context: Context): Double = net.prototux.aare.Settings(context).chargeMinAtCharger.toDouble()
+    fun chargerWarnPercent(context: Context): Double = NaviKeep.tripRules.value?.atCharger ?: net.prototux.aare.Settings(context).chargeMinAtCharger.toDouble()
 
     /** [atCharger]: the level on arrival at the next planned charging stop (not at the destination). */
     /** [spread]: ± percent where the drive's own model counts it (ChargeRolling.spreadAt), null where it is not known. */
@@ -126,7 +129,7 @@ internal object NaviCharge {
     /** Navi L-079: the least level this trip counts with at its destination, and what the driver wants there. */
     fun tripLevels(context: Context): Pair<Double, Double> {
         val reserve = reservePercent(context)
-        return (app.idmate.mate.navi.guide.NaviKeep.arriveLeast ?: reserve) to (app.idmate.mate.navi.guide.NaviKeep.arriveWanted ?: reserve)
+        return (NaviKeep.arriveLeast ?: reserve) to (NaviKeep.arriveWanted ?: reserve)
     }
 }
 

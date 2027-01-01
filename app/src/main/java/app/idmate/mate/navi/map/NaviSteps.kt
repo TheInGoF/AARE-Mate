@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.idmate.mate.navi.route.NaviRouteOptions
 import app.idmate.mate.navi.route.PlanHeader
 import app.idmate.mate.navi.route.RouteOptions
+import app.idmate.mate.navi.route.TripRules
 import app.idmate.mate.navi.search.NaviCategories
 import app.idmate.mate.navi.search.NaviSearchStart
 import app.idmate.mate.navi.search.Places
@@ -61,6 +62,10 @@ internal interface NaviSteps {
     /** a place chosen: planned for the purpose set, into the preview */
     fun pickPlace(place: Places.Place)
     fun end()
+    /** Navi L-082: what the trip on the screen was planned with in IDmate; null: as set in Mate */
+    val tripRules: TripRules? get() = null
+    /** the driver changes it for this trip only */
+    fun changeTrip(change: (TripRules) -> TripRules) {}
     /** System L-147 V2: the route options changed against [before] put into effect - while guiding the route planned anew; whether it is */
     fun applyOptions(before: RouteOptions): Boolean
     /** the route options left for [back] ([closed]: with X) */
@@ -142,7 +147,7 @@ internal fun NaviMenuStep(s: NaviSteps, modifier: Modifier, driverOnRight: Boole
 @Composable
 internal fun NaviOptionsStep(s: NaviSteps, step: NaviStep.Options, modifier: Modifier) {
     val context = LocalContext.current
-    fun now() = RouteOptions.of(net.prototux.aare.Settings(context))
+    fun now() = RouteOptions.of(net.prototux.aare.Settings(context), s.tripRules)
     val back = step.back
     // the options in effect: as the panel opened, then as last planned with
     var applied by remember(step) { mutableStateOf(now()) }
@@ -153,7 +158,7 @@ internal fun NaviOptionsStep(s: NaviSteps, step: NaviStep.Options, modifier: Mod
     DisposableEffect(step) { onDispose { settle() } }
     NaviPanel(modifier) {
         NaviRouteOptions(onBack = { settle(); s.optionsLeft(back, closed = false) }, onClose = { settle(); s.optionsLeft(back, closed = true) },
-            onChanged = { changes++ })
+            trip = s.tripRules, onTrip = { s.changeTrip(it) }, onChanged = { changes++ })
     }
 }
 

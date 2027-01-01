@@ -41,8 +41,9 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
     val line = raw(o.route)
     val chargers = NaviStops.inOrder(line, chargers0.map { it.at }).map { p -> chargers0.first { it.at == p } }
     val epoch = planEpoch
+    val own = planRules
     scope.launch {
-        val r = runCatching { session.planOne(o.kind, from, to, NaviStops.inOrder(line, waypointsOver(via, chargers.map { it.at })), RouteOptions.of(net.prototux.aare.Settings(context)),
+        val r = runCatching { session.planOne(o.kind, from, to, NaviStops.inOrder(line, waypointsOver(via, chargers.map { it.at })), RouteOptions.of(net.prototux.aare.Settings(context), own),
             chargers = chargers.map { it.at }, like = line) }
             .onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -51,7 +52,7 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
                 // said, and the countdown goes on with the plan as it was (Navi I-052f)
                 planError = context.getString(net.prototux.aare.R.string.mate_navi_stops_change_failed); holdStart = false
             }.getOrNull() ?: return@launch
-        val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context))
+        val rules = ChargePlanner.Rules.of(net.prototux.aare.Settings(context), own = own)
         val plan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             ChargePlanner.replay(ChargePlanner.track(r, car, heights = NaviKeep.heights, weather = NaviKeep.weather), car, car.socPercent, chargers, rules)
         }
@@ -62,7 +63,7 @@ internal fun NaviScreenState.setChargers(chargers0: List<Charger>, removed: List
             wh / 1000, plan.arrivePercent, plan.arrivePercent < rules.atDestination, plan.stops,
             NaviTripPlan.legSpeeds(planRows(r, pendingOwn, plan.stops, pending?.name.orEmpty(), plan.arrivePercent, session.viasOf(r), car), speed?.kmh), removed, speed = speed,
             // Navi L-079: below what the driver wants at the destination the level is framed
-            styles = prev.styles, low = plan.arrivePercent < (arriveRelax[o.kind]?.wanted ?: NaviCharge.reservePercent(context))))
+            styles = prev.styles, low = plan.arrivePercent < (arriveRelax[o.kind]?.wanted ?: NaviCharge.reservePercent(context, own))))
         if (panel !is NaviStep.Preview || planEpoch != epoch || !plans.current(o.kind, gen)) return@launch
         planError = null
         val index = routeOptions.indexOfFirst { it.kind == o.kind }
@@ -129,6 +130,9 @@ internal fun NaviScreenState.reorderStops(order: List<Pair<Position, String>>) {
     val newDest = order.last(); val newOwn = order.dropLast(1)
     val to = Places.Place("map", "", newDest.second, "", newDest.first.latitude, newDest.first.longitude)
     val car = CarDataService.car(context)
+    // Navi L-082: still the trip from IDmate, whichever of its stops is the last now
+    planRules = planRules?.copy(to = to)
+    val own = planRules
     Log.i(TAG, "stops reordered in the preview: ${order.size} place(s), the first ${k} as before, ${kept.size} charging stop(s) kept")
     if (car == null) { purpose = Purpose.NEW; choose(to, newOwn); return }
     resetPreviewRoads()
@@ -144,7 +148,7 @@ internal fun NaviScreenState.reorderStops(order: List<Pair<Position, String>>) {
     preview = null
     val epoch = ++planEpoch
     scope.launch {
-        val r = runCatching { session.planOne(o.kind, from, newDest.first, via, RouteOptions.of(net.prototux.aare.Settings(context)),
+        val r = runCatching { session.planOne(o.kind, from, newDest.first, via, RouteOptions.of(net.prototux.aare.Settings(context), own),
             chargers = kept.map { it.at }) }
             .onFailure { e -> Log.w(TAG, "route: reorder: $e"); if (planEpoch == epoch) planError = context.getString(net.prototux.aare.R.string.mate_navi_route_none) }
             .getOrNull() ?: return@launch

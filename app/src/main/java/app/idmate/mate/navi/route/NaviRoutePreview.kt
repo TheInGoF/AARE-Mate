@@ -58,6 +58,7 @@ import app.idmate.mate.core.duration
 import app.idmate.mate.language.Clock
 import app.idmate.mate.navi.charge.ChargeNetworks
 import app.idmate.mate.navi.charge.ChargePlanner
+import app.idmate.mate.navi.charge.NaviCharge
 import app.idmate.mate.navi.charge.ChargeSpeed
 import app.idmate.mate.navi.charge.Charger
 import app.idmate.mate.navi.charge.PlusPole
@@ -109,7 +110,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
                          /** Navi L-069 (b): a choice below the note (its label, what it does) */
                          noteAction: Pair<Int, () -> Unit>? = null,
                          /** Navi L-076, L-079: the stop for the level wanted at the destination (percent), planned only when asked for */
-                         arriveAsk: Pair<Int, () -> Unit>? = null) {
+                         arriveAsk: Pair<Int, () -> Unit>? = null,
+                         /** Navi L-082: what a trip from IDmate was planned with, in place of the settings */
+                         trip: TripRules? = null) {
     PanelHeader(p?.name ?: if (error != null) placeName else stringResource(R.string.mate_navi_planning), onBack, onClose)
     Spacer(Modifier.size(20.dp))
     // A closure can bring several lines of street names and an action. They scroll with the plan so
@@ -219,10 +222,10 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
         }
         // what is avoided, changeable right here (O188)
         Spacer(Modifier.size(12.dp))
-        RouteOptionsButton(Modifier.fillMaxWidth(), onOptions)
+        RouteOptionsButton(Modifier.fillMaxWidth(), trip, onOptions)
         // O213: only the chosen networks - said when they do not reach and others are planned
         val ctx = androidx.compose.ui.platform.LocalContext.current
-        val rules = remember(p) { ChargePlanner.Rules.of(net.prototux.aare.Settings(ctx)) }
+        val rules = remember(p, trip) { ChargePlanner.Rules.of(net.prototux.aare.Settings(ctx), own = trip) }
         if (rules.strict && p.stops.any { rules.outside(it.charger) }) {
             Spacer(Modifier.size(10.dp))
             Text(stringResource(R.string.mate_navi_networks_outside, rules.preferred.mapNotNull { ChargeNetworks.name(it) }.sorted().joinToString(", ")),
@@ -242,7 +245,8 @@ internal fun androidx.compose.foundation.layout.ColumnScope.NaviPreview(p: Previ
         if (p.plan.isNotEmpty()) {
             Spacer(Modifier.size(16.dp))
             NaviRouteList(p.plan, p.removed, canPlan, alternatives, rules.strict, onStopOpened, onReplaceStop, onRemoveStop, onRestoreStop,
-                onRemoveAll, onRecalc, onReorder, onRemoveOwn, onLevel, levelFor)
+                onRemoveAll, onRecalc, onReorder, onRemoveOwn, onLevel, levelFor,
+                reservePercent = NaviCharge.reservePercent(ctx, trip), limitPercent = rules.chargeUpTo.roundToInt())
         }
     }
     Spacer(Modifier.size(16.dp))

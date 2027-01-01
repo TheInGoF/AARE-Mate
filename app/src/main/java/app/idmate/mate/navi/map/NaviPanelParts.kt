@@ -103,7 +103,8 @@ internal fun NaviResumeButton(name: String, modifier: Modifier, onGo: () -> Unit
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Navigation, null, tint = Mate.accent, modifier = Modifier.size(32.dp))
             Spacer(Modifier.width(14.dp))
-            Column {
+            // the label may take a second line where it is narrow (the departure of a trip from IDmate)
+            Column(Modifier.padding(vertical = 10.dp)) {
                 Text(label ?: stringResource(R.string.mate_navi_resume), style = MaterialTheme.typography.labelLarge, color = Mate.textDim)
                 Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Mate.text,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)

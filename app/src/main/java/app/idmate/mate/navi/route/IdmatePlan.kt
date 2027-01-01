@@ -15,10 +15,21 @@ import org.maplibre.spatialk.geojson.Position
  * A trip planned in IDmate's route tab and sent to the car (Navi L-057, IDMate L-017, 29.11.2026: "das Navi als
  * Routenplaner in IDMate … An Mate senden"): the destination, the charging stops, the speeds per stretch and the line,
  * from the read API (`/api/v1/route-plan`). Mate Navi offers it at the start like a trip to go on with, and plans the
- * route from where the car is over those stops (as [NaviResume] does). Calls block - off the main thread.
+ * route from where the car is over those stops (as [NaviResume] does). Since Navi L-082 with what it was planned with
+ * ([TripRules]) and when it is to start. Calls block - off the main thread.
  */
 internal object IdmatePlan {
-    class Plan(val id: Long, val saved: NaviResume.Saved, val stops: Int)
+    /** [departMs] when the trip is to start, null: at once. */
+    class Plan(val id: Long, val saved: NaviResume.Saved, val stops: Int, val departMs: Long? = null) {
+        /** Navi L-082 (e): when it is to start, as [locale] writes it, with the day unless it is today's; null once it is time. */
+        fun departText(nowMs: Long, locale: java.util.Locale, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String? {
+            val at = departMs?.takeIf { it > nowMs } ?: return null
+            val day = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+            val time = app.idmate.mate.language.Clock.format(at, java.util.TimeZone.getTimeZone(zone))
+            return if (day == java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()) time
+            else day.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.SHORT).withLocale(locale)) + ", " + time
+        }
+    }
 
     /** The plan waiting for the car, null when none waits (or no IDmate access, or a server without it). */
     fun fetch(context: Context): Plan? = runCatching { parse(request(context, "/route-plan", null) ?: return null) }
@@ -47,11 +58,18 @@ internal object IdmatePlan {
         // the speed recommended per stretch, by the charger each ends at, as the trip keeps them (ChargeSpeed.Legs)
         val kmh = d.optJSONArray("speed")?.let { a -> (0 until a.length()).map { a.getInt(it) } }
         val legs = if (kmh != null && kmh.size == stops.size + 1) ChargeSpeed.Legs(stops.mapIndexed { i, s -> s.charger.at to kmh[i] }, kmh.last()) else null
-        val kind = when (d.optString("kind")) { "eco" -> NaviSession.Kind.ECO.name; else -> NaviSession.Kind.FAST.name }
+        // Navi L-082 (a): the road chosen there, so a new route keeps to what it was chosen for; one not known: the fastest
+        val kind = when (d.optString("kind")) {
+            "best" -> NaviSession.Kind.BEST; "short" -> NaviSession.Kind.SHORT; "alt" -> NaviSession.Kind.ALT
+            "eco" -> NaviSession.Kind.ECO; else -> NaviSession.Kind.FAST }.name
         // Navi I-081: the driver's own stops of the plan go with it as stops of their own (not chargers), with their names
         val own = d.optJSONArray("via")?.let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let {
             Position(longitude = it.getDouble("lon"), latitude = it.getDouble("lat")) to it.optString("name").ifBlank { "Zwischenziel" } } } }.orEmpty()
-        return Plan(d.getLong("id"), NaviResume.Saved(place, own, System.currentTimeMillis(), kind, stops, line, legs), stops.size)
+        // Navi L-082 (b-d): what it was planned with, for this trip only; (e) when it is to start
+        val rules = TripRules.fromIdmate(d, place)
+        val depart = runCatching { java.time.Instant.parse(d.optString("depart")).toEpochMilli() }.getOrNull()
+        return Plan(d.getLong("id"), NaviResume.Saved(place, own, System.currentTimeMillis(), kind, stops, line, legs,
+            arriveLeast = rules?.atDestination, rules = rules), stops.size, depart)
     }
 
     private fun request(context: Context, path: String, post: String?): String? =

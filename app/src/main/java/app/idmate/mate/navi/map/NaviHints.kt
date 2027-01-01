@@ -111,8 +111,8 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
                 minutesText(NaviWayTime.leftS(trip) / 60.0 + NaviKeep.stillToCharge(trip).filter { it !== atStop }.sumOf { it.stayMinutes }), it) },
             hintMod) { NaviKeep.atCharger.value = null }
         // Navi L-058: the travel speed for today, over the hints
-        if (speedChooser) NaviTravelSpeedCard(TravelSpeed.today(context), hintMod.width(560.dp), onPick = { pickSpeed(it) }, onClose = { speedChooser = false },
-            style = if (TravelSpeed.today(context) == null) styleNow else null, onStyle = { pickStyle(it) })
+        if (speedChooser) NaviTravelSpeedCard(TravelSpeed.today(context, trip = rulesShown), hintMod.width(560.dp), onPick = { pickSpeed(it) }, onClose = { speedChooser = false },
+            style = if (TravelSpeed.today(context, trip = rulesShown) == null) styleNow else null, onStyle = { pickStyle(it) })
         // F2: a faster route round a jam, top right, before all other hints (O218)
         val drivenAt = guided?.let { g -> trip?.let { g.distance - it.progress.distanceRemaining } }
         val fasterNow = NaviKeep.faster.value?.takeIf { atStop == null && panel == NaviStep.None && trip != null }
@@ -210,7 +210,7 @@ private const val REPLANNED_SHOWN_MS = 5_000L
 /** System L-147 V2 / Navi I-111: "Route neu berechnet" - with what is avoided now (the route options' own short words). */
 @Composable
 internal fun NaviReplannedHint(modifier: Modifier) {
-    val s = net.prototux.aare.Settings(androidx.compose.ui.platform.LocalContext.current)
+    val s = app.idmate.mate.navi.route.RouteOptions.of(net.prototux.aare.Settings(androidx.compose.ui.platform.LocalContext.current))
     val avoided = listOfNotNull(
         androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.navi_short_motorways).takeIf { s.avoidMotorways },
         androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.navi_short_tolls).takeIf { s.avoidTolls },

@@ -109,25 +109,32 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                 .padding(start = 20.dp, bottom = net.prototux.aare.host.templates.LocalCarBottomInset.current + 12.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                 fromIdmate?.takeIf { !testDrive }?.let { p ->
+                    // Navi L-082 (e): when it is to start, where that is later - until then
+                    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                    val departs by androidx.compose.runtime.produceState(p.departText(System.currentTimeMillis(), locale), p, locale) {
+                        // anew for another plan too: the value kept is the one before's
+                        do { value = p.departText(System.currentTimeMillis(), locale); kotlinx.coroutines.delay(30_000) } while (value != null) }
                     NaviResumeButton(p.saved.place.name + if (p.stops > 0) " · " + context.resources.getQuantityString(
                         net.prototux.aare.R.plurals.mate_navi_idmate_stops, p.stops, p.stops) else "", Modifier,
                         onGo = {
                             if (carAt == null) net.prototux.aare.DiagLog.add("navigation: IDmate's trip waits for the car's position", area = "NAVI")
                             else {
-                                net.prototux.aare.DiagLog.add("navigation: IDmate's trip taken over - ${p.stops} charging stop(s)", area = "NAVI")
+                                net.prototux.aare.DiagLog.add("navigation: IDmate's trip taken over - ${p.stops} charging stop(s), road ${p.saved.kind}, " +
+                                    "planned with: ${p.saved.rules?.describe() ?: "as set in Mate"}", area = "NAVI")
                                 scope.launch(kotlinx.coroutines.Dispatchers.IO) { IdmatePlan.taken(context, p.id) }
                                 fromIdmate = null
                                 continueTrip(p.saved)
                             }
                         },
                         onForget = { scope.launch(kotlinx.coroutines.Dispatchers.IO) { IdmatePlan.taken(context, p.id) }; fromIdmate = null },
-                        label = context.getString(net.prototux.aare.R.string.mate_navi_idmate_plan))
+                        label = departs?.let { context.getString(net.prototux.aare.R.string.mate_navi_idmate_plan_later, it) }
+                            ?: context.getString(net.prototux.aare.R.string.mate_navi_idmate_plan))
                 }
                 resume?.takeIf { !testDrive }?.let { r ->
                     NaviResumeButton(r.place.name.ifBlank { r.place.address },
                         // where it is, for the tests without a picture (a live position must not be photographed)
                         Modifier.onGloballyPositioned { c -> val b = c.boundsInRoot(); Log.i(TAG, "resume button at %.0f,%.0f".format(b.center.x, b.center.y)) },
-                        onGo = { purpose = Purpose.NEW; choose(r.place, r.own); resumeWith(r, over = false) },
+                        onGo = { planAnew(r) },
                         onForget = { NaviResume.clear(context); resume = null })
                 }
                 // L-009: back to the car, only when the driver moved the map away
@@ -253,7 +260,7 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                     val stop = o?.preview?.stops?.firstOrNull { it.charger === ch }
                     if (o == null || car == null || stop == null) emptyList() else
                         ChargePlanner.alternatives(ChargePlanner.track(o.route, car), stop, o.preview.stops.map { it.charger },
-                            ChargerIndex.get(context)::near, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)))
+                            ChargerIndex.get(context)::near, ChargePlanner.Rules.of(net.prototux.aare.Settings(context), own = planRules))
                 },
                 onStopOpened = { holdStart = true }, onReplaceStop = { old, c -> replaceStop(old, c) },
                 onRemoveStop = { removeStop(it) }, onRestoreStop = { restoreStop(it) }, onRemoveAll = { removeAllStops() },
@@ -266,7 +273,7 @@ internal fun BoxScope.NaviPanels(st: NaviScreenState, guided: uniffi.ferrostar.R
                     chargeLog("charging: level at ${NaviTripPlan.chargerName(ch)} set in the preview: " + (pct?.let { "%.0f %%".format(java.util.Locale.ROOT, it) } ?: "as planned"))
                     recalcStops() }, levelFor = { NaviKeep.chargeTargetFor(it) },
                 onOptions = { panel = NaviStep.Options(st) }, onPick = { roadPicked = true; pick(it) }, onStart = { start() },
-                onSpeed = { holdStart = true; speedChooser = true }, style = styleNow.takeIf { TravelSpeed.today(context) == null },
+                onSpeed = { holdStart = true; speedChooser = true }, style = styleNow.takeIf { TravelSpeed.today(context, trip = planRules) == null }, trip = planRules,
                 onStyle = { holdStart = true; pickStyle(it) },
                 onBack = { panel = book.categories.firstOrNull { it.id == st.sourceCategory }?.let { NaviStep.List(it) } ?: NaviStep.Lists; dropPreview() },
                 onClose = { panel = NaviStep.None; dropPreview() }) }
@@ -301,6 +308,8 @@ internal fun NaviScreenState.steps(): NaviSteps = object : NaviSteps {
     }
     override fun pickPlace(place: Places.Place) = st.choose(place)
     override fun end() = st.end()
+    override val tripRules get() = st.rulesShown
+    override fun changeTrip(change: (app.idmate.mate.navi.route.TripRules) -> app.idmate.mate.navi.route.TripRules) = st.changeTrip(change)
     override fun applyOptions(before: app.idmate.mate.navi.route.RouteOptions) = st.replanForOptions(before)
     override fun optionsLeft(back: NaviStep, closed: Boolean) {
         when {

@@ -39,7 +39,9 @@ internal object NaviResume {
                 /** Navi L-077 (e): what the car took against the model on this trip so far (ChargeRolling.learned) */
                 val learned: ChargeRolling.Learned? = null,
                 /** Navi L-077: the driver's answers to the questions on the way ("15 Min. Ruhe", each "Weiter so") */
-                val asked: NaviChargeAskRules.Saved? = null) {
+                val asked: NaviChargeAskRules.Saved? = null,
+                /** Navi L-082: what a trip from IDmate was planned with, for this trip only; null: as set in Mate */
+                val rules: TripRules? = null) {
         /** The charging stops still ahead of [here]: along the saved line beyond the car, not the one it stands at. */
         fun stopsAhead(here: Position): List<ChargePlanner.Stop> {
             if (stops.isEmpty()) return emptyList()
@@ -75,7 +77,7 @@ internal object NaviResume {
     fun save(c: Context, place: Places.Place, own: List<Pair<Position, String>>, nowMillis: Long = System.currentTimeMillis(),
              kind: String? = null, stops: List<ChargePlanner.Stop> = emptyList(), line: List<Position> = emptyList(),
              speeds: ChargeSpeed.Legs? = null, arriveLeast: Double? = null, learned: ChargeRolling.Learned? = null,
-             asked: NaviChargeAskRules.Saved? = null) {
+             asked: NaviChargeAskRules.Saved? = null, rules: TripRules? = null) {
         val j = JSONObject().put("at", nowMillis).put("place", JSONObject().put("id", place.id).put("category", place.category)
             .put("name", place.name).put("address", place.address).put("lat", place.lat).put("lon", place.lon))
             .put("own", JSONArray(own.map { (p, n) -> JSONObject().put("lat", p.latitude).put("lon", p.longitude).put("name", n) }))
@@ -89,6 +91,7 @@ internal object NaviResume {
         if (learned != null) j.put("learned", JSONObject().put("taken", learned.takenPercent).put("model", learned.modelPercent).put("km", learned.km))
         if (asked != null && (asked.quietUntilMs > 0 || asked.kept.isNotEmpty())) j.put("asked", JSONObject().put("quietUntil", asked.quietUntilMs)
             .put("kept", JSONArray(asked.kept.map { (p, arrive) -> JSONObject().put("kind", p.kind.name).put("at", p.at).put("arrive", arrive) })))
+        if (rules != null) j.put("rules", rules.toJson())
         if (line.size >= 2) j.put("line", JSONArray(thin(line).flatMap { listOf(Math.round(it.latitude * 1e5) / 1e5, Math.round(it.longitude * 1e5) / 1e5) }))
         prefs(c).edit { putString("trip", j.toString()) }
     }
@@ -115,8 +118,9 @@ internal object NaviResume {
                 val kind = runCatching { NaviChargeAskRules.Kind.valueOf(k.optString("kind")) }.getOrNull()
                 val arrive = k.optDouble("arrive")
                 if (kind == null || arrive.isNaN()) null else NaviChargeAskRules.Problem(kind, k.optString("at")) to arrive } }.toMap() }.orEmpty()) }
-        Saved(Places.Place(p.optString("id"), p.optString("category"), p.optString("name"), p.optString("address"),
-            p.getDouble("lat"), p.getDouble("lon")), own, at, j.optString("kind").ifBlank { null }, stops, line, speeds, least, learned, asked)
+        val place = Places.Place(p.optString("id"), p.optString("category"), p.optString("name"), p.optString("address"), p.getDouble("lat"), p.getDouble("lon"))
+        Saved(place, own, at, j.optString("kind").ifBlank { null }, stops, line, speeds, least, learned, asked,
+            j.optJSONObject("rules")?.let { TripRules.read(it, place) })
     }.getOrNull()
 
     fun clear(c: Context) { prefs(c).edit { remove("trip") }; clearKept(c) }

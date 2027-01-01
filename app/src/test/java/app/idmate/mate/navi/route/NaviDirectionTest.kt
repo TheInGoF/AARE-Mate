@@ -51,6 +51,27 @@ class NaviDirectionTest {
         assertTrue(NaviDirection.anchors(berlin, listOf(start, charger)).isEmpty())
     }
 
+    /** Navi L-082 (a): a short alternative (two roads of some 24 km) has nothing but its line that keeps it. */
+    @Test fun aShortAlternativeKeptCloseToItsLine() {
+        val north = line(11.0 to 52.0, 11.0 to 52.08, 11.2 to 52.08, 11.2 to 52.0)
+        val straight = line(11.0 to 52.0, 11.2 to 52.0)
+        val ends = listOf(north.first(), north.last())
+        assertTrue("as before without it", NaviDirection.anchors(north, ends).isEmpty())
+        val a = NaviDirection.anchors(north, ends, close = true)
+        assertTrue("${a.size}", a.size in 2..4)
+        assertTrue(a.all { it.first == 1 && NaviStops.offLineM(north, it.second) < 1.0 })
+        assertTrue(a.any { NaviStops.offLineM(straight, it.second) > 5_000 })
+        assertTrue("round the corner: none", NaviDirection.anchors(north.take(3), listOf(north[0], north[2]), close = true).isEmpty())
+        // a long stretch as before
+        assertEquals(NaviDirection.anchors(berlin, listOf(start, end)), NaviDirection.anchors(berlin, listOf(start, end), close = true))
+    }
+
+    @Test fun aRouteLedAstrayByAPointDoesNotFit() {
+        val road = line(11.0 to 52.0, 11.0 to 52.2)   // some 22 km
+        assertTrue(NaviDirection.fits(road, 23_000.0))
+        assertTrue(!NaviDirection.fits(road, 32_000.0))
+    }
+
     @Test fun ofTwoNewRoutesTheOneOnTheChosenRoad() {
         // Valhalla's first is the other road
         assertEquals(1, NaviDirection.pick(berlin, listOf(hannover, berlin)))

@@ -312,13 +312,19 @@ class NaviPreview {
         }
     }
 
-    /** Navi L-071: the route options as the car shows them. */
+    /** Navi L-071: the route options as the car shows them; beside them those of a trip from IDmate (L-082), and its button. */
     @Test fun naviOptions() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         shoot("navi-routenoptionen") {
             CompositionLocalProvider(LocalDensity provides car(1f)) {
                 Box(Modifier.fillMaxSize().padding(top = 130.dp, bottom = 130.dp)) {
                     NaviPanel(Modifier.padding(start = 16.dp).size(560.dp, 830.dp)) { app.idmate.mate.navi.route.NaviRouteOptions(onBack = {}, onClose = {}) }
+                    NaviPanel(Modifier.padding(start = 600.dp).size(560.dp, 830.dp)) { app.idmate.mate.navi.route.NaviRouteOptions(onBack = {}, onClose = {},
+                        trip = app.idmate.mate.navi.route.TripRules(app.idmate.mate.navi.search.Places.Place("x", "", "Musterstadt", "", 54.0, 13.0),
+                            atDestination = 25.0, chargeUpTo = 80.0, preferred = setOf("ionity", "enbw"), only = true,
+                            avoid = app.idmate.mate.navi.route.RouteOptions(avoidTolls = true))) }
+                    app.idmate.mate.navi.map.NaviResumeButton("Musterstadt · 2 Ladestopps", Modifier.padding(start = 1180.dp), {}, {},
+                        label = androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_idmate_plan_later, "02.01.27, 07:30"))
                 }
             }
         }

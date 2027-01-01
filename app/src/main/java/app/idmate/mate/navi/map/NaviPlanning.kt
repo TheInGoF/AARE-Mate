@@ -81,6 +81,8 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
         if (NaviRain.active) chargeLog("charging: rain taken in (IDmate's raster and learned extra per grade)")
         Triple(idx.await().getOrThrow(), hs, ws)
     }
+    // Navi L-082: what this trip was planned with in IDmate, where it comes from there
+    val own = listOfNotNull(planRules, NaviKeep.tripRules.value).firstOrNull { it.isFor(to) }
     val weatherNote = weather?.describe() ?: "no weather (planned as before)"
     if (heights != null) NaviKeep.heights = heights
     NaviKeep.weather = weather
@@ -88,7 +90,7 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
     chargeLog("charging: ${c.kind} speeds: " + (if (planLimits != null) "the map's limits along the route" else "the route's own (limits not in time)") +
         ", open motorway at " + (NaviPace.cruise(context)?.let { "%.0f km/h (learned)".format(java.util.Locale.ROOT, it) } ?: "the route's speed (not learned yet)"))
     // Navi L-056: once the speeds are chosen, the plan counts with them (a fresh walker along the line for each track)
-    val (speeds, tie) = TravelSpeed.speeds(context)
+    val (speeds, tie) = TravelSpeed.speeds(context, own)
     val cruise = NaviPace.cruise(context)
     var advised: ChargeSpeed.Advice? = null
     fun pace() = advised?.let { a -> planLimits?.let { l -> ChargeSpeed.legs(a.kmh, a.endsM, l.walker()) } }
@@ -100,12 +102,14 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
     // Navi L-076 (06.12.2026: "in dem Fall ist es ein Ladestop gewesen"): the destination is a charger itself - the car
     // charges there, so the least level of a charging stop holds, not the reserve of a journey's end
     val destCharger = !home && index.near(to, OWN_CHARGER_M, 0).isNotEmpty()
-    val full = ChargePlanner.Rules.of(settings, trip = false).let { when {
+    val full = ChargePlanner.Rules.of(settings, trip = false, own = own).let { when {
+        own?.atDestination != null -> it
         home -> it.copy(atDestination = settings.chargeMinAtHome.toDouble())
         destCharger -> it.copy(atDestination = it.atCharger)
         else -> it } }
-    if (home) chargeLog("charging: destination is home with a wallbox, at least ${settings.chargeMinAtHome} % there")
-    if (destCharger) chargeLog("charging: destination is a charger, at least ${full.atCharger.toInt()} % there as at any charging stop")
+    if (own?.atDestination != null) chargeLog("charging: at least ${full.atDestination.toInt()} % at the destination, as planned in IDmate")
+    else if (home) chargeLog("charging: destination is home with a wallbox, at least ${settings.chargeMinAtHome} % there")
+    else if (destCharger) chargeLog("charging: destination is a charger, at least ${full.atCharger.toInt()} % there as at any charging stop")
     // no buffer on the least level (Navi O-013, 19.11.2026: "Der Puffer fällt ganz weg. Das Modell soll ja selbstrechnend
     // sein"): the least level of the phone app holds as it is; the model's error is what the drive measures (ChargeRolling)
     // a note, not a fault: the word "error" in it made it an ERROR in the log's list of problems, at every route (21.11.2026)
@@ -125,16 +129,18 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
         ChargeChain.plan(tr(c.route), car, car.socPercent, { _, _, _ -> emptyList() }, full, mandatory = ownChargers).arrivePercent }.getOrNull() }
     // Navi L-079: the same at home (below the driver's value for home), and on the way - a trip that reaches without a
     // stop looks for no charger by itself while it still reaches; the level on the tile is framed instead
-    val ask = !arriveFull && bare != null && app.idmate.mate.navi.charge.reachesBelowReserve(bare, full.atCharger, full.atDestination)
-    val least = app.idmate.mate.navi.charge.arriveLeast(bare, full.atCharger, full.atDestination, ownStops = ownChargers.isNotEmpty(), wantsFull = arriveFull)
+    // Navi L-082: a level asked for in IDmate is wanted already - its stop is planned, nothing to ask
+    val wantsFull = arriveFull || own?.atDestination != null
+    val ask = !wantsFull && bare != null && app.idmate.mate.navi.charge.reachesBelowReserve(bare, full.atCharger, full.atDestination)
+    val least = app.idmate.mate.navi.charge.arriveLeast(bare, full.atCharger, full.atDestination, ownStops = ownChargers.isNotEmpty(), wantsFull = wantsFull)
     val rules = full.copy(atDestination = least)
-    arriveRelax[c.kind] = app.idmate.mate.navi.charge.ArriveLevels(least.takeIf { home || destCharger || it != full.atDestination }, if (ask) bare else null, full.atDestination)
+    arriveRelax[c.kind] = app.idmate.mate.navi.charge.ArriveLevels(least.takeIf { home || destCharger || own?.atDestination != null || it != full.atDestination }, if (ask) bare else null, full.atDestination)
     if (ask) chargeLog("charging: ${c.kind} reaches the destination with %.0f %% without a stop, below the %.0f %% wanted there - no stop planned for that, the driver is asked".format(
         java.util.Locale.ROOT, bare, full.atDestination))
     else if (least != full.atDestination) chargeLog("charging: ${c.kind} reaches the destination with %.0f %% without a stop - no stop looked for on the way either while it arrives with %.0f %% (below %.0f %% the level is framed)".format(
         java.util.Locale.ROOT, bare, least, full.atDestination))
     if (ownChargers.isNotEmpty()) chargeLog("charging: ${ownChargers.size} own stop(s) at a charger" + if (targeted.isNotEmpty()) ", ${targeted.size} with a level set by the driver" else "")
-    val options = RouteOptions.of(settings)
+    val options = RouteOptions.of(settings, own)
     // Navi L-029 step E: the chain on the device, one request for the route over its chargers, at most three in all
     val routing = ChargeRouting<uniffi.ferrostar.Route>(
         route = { chargers -> (chargers + targeted).distinct().let { all -> session.planOne(c.kind, from, to, NaviStops.inOrder(raw(c.route), waypointsOver(via, all.map { it.at })), options,
@@ -165,7 +171,7 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
     // request to the map server), for the choice in the preview; beside the routing
     val styleEstimates = if (!overStops) null else async(kotlinx.coroutines.Dispatchers.Default) {
         TravelSpeed.Style.entries.associateWith { st -> runCatching {
-            val r = ChargePlanner.Rules.of(settings, st, trip = false).copy(atDestination = rules.atDestination)
+            val r = ChargePlanner.Rules.of(settings, st, trip = false, own = own).copy(atDestination = rules.atDestination)
             val a = planLimits?.let { lim -> ChargeSpeed.advise(trackAt = { fn -> ChargePlanner.track(c.route, car, heights = heights, weather = weather, speed = fn) },
                 limitFor = { lim.walker() },
                 plan = { t -> ChargeChain.plan(t, car, car.socPercent, index::near, r, mandatory = ownChargers) },
@@ -360,6 +366,10 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
     val stop = choice.stop
     val to = choice.destination
     throughClosure = through
+    // Navi L-082: planned again for the destination of a trip from IDmate - by what it was planned with there
+    planRules = listOfNotNull(planRules, NaviKeep.tripRules.value.takeIf { guiding }).firstOrNull { it.isFor(to) }
+    val own = planRules
+    styleNow = TravelSpeed.style(context, trip = own)
     if (!through) detourKept = null
     resetPreviewRoads()
     val epoch = ++planEpoch
@@ -402,7 +412,7 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
     scope.launch {
         val askedAt = android.os.SystemClock.elapsedRealtime()
         val choices = runCatching {
-            session.planChoices(from, Position(longitude = to.lon, latitude = to.lat), via, RouteOptions.of(net.prototux.aare.Settings(context)),
+            session.planChoices(from, Position(longitude = to.lon, latitude = to.lat), via, RouteOptions.of(net.prototux.aare.Settings(context), own),
                 // F2: around the closed roads (with the traffic shown and the net)
                 closuresAlong = if (trafficShown && offlineMap == null && !through) ({ line -> NaviClosures.closuresAlong(context, line) }) else null,
                 // Navi I-107 (22.11.2026: "dass ich die Route sage und er dann locker 30 Sekunden braucht … dass er die
@@ -502,61 +512,5 @@ internal fun NaviScreenState.choose(place: Places.Place, resumeOwn: List<Pair<Po
         scope.launch { camera.animateTo(b, 0.0, 0.0, PaddingValues(start = 640.dp, top = 80.dp, end = 80.dp, bottom = 160.dp)) }
         if (car == null) { chargeLog("charging: no car profile or no battery level - no charging planned"); return@launch }
         planPreviewCharges(choices, car, name, newOwn, to.name, from, toPos, via)
-    }
-}
-
-/**
- * Navi L-055 (27.11.2026: "wenn die Route einfach fortgeführt werden kann und er nicht eine neue Route und Berechnung
- * berechnet, sondern einfach weiß: okay, es geht weiter … Problem ist natürlich jetzt unser App-Update"): the trip kept
- * goes on as it was - over the same charging stops still ahead (the one the car stands at is done), one request for the
- * way from here, the stops timed from the level now; no preview, no new charging plan. Without the way: as before.
- */
-internal fun NaviScreenState.continueTrip(r: NaviResume.Saved) {
-    val from = carAt ?: return
-    val to = Position(longitude = r.place.lon, latitude = r.place.lat)
-    val kind = r.kind?.let { k -> runCatching { NaviSession.Kind.valueOf(k) }.getOrNull() } ?: NaviSession.Kind.FAST
-    val stops = r.stopsAhead(from)
-    val epoch = ++planEpoch
-    scope.launch {
-        val via = NaviStops.inOrder(r.line.ifEmpty { listOf(from, to) }, waypointsOver(r.own.map { it.first }, stops.map { it.charger.at }))
-        // Navi I-082: the way on kept at this charging stop - there at once, no request (the server's answer can wait
-        // at a charger with poor reception); asked anew only when the car stands elsewhere or the plan changed
-        val way = NaviResume.loadWay(context)?.takeIf { it.usableAt(from) && it.over(stops) }
-        val kept = way?.let { w -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { session.routeOf(w.bytes, w.vias) } }
-        if (kept != null) net.prototux.aare.DiagLog.add("navigation: going on over the way kept at the charging stop (%d min old) - no request".format(
-            java.util.Locale.ROOT, (System.currentTimeMillis() - way.atMillis) / 60_000), area = "NAVI")
-        val route = kept ?: runCatching { session.planOne(kind, from, to, via, RouteOptions.of(net.prototux.aare.Settings(context)), stops.map { it.charger.at },
-            like = r.line.takeIf { it.size > 2 }) }
-            .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e }.getOrNull()
-        if (guiding || planEpoch != epoch) return@launch
-        if (route == null) {
-            net.prototux.aare.DiagLog.add("navigation: going on over the kept stops failed - planned anew from here", area = "NAVI")
-            purpose = Purpose.NEW; choose(r.place, r.own); resumeWith(r, over = false); return@launch
-        }
-        val car = CarDataService.car(context)
-        val plan = if (car != null && stops.isNotEmpty()) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            ChargePlanner.replay(guidedTrack(route, car), car, car.socPercent, stops.map { it.charger }, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)))
-        } else null
-        if (guiding || planEpoch != epoch) return@launch
-        pending = r.place; pendingOwn = r.own; tripKind = kind
-        // Navi L-056, L-077: the speeds, the destination's least level, what the car took and the answers go on with the trip
-        resumeWith(r, over = true)
-        planned = route
-        routeOptions = emptyList()
-        preview = optionOf(NaviSession.Choice(kind, route, plan), car, r.place.name, r.own, r.place.name).preview
-        // Navi I-073 ("die Abbiegehinweise kommen, aber die Routenmarkierung fehlt"): the line on the map as a preview
-        // would have drawn it (pick) - going on skips the preview
-        show(route)
-        net.prototux.aare.DiagLog.add("navigation: the trip goes on as it was - %d charging stop(s) kept (%d done), %d own stop(s), %.1f km; one request, no new plan".format(
-            java.util.Locale.ROOT, stops.size, r.stops.size - stops.size, r.own.size, route.distance / 1000), area = "NAVI")
-        start()
-        // Navi I-082: the car stands at a charging stop of the trip (it came back on there) - the stop counts as reached,
-        // so the charge target is worked out live on the way on and the way is kept again while it stands
-        r.stops.filter { s -> stops.none { it === s } }.minByOrNull { GeoMath.metres(it.charger.at, from) }
-            ?.takeIf { GeoMath.metres(it.charger.at, from) <= NaviResume.AT_STOP_M }?.let { s ->
-                NaviKeep.visited += s.charger
-                NaviKeep.stoppedAt.value = s; NaviKeep.atCharger.value = s
-                NaviKeep.keptTarget.value?.let { (tg, _) -> NaviKeep.keptTarget.value = tg to s }
-            }
     }
 }

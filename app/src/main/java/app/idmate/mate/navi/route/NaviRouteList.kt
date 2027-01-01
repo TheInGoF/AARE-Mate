@@ -74,7 +74,9 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
                            /** Navi L-064: the level set for a charging stop (null: as planned), and the one set now */
                            onLevel: ((Charger, Double?) -> Unit)? = null, levelFor: (Charger) -> Double? = { null },
                            /** The driver's least level at the destination: below it the destination's level shows in the warning colour. */
-                           reservePercent: Double = NaviCharge.reservePercent(androidx.compose.ui.platform.LocalContext.current)) {
+                           reservePercent: Double = NaviCharge.reservePercent(androidx.compose.ui.platform.LocalContext.current),
+                           /** Charged up to this level at most, unless it cannot be helped. */
+                           limitPercent: Int = net.prototux.aare.Settings(androidx.compose.ui.platform.LocalContext.current).chargeMaxLevel) {
     var dragKey by remember { mutableStateOf<Int?>(null) }
     // while a row is held the list stays as it was taken (Navi I-052d: a charging plan arriving meanwhile replaced the
     // rows under the gesture); the gesture starts anew with the rows shown
@@ -152,7 +154,7 @@ internal fun NaviRouteList(rows: List<NaviTripPlan.Row>, removed: List<Charger>,
                         }
                         if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall,
                             color = if (r.kind == NaviTripPlan.Kind.DESTINATION && (r.arrivePercent ?: 100.0) < reservePercent) Mate.warn else Mate.textDim, maxLines = 3)
-                        if (r.overLimit) Text(stringResource(R.string.mate_navi_charge_over, net.prototux.aare.Settings(androidx.compose.ui.platform.LocalContext.current).chargeMaxLevel),
+                        if (r.overLimit) Text(stringResource(R.string.mate_navi_charge_over, limitPercent),
                             style = MaterialTheme.typography.bodySmall, color = Mate.warn)
                     }
                     // the other chargers near this stop (F3, as ABRP); one chosen plans the route over it

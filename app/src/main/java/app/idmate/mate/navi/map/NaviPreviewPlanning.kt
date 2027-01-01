@@ -67,7 +67,7 @@ internal fun NaviScreenState.showRoads(roads: List<NaviSession.Choice>, car: Ene
     val previous = routeOptions
     // Navi L-081: the fastest alone, shown first on a long trip, was nobody's choice - the first of the list is chosen then
     val selected = previous.getOrNull(chosen)?.kind.takeIf { roadPicked || changingStyle }
-    val style = styleNow.takeIf { changingStyle && TravelSpeed.today(context) == null }
+    val style = styleNow.takeIf { changingStyle && TravelSpeed.today(context, trip = planRules) == null }
     routeOptions = roads.map { c ->
         val road = optionOf(c, car, name, own, destination, pendingCharge = car != null)
         val old = previous.firstOrNull { it.kind == c.kind }
