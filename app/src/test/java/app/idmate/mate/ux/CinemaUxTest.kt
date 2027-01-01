@@ -77,4 +77,35 @@ class CinemaUxTest {
         t.tap(AREAS)
         car.shows("Dashboard")
     }
+
+    /** System I-201: an app opened in the area "Kino" has the rail with its key to go back - not the bar lying over it. */
+    @Test fun appOpenedInTheAreaHasTheRail() {
+        val asked = ArrayList<String>()
+        CinemaControls.keys.value = CinemaControls.Keys({ asked += "back" }, {}, {}, {}, {})
+        val car = rule.showCar { parkedForFilms = true }
+        val t = car.task()
+        t.bereiche()
+        t.tap("Kino")
+        // its menu still has the bar
+        car.lacks("Kino-Apps")
+        t.tap("YouTube")
+        car.shows("Kino-Apps"); car.shows("Letzte Apps")
+        t.tap("Zurück")
+        assertEquals(listOf("back"), asked)
+    }
+
+    /** System L-154: a television app's rail - play and pause and what a tap means, in the place of Android's keys. */
+    @Test fun televisionRail() {
+        val asked = ArrayList<String>()
+        val touches = androidx.compose.runtime.mutableStateOf(false)
+        CinemaControls.keys.value = CinemaControls.Keys({}, {}, {}, {}, {},
+            CinemaControls.Tv({ asked += "play" }, { touches.value }, { touches.value = !touches.value }))
+        val car = rule.showCar { parkedForFilms = true; screen = CarScreen.App(Sample.YOUTUBE) }
+        car.lacks("Startseite"); car.lacks("Letzte Apps")
+        val t = car.task()
+        t.tap("Wiedergabe/Pause")
+        assertEquals(listOf("play"), asked)
+        t.tap("Tippen ist OK")
+        car.shows("Tippen an der Stelle")
+    }
 }

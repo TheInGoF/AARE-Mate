@@ -22,9 +22,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CropSquare
+import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -55,6 +58,9 @@ import net.prototux.aare.ui.car.CinemaControls
 
 /** System L-125: the room the cinema's rail takes at the driver's side. */
 internal val CinemaRailRoom = 72.dp + ControlsMargin * 2
+/** The cinema's app keeps clear of its rail. */
+internal fun Modifier.besideRail(driverOnRight: Boolean): Modifier =
+    padding(start = if (driverOnRight) 0.dp else CinemaRailRoom, end = if (driverOnRight) CinemaRailRoom else 0.dp)
 /**
  * System L-124, L-125: the cinema's controls as a rail at the driver's side - the microphone, the areas, the cinema's menu
  * and Android's keys for the app (back - held: the app closed -, home, recent apps); hidden while the app plays alone
@@ -83,8 +89,16 @@ internal fun CinemaRail(state: CarUiState, actions: CarActions, modifier: Modifi
                 // System L-147 V9: "Kino-Apps" with a sign of its own - "Apps" with the dashboard's sign read as the switcher's overview
                 CinemaBarKey(Icons.Rounded.VideoLibrary, stringResource(R.string.cinema_apps)) { keys.apps() }
                 CinemaBarKey(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), onLongClick = keys.backHeld) { keys.back() }
-                CinemaBarKey(Icons.Rounded.RadioButtonUnchecked, stringResource(R.string.cinema_home)) { keys.home() }
-                CinemaBarKey(Icons.Rounded.CropSquare, stringResource(R.string.cinema_recents)) { keys.recents() }
+                val tv = keys.tv
+                if (tv != null) {
+                    // System L-154: a television app knows neither Android's home nor its recent apps - play and pause, and what a tap means
+                    CinemaBarKey(Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause)) { tv.playPause() }
+                    CinemaBarKey(if (tv.tapTouches()) Icons.Rounded.TouchApp else Icons.Rounded.Gamepad,
+                        stringResource(if (tv.tapTouches()) R.string.cinema_tap_touch else R.string.cinema_tap_ok)) { tv.toggleTap() }
+                } else {
+                    CinemaBarKey(Icons.Rounded.RadioButtonUnchecked, stringResource(R.string.cinema_home)) { keys.home() }
+                    CinemaBarKey(Icons.Rounded.CropSquare, stringResource(R.string.cinema_recents)) { keys.recents() }
+                }
             }
         }
     }
@@ -100,7 +114,7 @@ private fun CinemaBarKey(icon: androidx.compose.ui.graphics.vector.ImageVector, 
 }
 /**
  * The cinema's app menu (19.11.2026: "ob man die Apps direkt anzeigen kann über ein App-Starter-Menü im Bereich Kino"):
- * the apps chosen for the cinema first, then every app of the tablet with a start icon; one opens on its own display at
+ * the apps chosen for the cinema first, then every app of the tablet with a start icon, those made for a television too (L-154); one opens on its own display at
  * the car's size.
  */
 @Composable
@@ -110,16 +124,15 @@ internal fun CinemaMenu(chosen: List<CarAppEntry>, pick: (CarAppEntry) -> Unit) 
     LaunchedEffect(Unit) {
         all = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val pm = context.packageManager
-            val main = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
             val px = (64 * context.resources.displayMetrics.density).toInt().coerceAtLeast(48)
-            pm.queryIntentActivities(main, 0).map { it.activityInfo.packageName }.distinct()
+            TvApps.launchable(pm)
                 .filter { it != context.packageName && it !in chosen.map { c -> c.packageName } }
                 .mapNotNull { pkg -> runCatching {
                     val info = pm.getApplicationInfo(pkg, 0)
                     val icon = runCatching { pm.getApplicationIcon(info).let { d ->
                         android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
                             val c = android.graphics.Canvas(b); d.setBounds(0, 0, px, px); d.draw(c) } } }.getOrNull()
-                    CarAppEntry("cinema:$pkg", pkg, pm.getApplicationLabel(info).toString(), icon, CarAppKind.STANDALONE)
+                    CarAppEntry("cinema:$pkg", pkg, TvApps.label(context, info), icon, CarAppKind.STANDALONE)
                 }.getOrNull() }
                 .sortedBy { it.label.lowercase() }
         }

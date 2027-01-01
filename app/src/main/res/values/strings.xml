@@ -913,6 +913,9 @@
     <string name="cinema_full">Full screen</string>
     <string name="cinema_beside">Beside the map</string>
     <string name="cinema_home">Home</string>
+    <string name="cinema_tv_app">%1$s (TV)</string>
+    <string name="cinema_tap_ok">Tap is OK</string>
+    <string name="cinema_tap_touch">Tap where the finger is</string>
     <string name="cinema_recents">Recent apps</string>
     <string name="distance_m">%1$d m</string>
     <string name="distance_km">%1$s km</string>

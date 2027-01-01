@@ -13,6 +13,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,6 +40,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.idmate.mate.shell.CINEMA_ASPECT
+import app.idmate.mate.shell.TvApps
+import app.idmate.mate.shell.TvPicture
+import app.idmate.mate.shell.tvDpi
+import app.idmate.mate.shell.tvRemote
 import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
@@ -67,6 +74,11 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
     // field's own keys
     val mini = LocalCinemaMini.current
     val miniNow = androidx.compose.runtime.rememberUpdatedState(mini)
+    // System L-154: an app made for a television - its picture 16:9 at a television's density, operated as by a remote:
+    // a swipe is the arrow keys, a tap OK (or, chosen on the rail, a touch where the finger is)
+    val tv = remember(packageName) { TvApps.isTv(context.packageManager, packageName) }
+    var tapTouches by remember(packageName) { mutableStateOf(TvApps.touches(context, packageName)) }
+    fun dpi(h: Int) = if (tv) tvDpi(h) else cinemaDpi(runtime.appDensityDpi)
     val leave: () -> Unit = { cinemaMenu?.invoke() ?: run { runtime.ui.screen = CarScreen.Launcher } }
     // left (onDispose): a connect still waiting in its thread must not start a display nobody stops
     val cancelled = remember(packageName) { java.util.concurrent.atomic.AtomicBoolean(false) }
@@ -118,7 +130,9 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
     DisposableEffect(packageName, mini) {
         if (!mini) CinemaControls.set(CinemaControls.Keys(
             back = { if (!started) leave() else press(KeyEvent.KEYCODE_BACK) }, backHeld = leave, apps = leave,
-            home = { if (started) press(KeyEvent.KEYCODE_HOME) }, recents = { if (started) press(KeyEvent.KEYCODE_APP_SWITCH) }))
+            home = { if (started) press(KeyEvent.KEYCODE_HOME) }, recents = { if (started) press(KeyEvent.KEYCODE_APP_SWITCH) },
+            tv = if (!tv) null else CinemaControls.Tv(playPause = { if (started) press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) },
+                tapTouches = { tapTouches }, toggleTap = { tapTouches = !tapTouches; TvApps.setTouches(context, packageName, tapTouches) })))
         else CinemaControls.setPane { if (started) press(KeyEvent.KEYCODE_BACK) }
         onDispose { CinemaControls.clear() }
     }
@@ -142,13 +156,13 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
                                 // connect() blocks (binds Shizuku), so do it off the main thread.
                                 starter.execute {
                                     if (launcher.connect() && live.get() && !cancelled.get()) {
-                                        var id = launcher.start(sf, w, h, cinemaDpi(runtime.appDensityDpi), packageName)
+                                        var id = launcher.start(sf, w, h, dpi(h), packageName)
                                         // System I-149: refused at once (the surface not quite ready, the tablet's screen just woken):
                                         // once more after a moment, with what Android said the first time in the log
                                         if (id < 0 && live.get() && !cancelled.get()) {
                                             net.prototux.aare.DiagLog.add("cinema: $packageName - first try refused: " + launcher.report().ifEmpty { "no display" } + " - trying again", area = "CAR")
                                             Thread.sleep(RETRY_MS)
-                                            if (live.get() && !cancelled.get()) id = launcher.start(sf, w, h, cinemaDpi(runtime.appDensityDpi), packageName)
+                                            if (live.get() && !cancelled.get()) id = launcher.start(sf, w, h, dpi(h), packageName)
                                         }
                                         // gone while it started: stopped at once
                                         if (id >= 0 && (!live.get() || cancelled.get())) { launcher.stop(); return@execute }
@@ -159,7 +173,7 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
                             }
                             override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
                                 val sf = surface ?: Surface(st).also { surface = it }
-                                launcher.resize(sf, w, h, cinemaDpi(runtime.appDensityDpi))
+                                launcher.resize(sf, w, h, dpi(h))
                                 // System I-179: the app's display in the field has the video's shape - to see it in the log
                                 net.prototux.aare.DiagLog.add("cinema: $packageName - display now ${w}x$h", area = "CAR")
                             }
@@ -176,10 +190,22 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
                         }
                     }
                 },
-                modifier = Modifier.fillMaxSize().padding(bottom = covered),
+                modifier = Modifier.fillMaxSize().padding(bottom = covered).then(if (tv) Modifier.wrapContentSize().aspectRatio(CINEMA_ASPECT) else Modifier),
             )
+            // System L-154: the whole screen is the remote, the black beside the picture too
+            if (tv) Box(Modifier.fillMaxSize().padding(bottom = covered).pointerInput(packageName) {
+                var downAt = 0L
+                tvRemote(step = { size.height * if (miniNow.value) TV_STEP_SMALL else TV_STEP }, key = { if (started) press(it) }) { down, at ->
+                    val t = android.os.SystemClock.uptimeMillis()
+                    if (down) downAt = t
+                    val p = TvPicture(size.width, size.height)
+                    if (!started) Unit
+                    else if (!tapTouches) launcher.key(t, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER)
+                    else launcher.touch(downAt, t, if (down) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_UP, at.x - p.left, at.y - p.top, 0)
+                }
+            })
             // Forward the car's touches to the launched app's display (single pointer for now).
-            Box(Modifier.fillMaxSize().padding(bottom = covered).pointerInput(packageName) {
+            else Box(Modifier.fillMaxSize().padding(bottom = covered).pointerInput(packageName) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val t0 = down.uptimeMillis
@@ -232,6 +258,10 @@ internal fun CinemaKey(icon: androidx.compose.ui.graphics.vector.ImageVector, la
  */
 private fun cinemaDpi(appDpi: Int): Int = (appDpi * 1.4f).toInt()
 
+/** System L-154: the finger's way for one arrow key, of the picture's height; twice that in the small field beside the map. */
+private const val TV_STEP = 0.1f
+private const val TV_STEP_SMALL = 0.2f
+
 /** I-149: the second try at a refused display, after this. */
 private const val RETRY_MS = 800L
 
@@ -244,7 +274,10 @@ private const val RETRY_MS = 800L
  * touch while the app plays, back with any touch anywhere.
  */
 internal object CinemaControls {
-    class Keys(val back: () -> Unit, val backHeld: () -> Unit, val apps: () -> Unit, val home: () -> Unit, val recents: () -> Unit)
+    /** [tv]: an app made for a television (System L-154) - its keys in the place of Android's home and recent apps. */
+    class Keys(val back: () -> Unit, val backHeld: () -> Unit, val apps: () -> Unit, val home: () -> Unit, val recents: () -> Unit, val tv: Tv? = null)
+    /** Play and pause, and what a tap means: OK, or a touch where the finger is ([tapTouches]). */
+    class Tv(val playPause: () -> Unit, val tapTouches: () -> Boolean, val toggleTap: () -> Unit)
     val keys = androidx.compose.runtime.mutableStateOf<Keys?>(null)
     val shown = androidx.compose.runtime.mutableStateOf(true)
     /** System L-142: the app's back key while it is shown in its field beside another area (the full keys are [keys]). */

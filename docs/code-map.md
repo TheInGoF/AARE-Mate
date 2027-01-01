@@ -15,7 +15,7 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 | `theme/` | Mate's look: its colours (from `res/values/mate_colors.xml`) | `Mate` |
 | `language/` | everything per language: the language Mate uses, regional clock times, pronunciation for the voices, the navigation's phrases; the voice command words in `app/src/main/resources/app/idmate/mate/language/` (screen texts: `res/values-<language>/`, see `docs/language-library.md`) | `Language`, `Clock`, `Pronounce`, `NaviPhrases` |
 | `debug/` | diagnosis: fault note, recorders, what the car's models see kept in small files (`ModelBook`), the screen's thread watched, battery and power for the log, test hooks of the car screen | `FaultMark`, `CarRecorder`, `MainWatch`, `BatteryWatch`, `ShellDebug` |
-| `shell/` | the car screen: bar, areas, split, switcher, cinema, calls | `IdmateShell`, `ShellControls`, `ShellSwitcher`, `ShellSplit`, `ShellCinema` |
+| `shell/` | the car screen: bar, areas, split, switcher, cinema, calls | `IdmateShell`, `ShellControls`, `ShellSwitcher`, `ShellSplit`, `ShellCinema`, `TvRemote` (apps made for a television: Mate as their remote) |
 | `phone/` | parts of the tablet app (its pages are in `net/prototux/aare/ui/Settings*.kt`): home panels, backup and transfer | `MateTransfer`, `PanelArt` |
 | `dash/` | the dashboard: map, range, values, IDmate Auto's drawing | `CarDashboard`, `DashMap`, `DashPainter`, `CarStage` |
 | `speech/` | speech output and recognition on the device, voices, dictation, the assistant | `LocalTts`, `Voices`, `Dictation`, `VoiceAssistant` |

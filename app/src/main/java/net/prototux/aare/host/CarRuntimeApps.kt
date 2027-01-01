@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import app.idmate.mate.shell.DrivingApps
+import app.idmate.mate.shell.TvApps
 import app.idmate.mate.theme.Mate
 import kotlinx.coroutines.launch
 import net.prototux.aare.DiagLog
@@ -41,7 +42,7 @@ internal fun CarRuntime.refreshApps() {
             fun entry(pkg: String): CarAppEntry? {
                 val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return null
                 val icon = runCatching { pm.getApplicationIcon(info).toBitmap(128, 128) }.getOrNull()
-                return CarAppEntry(standaloneId(pkg), pkg, pm.getApplicationLabel(info).toString(), icon, CarAppKind.STANDALONE)
+                return CarAppEntry(standaloneId(pkg), pkg, TvApps.label(context, info), icon, CarAppKind.STANDALONE)
             }
             AppScan(CarAppCatalog.query(context), AndroidAutoApps.messagingApps(context),
                 net.prototux.aare.host.projected.ProjectedAppCatalog.query(context),

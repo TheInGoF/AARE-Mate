@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import app.idmate.mate.core.appDetails
 import app.idmate.mate.core.startSafely
+import app.idmate.mate.shell.TvApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -258,18 +259,16 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
         }
     }
 }
-/** Every app with a launcher icon, except AARE itself, for the standalone allow-list. */
+/** Every app with a start icon, except AARE itself, for the standalone allow-list. */
 private fun launchableApps(ctx: android.content.Context): List<Triple<String, String, android.graphics.Bitmap?>> {
     val pm = ctx.packageManager
-    val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-    return pm.queryIntentActivities(intent, 0)
-        .mapNotNull { it.activityInfo?.packageName }
+    // System L-154: apps made for a television too
+    return TvApps.launchable(pm)
         .filter { it != ctx.packageName }
-        .distinct()
         .mapNotNull { pkg ->
             val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return@mapNotNull null
             val icon = runCatching { pm.getApplicationIcon(info).toBitmap(96, 96) }.getOrNull()
-            Triple(pkg, pm.getApplicationLabel(info).toString(), icon)
+            Triple(pkg, TvApps.label(ctx, info), icon)
         }.sortedBy { it.second.lowercase() }
 }
 @Composable

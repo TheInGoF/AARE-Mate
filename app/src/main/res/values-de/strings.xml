@@ -904,6 +904,9 @@
     <string name="cinema_full">Vollbild</string>
     <string name="cinema_beside">Neben die Karte</string>
     <string name="cinema_home">Startseite</string>
+    <string name="cinema_tv_app">%1$s (TV)</string>
+    <string name="cinema_tap_ok">Tippen ist OK</string>
+    <string name="cinema_tap_touch">Tippen an der Stelle</string>
     <string name="cinema_recents">Letzte Apps</string>
     <string name="distance_m">%1$d m</string>
     <string name="distance_km">%1$s km</string>

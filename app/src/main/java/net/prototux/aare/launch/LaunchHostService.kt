@@ -157,7 +157,9 @@ class LaunchHostService : ILaunchHost.Stub {
     /** Launch [pkg]'s main activity onto [onDisplay]; how it went ("the system", "am start"), null when not. */
     @SuppressLint("QueryPermissionsNeeded")
     private fun launch(ctx: Context, pkg: String, onDisplay: Int): String? {
-        val intent = ctx.packageManager.getLaunchIntentForPackage(pkg)
+        // System L-154: an app made for a television has a start icon only there
+        val pm = ctx.packageManager
+        val intent = (pm.getLaunchIntentForPackage(pkg) ?: pm.getLeanbackLaunchIntentForPackage(pkg))
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) ?: return null
         val direct = runCatching {
             val opts = ActivityOptions.makeBasic().setLaunchDisplayId(onDisplay)

@@ -359,7 +359,7 @@ internal fun IdmateShell(
                         // System L-141: with the developer's switch the app lives in one place over all areas (CinemaFloat, below)
                         else if (state.filmsFree) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
                         else androidx.compose.runtime.CompositionLocalProvider(LocalCinemaMenu provides { cinemaApp = null }) {
-                            androidx.compose.runtime.key(app.packageName) { appContent(app, Modifier.fillMaxSize()) }
+                            androidx.compose.runtime.key(app.packageName) { appContent(app, Modifier.fillMaxSize().besideRail(state.driverOnRight)) }
                         }
                     }
                     null -> when (val screen = state.screen) {
@@ -389,8 +389,7 @@ internal fun IdmateShell(
                             // System L-125: the cinema's app the whole height, beside the rail of controls on the driver's side
                             val cinemaApp = app.kind == CarAppKind.STANDALONE
                             androidx.compose.runtime.CompositionLocalProvider(net.prototux.aare.host.templates.LocalCarBottomInset provides told) {
-                                appContent(app, if (cinemaApp) Modifier.fillMaxSize().padding(start = if (state.driverOnRight) 0.dp else CinemaRailRoom,
-                                    end = if (state.driverOnRight) CinemaRailRoom else 0.dp) else Modifier.fillMaxSize().padding(bottom = clear))
+                                appContent(app, if (cinemaApp) Modifier.fillMaxSize().besideRail(state.driverOnRight) else Modifier.fillMaxSize().padding(bottom = clear))
                             }
                         } ?: Drawer(state, usage, open)
                     }
@@ -408,7 +407,8 @@ internal fun IdmateShell(
                                 area = stringResource(R.string.idmate_tab_navigation), label = app.label, anim = anim,
                                 expand = { switcher = false; inner = Inner.CINEMA }, shrink = { switcher = false; inner = null }, close = { cinemaApp = null },
                                 setShare = { v -> cinemaShare = v; splitPrefs.edit().putFloat("cinema_share", v).apply() },
-                                swap = { cinemaRightState = !cinemaRight; splitPrefs.edit().putBoolean("cinema_right", !cinemaRight).apply() }) { m -> appContent(app, m) }
+                                swap = { cinemaRightState = !cinemaRight; splitPrefs.edit().putBoolean("cinema_right", !cinemaRight).apply() }) { m ->
+                                appContent(app, if (inner == Inner.CINEMA) m.besideRail(state.driverOnRight) else m) }
                         }
                     }
                 }
@@ -536,7 +536,9 @@ internal fun IdmateShell(
                 send = { actions.faultNote(it) }, close = { faultNote = false })
             // System L-125 (29.11.2026: "die Bedienmenüs vertikal links anordnen … Navigationsanzeige brauche ich, während ich
             // ein Video gucke, nicht"): in the cinema a rail at the driver's side instead of the bar
-            val cinemaNow = (state.screen as? CarScreen.App)?.let { sc -> state.app(sc.appId)?.kind == CarAppKind.STANDALONE } == true
+            // System I-201: an app opened in the area "Kino" too - there the bar lay over it, without a key to go back
+            val cinemaNow = if (inner == null) (state.screen as? CarScreen.App)?.let { sc -> state.app(sc.appId)?.kind == CarAppKind.STANDALONE } == true
+                else inner == Inner.CINEMA && cinemaApp != null && (state.parkedForFilms || state.filmsFree)
             if (cinemaNow) CinemaRail(state, actions, Modifier.align(if (state.driverOnRight) Alignment.CenterEnd else Alignment.CenterStart)) { switcher = !switcher }
             else Controls(state, actions, areas, overview, switcher, Modifier.align(side), mediaFront, playingTitle,
                 playing = if (player != null && state.nowPlaying != null) splitOn else null, toggleSplit = { keepSplit(!split); switcher = false },

@@ -27,6 +27,9 @@ class FilmKindTest {
         assertEquals(CarSound.Kind.FILM, CarSound.kindOfName("com.disney.disneyplus"))
         assertEquals(CarSound.Kind.FILM, CarSound.kindOfName("ARD Mediathek"))
         assertEquals(CarSound.Kind.FILM, CarSound.kindOfName("RTL+"))
+        // System L-154: the television's apps
+        assertEquals(CarSound.Kind.FILM, CarSound.kindOfName("com.google.android.youtube.tv"))
+        assertEquals(CarSound.Kind.FILM, CarSound.kindOfName("SmartTube"))
         assertEquals(CarSound.Kind.FILM, CarSound.autoKindOf("com.google.android.youtube", "YouTube", none, cinema = false))
     }
 

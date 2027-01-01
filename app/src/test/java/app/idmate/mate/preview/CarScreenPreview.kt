@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -99,14 +100,14 @@ class CarScreenPreview {
     /** The car's density (183 dpi) on a 160-dpi canvas of 1920x1080 px; [factor]: Mate's bar 1.3, areas 1.0. */
     private fun car(factor: Float) = Density(183f / 160f * factor, 1f)
 
-    private fun shoot(name: String, content: @Composable () -> Unit) {
+    private fun shoot(name: String, before: () -> Unit = {}, content: @Composable () -> Unit) {
         // -PpreviewDay: every picture in the day look, as <name>-tag.png
         val day = System.getProperty("previewDay") != null
         if (day) Mate.night = false
-        try { shootNow(if (day && !name.startsWith("tag-")) "$name-tag" else name, content) } finally { if (day) Mate.night = true }
+        try { shootNow(if (day && !name.startsWith("tag-")) "$name-tag" else name, before, content) } finally { if (day) Mate.night = true }
     }
 
-    private fun shootNow(name: String, content: @Composable () -> Unit) {
+    private fun shootNow(name: String, before: () -> Unit, content: @Composable () -> Unit) {
         rule.setContent {
             CarTheme(night = Mate.night) {
                 Box(Modifier.size(1920.dp, 1080.dp).background(if (Mate.night) Color(0xFF101418) else Color(0xFFDDE6DA))) {
@@ -117,6 +118,7 @@ class CarScreenPreview {
                 }
             }
         }
+        before()
         val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
         val dir = File("build/preview").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -139,6 +141,27 @@ class CarScreenPreview {
                 CompositionLocalProvider(LocalDensity provides car(1.3f)) {
                     Box(Modifier.fillMaxSize().padding(top = 122.dp / (183f / 160f * 1.3f), bottom = 121.dp / (183f / 160f * 1.3f))) {
                         IdmateShell(state, previewNoActions, appContent = { _, m -> Box(m.background(Color(0xFF223344))) },
+                            overlay = {})
+                    }
+                }
+            }
+        } finally { net.prototux.aare.ui.car.CinemaControls.keys.value = null }
+    }
+
+    /** System L-154, I-201: a television app opened in the area "Kino", passenger mode on - its rail, the picture 16:9 beside it. */
+    @Test fun cinemaTelevision() {
+        if (System.getProperty("preview") == null) return
+        val app = net.prototux.aare.ui.car.CarAppEntry("yt", "com.google.android.youtube.tv", "YouTube (TV)", null, net.prototux.aare.ui.car.CarAppKind.STANDALONE)
+        net.prototux.aare.ui.car.CinemaControls.keys.value = net.prototux.aare.ui.car.CinemaControls.Keys({}, {}, {}, {}, {},
+            net.prototux.aare.ui.car.CinemaControls.Tv({}, { false }, {}))
+        try {
+            val state = net.prototux.aare.ui.car.CarUiState().apply { apps.add(app); filmsFree = true; headUnitName = "Volkswagen" }
+            fun tap(what: String) { rule.onNode(androidx.compose.ui.test.hasText(what) or androidx.compose.ui.test.hasContentDescription(what)).performClick(); rule.waitForIdle() }
+            shoot("kino-fernseher", before = { tap("Bereiche"); tap("Kino"); tap("YouTube (TV)") }) {
+                CompositionLocalProvider(LocalDensity provides car(1.3f)) {
+                    Box(Modifier.fillMaxSize().padding(top = 122.dp / (183f / 160f * 1.3f), bottom = 121.dp / (183f / 160f * 1.3f))) {
+                        IdmateShell(state, previewNoActions, appContent = { a, m -> Box(m.background(Color.Black), contentAlignment = Alignment.Center) {
+                            if (a.id == app.id) Box(Modifier.aspectRatio(16f / 9f).background(Color(0xFF7A1F1F)), contentAlignment = Alignment.Center) { Text(a.label, color = Color.White) } } },
                             overlay = {})
                     }
                 }
