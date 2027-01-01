@@ -125,6 +125,7 @@ internal fun CinemaMenu(chosen: List<CarAppEntry>, pick: (CarAppEntry) -> Unit) 
         all = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val pm = context.packageManager
             val px = (64 * context.resources.displayMetrics.density).toInt().coerceAtLeast(48)
+            val tv = TvApps.tvOnly(pm)
             TvApps.launchable(pm)
                 .filter { it != context.packageName && it !in chosen.map { c -> c.packageName } }
                 .mapNotNull { pkg -> runCatching {
@@ -132,7 +133,7 @@ internal fun CinemaMenu(chosen: List<CarAppEntry>, pick: (CarAppEntry) -> Unit) 
                     val icon = runCatching { pm.getApplicationIcon(info).let { d ->
                         android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
                             val c = android.graphics.Canvas(b); d.setBounds(0, 0, px, px); d.draw(c) } } }.getOrNull()
-                    CarAppEntry("cinema:$pkg", pkg, TvApps.label(context, info), icon, CarAppKind.STANDALONE)
+                    CarAppEntry("cinema:$pkg", pkg, TvApps.label(context, info, pkg in tv), icon, CarAppKind.STANDALONE)
                 }.getOrNull() }
                 .sortedBy { it.label.lowercase() }
         }

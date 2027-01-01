@@ -60,6 +60,8 @@ class LaunchHostService : ILaunchHost.Stub {
         if (how == null) Log.w(TAG, "created display ${displayId} but could not launch $packageName on it")
         lastReport = "display $displayId ${width}x$height ${dpi} dpi, $usedAs, flags $usedFlags (${if (usedFlags and FLAG_TRUSTED != 0) "trusted" else "not trusted"}" +
             "${if (usedFlags and FLAG_SYSTEM_DECORATIONS != 0) ", keyboard and decorations" else ""}); app ${if (how == null) "not launched" else "launched by $how"}"
+        // no app on it: said on the car's screen, not a black picture without a word (System L-154)
+        if (how == null) { stop(); return -1 }
         return displayId
     }
 
@@ -78,11 +80,14 @@ class LaunchHostService : ILaunchHost.Stub {
     }
 
     override fun key(eventTime: Long, action: Int, keyCode: Int) {
-        val ev = KeyEvent(eventTime, eventTime, action, keyCode, 0, 0, -1, 0, 0, SOURCE_KEYBOARD)
+        // the release tells when the key went down: an app tells a long press from a short one by it (System L-154)
+        val down = if (action == KeyEvent.ACTION_DOWN) eventTime.also { keyDownAt[keyCode] = it } else keyDownAt.remove(keyCode) ?: eventTime
+        val ev = KeyEvent(down, eventTime, action, keyCode, 0, 0, -1, 0, 0, SOURCE_KEYBOARD)
         setDisplayId(ev, displayId)
         inject(ev)
     }
 
+    private val keyDownAt = java.util.concurrent.ConcurrentHashMap<Int, Long>()
     @Volatile private var lastReport = ""
     private val failures = java.util.Collections.synchronizedList(ArrayList<String>())
     @Volatile private var usedFlags = 0
@@ -172,7 +177,7 @@ class LaunchHostService : ILaunchHost.Stub {
         return runCatching {
             val p = ProcessBuilder("am", "start", "--display", onDisplay.toString(), "-n", component).redirectErrorStream(true).start()
             val out = p.inputStream.bufferedReader().readText()
-            if (p.waitFor() == 0 && !out.contains("Error")) "am start" else { Log.w(TAG, "am start: $out"); null }
+            if (p.waitFor() == 0 && !Regex("(?m)^Error").containsMatchIn(out)) "am start" else { Log.w(TAG, "am start: $out"); null }
         }.getOrNull()
     }
 

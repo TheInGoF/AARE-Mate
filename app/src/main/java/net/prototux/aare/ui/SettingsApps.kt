@@ -263,12 +263,13 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
 private fun launchableApps(ctx: android.content.Context): List<Triple<String, String, android.graphics.Bitmap?>> {
     val pm = ctx.packageManager
     // System L-154: apps made for a television too
+    val tv = TvApps.tvOnly(pm)
     return TvApps.launchable(pm)
         .filter { it != ctx.packageName }
         .mapNotNull { pkg ->
             val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return@mapNotNull null
             val icon = runCatching { pm.getApplicationIcon(info).toBitmap(96, 96) }.getOrNull()
-            Triple(pkg, TvApps.label(ctx, info), icon)
+            Triple(pkg, TvApps.label(ctx, info, pkg in tv), icon)
         }.sortedBy { it.second.lowercase() }
 }
 @Composable

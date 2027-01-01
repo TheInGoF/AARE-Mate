@@ -94,6 +94,17 @@ class CinemaUxTest {
         assertEquals(listOf("back"), asked)
     }
 
+    /** System I-201: another area opened while a cinema app was in front has the ordinary bar, without the cinema's rail. */
+    @Test fun anotherAreaHasTheOrdinaryBar() {
+        CinemaControls.keys.value = CinemaControls.Keys({}, {}, {}, {}, {})
+        val car = rule.showCar { parkedForFilms = true; screen = CarScreen.App(Sample.YOUTUBE) }
+        car.shows("Kino-Apps")
+        val t = car.task()
+        t.bereiche()
+        t.tap("Messenger")
+        car.lacks("Kino-Apps"); car.lacks("Letzte Apps")
+    }
+
     /** System L-154: a television app's rail - play and pause and what a tap means, in the place of Android's keys. */
     @Test fun televisionRail() {
         val asked = ArrayList<String>()

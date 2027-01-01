@@ -62,6 +62,40 @@ class TvRemoteTest {
         assertEquals(List(10) { right }, keys)
     }
 
+    /** Between a tap and a whole step: let go there it is one key, never OK. */
+    @Test fun aShortFlickIsOneKey() {
+        val r = TvRemote(100f, Offset(500f, 500f))
+        assertEquals(null, r.flick(Offset(530f, 510f))); assertFalse(r.drawn(Offset(530f, 510f)))
+        assertTrue(r.drawn(Offset(545f, 500f)))
+        assertEquals(right, r.flick(Offset(545f, 510f))); assertEquals(up, r.flick(Offset(490f, 440f)))
+        // after a key the rest of the way is no further one
+        r.move(Offset(610f, 500f))
+        assertEquals(null, r.flick(Offset(660f, 500f)))
+    }
+
+    /** The finger's place on the app's own display, whatever size the picture is drawn in. */
+    @Test fun theTouchOnTheAppsDisplay() {
+        val p = TvPicture(1920, 900)
+        assertEquals(Offset(0f, 0f), p.onDisplay(Offset(160f, 0f), 1600, 900))
+        assertEquals(Offset(800f, 450f), p.onDisplay(Offset(960f, 450f), 1600, 900))
+        // drawn at half the size the display was started with
+        assertEquals(Offset(1600f, 900f), TvPicture(800, 450).onDisplay(Offset(800f, 450f), 1600, 900))
+    }
+
+    /** A touch on the black beside the picture is none of the app's. */
+    @Test fun besideThePicture() {
+        val p = TvPicture(1920, 900)
+        assertFalse(p.has(Offset(159f, 400f))); assertTrue(p.has(Offset(160f, 0f)))
+        assertTrue(p.has(Offset(1759f, 899f))); assertFalse(p.has(Offset(1760f, 400f)))
+    }
+
+    /** Started in the small field the app still gets a display it can be drawn large from. */
+    @Test fun theDisplayIsNeverTooSmall() {
+        assertEquals(1280 to 720, tvDisplaySize(310))
+        assertEquals(1600 to 900, tvDisplaySize(900))
+        assertEquals(213, tvDpi(720))
+    }
+
     /** The picture is 16:9 in the middle; a television's density makes it 540 dp high. */
     @Test fun thePicture() {
         val wide = TvPicture(1920, 900)
@@ -100,11 +134,39 @@ class TvRemoteTest {
     @Test fun aFingerHeldPressesUntilItIsLifted() {
         show()
         rule.onNodeWithTag("tv").performTouchInput { down(Offset(50f, 50f)) }
-        rule.mainClock.advanceTimeBy(1_500)
+        // longer than on the tablet: the car's screen is slower
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(emptyList<String>(), said)
+        rule.mainClock.advanceTimeBy(900)
         assertEquals(listOf("down 50,50"), said)
         rule.onNodeWithTag("tv").performTouchInput { moveBy(Offset(120f, 0f)); up() }
         rule.waitForIdle()
         assertEquals(listOf("down 50,50", "up 50,50"), said)
+    }
+
+    /** Of a fast swipe the car may report only the start and the end: its whole way counts. */
+    @Test fun aFastSwipeWithoutReportsBetween() {
+        show()
+        rule.onNodeWithTag("tv").performTouchInput { down(Offset(300f, 100f)); advanceEventTime(90); updatePointerTo(0, Offset(140f, 110f)); up() }
+        rule.waitForIdle()
+        assertEquals(listOf("left", "left", "left"), said)
+    }
+
+    @Test fun aShortFlickPressesNothing() {
+        show()
+        rule.onNodeWithTag("tv").performTouchInput { down(Offset(300f, 100f)); moveBy(Offset(-15f, 0f)); moveBy(Offset(-15f, 0f)); up() }
+        rule.waitForIdle()
+        assertEquals(listOf("left"), said)
+    }
+
+    /** A slow swipe, short of the first key for long: no long OK in between. */
+    @Test fun aSlowSwipeIsNoHold() {
+        show()
+        rule.onNodeWithTag("tv").performTouchInput { down(Offset(300f, 100f)); moveBy(Offset(-30f, 0f)) }
+        rule.mainClock.advanceTimeBy(3_000)
+        rule.onNodeWithTag("tv").performTouchInput { moveBy(Offset(-30f, 0f)); up() }
+        rule.waitForIdle()
+        assertEquals(listOf("left"), said)
     }
 
     // ------------------------------------------------------------ which apps
@@ -138,6 +200,7 @@ class TvRemoteTest {
         fun label(pkg: String) = TvApps.label(c, pm.getApplicationInfo(pkg, 0))
         assertEquals("YouTube (TV)", label("com.google.android.youtube.tv")); assertEquals("YouTube", label("com.google.android.youtube"))
         assertEquals("ARTE TV", label("arte"))
+        assertEquals(setOf("com.google.android.youtube.tv", "arte"), TvApps.tvOnly(pm))
     }
 
     /** What a tap means is kept for each app; OK at the start. */

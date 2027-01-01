@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import app.idmate.mate.shell.CINEMA_ASPECT
 import app.idmate.mate.shell.TvApps
 import app.idmate.mate.shell.TvPicture
+import app.idmate.mate.shell.tvDisplaySize
 import app.idmate.mate.shell.tvDpi
 import app.idmate.mate.shell.tvRemote
 import app.idmate.mate.theme.Mate
@@ -79,6 +80,9 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
     val tv = remember(packageName) { TvApps.isTv(context.packageManager, packageName) }
     var tapTouches by remember(packageName) { mutableStateOf(TvApps.touches(context, packageName)) }
     fun dpi(h: Int) = if (tv) tvDpi(h) else cinemaDpi(runtime.appDensityDpi)
+    // a television app's display keeps the size it was started with, the picture is only drawn larger or smaller: a new
+    // size means a new density, and with it many apps start their screen - and the film - anew
+    val tvDisplay = remember(packageName) { IntArray(2) }
     val leave: () -> Unit = { cinemaMenu?.invoke() ?: run { runtime.ui.screen = CarScreen.Launcher } }
     // left (onDispose): a connect still waiting in its thread must not start a display nobody stops
     val cancelled = remember(packageName) { java.util.concurrent.atomic.AtomicBoolean(false) }
@@ -153,16 +157,18 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
                             override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
                                 val sf = Surface(st).also { surface = it }
                                 val live = java.util.concurrent.atomic.AtomicBoolean(true).also { alive = it }
+                                val (dw, dh) = if (tv) tvDisplaySize(h) else w to h
+                                if (tv) { tvDisplay[0] = dw; tvDisplay[1] = dh; st.setDefaultBufferSize(dw, dh) }
                                 // connect() blocks (binds Shizuku), so do it off the main thread.
                                 starter.execute {
                                     if (launcher.connect() && live.get() && !cancelled.get()) {
-                                        var id = launcher.start(sf, w, h, dpi(h), packageName)
+                                        var id = launcher.start(sf, dw, dh, dpi(dh), packageName)
                                         // System I-149: refused at once (the surface not quite ready, the tablet's screen just woken):
                                         // once more after a moment, with what Android said the first time in the log
                                         if (id < 0 && live.get() && !cancelled.get()) {
                                             net.prototux.aare.DiagLog.add("cinema: $packageName - first try refused: " + launcher.report().ifEmpty { "no display" } + " - trying again", area = "CAR")
                                             Thread.sleep(RETRY_MS)
-                                            if (live.get() && !cancelled.get()) id = launcher.start(sf, w, h, dpi(h), packageName)
+                                            if (live.get() && !cancelled.get()) id = launcher.start(sf, dw, dh, dpi(dh), packageName)
                                         }
                                         // gone while it started: stopped at once
                                         if (id >= 0 && (!live.get() || cancelled.get())) { launcher.stop(); return@execute }
@@ -172,6 +178,8 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
                                 }
                             }
                             override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                                // the view has just given the texture its own new size: back to the display's
+                                if (tv) { st.setDefaultBufferSize(tvDisplay[0], tvDisplay[1]); return }
                                 val sf = surface ?: Surface(st).also { surface = it }
                                 launcher.resize(sf, w, h, dpi(h))
                                 // System I-179: the app's display in the field has the video's shape - to see it in the log
@@ -198,10 +206,11 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
                 tvRemote(step = { size.height * if (miniNow.value) TV_STEP_SMALL else TV_STEP }, key = { if (started) press(it) }) { down, at ->
                     val t = android.os.SystemClock.uptimeMillis()
                     if (down) downAt = t
-                    val p = TvPicture(size.width, size.height)
-                    if (!started) Unit
+                    val picture = TvPicture(size.width, size.height)
+                    val p = picture.onDisplay(at, tvDisplay[0], tvDisplay[1])
+                    if (!started || tapTouches && !picture.has(at)) Unit
                     else if (!tapTouches) launcher.key(t, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER)
-                    else launcher.touch(downAt, t, if (down) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_UP, at.x - p.left, at.y - p.top, 0)
+                    else launcher.touch(downAt, t, if (down) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_UP, p.x, p.y, 0)
                 }
             })
             // Forward the car's touches to the launched app's display (single pointer for now).
@@ -258,9 +267,12 @@ internal fun CinemaKey(icon: androidx.compose.ui.graphics.vector.ImageVector, la
  */
 private fun cinemaDpi(appDpi: Int): Int = (appDpi * 1.4f).toInt()
 
-/** System L-154: the finger's way for one arrow key, of the picture's height; twice that in the small field beside the map. */
-private const val TV_STEP = 0.1f
-private const val TV_STEP_SMALL = 0.2f
+/**
+ * System L-154: the finger's way for one arrow key, of the picture's height; more in the small field beside the map. Not
+ * too short: the car shows the mark moving a moment after the finger, a swipe should not run past the entry meant.
+ */
+private const val TV_STEP = 0.14f
+private const val TV_STEP_SMALL = 0.24f
 
 /** I-149: the second try at a refused display, after this. */
 private const val RETRY_MS = 800L

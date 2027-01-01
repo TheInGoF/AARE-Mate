@@ -297,10 +297,6 @@ internal fun Controls(
     // beside reception and battery: what is listening or watching right now
     parts += { InUseDots() }
     if (!naviFront) parts += { PhoneStatusIcons(offline = Mate.warn) }
-    // a film in front (Kino, 18.11.2026: "Ich hätte dann unten links eigentlich nur noch den Mikrofonknopf und das
-    // Mate-Bedienfeld ohne die ganzen Zusatzinfos. Alles andere wäre aus"): the microphone and the area button, nothing else
-    val cinemaFront = (state.screen as? CarScreen.App)?.let { sc -> state.app(sc.appId)?.kind == CarAppKind.STANDALONE } == true
-    if (cinemaFront) { parts.clear(); parts += voice; parts += gap; parts += areaButton }
     // The bar, and - when a title is to be named - a slim strip that runs on from its lower edge, away from the
     // driver: the same dimmed patch, the bar's corner there left square and the step between them rounded.
     val r = 18.dp

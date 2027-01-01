@@ -28,10 +28,14 @@ internal object TvApps {
     fun launchable(pm: PackageManager): List<String> =
         (starts(pm, Intent.CATEGORY_LAUNCHER) + starts(pm, Intent.CATEGORY_LEANBACK_LAUNCHER)).distinct()
 
-    /** The app's name, a television app's marked as one: YouTube's two apps have much the same name. */
-    fun label(c: Context, info: ApplicationInfo): String {
+    /** The apps made for a television only, all at once: for a list of every app ([label]). */
+    fun tvOnly(pm: PackageManager): Set<String> =
+        starts(pm, Intent.CATEGORY_LEANBACK_LAUNCHER).toSet() - starts(pm, Intent.CATEGORY_LAUNCHER).toSet()
+
+    /** The app's name, a television app's ([tv]) marked as one: YouTube's two apps have much the same name. */
+    fun label(c: Context, info: ApplicationInfo, tv: Boolean = isTv(c.packageManager, info.packageName)): String {
         val name = c.packageManager.getApplicationLabel(info).toString()
-        return if (isTv(c.packageManager, info.packageName) && !TV.containsMatchIn(name)) c.getString(R.string.cinema_tv_app, name) else name
+        return if (tv && !TV.containsMatchIn(name)) c.getString(R.string.cinema_tv_app, name) else name
     }
 
     private fun starts(pm: PackageManager, category: String, pkg: String? = null): List<String> = runCatching {
@@ -54,7 +58,21 @@ internal class TvPicture(width: Int, height: Int) {
     val h: Int = minOf(height.toFloat(), width / CINEMA_ASPECT).toInt()
     val left: Float = (width - w) / 2f
     val top: Float = (height - h) / 2f
+
+    /** The finger's place ([at], on the screen) on the app's own display, [displayW] x [displayH]: that keeps the size it was started with. */
+    fun onDisplay(at: Offset, displayW: Int, displayH: Int): Offset =
+        Offset((at.x - left) * displayW / w.coerceAtLeast(1), (at.y - top) * displayH / h.coerceAtLeast(1))
+
+    /** The finger is on the picture, not on the black beside it. */
+    fun has(at: Offset): Boolean = at.x >= left && at.x < left + w && at.y >= top && at.y < top + h
 }
+
+/** The size of a television app's own display, drawn [heightPx] high: never below [TV_MIN_HEIGHT] - started in the small field it stays sharp when it is made large. */
+internal fun tvDisplaySize(heightPx: Int): Pair<Int, Int> = heightPx.coerceAtLeast(TV_MIN_HEIGHT).let { h -> (h * CINEMA_ASPECT).toInt() to h }
+private const val TV_MIN_HEIGHT = 720
+
+/** A finger lying still on a television app is the long OK after this: twice the tablet's own time, for the car's slower screen. */
+internal const val TV_HOLD_MS = 800L
 
 /** The density a television app expects: its picture is 540 dp high on every television (960 x 540). */
 internal fun tvDpi(heightPx: Int): Int = (heightPx * 160f / 540f).toInt().coerceAtLeast(120)
@@ -69,6 +87,17 @@ internal class TvRemote(private val step: Float, start: Offset) {
     var moved = false
         private set
 
+    /** Drawn, though not far enough for a key yet: neither a tap nor a finger held still. */
+    fun drawn(to: Offset): Boolean = maxOf(abs(to.x - from.x), abs(to.y - from.y)) >= step * FLICK
+
+    /** A short flick, let go at [to] before the first key's way: one key all the same. Null: a tap. */
+    fun flick(to: Offset): Int? = if (moved || !drawn(to)) null else towards(to.x - from.x, to.y - from.y)
+
+    private fun towards(dx: Float, dy: Float): Int = when {
+        abs(dx) >= abs(dy) -> if (dx > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+        else -> if (dy > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
+    }
+
     fun move(to: Offset): List<Int> {
         val keys = ArrayList<Int>()
         while (true) {
@@ -76,41 +105,53 @@ internal class TvRemote(private val step: Float, start: Offset) {
             val dy = to.y - from.y
             if (maxOf(abs(dx), abs(dy)) < step) return keys
             moved = true
+            keys += towards(dx, dy)
             // along the way the finger takes most; what it strayed to the side does not add up to a key of its own
-            if (abs(dx) >= abs(dy)) {
-                keys += if (dx > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
-                from = Offset(from.x + if (dx > 0) step else -step, to.y)
-            } else {
-                keys += if (dy > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
-                from = Offset(to.x, from.y + if (dy > 0) step else -step)
-            }
+            from = if (abs(dx) >= abs(dy)) Offset(from.x + if (dx > 0) step else -step, to.y)
+                else Offset(to.x, from.y + if (dy > 0) step else -step)
         }
+    }
+
+    private companion object {
+        /** From this part of a key's way on the finger is drawn, not laid on. */
+        const val FLICK = 0.4f
     }
 }
 
 /**
  * The touches over a television app: a swipe gives arrow keys ([key]), a tap [press]es and lets go, a finger held presses
  * until it is lifted (the remote's long OK: an entry's menu). [step]: the way for one key, in pixels.
+ *
+ * The car's screen reports touches later and less often than a tablet's own (01.01.2027: "dass das Car-Touchscreen ein wenig
+ * langsamer ist als ein natives Touchscreen"): a finger counts as held only after [TV_HOLD_MS], and a fast swipe of which
+ * only the start and the end arrive counts its whole way.
  */
 internal suspend fun PointerInputScope.tvRemote(step: () -> Float, key: (Int) -> Unit, press: (down: Boolean, at: Offset) -> Unit) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
     down.consume()
     val remote = TvRemote(step(), down.position)
-    val holdAt = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis
+    val holdAt = down.uptimeMillis + TV_HOLD_MS
     var now = down.uptimeMillis
+    var at = down.position
     var held = false
     try {
         while (true) {
-            val event = if (held || remote.moved) awaitPointerEvent() else withTimeoutOrNull((holdAt - now).coerceAtLeast(1)) { awaitPointerEvent() }
+            // a slow swipe is not a finger held: the long OK only while it lies still
+            val event = if (held || remote.moved || remote.drawn(at)) awaitPointerEvent() else withTimeoutOrNull((holdAt - now).coerceAtLeast(1)) { awaitPointerEvent() }
             if (event == null) { held = true; press(true, down.position); continue }
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
             change.consume()
             now = change.uptimeMillis
+            at = change.position
+            // the end's place too: it may be the first report after the start
+            if (!held) remote.move(at).forEach(key)
             if (!change.pressed) {
-                if (!held && !remote.moved) { press(true, down.position); press(false, down.position) }
+                val flick = remote.flick(at)
+                if (held || remote.moved) Unit
+                else if (flick != null) key(flick)
+                else { press(true, down.position); press(false, down.position) }
                 break
             }
-            if (!held) remote.move(change.position).forEach(key)
         }
     } finally {
         if (held) press(false, down.position)
