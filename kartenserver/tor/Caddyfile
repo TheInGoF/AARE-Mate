@@ -1,4 +1,14 @@
 :8090 {
+	# Zugriffsprotokoll für die Live-Seite (karten-regionen, Port 8095, /live); lesbar für den anderen Container
+	log {
+		output file /var/log/caddy/zugriff.log {
+			roll_size 10MiB
+			roll_keep 5
+			mode 0644
+		}
+		format json
+	}
+
 	# Lebenszeichen für den Healthcheck: ohne Token, verrät nichts
 	handle /gesund {
 		respond "ok" 200
@@ -51,5 +61,17 @@
 			respond 404
 		}
 		respond 404
+	}
+}
+
+# Valhalla und Photon direkt für Dienste auf dem NAS (IDmate, Roundtrip): nur von dieser Adresse, ohne Geräte-Token
+:8003 {
+	route {
+		@fremd not remote_ip {$DIENSTE_VON:127.0.0.1}
+		respond @fremd 403
+		handle_path /suche/* {
+			reverse_proxy photon:2322
+		}
+		reverse_proxy valhalla:8002
 	}
 }

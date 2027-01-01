@@ -1,16 +1,21 @@
 # Kartenserver für Mate
 
-Ein Docker-Stack „karten“ auf dem NAS liefert Mate Navi (und dem IDmate-Dashboard, Roundtrip) Kacheln, Routing, Suche,
-Verkehr und Offline-Regionspakete. Die App erreicht ihn nur über Tailscale und nur über das **Tor** (Port 8090) mit einem
-Geräte-Token.
+Ein Docker-Stack „karten“ auf einem eigenen Server liefert Mate Navi (und dem IDmate-Dashboard, Roundtrip) Kacheln, Routing,
+Suche, Verkehr und Offline-Regionspakete. Die App erreicht ihn nur über Tailscale und nur über das **Tor** (Port 8090) mit einem
+Geräte-Token. Das NAS hält die Planet-Kacheln (NFS) und reicht die Anfragen der App an das Tor weiter.
 
 ```
- Tablet (Mate) ── Tailscale ──► karten-tor :8090 ──┬─ /kacheln/*   → karten-tiles (go-pmtiles, Protomaps-Planet)
-                                  │                 ├─ /route/*     → karten-valhalla (Route, Matrix, Höhen, Isochrone)
-                                  │                 ├─ /suche/*     → karten-photon (Suche, Rückwärtssuche)
-                                  │                 ├─ /verkehr/*   → TomTom Traffic (Schlüssel bleibt auf dem Server)
-                                  │                 └─ /pakete/*    → Offline-Regionspakete (Dateien)
+ Tablet (Mate) ── Tailscale ──► NAS :8090 (reicht nur weiter)
+                                  │ Heimnetz
+                                  ▼
+                      Server: karten-tor :8090 ───┬─ /kacheln/*   → karten-tiles (go-pmtiles, Protomaps-Planet)
+                                  │               ├─ /route/*     → karten-valhalla (Route, Matrix, Höhen, Isochrone)
+                                  │               ├─ /suche/*     → karten-photon (Suche, Rückwärtssuche)
+                                  │               ├─ /verkehr/*   → TomTom Traffic (Schlüssel bleibt auf dem Server)
+                                  │               ├─ /sammeln/*   → karten-sammeln (Bewertungen, Schild-Korrekturen)
+                                  │               └─ /pakete/*    → Offline-Regionspakete (Dateien)
                                   └─ forward_auth ──► karten-schluessel (Geräte-Tokens, /koppeln)
+ IDmate, Roundtrip (NAS) ── Heimnetz ──► karten-tor :8003 (Valhalla, /suche/* Photon; ohne Token, nur von DIENSTE_VON)
  Browser (Admin) ── LAN/Tailscale ──► karten-regionen :8095 (Regionen wählen → Regionspakete, Höhenkacheln)
 ```
 
@@ -25,22 +30,24 @@ Geräte-Token.
 | `sammeln/sammel_dienst.py` | Sammelstelle: Ladebewertungen und Schild-Korrekturen von Mate, anonym (SQLite) |
 
 Keine Adressen, Tokens oder Schlüssel in diesem Ordner: sie stehen als Umgebungsvariablen in Portainer
-(`TOMTOM_KEY`, `REGIONEN_PASS`, `SAMMELN_PASS`, `BASIS_URL`, übergangsweise `MATE_TOKEN`).
+(`GEODATEN`, `KACHELN`, `DIENSTE_VON`, `BASIS_URL`, `TOMTOM_KEY`, `REGIONEN_PASS`, `SAMMELN_PASS`; Bedeutung oben im Compose).
+
+**Diese Dateien gehören auf den Server, auf dem die Dienste laufen, nicht auf das NAS.** Das `tor/Caddyfile` sucht die Dienste im
+Docker-Netz `karten`; auf einem Rechner, der nur weiterreicht, findet es keinen („bad address“, 502).
 
 ## Dienste und Ports
 
-| Dienst | Container | Port | Daten (`/volume1/docker/karten/…`) |
+| Dienst | Container | Port | Daten (`GEODATEN/…`) |
 |---|---|---|---|
-| Tor (Zugang der App) | `karten-tor` | 8090 | `tor/Caddyfile` |
-| Routing | `karten-valhalla` | 8002 | `valhalla/` (Europa-Kacheln, Konfiguration) |
-| Suche | `karten-photon` | 2322 | `photon/` (Europa-Index, ~46 GB) |
-| Kacheln | `karten-tiles` | 8581 | `tiles/` (Protomaps-Planet, ~140 GB) |
+| Tor (Zugang der App; 8003 für IDmate, Roundtrip) | `karten-tor` | 8090, 8003 | `tor/Caddyfile`, `tor/logs/` |
+| Routing | `karten-valhalla` | – (nur im Netz, 8002) | `valhalla/` (Europa-Kacheln, Konfiguration) |
+| Suche | `karten-photon` | – (nur im Netz, 2322) | `photon/` (Europa-Index, ~46 GB) |
+| Kacheln | `karten-tiles` | – (nur im Netz, 8080) | `KACHELN` (Protomaps-Planet, ~140 GB, auf dem NAS) |
 | Kopplung | `karten-schluessel` | – (nur im Netz) | `schluessel/daten/` (nur Prüfsummen) |
 | Offline-Karten, Höhen | `karten-regionen` | 8095 | `regionen/daten/`, `pakete/`, `valhalla/elevation_data/` |
 | Sammelstelle | `karten-sammeln` | 8096 (Webseite) | `sammeln/daten/` (`sammeln.db`) |
 
-Ports 8002, 2322, 8581, 8095, 8096 nur für LAN und Tailscale freigeben (DSM-Firewall, TCP). Der Router leitet keinen davon ins
-Internet weiter.
+Ports 8003, 8095, 8096 nur für LAN und Tailscale freigeben. Der Router leitet keinen davon ins Internet weiter.
 
 ## Schnittstellen für die App (über das Tor)
 
@@ -63,10 +70,12 @@ Jede Anfrage außer `/koppeln` trägt `Authorization: Bearer <Geräte-Token>`; s
 
 ## Einrichten
 
-1. Netz und Ordner: `docker network create karten`, darunter `valhalla/`, `photon/`, `tiles/`, `tor/`, `schluessel/daten/`,
+1. Netz und Ordner: `docker network create karten`, in `GEODATEN` die Ordner `valhalla/`, `photon/`, `tor/logs/`, `schluessel/daten/`,
    `regionen/daten/`, `pakete/`, `sammeln/daten/` anlegen; die Dateien dieses Ordners an ihre Stelle kopieren.
 2. Stack „karten“ in Portainer aus `docker-compose.yml` anlegen, Umgebungsvariablen setzen.
 3. Nach jeder Änderung am Caddyfile: `docker restart karten-tor`.
+4. Weiterreichen auf dem NAS: ein Caddy mit nur `:8090 { reverse_proxy <server>:8090 }` (auf drei Zeilen). Gepackte Antworten, Token und
+   Teil-Downloads gehen unverändert durch. Prüfen: `/gesund` sagt „ok“, `/route/status` ohne Token 401; 502 = Server nicht erreichbar.
 
 ### Gepackte Antworten
 Das Tor packt alles unter `/route/*` (`encode gzip`): Routen sind JSON und im Mobilfunk bis über 1 MB groß, gepackt bleibt etwa ein
@@ -84,18 +93,18 @@ Ein anderer Stack, der `valhalla` nutzt (IDmate), hängt sich mit `networks: [de
 alten Pfaden suchen – ein fehlender Bind-Mount bricht den Deploy ab, nachdem die alten Container schon entfernt sind.
 
 ### Kacheln
-Roundtrip lädt und erneuert den Protomaps-Planeten selbst (`TILE_URL=/tiles/planet.pmtiles`, alle 60 Tage). Der Ordner
-`tiles/` liegt im Stack „karten“ und wird in Roundtrip als `/data/tiles` eingebunden; `karten-tiles` liest ihn nur.
-Nach einer Erneuerung `karten-tiles` neu starten (DSM-Aufgabenplaner, wöchentlich `docker restart karten-tiles`).
+Roundtrip (auf dem NAS) lädt und erneuert den Protomaps-Planeten selbst (`TILE_URL=/tiles/planet.pmtiles`, alle 60 Tage) und bindet
+den Ordner als `/data/tiles` ein. Der Server hat denselben Ordner über NFS (`KACHELN`); `karten-tiles` liest ihn nur.
+Nach einer Erneuerung `karten-tiles` auf dem Server neu starten (wöchentlich per cron `docker restart karten-tiles`).
 
 ### Photon
-Den Index nicht auf dem NAS entpacken, sondern auf dem Build-PC mit **demselben Image-Digest** laden:
+Den Index nicht auf dem Server entpacken, sondern auf dem Build-PC mit **demselben Image-Digest** laden:
 ```sh
 docker run -d --name photon-bau -p 2322:2322 -e REGION=europe -e UPDATE_STRATEGY=SEQUENTIAL \
   -v ~/kartenserver/photon:/photon/data rtuszik/photon-docker@sha256:<digest>
 ```
 Danach stoppen, Ordner per rsync nach `photon/` kopieren (WSL: IP-Adresse statt Windows-Name), Besitz setzen:
-`chown -R 9011:9011 /volume1/docker/karten/photon`. Auf dem NAS läuft Photon mit `UPDATE_STRATEGY=DISABLED`.
+`chown -R 9011:9011 <GEODATEN>/photon`. Auf dem Server läuft Photon mit `UPDATE_STRATEGY=DISABLED`.
 Update alle 1–2 Monate genauso (auf dem Build-PC mit `FORCE_UPDATE=TRUE`). Die Log-Warnung `RssAnon line not found`
 ist harmlos (älterer DSM-Kernel).
 
@@ -107,10 +116,9 @@ docker exec karten-schluessel python /app/schluessel.py liste
 docker exec karten-schluessel python /app/schluessel.py sperren "<Gerätename>"
 ```
 QR-Inhalt: `{"v":1,"u":"<BASIS_URL>","c":"<code>"}`. Die App schickt `POST /koppeln` und erhält ihren eigenen Token.
-Geräte-Tokens verfallen nicht; gespeichert werden nur SHA-256-Werte. Der Übergangs-Token `MATE_TOKEN` gilt, bis die
-Zeile im Block `schluessel` gelöscht ist.
+Geräte-Tokens verfallen nicht; gespeichert werden nur SHA-256-Werte.
 
-Zum Testen auf dem NAS selbst:
+Zum Testen auf dem Server selbst:
 ```sh
 T=$(curl -s -X POST localhost:8090/koppeln -d '{"code":"<CODE>"}' | sed 's/.*"token": "\([0-9a-f]*\)".*/\1/'); echo ${#T}
 ```
@@ -128,14 +136,14 @@ NAS nur Port 8090:
     {"src": ["autogroup:member"], "dst": ["*"],   "ip": ["*"]},
     {"src": ["tag:mate"],         "dst": ["nas"], "ip": ["tcp:8090"]}
   ],
-  "tests": [ {"src": "tag:mate", "accept": ["<IP>:8090"], "deny": ["<IP>:8581", "<IP>:8002", "<IP>:2322"]} ]
+  "tests": [ {"src": "tag:mate", "accept": ["<IP>:8090"], "deny": ["<IP>:8003", "<IP>:8095", "<IP>:8096"]} ]
 }
 ```
 Im Heim-WLAN über die LAN-Adresse gelten diese Regeln nicht; die App nutzt deshalb nur den `ts.net`-Namen.
 
 ## Offline-Karten (Regionspakete)
 
-`http://<nas>:8095` (admin / `REGIONEN_PASS`). Oben die gewählten Regionen mit Größe, Datenstand, Rhythmus und Zustand
+`http://<server>:8095` (admin / `REGIONEN_PASS`). Oben die gewählten Regionen mit Größe, Datenstand, Rhythmus und Zustand
 („Neu bauen“, „Entfernen“), darunter alle Regionen von Geofabrik als Baum (Kontinent → Land → Bundesland) mit Suche zum
 Hinzufügen. Eine gewählte Region enthält ihre Unterregionen: ist „Germany“ gewählt, sind die Bundesländer nicht zusätzlich
 wählbar; wird eine Oberregion gewählt, gehen gewählte Unterregionen in ihr auf (ihre Pakete bleiben, bis die Oberregion gebaut
