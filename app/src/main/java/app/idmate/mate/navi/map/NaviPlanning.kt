@@ -197,6 +197,8 @@ internal suspend fun NaviScreenState.charged(c: NaviSession.Choice, car: EnergyM
         }
     }
     drive.track.parts?.let { chargeLog("charging: ${c.kind} energy: $it") }
+    // Navi L-085: the times learned on the route's roads, asked for with the limits - nearly always in by now
+    app.idmate.mate.navi.route.LearnedTimes.settled(LEARNED_WAIT_MS)
     out.notes.forEach { chargeLog("charging: ${c.kind} $it") }
     if (out.first.field.isNotEmpty()) chargeLog("charging: ${c.kind} candidates - ${out.first.field}")
     // a plan that does not reach the destination with its stops: every stop into the log (P-044)
@@ -280,9 +282,9 @@ internal fun NaviScreenState.switchToPlan(c: NaviSession.Choice, car: EnergyMode
         // Navi I-075 (27.11.2026: "an der Ladestation vorbei navigiert … was dann, wenn ich mit 5 % auf der Autobahn stehen
         // bleibe?"): the stops of this plan are needed - the route goes over them, however much longer than the route
         // without them (I-067 kept that route and only showed the stops beside it); the plan itself weighed the detours
-        val nowS = (session.state.value.tripState as? TripState.Navigating)?.let { NaviWayTime.leftS(it) }
+        val nowS = (session.state.value.tripState as? TripState.Navigating)?.let { NaviWayTime.leftS(it, learned = false) }
         if (nowS != null) chargeLog("charging: plan done while driving - the route over its stops %+.0f min against the route now"
-            .format(java.util.Locale.ROOT, (NaviWayTime.wholeS(r) - nowS) / 60))
+            .format(java.util.Locale.ROOT, (NaviWayTime.wholeS(r, learned = false) - nowS) / 60))
         val plan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             ChargePlanner.replay(guidedTrack(r, now), now, now.socPercent, stops.map { it.charger }, ChargePlanner.Rules.of(net.prototux.aare.Settings(context)))
         }
@@ -339,7 +341,11 @@ internal fun NaviScreenState.askDelay(o: RouteOption) {
         val line = raw(o.route)
         val inc = runCatching { NaviTraffic.incidentsAlong(context, line) }.getOrNull() ?: return@launch
         val flow = runCatching { NaviJams.flowAlong(context, line) }.getOrNull().orEmpty()
-        val delayS = NaviJams.routeDelayS(inc, flow) { m -> freeMs(o.route, m) }
+        // Navi L-085: without what the times learned on the roads have in them already
+        app.idmate.mate.navi.route.LearnedTimes.settled(LEARNED_WAIT_MS)
+        val free = { m: Double -> freeMs(o.route, m) }
+        val delayS = (NaviJams.routeDelayS(inc, flow, free) -
+            app.idmate.mate.navi.route.LearnedTimes.everyDayS(o.route, NaviJams.jams(inc, flow, 0.0, free))).coerceAtLeast(0.0)
         // only for the route still shown for its kind
         if (!traffic.received(o.kind, o.route, Math.round(delayS / 60).toInt())) return@launch
         net.prototux.aare.DiagLog.add("route %s: %.0f min of traffic now (%d report(s), %d slow stretch(es) on the first km)".format(java.util.Locale.ROOT,

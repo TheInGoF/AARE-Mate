@@ -76,6 +76,8 @@ internal const val KEPT_TARGET_MS = 20_000L
 internal const val TIMES_MS = 30_000L
 /** Navi I-071: how long a charging plan waits for the route's speed limits (asked beside the heights). */
 internal const val LIMITS_WAIT_MS = 6_000L
+/** Navi L-085: how long a finished plan waits for the times learned on its roads (asked right after the limits). */
+internal const val LEARNED_WAIT_MS = 1_500L
 internal const val STOP_PX = 64
 internal const val ARRIVAL_DELAY_MS = 3000L
 /**

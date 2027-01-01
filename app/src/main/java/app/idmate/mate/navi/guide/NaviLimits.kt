@@ -44,6 +44,9 @@ internal class NaviLimits internal constructor(private val points: List<Position
      */
     fun of(guided: Any?): Boolean = route == null || route === guided
 
+    /** One road of the route between two junctions: its OpenStreetMap way, from which point to which, and the map's own speed there. */
+    class Road(val way: Long, val from: Int, val to: Int, val kmh: Double)
+
     /** Metres from the start to each point. */
     private val metres = DoubleArray(points.size).also { m ->
         for (i in 1 until points.size) m[i] = m[i - 1] + GeoMath.metres(points[i - 1], points[i])
@@ -147,10 +150,13 @@ internal class NaviLimits internal constructor(private val points: List<Position
             val ok = kotlinx.coroutines.coroutineScope {
                 pieces.map { (from, to) -> async { piece(context, points.subList(from, to + 1))?.let { from to it } } }.map { it.await() }
             }.filterNotNull()
-            for ((from, l) in ok) for (k in l.first.indices) {
-                if (l.first[k] != 0) limit[from + k] = l.first[k]
-                if (l.second[k] != 0L) ways[from + k] = l.second[k]
+            for ((from, l) in ok) for (k in l.limit.indices) {
+                if (l.limit[k] != 0) limit[from + k] = l.limit[k]
+                if (l.ways[k] != 0L) ways[from + k] = l.ways[k]
             }
+            // Navi L-085: the times learned on these roads, for the arrival
+            if (route is uniffi.ferrostar.Route) app.idmate.mate.navi.route.LearnedTimes.ask(context, route, points,
+                ok.flatMap { (from, l) -> l.roads.map { Road(it.way, from + it.from, from + it.to, it.kmh) } })
             android.util.Log.i("MateNavi", "speed limits: ${ok.size} of ${pieces.size} pieces")
             SignFixes.flush(context)
             if (ok.isEmpty()) null else NaviLimits(points, limit, route, ways).corrected(SignFixes.list(context))
@@ -171,10 +177,12 @@ internal class NaviLimits internal constructor(private val points: List<Position
             return out
         }
 
-        private fun piece(context: Context, points: List<Position>): Pair<IntArray, LongArray>? = runCatching {
+        private class Piece(val limit: IntArray, val ways: LongArray, val roads: List<Road>)
+
+        private fun piece(context: Context, points: List<Position>): Piece? = runCatching {
             val body = JSONObject().put("encoded_polyline", encode(points)).put("shape_match", "walk_or_snap").put("costing", "auto")
                 .put("filters", JSONObject().put("action", "include")
-                    .put("attributes", JSONArray(listOf("edge.speed_limit", "edge.way_id", "edge.begin_shape_index", "edge.end_shape_index"))))
+                    .put("attributes", JSONArray(listOf("edge.speed_limit", "edge.speed", "edge.way_id", "edge.begin_shape_index", "edge.end_shape_index"))))
             val req = Request.Builder().url(NaviServer.valhalla(context) + "/trace_attributes")
                 .post(body.toString().toRequestBody("application/json".toMediaType())).build()
             NaviServer.client(context).newCall(req).execute().use { r ->
@@ -183,15 +191,16 @@ internal class NaviLimits internal constructor(private val points: List<Position
                     return@runCatching null
                 }
                 val edges = JSONObject(r.body.string()).optJSONArray("edges") ?: return@runCatching null
-                val limit = IntArray(points.size); val ways = LongArray(points.size)
+                val limit = IntArray(points.size); val ways = LongArray(points.size); val roads = ArrayList<Road>()
                 for (i in 0 until edges.length()) {
                     val e = edges.getJSONObject(i)
                     val v = limitOf(e)
                     val a = e.optInt("begin_shape_index", -1); val b = e.optInt("end_shape_index", -1)
                     if (a < 0 || b < a) continue
                     for (k in a..b.coerceAtMost(limit.lastIndex)) { limit[k] = v; ways[k] = e.optLong("way_id") }
+                    if (b in a + 1..points.lastIndex) roads += Road(e.optLong("way_id"), a, b, e.optDouble("speed", 0.0))
                 }
-                limit to ways
+                Piece(limit, ways, roads)
             }
         }.onFailure { android.util.Log.w("MateNavi", "speed limits: $it") }.getOrNull()
 

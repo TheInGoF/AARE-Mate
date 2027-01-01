@@ -925,6 +925,6 @@
     <string name="duration_h_min">%1$d h %2$02d min</string>
     <string name="duration_h_min_short">%1$d h %2$02d</string>
     <string name="energy_kwh">%1$s kWh</string>
-    <string name="mapserver_pace">Collect driven speeds</string>
-    <string name="mapserver_pace_hint">Your server learns how fast each stretch of road really is. Only mean values per stretch are kept, without date or trip. The first and last 300 metres are left out.</string>
+    <string name="mapserver_pace">Learn from driven speeds</string>
+    <string name="mapserver_pace_hint">Your map server keeps how long you took from junction to junction on your last 20 drives there, without a date or a device. The first and last 300 m of a drive are left out. From three drives on, Mate uses these times for the arrival.</string>
 </resources>

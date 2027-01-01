@@ -399,10 +399,12 @@ internal class NaviScreenState(
         val wanted = arriveRelax[c.kind]?.wanted ?: reserve
         val least = arriveRelax[c.kind]?.let { it.least ?: it.wanted } ?: reserve
         val roadS = NaviWayTime.wholeS(r)
-        val minutes = (c.drive?.seconds(roadS) ?: roadS) / 60.0 + (plan?.stayMinutes ?: 0.0)
+        // Navi L-085: a road with a learned time has the driver's own speed in it already
+        val drive = c.drive?.without(app.idmate.mate.navi.route.LearnedTimes.spans(r))
+        val minutes = (drive?.seconds(roadS) ?: roadS) / 60.0 + (plan?.stayMinutes ?: 0.0)
         return RouteOption(c.kind, r, Preview(name, r.distance / 1000, minutes,
             wh?.let { it / 1000 }, pct, pct != null && pct < least, plan?.stops.orEmpty(),
-            NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct, session.viasOf(r), car, c.drive), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
+            NaviTripPlan.legSpeeds(planRows(r, own, plan?.stops.orEmpty(), destination, pct, session.viasOf(r), car, drive), c.speed?.kmh), pending = pendingCharge, speed = c.speed,
             styles = c.styles, low = pct != null && pct < wanted))
     }
     /**

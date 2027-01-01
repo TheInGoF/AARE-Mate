@@ -119,7 +119,7 @@ class Settings(context: Context) {
     var shareRatings: Boolean
         get() = prefs.getBoolean("share_ratings", true)
         set(v) = prefs.edit { putBoolean("share_ratings", v) }
-    /** Navi L-083: the speeds really driven go to the collecting point, as means per stretch of road (DrivenPace); off until chosen. */
+    /** Navi L-083: the speeds really driven go to the collecting point, as times from junction to junction (DrivenPace), and the arrival is reckoned with them (LearnedTimes); off until chosen. */
     var sharePace: Boolean
         get() = prefs.getBoolean("share_pace", false)
         set(v) = prefs.edit { putBoolean("share_pace", v) }

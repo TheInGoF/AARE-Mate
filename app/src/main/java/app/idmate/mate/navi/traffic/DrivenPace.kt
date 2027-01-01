@@ -26,9 +26,10 @@ import org.json.JSONObject
 /**
  * How fast one really gets along (Navi L-083, 01.01.2027: "er könnte dort hinterlegen und lernen, wie schnell man auf dem
  * Teilstück wirklich vorwärts kommt"): while the car drives, with a route or without, the car's own GPS is laid on the map
- * every [ASK_M] and the time over each stretch of road ([PaceMatch]) goes to the map server's collecting point, which keeps
- * the mean per stretch. Only when the driver switched it on (Settings.sharePace). What leaves the tablet: the track to the
- * own map server to be laid on the roads, as for the speed limits, and the stretches with their times - no date, no trip,
+ * every [ASK_M] and the time from junction to junction ([PaceMatch]) goes to the map server's collecting point, which keeps
+ * the last drives' times per road; Mate reckons the arrival with them ([app.idmate.mate.navi.route.LearnedTimes]). Only
+ * when the driver switched it on (Settings.sharePace). What leaves the tablet: the track to the own map server to be laid
+ * on the roads, as for the speed limits, and the roads with their times - no date, no trip,
  * no device, and not the first and last [PaceMatch.QUIET_M]. Nothing is kept on the tablet.
  */
 internal object DrivenPace {
@@ -42,7 +43,7 @@ internal object DrivenPace {
     /** So much waits at most when the map server cannot be reached: about 100 km, and so many sendings. */
     private const val TRACK_MAX = 4_000
     private const val WAIT_MAX = 40
-    private const val AT_ONCE = 200
+    private const val AT_ONCE = 50
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> DiagLog.error("driven speed: $e") })
     private var job: Job? = null
@@ -99,7 +100,7 @@ internal object DrivenPace {
                 if (found.keepFrom > 0) { track = ArrayList(track.subList(found.keepFrom, track.size)); began = false }
                 for (part in found.stretches.chunked(AT_ONCE)) waiting.addLast(JSONObject().put("stuecke", JSONArray(part.map { it.json() })).toString())
                 val sent = send()
-                DiagLog.add("driven speed: %d stretches from %.1f km, %d sendings taken, %d waiting".format(java.util.Locale.ROOT, found.stretches.size, metres / 1000, sent, waiting.size), area = "NAVI")
+                DiagLog.add("driven speed: %d roads from junction to junction from %.1f km, %d sendings taken, %d waiting".format(java.util.Locale.ROOT, found.stretches.size, metres / 1000, sent, waiting.size), area = "NAVI")
             } else DiagLog.add("driven speed: the map server did not lay the track on the roads, tried again later", area = "NAVI")
             // never without bounds: without the server for long the oldest goes
             if (track.size > TRACK_MAX) { track = ArrayList(track.takeLast(TRACK_MAX / 2)); began = false }

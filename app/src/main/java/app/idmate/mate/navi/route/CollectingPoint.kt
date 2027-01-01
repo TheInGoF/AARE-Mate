@@ -15,16 +15,21 @@ internal object CollectingPoint {
     const val RATING = "bewertung"
     const val SIGN = "schild"
     const val PACE = "tempo"
+    /** Asked, not told: the times learned on the ways of a route (Navi L-085). */
+    const val TIMES = "zeiten"
 
     /** Taken and stored. */
     const val TAKEN = 201
 
     /** Sends [json] to the collection [what]; the server's answer, null without one (no net, no map server). Blocking. */
-    fun post(context: Context, what: String, json: String): Int? {
+    fun post(context: Context, what: String, json: String): Int? = ask(context, what, json)?.first
+
+    /** The same with what the server says to it. Blocking. */
+    fun ask(context: Context, what: String, json: String): Pair<Int, String>? {
         val base = net.prototux.aare.Settings(context).mapServer.trimEnd('/').ifBlank { return null }
         return runCatching {
             NaviServer.client(context).newCall(Request.Builder().url("$base/sammeln/$what")
-                .post(json.toRequestBody("application/json".toMediaType())).build()).execute().use { it.code }
+                .post(json.toRequestBody("application/json".toMediaType())).build()).execute().use { it.code to it.body.string() }
         }.getOrNull()
     }
 

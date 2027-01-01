@@ -12,7 +12,7 @@ Geräte-Token. Das NAS hält die Planet-Kacheln (NFS) und reicht die Anfragen de
                                   │               ├─ /route/*     → karten-valhalla (Route, Matrix, Höhen, Isochrone)
                                   │               ├─ /suche/*     → karten-photon (Suche, Rückwärtssuche)
                                   │               ├─ /verkehr/*   → TomTom Traffic (Schlüssel bleibt auf dem Server)
-                                  │               ├─ /sammeln/*   → karten-sammeln (Bewertungen, Schild-Korrekturen)
+                                  │               ├─ /sammeln/*   → karten-sammeln (Bewertungen, Schilder, Tempo)
                                   │               └─ /pakete/*    → Offline-Regionspakete (Dateien)
                                   └─ forward_auth ──► karten-schluessel (Geräte-Tokens, /koppeln)
  IDmate, Roundtrip (NAS) ── Heimnetz ──► karten-tor :8003 (Valhalla, /suche/* Photon; ohne Token, nur von DIENSTE_VON)
@@ -61,12 +61,15 @@ Ports 8003, 8095, 8096 nur für LAN und Tailscale freigeben. Der Router leitet k
 | Koppeln | `POST /koppeln {"code": "…"}` (ohne Token) | Kopplungsdienst |
 | Bewertung | `POST /sammeln/bewertung {"lat","lon","kw","netz"?,"sterne"?:1-5,"leistung"?:1-3,"preis"?:1-3,"funktion"?:1-2,"kennung"?}`, `GET /sammeln/bewertungen` | Sammelstelle |
 | Schild-Korrektur | `POST /sammeln/schild {"lat","lon","alt","neu","richtung"?,"weg"?,"kennung"?}` (-1 kein Limit), `GET /sammeln/schilder` | Sammelstelle |
-| Gefahrenes Tempo | `POST /sammeln/tempo {"stuecke":[{"weg","linie":[[lat,lon],…],"limit","m","s"},…]}` | Sammelstelle |
+| Gefahrenes Tempo | `POST /sammeln/tempo {"stuecke":[{"weg","linie":[[lat,lon],…],"limit","m","teile":[s,…]},…]}` | Sammelstelle |
+| Gelernte Fahrzeiten | `POST /sammeln/zeiten {"wege":[OSM-Weg,…]}` → `{"abschnitte":[[weg,lat1,lon1,lat2,lon2,s,fahrten],…]}` | Sammelstelle |
 
 Die Sammelstelle speichert kein Token und keine Adresse, nur den Tag und den Ort auf 4 Nachkommastellen (~11 m).
-Vom gefahrenen Tempo behält sie nur das Mittel je Teilstück und Richtung, ohne Tag und ohne Fahrt.
+Vom gefahrenen Tempo behält sie je Abschnitt (von Kreuzung zu Kreuzung, je Richtung) die Fahrzeiten der letzten 20 Fahrten,
+ohne Tag, ohne Uhrzeit und ohne Gerät. Die berechnete Fahrzeit ist das Mittel ohne die schnellsten und die langsamsten 10 %
+(mindestens je eine Fahrt); ab drei Fahrten nimmt Mate sie für die Ankunftszeit.
 Ihre Webseite (Port 8096, Benutzer `admin`, Passwort `SAMMELN_PASS`) zeigt drei Karten: Ladestationen mit den gemittelten
-Bewertungen, das gefahrene Tempo (Farbe nach dem Anteil am Limit) und die Schild-Korrekturen. Diese lassen sich in
+Bewertungen, das gefahrene Tempo (Farbe nach dem Anteil am Limit, unter der Maus die berechnete Fahrzeit des Abschnitts) und die Schild-Korrekturen. Diese lassen sich in
 OpenStreetMap öffnen und danach abhaken; von selbst geht nichts an OpenStreetMap. Die Kartenkacheln holt der Browser von dort.
 
 Jede Anfrage außer `/koppeln` trägt `Authorization: Bearer <Geräte-Token>`; sonst 401 mit leerem Body.

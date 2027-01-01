@@ -257,6 +257,14 @@ internal object NaviKeep {
             (NaviDebug.fakeDelayS ?: 0)
 
     /**
+     * The same for the arrival said with the times learned on the roads (Navi L-085): where it is slow every day they have
+     * that already, so of a jam there only what goes beyond it counts.
+     */
+    fun arrivalDelayS(r: uniffi.ferrostar.Route, drivenM: Double): Double =
+        NaviJams.jams(trafficAhead.value, flowAhead.value, drivenM) { m -> app.idmate.mate.navi.map.freeMs(r, m) }
+            .let { NaviJams.delayAheadS(it, drivenM) - app.idmate.mate.navi.route.LearnedTimes.everyDayS(r, it, drivenM) } + (NaviDebug.fakeDelayS ?: 0)
+
+    /**
      * Navi L-070 (04.12.2026: "Für mich wäre ein Pop-up-Feld wichtig, das dann auftaucht, so: Achtung, Straßensperrung da
      * und da, muss umgeplant werden"): a closed road the route goes round - shown as a card over the map until tapped
      * away or [CLOSURE_NOTICE_MS] are over.

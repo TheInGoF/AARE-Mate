@@ -78,7 +78,7 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
     val alts = runCatching { session.routesFrom(here, waypoints, chargeStops.value.map { it.charger.at }) }.onFailure { android.util.Log.w("MateNavi", "faster route: $it") }.getOrNull().orEmpty()
     currentCoroutineContext().ensureActive()
     if (drivenNow(session, r) == null) return
-    val driveS = NaviWayTime.leftS(t)
+    val driveS = NaviWayTime.leftS(t, learned = false)
     val reports = trafficAhead.value
     val flows = flowAhead.value
     // our road from the car on, and the jams known on it (reports and flow, each place once)
@@ -206,7 +206,7 @@ internal suspend fun NaviKeep.checkClosure(app: Context, session: NaviSession, s
         return
     }
     closuresHandled[key] = Long.MAX_VALUE
-    val more = NaviWayTime.wholeS(free) - NaviWayTime.leftS(t)
+    val more = NaviWayTime.wholeS(free, learned = false) - NaviWayTime.leftS(t, learned = false)
     // Navi L-070: what is closed and what the way round costs, as a card over the map
     val moreMin = Math.round(more / 60).toInt()
     closureNotice.value = NaviKeep.ClosureNotice(

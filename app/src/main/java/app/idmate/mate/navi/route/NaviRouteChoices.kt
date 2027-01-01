@@ -138,11 +138,11 @@ internal suspend fun NaviSession.planChoicesOnce(from: Position, to: Position, v
     val f = fast.await(); val b = best.await(); val s = short?.await()
     val out = withContext(Dispatchers.Default) {
         val ways = LinkedHashMap<NaviRouteChoices.Way, Route>()
-        fun way(r: Route) = NaviRouteChoices.Way(r.distance / 1000, NaviWayTime.wholeS(r) / 60, line(r)).also { ways[it] = r }
+        fun way(r: Route) = NaviRouteChoices.Way(r.distance / 1000, NaviWayTime.wholeS(r, learned = false) / 60, line(r)).also { ways[it] = r }
         NaviRouteChoices.pick(f.map(::way), b?.let(::way), s?.let(::way)).map { (kind, w) -> Choice(kind, ways.getValue(w)) }
     }
     net.prototux.aare.DiagLog.add("route: to choose from - " + out.joinToString { c -> "%s %.1f km %.0f min".format(java.util.Locale.ROOT,
-        c.kind.name, c.route.distance / 1000, NaviWayTime.wholeS(c.route) / 60) } + " (of ${f.size} fast, " +
+        c.kind.name, c.route.distance / 1000, NaviWayTime.wholeS(c.route, learned = false) / 60) } + " (of ${f.size} fast, " +
         "${if (b == null) "no" else "1"} best, ${if (s == null) "no" else "1"} shortest)", area = "NAVI")
     // I-081: the driver's own stops, none a charger planned
     out.forEach { keepVias(it.route, viasFrom(via, emptyList())) }

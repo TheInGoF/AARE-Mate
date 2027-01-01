@@ -16,7 +16,8 @@ import uniffi.ferrostar.TripState
  * share more on the slow roads, where the lights are - the wait at a light as its expected value, not every light red.
  * Learned from each guided drive (clock time against the service's time). One place for every display (tile, trip plan,
  * strip, head-up, preview), so they say the same; the energy plan and the choice between routes keep the service's own
- * times.
+ * times. On roads driven several times the time learned there counts (Navi L-085, [LearnedTimes]); to compare roads with
+ * each other it stays out ("learned = false").
  */
 object NaviWayTime {
     /** Up to this pace of a step (km/h) the whole surcharge counts: roads in town. */
@@ -68,10 +69,17 @@ object NaviWayTime {
     fun weight(step: RouteStep): Double = weight(step.distance, step.duration, NaviFerries.isFerry(step))
 
     /** The time a step takes as Mate says it. */
-    fun seconds(step: RouteStep, share: Double = surcharge): Double = step.duration * (1 + share * weight(step))
+    fun seconds(step: RouteStep, share: Double = surcharge, learned: Boolean = true): Double = restS(step, 0.0, share, learned)
+
+    /** The same from [x] metres into the step on. */
+    private fun restS(step: RouteStep, x: Double, share: Double, learned: Boolean): Double {
+        val factor = 1 + share * weight(step)
+        return (if (learned) LearnedTimes.of(step) else null)?.leftS(x, factor)
+            ?: (step.duration * factor * (if (step.distance > 0) (1 - x / step.distance).coerceIn(0.0, 1.0) else 1.0))
+    }
 
     /** The whole route's time as Mate says it. */
-    fun wholeS(route: Route, share: Double = surcharge): Double = route.steps.sumOf { seconds(it, share) }
+    fun wholeS(route: Route, share: Double = surcharge, learned: Boolean = true): Double = route.steps.sumOf { seconds(it, share, learned) }
 
     /** The route's steps as length and time, for the stops along it (NaviStops.marks, NaviTripPlan.rows). */
     fun steps(route: Route, share: Double = surcharge): List<Pair<Double, Double>> = route.steps.map { it.distance to seconds(it, share) }
@@ -80,16 +88,15 @@ object NaviWayTime {
      * The driving time left as Mate says it: the rest of the step driven now by its length left, and the steps after it
      * (as the guidance reckons its own time left, with the surcharge on each).
      */
-    fun leftS(t: TripState.Navigating, share: Double = surcharge): Double {
-        val now = t.remainingSteps.firstOrNull() ?: return t.progress.durationRemaining
-        val rest = if (now.distance > 0) (t.progress.distanceToNextManeuver / now.distance).coerceIn(0.0, 1.0) else 0.0
-        return seconds(now, share) * rest + t.remainingSteps.drop(1).sumOf { seconds(it, share) }
+    fun leftS(t: TripState.Navigating, share: Double = surcharge, learned: Boolean = true): Double {
+        if (t.remainingSteps.isEmpty()) return t.progress.durationRemaining
+        return toTurnS(t, share, learned) + t.remainingSteps.drop(1).sumOf { seconds(it, share, learned) }
     }
 
     /** The time to the next turn at the pace of the step driven now, as Mate says it. */
-    fun toTurnS(t: TripState.Navigating, share: Double = surcharge): Double {
+    fun toTurnS(t: TripState.Navigating, share: Double = surcharge, learned: Boolean = true): Double {
         val now = t.remainingSteps.firstOrNull() ?: return 0.0
-        return if (now.distance > 0) seconds(now, share) * (t.progress.distanceToNextManeuver / now.distance).coerceIn(0.0, 1.0) else 0.0
+        return if (now.distance > 0) restS(now, (now.distance - t.progress.distanceToNextManeuver).coerceIn(0.0, now.distance), share, learned) else 0.0
     }
 
     /** Standing this long without a metre is a break (a stop at the baker's, a charge), not a traffic light. */

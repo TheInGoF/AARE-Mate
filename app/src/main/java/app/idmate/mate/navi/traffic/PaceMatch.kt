@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.idmate.mate.navi.traffic
 
-import app.idmate.mate.core.GeoMath
 import app.idmate.mate.navi.guide.NaviLimits
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10,24 +9,29 @@ import org.maplibre.spatialk.geojson.Position
 import kotlin.math.ceil
 
 /**
- * From positions with their times to the time taken on each stretch of road (Navi L-083): Valhalla lays the track on the
- * map's roads (trace_attributes), each road between two junctions is cut into stretches of at most [STRETCH_M] - always the
- * same ones, so that another drive finds them again - and the time over each is read from the positions on it.
+ * From positions with their times to the time taken from junction to junction (Navi L-083): Valhalla lays the track on the
+ * map's roads (trace_attributes), and the time over each road between two junctions is read from the positions on it - also
+ * over each of its equal parts of at most [PART_M], for the colours. The same road always gives the same parts, so that
+ * another drive finds them again.
  */
 internal object PaceMatch {
     /** Where the car was, at [t] seconds. */
     class At(val t: Double, val lat: Double, val lon: Double)
 
-    /** One stretch of the OpenStreetMap way [way], driven once: [limit] as in [NaviLimits] (0: unknown). */
-    class Stretch(val way: Long, val line: List<Position>, val limit: Int, val metres: Double, val seconds: Double) {
-        fun json(): JSONObject = JSONObject().put("weg", way).put("limit", limit).put("m", Math.round(metres * 10) / 10.0).put("s", Math.round(seconds * 10) / 10.0)
+    /** The OpenStreetMap way [way] from one junction to the next, driven once: [limit] as in [NaviLimits] (0: unknown), the seconds over its equal [parts]. */
+    class Stretch(val way: Long, val line: List<Position>, val limit: Int, val metres: Double, val parts: List<Double>) {
+        val seconds get() = parts.sum()
+        fun json(): JSONObject = JSONObject().put("weg", way).put("limit", limit).put("m", Math.round(metres * 10) / 10.0)
+            .put("teile", JSONArray(parts.map { Math.round(it * 100) / 100.0 }))
             .put("linie", JSONArray(line.map { JSONArray(listOf(Math.round(it.latitude * 1e5) / 1e5, Math.round(it.longitude * 1e5) / 1e5)) }))
     }
 
     /** What a track gave: its [stretches], and from which position on it is still needed for the next ones (0: all of it). */
     class Found(val stretches: List<Stretch>, val keepFrom: Int)
 
-    const val STRETCH_M = 200.0
+    const val PART_M = 200.0
+    /** A road shorter than this (the middle of a junction) is less than what the positions can tell. */
+    private const val SHORT_M = 5.0
     /** Left out where the drive began and ended, so that nothing leads to a door. */
     const val QUIET_M = 300.0
     /** Faster than this (m/s) is a position gone astray. */
@@ -82,31 +86,17 @@ internal object PaceMatch {
             val e = edges.getJSONObject(i)
             val way = e.optLong("way_id"); val a = e.optInt("begin_shape_index", -1); val b = e.optInt("end_shape_index", -1)
             if (way == 0L || a < 0 || b <= a || b > shape.lastIndex) continue
-            val line = shape.subList(a, b + 1)
-            val parts = ceil((start[i + 1] - start[i]) / STRETCH_M).toInt().coerceAtLeast(1)
-            val each = (start[i + 1] - start[i]) / parts
-            for (p in 0 until parts) {
-                val t0 = timeAt(start[i] + each * p) ?: continue; val t1 = timeAt(start[i] + each * (p + 1)) ?: continue
-                if (each < 1 || t1 <= t0 || each / (t1 - t0) > TOO_FAST) continue
-                out += Stretch(way, cut(line, p.toDouble() / parts, (p + 1.0) / parts), NaviLimits.limitOf(e), each, t1 - t0)
-            }
+            val metres = start[i + 1] - start[i]
+            if (metres < SHORT_M) continue
+            val parts = ceil(metres / PART_M).toInt().coerceAtLeast(1)
+            val times = (0..parts).map { p -> timeAt(start[i] + metres * p / parts) }
+            val took = times.zipWithNext { x, y -> if (x == null || y == null) 0.0 else y - x }
+            if (took.any { it <= 0 || metres / parts / it > TOO_FAST }) continue
+            out += Stretch(way, shape.subList(a, b + 1), NaviLimits.limitOf(e), metres, took)
         }
         // the next track starts on the last road used, a little before its end: the road after it is a whole one then
         val keep = index[s.indexOfLast { it < start[last + 1] }.coerceAtLeast(0)]
         return Found(out, keep)
-    }
-
-    /** The part of [line] from the share [a] to the share [b] of its length. */
-    internal fun cut(line: List<Position>, a: Double, b: Double): List<Position> {
-        val m = DoubleArray(line.size); for (i in 1 until line.size) m[i] = m[i - 1] + GeoMath.metres(line[i - 1], line[i])
-        fun at(d: Double): Position {
-            var i = 1; while (i < line.lastIndex && m[i] < d) i++
-            val f = if (m[i] > m[i - 1]) ((d - m[i - 1]) / (m[i] - m[i - 1])).coerceIn(0.0, 1.0) else 0.0
-            return Position(longitude = line[i - 1].longitude + (line[i].longitude - line[i - 1].longitude) * f,
-                latitude = line[i - 1].latitude + (line[i].latitude - line[i - 1].latitude) * f)
-        }
-        val from = m.last() * a; val to = m.last() * b
-        return buildList { add(at(from)); addAll(line.filterIndexed { i, _ -> m[i] > from + 0.5 && m[i] < to - 0.5 }); add(at(to)) }
     }
 
     /** Valhalla's line with 6 decimals. */

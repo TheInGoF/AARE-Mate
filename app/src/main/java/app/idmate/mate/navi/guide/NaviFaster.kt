@@ -23,9 +23,9 @@ internal object NaviFaster {
     class Offer(val source: uniffi.ferrostar.Route, val route: uniffi.ferrostar.Route, val minutes: Int, val diff: NaviRouteDiff.Diff? = null,
                 val madeAtM: Double = 0.0, val forkAtM: Double? = null, val delayMin: Int = 0, val moreM: Double = 0.0)
 
-    /** Both roads use the same learned town speeds as the arrival tile. */
+    /** Both roads with the same town surcharge, neither with the times learned on a road (Navi L-085): the other one may never have been driven. */
     fun savedS(leftS: Double, delayS: Double, other: List<uniffi.ferrostar.RouteStep>, otherDelayS: Double): Double =
-        leftS + delayS - (other.sumOf { NaviWayTime.seconds(it) } + otherDelayS)
+        leftS + delayS - (other.sumOf { NaviWayTime.seconds(it, learned = false) } + otherDelayS)
 
     /**
      * Whether another road is worth offering: [savedS] in all, and on a road the driver chose though it is slower by itself

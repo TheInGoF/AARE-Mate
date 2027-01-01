@@ -156,7 +156,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         }
         // O206: the next stop on the way (a charging stop or the driver's own), placed once per guided route; also the
         // trip plan's stops (O209)
-        val stopMarks = remember(guided) {
+        val stopMarks = remember(guided, app.idmate.mate.navi.route.LearnedTimes.version) {
             guided?.let { r -> NaviStops.marks(raw(r), NaviWayTime.steps(r),
                 r.waypoints.drop(1).dropLast(1).map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }) }.orEmpty()
         }
@@ -165,7 +165,7 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         // with the stop the car stands at now (it charges there before going on)
         val chargingAheadS = if (trip == null) 0.0 else chargingAheadOf(trip) +
             // F2: and what the incidents ahead cost (Valhalla's times know no traffic), as Google's arrival does
-            (guided?.let { g -> NaviKeep.trafficDelayS(g, g.distance - trip.progress.distanceRemaining) } ?: 0.0)
+            (guided?.let { g -> NaviKeep.arrivalDelayS(g, g.distance - trip.progress.distanceRemaining) } ?: 0.0)
         BoxWithConstraints(modifier.background(Mate.mapLand).pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
