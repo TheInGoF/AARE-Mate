@@ -43,6 +43,8 @@ internal object NaviUxTasks {
             "die Karte ist im Test ein Platzhalter, der wie die echte die Knöpfe zeigt"),
         Task("A15", "Navi-Ansage stumm schalten", "Karte → Laut → Kurz → Nur Warnungen", 4, 4, 5, "NaviGuidingUxTest.a15MuteTheVoice",
             "ein Knopf im Kreis: Laut → Kurz → Nur Warnungen → Stumm"),
+        Task("A16", "Falsches Tempolimit-Schild korrigieren", "Schild → richtiges Schild", null, 2, 3, "NaviGuidingUxTest.a16CorrectTheSign",
+            "L-027: ohne Schild auf der Karte ein Tap auf das Tempo"),
     )
 
     fun of(id: String): Task = all.firstOrNull { it.id == id } ?: error("no task $id in the navigation's catalog")

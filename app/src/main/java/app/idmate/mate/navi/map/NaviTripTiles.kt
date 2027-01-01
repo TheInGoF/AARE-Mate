@@ -227,7 +227,9 @@ internal fun BoxScope.NaviTripTiles(st: NaviScreenState, guided: uniffi.ferrosta
                         // Fahrer"; Navi L-033, 19.11.2026: "schieben wir den Balken mit den 3 Angaben unter die anderen beiden
                         // Felder. Dann sieht das aufgeräumter aus"); a tap on the bar opens the trip plan - its key says so (System L-147 V5)
                         // a combustion car: no battery tile (18.11.2026)
-                        NaviSpeed(kmh, limit, Modifier, speedFrom, adviseKmh, onAdviceHold = { speedChooser = true }) { beat }
+                        NaviSpeed(kmh, limit, Modifier, speedFrom, adviseKmh, onAdviceHold = { speedChooser = true },
+                            // Navi L-027: not in a test drive - nobody saw a sign there
+                            onSign = limits?.takeIf { it.of(guided) && !testDrive && driven != null }?.let { l -> { speedChooser = false; signPlace = l.placeAt(driven!!) } }) { beat }
                         NaviEta(trip.progress.distanceRemaining, NaviWayTime.leftS(trip) + chargingAheadS, Modifier,
                             ahead, aheadCharger, jamLeft,
                             // Navi L-073: the level on arrival in this tile, not in one of its own; a combustion car has none

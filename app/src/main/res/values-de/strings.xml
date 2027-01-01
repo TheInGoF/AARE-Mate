@@ -916,4 +916,6 @@
     <string name="duration_h_min">%1$d h %2$02d min</string>
     <string name="duration_h_min_short">%1$d h %2$02d</string>
     <string name="energy_kwh">%1$s kWh</string>
+    <string name="mapserver_pace">Gefahrenes Tempo sammeln</string>
+    <string name="mapserver_pace_hint">Dein Server lernt, wie schnell es auf jedem Teilstück wirklich vorangeht. Er behält nur Mittelwerte je Teilstück, ohne Datum und ohne Fahrt. Die ersten und letzten 300 Meter bleiben weg.</string>
 </resources>

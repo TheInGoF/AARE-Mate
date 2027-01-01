@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,10 +58,16 @@ import kotlin.math.roundToInt
 internal fun NaviSpeed(kmh: Double?, limitKmh: Int?, modifier: Modifier, from: NaviSpeedSource.From? = null, adviseKmh: Int? = null,
                        /** Navi L-058: a long press on the advice sign - the travel speed for today */
                        onAdviceHold: (() -> Unit)? = null,
+                       /** Navi L-027: a tap on the sign (without one: on the speed) - the sign here is another */
+                       onSign: (() -> Unit)? = null,
                        clock: () -> Long = { 0L }) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val sign = limitKmh != null && (limitKmh > 0 || limitKmh == NaviLimits.UNLIMITED)
+        val fix = if (onSign == null) Modifier else Modifier.clickable(
+            onClickLabel = androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.mate_navi_sign_fix), onClick = onSign)
         val over = kmh != null && limitKmh != null && limitKmh > 0 && kmh > limitKmh + 3
-        Box(Modifier.widthIn(min = 96.dp).floatEdge(RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Mate.cardSolid)) {
+        Box(Modifier.widthIn(min = 96.dp).floatEdge(RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Mate.cardSolid)
+            .then(if (sign) Modifier else fix)) {
             Column(Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(kmh?.roundToInt()?.toString() ?: "–", style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold, color = if (over) Mate.warn else Mate.text)
@@ -74,7 +81,11 @@ internal fun NaviSpeed(kmh: Double?, limitKmh: Int?, modifier: Modifier, from: N
         }
         // no limit known here: no sign at all rather than a grey placeholder (16.11.2026: "wenn er wirklich mal keine
         // tempo daten hat dann kann das schild auch ausgeblendet werden"); "unlimited" keeps its own sign
-        if (limitKmh != null && (limitKmh > 0 || limitKmh == NaviLimits.UNLIMITED)) LimitSign(limitKmh, over, clock)
+        if (sign && limitKmh != null) Box(Modifier.semantics(mergeDescendants = true) {}) {
+            LimitSign(limitKmh, over, clock)
+            // the key lies over the sign, not round it: a clip there would cut the edge off while the sign breathes
+            Box(Modifier.matchParentSize().clip(androidx.compose.foundation.shape.CircleShape).then(fix))
+        }
         // Navi L-056: the speed recommended for this stretch, as the blue sign of an advisory speed - only where the road
         // is known to allow more (no limit, or a higher one); a friendly hint, no tone
         if (adviseKmh != null && limitKmh != null && (limitKmh == NaviLimits.UNLIMITED || limitKmh > adviseKmh))
@@ -96,7 +107,7 @@ internal fun AdviceSign(kmh: Int, size: androidx.compose.ui.unit.Dp, onHold: (()
 
 /** Germany's sign: a white face in a red ring, the number black; no limit ([NaviLimits.UNLIMITED]): sign 282. */
 @Composable
-private fun LimitSign(limit: Int, over: Boolean, clock: () -> Long) {
+internal fun LimitSign(limit: Int, over: Boolean, clock: () -> Long, size: androidx.compose.ui.unit.Dp = 76.dp) {
     // over the limit the sign breathes (wish of 16.11.2026 "soll das limit zeichen wabern"): grows a little and back.
     // In the map's own beat ([clock], the glide's time, read only in the layer): an endless animation of its own asked
     // for every display frame - 60 a second over the whole car screen while the map ran at 30 (16.11.2026)
@@ -110,24 +121,24 @@ private fun LimitSign(limit: Int, over: Boolean, clock: () -> Long) {
     }
     val face = Mate.signFace
     val ring = Mate.signRing
-    if (limit == NaviLimits.UNLIMITED) { EndOfLimits(); return }
-    Box(Modifier.size(76.dp).graphicsLayer { scaleX = scale(); scaleY = scale() }, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(76.dp)) {
-            val r = size.minDimension / 2
+    if (limit == NaviLimits.UNLIMITED) { EndOfLimits(size); return }
+    Box(Modifier.size(size).graphicsLayer { scaleX = scale(); scaleY = scale() }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(size)) {
+            val r = this.size.minDimension / 2
             drawCircle(face, radius = r)
             if (over) drawCircle(ring.copy(alpha = (scale() - 1f) * 3f), radius = r * 1.08f, style = Stroke(r * 0.12f))
             drawCircle(ring, radius = r - r * 0.1f, style = Stroke(r * 0.2f))
         }
-        Text(limit.toString(), fontSize = if (limit >= 100) 24.sp else 28.sp, fontWeight = FontWeight.Bold,
+        Text(limit.toString(), fontSize = (size.value * (if (limit >= 100) 24 else 28) / 76).sp, fontWeight = FontWeight.Bold,
             color = Mate.signText)
     }
 }
 
 /** No limit (German motorway): sign 282 "end of all limits" - white, a thin black ring, five slanting black stripes. */
 @Composable
-private fun EndOfLimits() {
-    Canvas(Modifier.size(76.dp)) {
-        val r = size.minDimension / 2
+private fun EndOfLimits(size: androidx.compose.ui.unit.Dp) {
+    Canvas(Modifier.size(size)) {
+        val r = this.size.minDimension / 2
         drawCircle(Mate.signFace, radius = r)
         drawCircle(Mate.signText, radius = r - 1.5f, style = Stroke(3f))
         // the stripes run from bottom left to top right and end on a circle inside the ring, as on the sign: the middle

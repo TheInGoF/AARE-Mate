@@ -81,6 +81,20 @@ class NaviGuidePreview {
         }
     }
 
+    /** Navi L-027: the signs to choose from, on the whole screen and beside another area. */
+    @Test fun signFix() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        shoot("schild-korrektur") {
+            CompositionLocalProvider(LocalDensity provides car(1f)) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF3A4A40))) {
+                    app.idmate.mate.navi.guide.SignFixCard(100, 100, Modifier.align(Alignment.TopEnd).padding(top = 60.dp, end = 40.dp).widthIn(max = 620.dp), {}, {})
+                    app.idmate.mate.navi.guide.SignFixCard(NaviLimits.UNLIMITED, 0, Modifier.align(Alignment.TopStart).padding(top = 60.dp, start = 40.dp).widthIn(max = 400.dp), {}, {})
+                    NaviSpeed(68.0, 100, Modifier.align(Alignment.BottomStart).padding(40.dp), NaviSpeedSource.From.GPS, onSign = {})
+                }
+            }
+        }
+    }
+
     /** Navi L-062: the charge target at a charging stop. */
     @Test fun chargeTarget() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())

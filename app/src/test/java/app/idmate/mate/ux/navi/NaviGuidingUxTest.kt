@@ -3,8 +3,11 @@
 package app.idmate.mate.ux.navi
 
 import android.content.Context
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import app.idmate.mate.navi.guide.NaviSpeaker
@@ -235,6 +238,19 @@ class NaviGuidingUxTest {
         t.tap("Navigation beenden")
         assertFalse(navi.f.guiding)
         t.naviDone("A14k")
+    }
+
+    /** A16 (Navi L-027): the sign on the map is wrong - tap it, tap the true one; large enough to hit on the car's screen. */
+    @Test fun a16CorrectTheSign() {
+        val navi = rule.showNavi { guide() }
+        val t = navi.task()
+        t.tap("100")
+        navi.shows("Welches Schild steht hier?")
+        for (v in listOf("10 km/h", "70 km/h", "kein Limit")) rule.onNodeWithContentDescription(v).assertWidthIsAtLeast(76.dp).assertHeightIsAtLeast(76.dp)
+        t.tap("70")
+        assertEquals(70, navi.f.sign)
+        assertFalse(navi.f.signCard)
+        t.naviDone("A16")
     }
 
     /** A15: the voice muted - one button round loud, brief, warnings only, mute. */

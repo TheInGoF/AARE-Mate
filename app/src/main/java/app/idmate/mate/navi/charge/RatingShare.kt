@@ -4,10 +4,7 @@ package app.idmate.mate.navi.charge
 
 import android.content.Context
 import android.util.Log
-import app.idmate.mate.navi.route.NaviServer
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import app.idmate.mate.navi.route.CollectingPoint
 import org.json.JSONObject
 
 /**
@@ -19,7 +16,6 @@ import org.json.JSONObject
  */
 internal object RatingShare {
     private const val TAG = "MateRatings"
-    private const val PATH = "/sammeln/bewertung"
 
     private fun prefs(c: Context) = c.getSharedPreferences("rating_share", Context.MODE_PRIVATE)
     private fun chargerKey(v: ChargerVisits.Visit) = "%.4f,%.4f".format(java.util.Locale.ROOT, v.at.latitude, v.at.longitude)
@@ -59,7 +55,6 @@ internal object RatingShare {
             val p = prefs(app)
             val waiting = p.all.keys.filter { it.startsWith("wait:") }
             if (waiting.isEmpty()) return@execute
-            val url = settings.mapServer.trimEnd('/') + PATH
             var sent = 0
             for (k in waiting) {
                 val key = k.removePrefix("wait:")
@@ -72,10 +67,7 @@ internal object RatingShare {
                     continue
                 }
                 val body = v.substringAfter('|', "")
-                val ok = runCatching {
-                    NaviServer.client(app).newCall(Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType())).build())
-                        .execute().use { it.code == 201 }
-                }.getOrDefault(false)
+                val ok = CollectingPoint.post(app, CollectingPoint.RATING, body) == CollectingPoint.TAKEN
                 // what the server has now is what was sent; a rating changed meanwhile stays waiting for the next turn
                 if (ok) synchronized(this) {
                     val e = p.edit().putString("sent:$key", sig)

@@ -140,6 +140,16 @@ internal fun MapServerPage(settings: Settings) {
             }
         }) { Text(stringResource(R.string.mapserver_check)) }
         result?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        // Navi L-083: what the collecting point on that server may learn from the drives
+        var pace by remember { mutableStateOf(settings.sharePace) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.mapserver_pace), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.mapserver_pace_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(12.dp))
+            androidx.compose.material3.Switch(pace, { pace = it; settings.sharePace = it })
+        }
     }
 }
 /** AARE's page in the system settings, where every permission and access can be granted by hand. */

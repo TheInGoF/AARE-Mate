@@ -410,4 +410,9 @@
     <string name="detour_popup_title_road">Caution: %1$s closed</string>
     <string name="detour_popup_title">Caution: road closed</string>
     <string name="detour_ok">OK</string>
+    <string name="mate_navi_sign_fix">Correct the sign</string>
+    <string name="mate_navi_sign_ask">Which sign is here?</string>
+    <string name="mate_navi_sign_unlimited">no limit</string>
+    <string name="mate_navi_sign_unknown">unknown</string>
+    <string name="mate_navi_sign_hint">Map: %1$s. Your sign counts from here on and goes anonymously to your collecting point.</string>
 </resources>

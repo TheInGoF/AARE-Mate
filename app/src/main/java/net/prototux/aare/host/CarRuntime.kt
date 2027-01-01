@@ -331,6 +331,8 @@ class CarRuntime(
             app.idmate.mate.navi.map.RegionPacks.warm(context)
             // the trip log and the charge log from the car's gear, GPS and the stick (System L-076/L-077)
             TripWatch.start(context)
+            // the speeds really driven, for the map server's collecting point when the driver wants it (Navi L-083)
+            app.idmate.mate.navi.traffic.DrivenPace.start(context)
             // Shizuku started by Mate itself when it is not running (System L-063)
             SelfAdb.ensureShizuku(context, "car connected")
         }
@@ -399,6 +401,7 @@ class CarRuntime(
             // the projected app kept behind another area (I-081) ends with the car's connection
             net.prototux.aare.host.projected.ProjectedKeep.releaseAll("the car's connection ended")
             TripWatch.stop(context)
+            app.idmate.mate.navi.traffic.DrivenPace.stop()
             DashView.carStop(context)
         }
         runCatching { context.unregisterReceiver(packageReceiver) }

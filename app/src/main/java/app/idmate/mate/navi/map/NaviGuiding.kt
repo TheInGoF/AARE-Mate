@@ -215,6 +215,16 @@ internal suspend fun NaviScreenState.reweighAhead(skip: Charger?, why: String) {
         if (ahead.isEmpty()) net.prototux.aare.R.string.mate_navi_speed_end_say else net.prototux.aare.R.string.mate_navi_speed_next_say, kmh.first()))
 }
 
+/** Navi L-027: the sign at the place asked about is [kmh]; shown from there on at once. */
+internal fun NaviScreenState.pickSign(kmh: Int) {
+    val p = signPlace ?: return
+    signPlace = null
+    app.idmate.mate.navi.guide.SignFixes.choose(context, p, kmh)
+    limits = limits?.corrected(app.idmate.mate.navi.guide.SignFixes.list(context))
+    // no position in the log
+    net.prototux.aare.DiagLog.add("speed limit: the driver says $kmh where the map says ${p.onMap} (-1 none, 0 unknown)", area = "NAVI")
+}
+
 internal fun NaviScreenState.pickSpeed(v: Int?) {
     TravelSpeed.set(context, v)
     changeTrip { it.withoutPace() }  // Navi L-082: the driver's own choice goes before the one a trip from IDmate brought

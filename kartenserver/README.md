@@ -27,7 +27,7 @@ Geräte-Token. Das NAS hält die Planet-Kacheln (NFS) und reicht die Anfragen de
 | `tor/Caddyfile` | Tor: Token-Prüfung, Weiterleitungen, TomTom ohne Geräte-Token |
 | `schluessel/schluessel.py` | Kopplungsdienst: Einmal-Codes, Geräte-Tokens, Sperren |
 | `regionen/regionen_dienst.py` | Weboberfläche: Regionen wählen, je Region ein Paket bauen und frisch halten, Höhenkacheln laden |
-| `sammeln/sammel_dienst.py` | Sammelstelle: Ladebewertungen und Schild-Korrekturen von Mate, anonym (SQLite) |
+| `sammeln/sammel_dienst.py` | Sammelstelle: Ladebewertungen, gefahrenes Tempo und Schild-Korrekturen von Mate, anonym (SQLite) |
 
 Keine Adressen, Tokens oder Schlüssel in diesem Ordner: sie stehen als Umgebungsvariablen in Portainer
 (`GEODATEN`, `KACHELN`, `DIENSTE_VON`, `BASIS_URL`, `TOMTOM_KEY`, `REGIONEN_PASS`, `SAMMELN_PASS`; Bedeutung oben im Compose).
@@ -60,11 +60,14 @@ Ports 8003, 8095, 8096 nur für LAN und Tailscale freigeben. Der Router leitet k
 | Pakete | `GET /pakete/katalog.json`, `/pakete/<region>/…` | Dateien, mit Range (fortsetzbar) |
 | Koppeln | `POST /koppeln {"code": "…"}` (ohne Token) | Kopplungsdienst |
 | Bewertung | `POST /sammeln/bewertung {"lat","lon","kw","netz"?,"sterne"?:1-5,"leistung"?:1-3,"preis"?:1-3,"funktion"?:1-2,"kennung"?}`, `GET /sammeln/bewertungen` | Sammelstelle |
-| Schild-Korrektur | `POST /sammeln/schild {"lat","lon","alt","neu","richtung"?,"weg"?}`, `GET /sammeln/schilder` | Sammelstelle |
+| Schild-Korrektur | `POST /sammeln/schild {"lat","lon","alt","neu","richtung"?,"weg"?,"kennung"?}` (-1 kein Limit), `GET /sammeln/schilder` | Sammelstelle |
+| Gefahrenes Tempo | `POST /sammeln/tempo {"stuecke":[{"weg","linie":[[lat,lon],…],"limit","m","s"},…]}` | Sammelstelle |
 
 Die Sammelstelle speichert kein Token und keine Adresse, nur den Tag und den Ort auf 4 Nachkommastellen (~11 m).
-Ihre Webseite (Port 8096, Benutzer `admin`, Passwort `SAMMELN_PASS`) zeigt zwei Karten: Ladestationen mit den gemittelten
-Bewertungen und die Tempolimit-Meldungen. Sie liest nur; die Kartenkacheln holt der Browser von OpenStreetMap.
+Vom gefahrenen Tempo behält sie nur das Mittel je Teilstück und Richtung, ohne Tag und ohne Fahrt.
+Ihre Webseite (Port 8096, Benutzer `admin`, Passwort `SAMMELN_PASS`) zeigt drei Karten: Ladestationen mit den gemittelten
+Bewertungen, das gefahrene Tempo (Farbe nach dem Anteil am Limit) und die Schild-Korrekturen. Diese lassen sich in
+OpenStreetMap öffnen und danach abhaken; von selbst geht nichts an OpenStreetMap. Die Kartenkacheln holt der Browser von dort.
 
 Jede Anfrage außer `/koppeln` trägt `Authorization: Bearer <Geräte-Token>`; sonst 401 mit leerem Body.
 

@@ -215,6 +215,8 @@ internal class NaviScreenState(
     var preheatFor by mutableStateOf<Triple<Charger, NaviPreheat.Advice, Long>?>(null)
     // Navi L-058: the travel speed for today, chosen with a long press on the advice sign (or in the preview)
     var speedChooser by mutableStateOf(false)
+    // Navi L-027: the place whose sign the driver corrects, null: no card
+    var signPlace by mutableStateOf<app.idmate.mate.navi.guide.NaviLimits.Place?>(null)
     // Navi L-059: the travel style - efficient, optimal, fast - before the start in the preview, or on the way
     var styleNow by mutableStateOf(TravelSpeed.style(context))
     var arrowTurn by mutableStateOf(0f)

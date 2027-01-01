@@ -410,4 +410,9 @@
     <string name="detour_popup_title_road">Achtung: Sperrung %1$s</string>
     <string name="detour_popup_title">Achtung: Straßensperrung</string>
     <string name="detour_ok">OK</string>
+    <string name="mate_navi_sign_fix">Schild korrigieren</string>
+    <string name="mate_navi_sign_ask">Welches Schild steht hier?</string>
+    <string name="mate_navi_sign_unlimited">kein Limit</string>
+    <string name="mate_navi_sign_unknown">unbekannt</string>
+    <string name="mate_navi_sign_hint">Karte: %1$s. Dein Schild gilt ab hier und geht anonym an deine Sammelstelle.</string>
 </resources>

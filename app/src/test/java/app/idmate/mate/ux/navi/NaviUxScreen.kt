@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.idmate.mate.navi.charge.NaviCharge
 import app.idmate.mate.navi.guide.NaviEta
+import app.idmate.mate.navi.guide.NaviSpeed
+import app.idmate.mate.navi.guide.SignFixCard
 import app.idmate.mate.navi.map.NaviDebug
 import app.idmate.mate.navi.map.NaviListsStep
 import app.idmate.mate.navi.map.NaviMenuStep
@@ -98,6 +100,7 @@ private fun BoxScope.NaviUxPanels(f: FakeNaviSteps, planWidth: Dp) {
     val panelMod = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp, bottom = 12.dp).width(planWidth)
     val hubMod = Modifier.align(Alignment.TopStart).padding(16.dp)
     val title = naviPickTitle(f.purpose, replacing = false)
+    if (f.signCard) SignFixCard(f.sign, 100, Modifier.align(Alignment.TopEnd).padding(16.dp).width(620.dp), onPick = { f.sign = it; f.signCard = false }, onClose = { f.signCard = false })
     when (val st = f.panel) {
         NaviStep.None -> Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!f.guiding) {
@@ -110,6 +113,7 @@ private fun BoxScope.NaviUxPanels(f: FakeNaviSteps, planWidth: Dp) {
                     Spacer(Modifier.width(12.dp))
                     VoiceButton(f.voice) { f.voice = f.voice.next() }
                 }
+                NaviSpeed(68.0, f.sign, Modifier, onSign = { f.signCard = true })
                 NaviEta(182_000.0, 7_300.0, Modifier, charge = NaviCharge.Arrival(21.0, false), planKey = true) { f.panel = NaviStep.Plan }
             }
         }

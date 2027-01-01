@@ -41,6 +41,7 @@ import app.idmate.mate.navi.charge.TravelSpeed
 import app.idmate.mate.navi.guide.NaviKeep
 import app.idmate.mate.navi.guide.leaveFaster
 import app.idmate.mate.navi.guide.NaviTravelSpeedCard
+import app.idmate.mate.navi.guide.SignFixCard
 import app.idmate.mate.navi.guide.minutesText
 import app.idmate.mate.navi.route.LocalNaviShare
 import app.idmate.mate.navi.route.NaviRouteStrip
@@ -196,6 +197,12 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
         if (stripData != null && share < 0.3f && trip != null)
             NaviRouteStrip(stripData.first, stripData.second, trip.progress.distanceRemaining, NaviWayTime.leftS(trip) + chargingAheadS,
                 Modifier.pointerInput(Unit) { detectTapGestures { } }, incidents = stripIncidents)
+        // Navi L-027: the sign here is another - chosen from the signs there are, over the hints (the driver asked for it)
+        if (trip == null) signPlace = null
+        signPlace?.let { p ->
+            SignFixCard(trip?.let { t -> guided?.let { g -> limits?.takeIf { it.of(g) }?.along(g.distance - t.progress.distanceRemaining) } }, p.onMap,
+                hintMod.width(620.dp), onPick = { pickSign(it) }, onClose = { signPlace = null })
+        }
         // Navi L-077: the rolling planning's question in the middle of the navigation, over everything else
         if (asked != null) NaviChargeAskCard(asked, Modifier.align(Alignment.Center).padding(24.dp),
             onKeep = { answerCharge(NaviChargeAskRules.Answer.KEEP) },

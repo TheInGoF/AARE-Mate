@@ -106,6 +106,9 @@ internal class FakeNaviSteps(private val context: Context) : NaviSteps {
     /** the controls on the map, shown by a tap on it */
     var controlsShown by mutableStateOf(false)
     var voice by mutableStateOf(NaviSpeaker.Mode.LOUD)
+    /** Navi L-027: the limit shown, and the card to correct it. */
+    var sign by mutableStateOf(100)
+    var signCard by mutableStateOf(false)
     /** the guided route planned anew for changed route options, how often */
     var replans by mutableIntStateOf(0)
     // the trip plan's own state: the row shown on the map, the alternatives asked for and the one tapped
