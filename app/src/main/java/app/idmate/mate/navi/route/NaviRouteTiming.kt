@@ -78,6 +78,12 @@ internal object NaviRouteTiming {
     val packing = Interceptor { chain ->
         val response = chain.proceed(chain.request())
         if (!chain.request().url.encodedPath.endsWith("/route")) response
-        else response.newBuilder().header(PACKED, response.header("Content-Encoding") ?: "plain").build()
+        else {
+            val how = response.header("Content-Encoding") ?: "plain"
+            // once a start and when it changes: a quick request leaves no line of its own (Navi I-119)
+            if (response.isSuccessful && how != saidPacked) { saidPacked = how; net.prototux.aare.DiagLog.add("route requests: the map server sends its answers $how", area = "NAVI") }
+            response.newBuilder().header(PACKED, how).build()
+        }
     }
+    @Volatile private var saidPacked: String? = null
 }

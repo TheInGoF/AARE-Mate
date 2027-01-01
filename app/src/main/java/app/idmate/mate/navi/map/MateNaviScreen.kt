@@ -64,13 +64,14 @@ internal fun MateNaviScreen(modifier: Modifier, driving: Boolean = false, carNam
         desktop
     }
     val night = net.prototux.aare.ui.theme.LocalCarNight.current
-    // with the net the map server, without it the package on the device that covers where the map starts (one at a time)
+    // with the net the map server's address, whose tiles come from the packages on the device where they have them
+    // (PackFirst, Navi I-120); without it the packages alone
     naviFpsSetting = remember(context) { net.prototux.aare.Settings(context).naviFps }
     val online = rememberOnline(context)
     // the package that covers where the car is (its last fix), the test start only without one
     val offlineMap = remember(online) { if (online) null else (CarFixes.last.value?.let { it.longitude to it.latitude } ?: (testFrom().longitude to testFrom().latitude))
         .let { (lon, lat) -> RegionPacks.mapFor(context, lon, lat) } }
-    LaunchedEffect(online, offlineMap) { Log.i(TAG, "map source: " + (offlineMap?.file?.parentFile?.name?.let { "package $it (offline)" } ?: "server")) }
+    LaunchedEffect(online, offlineMap) { Log.i(TAG, "map source: " + (offlineMap?.file?.parentFile?.name?.let { "package $it (offline)" } ?: "server, the packages on the device first")) }
     // F2: the traffic layer follows its switch in the route options
     val trafficShown = NaviTrafficSwitch.on.value ?: net.prototux.aare.Settings(context).trafficShown
     val style = remember(night, offlineMap, trafficShown) { BaseStyle.Json(mapStyle(context, night, offlineMap)) }

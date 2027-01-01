@@ -154,7 +154,7 @@
     <string name="mate_navi_route_offline">Der Kartenserver ist gerade nicht erreichbar – keine Route.</string>
     <string name="mate_navi_route_none">Zu diesem Ziel gibt es keine Route.</string>
     <string name="mate_navi_no_position">Noch keine Position – warte auf GPS vom Auto oder Tablet</string>
-    <string name="regions_intro">Der Kartenserver baut aus jeder dort gewählten Region ein Paket für die Fahrt ohne Netz. Lade, aktualisiere und lösche sie einzeln; ohne Netz zeichnet Mate aus allen zugleich, Mate Navi und das Dashboard.</string>
+    <string name="regions_intro">Der Kartenserver baut aus jeder dort gewählten Region ein Paket. Lade, aktualisiere und lösche sie einzeln. Mate Navi und das Dashboard zeichnen zuerst aus diesen Paketen, mit und ohne Netz. Was fehlt, holt Mate Navi mit Netz vom Kartenserver. Die Karte ist so aktuell wie ihr Paket.</string>
     <string name="regions_unreachable">Der Kartenserver ist nicht erreichbar – das Paket erscheint hier, sobald er antwortet.</string>
     <string name="regions_map_date">Kartenstand %1$s</string>
     <string name="regions_state_none">nicht geladen</string>

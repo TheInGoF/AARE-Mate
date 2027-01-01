@@ -589,7 +589,7 @@
     <string name="mapserver_failed">No connection: %1$s</string>
     <string name="mapserver_rejected">The map server no longer knows this device (401). Please pair again.</string>
     <string name="regions_title">Offline maps</string>
-    <string name="regions_sub">Regions for the road without the net</string>
+    <string name="regions_sub">Regions on the device, for the road with and without the net</string>
     <string name="msg_word_messages">Messages</string>
     <string name="msg_no_new_messages_plain">No new messages</string>
     <string name="mapserver_qr">Pair by QR code</string>

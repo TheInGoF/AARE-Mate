@@ -189,6 +189,8 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
     /** Off the route and no new one yet (Google's "Route wird neu berechnet"): the hint over the map. */
     val offRoute = kotlinx.coroutines.flow.MutableStateFlow(false)
     private var lastOff = 0L
+    /** How often the route was left and the map server out of reach then, for the log (Navi I-119). */
+    private val leaving = NaviOffRoute { net.prototux.aare.DiagLog.add(it, net.prototux.aare.DiagLog.Level.INFO, "NAVI") }
 
     init {
         // F1 "Neuberechnung sofort": ask again 2 s after the last new route at the earliest (Ferrostar's default waits
@@ -222,6 +224,7 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
             if (simulating) simulated.setRoute(r, LocationBias.None)
             reroutes++
             lastRerouteAt = android.os.SystemClock.elapsedRealtime()
+            leaving.newRoute(lastRerouteAt)
             pace()
             val ms = if (offSince > 0) android.os.SystemClock.elapsedRealtime() - offSince else -1
             offSince = 0
@@ -238,6 +241,7 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
                 wasOff = off
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (off) lastOff = now
+                leaving.seen(off, now, NaviServer.routeFailAt)
                 offRoute.value = offSince > 0 && now - lastOff < 5_000
                 calm()
             }
@@ -445,12 +449,13 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
         core.startNavigation(route, config)
         reroutes = 0; offSince = 0; lastRerouteAt = 0L; refusedRoute = null
         goneAt = android.os.SystemClock.elapsedRealtime()
+        leaving.newRoute(goneAt)
         // Navi L-068: a trip without a road chosen yet (going on after a restart) keeps to the one it goes on with
         if (direction == null) direction = line(route)
         _route.value = route
     }
 
-    fun stop() { core.stopNavigation(); _route.value = null; direction = null; roadKind = Kind.FAST; refused = emptyList(); refusedRoute = null; lastRerouteAt = 0L }
+    fun stop() { leaving.tripEnds(android.os.SystemClock.elapsedRealtime()); core.stopNavigation(); _route.value = null; direction = null; roadKind = Kind.FAST; refused = emptyList(); refusedRoute = null; lastRerouteAt = 0L }
 
     /** The session is done with (made anew): the guidance stopped, its collectors ended, the planning cores let go. */
     fun close() {

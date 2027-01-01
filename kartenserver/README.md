@@ -68,6 +68,11 @@ Jede Anfrage außer `/koppeln` trägt `Authorization: Bearer <Geräte-Token>`; s
 2. Stack „karten“ in Portainer aus `docker-compose.yml` anlegen, Umgebungsvariablen setzen.
 3. Nach jeder Änderung am Caddyfile: `docker restart karten-tor`.
 
+### Gepackte Antworten
+Das Tor packt alles unter `/route/*` (`encode gzip`): Routen sind JSON und im Mobilfunk bis über 1 MB groß, gepackt bleibt etwa ein
+Fünftel. Kacheln und Regionspakete sind schon gepackt und gehen unverändert durch. Mate fragt von selbst nach gepackten Antworten.
+Prüfen: Im Mate-Log steht nach der ersten Route „route requests: the map server sends its answers gzip“ (vorher „plain“).
+
 ### Valhalla übernehmen statt neu bauen
 Einen vorhandenen Valhalla-Ordner verschieben (`mv`, gleiches Volume) und die Umgebung **unverändert** übernehmen;
 das Image auf den Digest des bisher laufenden Containers festnageln:

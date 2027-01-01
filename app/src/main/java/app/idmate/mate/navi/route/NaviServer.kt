@@ -69,14 +69,27 @@ internal object NaviServer {
     @Volatile var routeFailAt = 0L
 
     /**
-     * MapLibre's own downloads (the tiles) through the same client, so they carry the token too. MapLibre must be started
+     * MapLibre's own client: the packages on the device first (Navi I-120, [PackFirst]), the map server for the rest. A
+     * waiting line of its own, as long as MapLibre's: a tile of a package does not wait behind tiles that hang on the net.
+     */
+    private fun mapClient(context: Context): OkHttpClient = sharedMap ?: synchronized(this) { sharedMap ?: run {
+        val ctx = context.applicationContext
+        val first = app.idmate.mate.navi.map.PackFirst({ tiles(ctx) }, { z, x, y -> app.idmate.mate.navi.map.RegionPacks.anyTile(ctx, z, x, y) },
+            { net.prototux.aare.DiagLog.add(it, net.prototux.aare.DiagLog.Level.INFO, "NAVI") }, android.os.SystemClock::elapsedRealtime)
+        client(ctx).newBuilder().apply { interceptors().add(0, first) }
+            .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = MAP_AT_ONCE }).build().also { sharedMap = it } } }
+    @Volatile private var sharedMap: OkHttpClient? = null
+    private const val MAP_AT_ONCE = 20
+
+    /**
+     * MapLibre's own downloads (the tiles) through such a client too ([mapClient]), so they carry the token. MapLibre must be started
      * first: HttpRequestImpl builds its user agent from MapLibre's application context in its static initialiser, and
      * before MapLibre.getInstance that throws - the class is then dead (NoClassDefFoundError) and the native side aborts
      * at the first tile (the crash of 16.11.2026 morning, wrongly put down to OkHttp 5).
      */
     fun install(context: Context) {
         org.maplibre.android.MapLibre.getInstance(context.applicationContext)
-        org.maplibre.android.module.http.HttpRequestUtil.setOkHttpClient(client(context))
+        org.maplibre.android.module.http.HttpRequestUtil.setOkHttpClient(mapClient(context))
     }
 
     /**

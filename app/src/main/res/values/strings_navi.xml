@@ -154,7 +154,7 @@
     <string name="mate_navi_route_offline">The map server cannot be reached right now – no route.</string>
     <string name="mate_navi_route_none">There is no route to this destination.</string>
     <string name="mate_navi_no_position">No position yet – waiting for GPS from the car or the tablet</string>
-    <string name="regions_intro">The map server builds a package for driving without the net from each region chosen at the server. Load, update and delete them one by one; Mate draws from all of them at once when there is no net, Mate Navi and the dashboard alike.</string>
+    <string name="regions_intro">The map server builds a package from each region chosen at the server. Load, update and delete them one by one. Mate Navi and the dashboard draw from these packages first, with and without the net. With the net, Mate Navi takes what is missing from the map server. The map is as recent as its package.</string>
     <string name="regions_unreachable">The map server cannot be reached – the package shows here once it answers.</string>
     <string name="regions_map_date">Map of %1$s</string>
     <string name="regions_state_none">not loaded</string>

@@ -19,6 +19,8 @@
 			reverse_proxy tiles:8080
 		}
 		handle_path /route/* {
+			# gepackt: die Antworten sind JSON, im Mobilfunk bis über 1 MB groß (etwa ein Fünftel bleibt)
+			encode gzip
 			reverse_proxy valhalla:8002
 		}
 		handle_path /suche/* {

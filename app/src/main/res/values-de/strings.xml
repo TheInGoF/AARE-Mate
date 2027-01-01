@@ -580,7 +580,7 @@
     <string name="mapserver_failed">Keine Verbindung: %1$s</string>
     <string name="mapserver_rejected">Der Kartenserver kennt dieses Gerät nicht mehr (401). Bitte neu koppeln.</string>
     <string name="regions_title">Offline-Karten</string>
-    <string name="regions_sub">Regionen für unterwegs ohne Netz</string>
+    <string name="regions_sub">Regionen auf dem Gerät, für unterwegs mit und ohne Netz</string>
     <string name="msg_word_messages">Nachrichten</string>
     <string name="msg_no_new_messages_plain">Keine neuen Nachrichten</string>
     <string name="mapserver_qr">Mit QR-Code koppeln</string>
