@@ -42,7 +42,7 @@ internal object NaviJams {
                           requireComplete: Boolean = false): List<NaviFlowTiles.Slow> =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val base = net.prototux.aare.Settings(context).mapServer.trimEnd('/')
-            if (base.isBlank() || line.size < 2 || TomTomBudget.exhausted(context)) {
+            if (base.isBlank() || line.size < 2 || TomTomBudget.exhausted(context, TomTomBudget.Kind.TILES)) {
                 if (requireComplete) throw java.io.IOException("No traffic flow coverage")
                 return@withContext emptyList()
             }

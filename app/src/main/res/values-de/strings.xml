@@ -643,8 +643,9 @@
     <string name="routing_networks_only">Nur diese Ladenetze</string>
     <string name="routing_networks_only_hint">An: nur bei den gewählten; reichen sie nicht bis zum Ziel, plant Mate andere ein und sagt es. Aus: gewählte bevorzugen.</string>
     <string name="navi_traffic_shown">Verkehr auf der Karte</string>
-    <string name="navi_traffic_budget">TomTom heute: %1$d von %2$d Abrufen</string>
-    <string name="navi_traffic_budget_out">TomTom-Tageskontingent erreicht (%1$d von %2$d) – Verkehr ab Mitternacht wieder</string>
+    <string name="navi_traffic_budget">TomTom heute: %1$d von %2$d Meldungen, %3$d von %4$d Kacheln</string>
+    <string name="navi_traffic_budget_out">TomTom-Meldungen für heute aufgebraucht (%1$d von %2$d) – Verkehr ab Mitternacht wieder</string>
+    <string name="navi_traffic_budget_tiles_out">TomTom-Kacheln für heute aufgebraucht (%3$d von %4$d) – Farben ab Mitternacht wieder, Meldungen laufen weiter</string>
     <string name="car_category_projection">Google-Dienst</string>
     <string name="car_category_settings">Einstellungen</string>
     <string name="car_category_poi">Orte</string>

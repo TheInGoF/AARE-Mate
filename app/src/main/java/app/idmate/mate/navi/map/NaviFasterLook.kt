@@ -68,8 +68,11 @@ internal fun NaviScreenState.showFaster(o: app.idmate.mate.navi.guide.NaviFaster
     if (o.diff == null || app.idmate.mate.navi.guide.NaviKeep.faster.value !== o || session.route.value !== o.source) return
     val now = android.os.SystemClock.uptimeMillis()
     fasterLook = o; mapFollow.pause(now)
-    app.idmate.mate.navi.guide.NaviKeep.fasterTakeAt.value = app.idmate.mate.navi.guide.NaviFaster.deadline(now)
-    net.prototux.aare.DiagLog.add("faster route: shown beside the guided one (%d min faster)".format(java.util.Locale.ROOT, o.minutes), area = "NAVI")
+    // Navi L-088: one only told of is not taken by itself after a look either, it stays a while longer
+    if (o.round?.byItself == false) app.idmate.mate.navi.guide.NaviKeep.fasterShownUntil = now + app.idmate.mate.navi.guide.NaviFarClosure.SHOWN_MS
+    else app.idmate.mate.navi.guide.NaviKeep.fasterTakeAt.value = app.idmate.mate.navi.guide.NaviFaster.deadline(now)
+    net.prototux.aare.DiagLog.add(if (o.round != null) "the way round a closed road: shown beside the guided route (%d min longer)".format(java.util.Locale.ROOT, o.round.moreMin)
+        else "faster route: shown beside the guided one (%d min faster)".format(java.util.Locale.ROOT, o.minutes), area = "NAVI")
 }
 
 /** The look at the faster route is over (taken, put away, or the offer gone): the map follows the car again. */

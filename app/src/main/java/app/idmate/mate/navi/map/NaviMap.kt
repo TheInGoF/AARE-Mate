@@ -161,7 +161,9 @@ internal fun BoxScope.NaviMap(st: NaviScreenState, style: BaseStyle, styleState:
                 }
                 // Navi L-078 ("welche davon dann schneller wäre und welche langsamer"): each of the two roads named in its
                 // middle - what the new one saves on green, "Aktuelle Route" on grey; the same layers, empty when unused
-                val fasterText = fasterLook?.takeIf { look != null }?.let { androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_faster_min, it.minutes) }.orEmpty()
+                val fasterText = fasterLook?.takeIf { look != null }?.let {
+                    if (it.round != null) androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_far_round)
+                    else androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_faster_min, it.minutes) }.orEmpty()
                 val currentText = if (look != null) androidx.compose.ui.res.stringResource(net.prototux.aare.R.string.traffic_compare_now) else ""
                 listOf(Triple("route-other-sign", look?.mid, fasterText to SIGN_FASTER), Triple("route-ours-sign", look?.oursMid, currentText to SIGN_CURRENT)).forEach { (id, at, sign) ->
                     val data = remember(at) { GeoJsonData.JsonString(at?.let { NaviPins.geoJson(listOf(it)) } ?: EMPTY_FC) }

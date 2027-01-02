@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.AltRoute
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,18 +59,19 @@ internal val FASTER_LINE = Color.White
  * [onShow] null: nothing to show (no map in this split, or where the roads differ is not known).
  */
 @Composable
-internal fun NaviFasterHint(minutes: Int, seconds: Int?, left: Float, modifier: Modifier, onTake: () -> Unit, onShow: (() -> Unit)?, onDismiss: () -> Unit) {
+internal fun NaviFasterHint(minutes: Int, seconds: Int?, left: Float, modifier: Modifier, onTake: () -> Unit, onShow: (() -> Unit)?, onDismiss: () -> Unit, closed: ClosedRoad? = null) {
     val shape = RoundedCornerShape(20.dp)
     DecisionCard(modifier, 460.dp, shape) { width ->
         Row(Modifier.padding(start = 18.dp, top = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (width >= 380.dp) {
-                Icon(Icons.AutoMirrored.Rounded.AltRoute, null, tint = Mate.accent, modifier = Modifier.size(32.dp))
+                Icon(if (closed != null) Icons.Rounded.Warning else Icons.AutoMirrored.Rounded.AltRoute, null, tint = if (closed != null) Mate.warn else Mate.accent, modifier = Modifier.size(32.dp))
                 Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(stringResource(if (width < 380.dp) R.string.traffic_compare_title else R.string.traffic_faster_title), color = Mate.text, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold,
+                Text(closed?.title ?: stringResource(if (width < 380.dp) R.string.traffic_compare_title else R.string.traffic_faster_title), color = Mate.text, fontSize = Mate.heading, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(R.string.traffic_faster_min, minutes), color = Mate.accent, fontSize = Mate.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                if (closed != null) Text(closed.detail, color = Mate.textDim, fontSize = Mate.body, maxLines = 3)
+                else Text(stringResource(R.string.traffic_faster_min, minutes), color = Mate.accent, fontSize = Mate.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             Icon(Icons.Rounded.Close, stringResource(R.string.traffic_discard), tint = Mate.textDim,
                 modifier = Modifier.clip(CircleShape).clickable(onClick = onDismiss).padding(16.dp).size(28.dp))
@@ -91,7 +93,7 @@ internal fun NaviFasterHint(minutes: Int, seconds: Int?, left: Float, modifier: 
  */
 @Composable
 internal fun NaviFasterCompare(minutes: Int, moreM: Double, delayMin: Int, forkM: Double?, seconds: Int?, left: Float, modifier: Modifier,
-                               onTake: () -> Unit, onDiscard: () -> Unit) {
+                               onTake: () -> Unit, onDiscard: () -> Unit, closed: ClosedRoad? = null) {
     val res = LocalResources.current
     val shape = RoundedCornerShape(24.dp)
     DecisionCard(modifier, 520.dp, shape) { width ->
@@ -101,7 +103,7 @@ internal fun NaviFasterCompare(minutes: Int, moreM: Double, delayMin: Int, forkM
                 Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.traffic_compare_title), color = Mate.text, fontSize = Mate.title, fontWeight = FontWeight.SemiBold,
+                Text(closed?.title ?: stringResource(R.string.traffic_compare_title), color = Mate.text, fontSize = Mate.title, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (forkM != null) Text(stringResource(R.string.traffic_compare_fork, app.idmate.mate.core.Distances.text(res, forkM.coerceAtLeast(50.0), 50)),
                     color = Mate.textDim, fontSize = Mate.body, maxLines = 1)
@@ -113,11 +115,11 @@ internal fun NaviFasterCompare(minutes: Int, moreM: Double, delayMin: Int, forkM
                 moreM > 0 -> stringResource(R.string.traffic_compare_longer, app.idmate.mate.core.Distances.text(res, moreM, 100))
                 else -> stringResource(R.string.traffic_compare_shorter, app.idmate.mate.core.Distances.text(res, -moreM, 100))
             }
-            Road(width, FASTER_LINE, Mate.routeEdge, stringResource(R.string.traffic_compare_new),
-                listOfNotNull(stringResource(R.string.traffic_faster_min, minutes), way).joinToString(" · "), Mate.accent)
+            Road(width, FASTER_LINE, Mate.routeEdge, stringResource(if (closed != null) R.string.traffic_far_round else R.string.traffic_compare_new),
+                listOfNotNull(closed?.more ?: stringResource(R.string.traffic_faster_min, minutes), way).joinToString(" · "), if (closed != null) Mate.textDim else Mate.accent)
             Road(width, Mate.route, Mate.routeEdge, stringResource(R.string.traffic_compare_now),
-                if (delayMin >= 1) stringResource(R.string.traffic_compare_delay, delayMin) else stringResource(R.string.traffic_compare_slower, minutes),
-                if (delayMin >= 1) Mate.warn else Mate.textDim)
+                if (closed != null) closed.where else if (delayMin >= 1) stringResource(R.string.traffic_compare_delay, delayMin) else stringResource(R.string.traffic_compare_slower, minutes),
+                if (closed != null || delayMin >= 1) Mate.warn else Mate.textDim)
         }
         Row(Modifier.padding(horizontal = if (width < 300.dp) 8.dp else 14.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -126,6 +128,24 @@ internal fun NaviFasterCompare(minutes: Int, moreM: Double, delayMin: Int, forkM
         }
         RunOut(seconds, left)
     }
+}
+
+/**
+ * Navi L-088: a closed road far ahead in the cards' words: [title] the road, [where] it is closed, [more] what the way
+ * round costs, [detail] all of it in the message.
+ */
+internal class ClosedRoad(val title: String, val where: String, val more: String, val detail: String)
+
+/** The words for the way [round] a closed road, the car [drivenM] along the guided route. */
+@Composable
+internal fun closedRoad(round: app.idmate.mate.navi.guide.NaviFarClosure.Round, drivenM: Double): ClosedRoad {
+    val km = app.idmate.mate.core.Distances.text(LocalResources.current, (round.alongM - drivenM).coerceAtLeast(0.0), 100)
+    val long = round.moreMin >= app.idmate.mate.navi.route.NaviDetour.MORE_MIN
+    return ClosedRoad(if (round.road.isEmpty()) stringResource(R.string.detour_closed) else stringResource(R.string.detour_closed_road, round.road),
+        stringResource(R.string.traffic_far_where, km),
+        if (long) stringResource(R.string.detour_more, round.moreMin) else stringResource(R.string.traffic_far_same),
+        listOfNotNull(stringResource(R.string.traffic_far_in, km), round.cause.ifEmpty { null },
+            if (long) stringResource(R.string.traffic_far_more, round.moreMin) else stringResource(R.string.traffic_far_round_same)).joinToString(" · "))
 }
 
 /** The space left after the map insets, including when a split changes while the timer runs. */

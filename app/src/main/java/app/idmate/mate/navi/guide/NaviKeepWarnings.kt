@@ -32,6 +32,7 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
     var forRoute: uniffi.ferrostar.Route? = null
     var trafficAt = 0L
     var trafficFullAt = 0L
+    var routeAt = 0L
     fun clearTraffic() {
         trafficJob?.cancel()
         fasterJob?.cancel()
@@ -55,12 +56,13 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
         if (!guiding.value || t == null || r == null) {
             forRoute = null; stillNearEnd = null; saidTraffic.clear()
             clearTraffic()
-            if (!guiding.value) { session.knownJams = emptyList(); closuresHandled.clear(); fasterLeft.clear(); fasterSaid = null }
+            if (!guiding.value) { session.knownJams = emptyList(); closuresHandled.clear(); farClosures.clear(); fasterLeft.clear(); fasterSaid = null }
             continue
         }
         if (r !== forRoute) {
             // Distances in both lists belong to the previous route, even while the next request is pending.
             forRoute = r
+            routeAt = android.os.SystemClock.uptimeMillis()
             clearTraffic()
             val st = net.prototux.aare.Settings(app)
             alert = if (st.speedWarn) NaviSpeedAlert(st.speedWarnOver, st.speedWarnTimes) else null
@@ -94,7 +96,7 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
         }
         // F2 step 2: the incidents ahead, asked again every few minutes (with the traffic on and a map server)
         val nowMs = android.os.SystemClock.uptimeMillis()
-        val trafficOn = net.prototux.aare.Settings(app).trafficShown && !TomTomBudget.exhausted(app)
+        val trafficOn = net.prototux.aare.Settings(app).trafficShown && !TomTomBudget.exhausted(app, TomTomBudget.Kind.MESSAGES)
         if (!trafficOn) {
             // traffic off or the day's budget spent: what was found before is not kept on (said, in the arrival, on the line)
             clearTraffic()
@@ -102,10 +104,10 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
         // more often (few tiles there, the day's budget holds)
         } else if (trafficAt == 0L || nowMs - trafficAt > (if (t.progress.distanceRemaining < TRAFFIC_NEAR_M) TRAFFIC_NEAR_MS else TRAFFIC_MS)) {
             trafficAt = nowMs
-            // the next [TRAFFIC_AHEAD_M] every few minutes, the whole rest of the trip every [TRAFFIC_FULL_MS] (17.11.2026:
-            // "Reichen 50 km aus um noch eine Alternativroute zu finden?" - a jam 80 km on can already call for another
-            // motorway; the day's budget is spent sparingly all the same)
-            val full = trafficFullAt == 0L || nowMs - trafficFullAt > TRAFFIC_FULL_MS
+            // the whole rest of the trip each time (Navi L-088, 02.01.2027: "Dann erhöhen wir die Abfrage einfach auf die
+            // komplette Streckenlänge"); once the day's calls are nearly spent only the next [TRAFFIC_AHEAD_M], and the
+            // whole every [TRAFFIC_FULL_MS] as before (17.11.2026)
+            val full = !TomTomBudget.tight(app) || trafficFullAt == 0L || nowMs - trafficFullAt > TRAFFIC_FULL_MS
             if (full) trafficFullAt = nowMs
             val all = r.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
             var m = 0.0; var start = 0
@@ -119,20 +121,23 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
                     ensureActive()
                     return guiding.value && session.route.value === r && net.prototux.aare.Settings(app).trafficShown
                 }
-                val found = runCatching { NaviTraffic.incidentsAlong(app, line) }.onFailure { android.util.Log.w("MateNavi", "incidents: $it") }.getOrNull()
+                val gaps = ArrayList<ClosedFloatingPointRange<Double>>()
+                val found = runCatching { NaviTraffic.incidentsAlong(app, line, gaps = gaps) }.onFailure { android.util.Log.w("MateNavi", "incidents: $it") }.getOrNull()
                 if (found != null && current()) {
                     // placed along the part asked: shifted to the whole route's measure
                     // what is about a ramp the route drives past is no matter for it (NaviTraffic.besideRamps)
                     // Navi I-097: with the roads the flow tiles mark closed on the next km, and each closure told apart -
                     // the works' own (driven through) or closed
-                    val closedFlow = runCatching { NaviClosures.closedFlowAlong(app, line) }.onFailure { android.util.Log.w("MateNavi", "closed flow: $it") }.getOrNull().orEmpty()
+                    val closedFlow = runCatching { NaviClosures.closedFlowAlong(app, line, FLOW_AHEAD_M) }.onFailure { android.util.Log.w("MateNavi", "closed flow: $it") }.getOrNull().orEmpty()
                     if (!current()) return@launch
                     val placed = NaviClosures.markClosed(NaviTraffic.besideRamps(NaviClosures.withClosedFlow(found, closedFlow).map { it.shifted(startM(all, start)) }, rampsAt(r)))
                     val closedNow = placed.filter { it.closed }.joinToString { "%.1f km".format(java.util.Locale.ROOT, (it.alongM - driven) / 1000) }
                     if (closedNow != lastClosedSaid) { lastClosedSaid = closedNow
                         net.prototux.aare.DiagLog.add("closed road on the route ahead: ${closedNow.ifEmpty { "none" }} (${closedFlow.size} from the flow tiles)", area = "NAVI") }
-                    // a near look keeps what the last whole look found further on
-                    trafficAhead.value = if (full) placed else (placed + trafficAhead.value.filter { it.alongM > nearEnd }).sortedBy { it.alongM }
+                    // a near look keeps what the last whole look found further on; a stretch without an answer what was known of it
+                    val off = startM(all, start)
+                    val kept = trafficAhead.value.filter { k -> (!full && k.alongM > nearEnd) || gaps.any { k.alongM - off in it } }
+                    trafficAhead.value = if (kept.isEmpty()) placed else (placed + kept).distinct().sortedBy { it.alongM }
                     // the jams with their direction, kept for the trip: a new route after leaving this one is chosen
                     // round them (I-080) - also once the car has left this route and its incidents are asked no more
                     keepJams(session, all, placed)
@@ -140,11 +145,11 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
                     // Navi I-070: what TomTom gave, by kind, into the diagnosis log when it changes (roadworks missing on the
                     // strip could not be told from the log: only closures were in it, once each)
                     val kinds = placed.groupingBy { it.incident.kind }.eachCount().toSortedMap().entries.joinToString { (k, n) -> "${NaviTrafficSigns.word(app, k)} $n" }
-                    val said = "%s%s".format(if (full) "whole route" else "next km", if (kinds.isEmpty()) ": none" else ": $kinds")
+                    val said = "%s%s%s".format(if (full) "whole route" else "next km", if (kinds.isEmpty()) ": none" else ": $kinds", if (gaps.isEmpty()) "" else "; ${gaps.size} stretch(es) without an answer")
                     if (said != lastTrafficSaid) { lastTrafficSaid = said; net.prototux.aare.DiagLog.add("traffic on the route ($said)", area = "NAVI") }
                 }
                 // the flow on the next 30 km: the route coloured as the roads (17.11.2026)
-                val flow = runCatching { NaviJams.flowAlong(app, line) }.onFailure { android.util.Log.w("MateNavi", "flow: $it") }.getOrNull()
+                val flow = runCatching { NaviJams.flowAlong(app, line, FLOW_AHEAD_M) }.onFailure { android.util.Log.w("MateNavi", "flow: $it") }.getOrNull()
                 if (flow != null && current()) {
                     val off = startM(all, start)
                     val along = flow.map { it.copy(fromM = it.fromM + off, toM = it.toM + off) }
@@ -163,7 +168,9 @@ internal suspend fun NaviKeep.warnings(app: Context, session: NaviSession, speak
                 clearFaster()
                 if (closureJob?.isActive != true) closureJob = launch { checkClosure(app, session, speaker, t, r, driven) }
             } else if (fasterJob?.isActive != true) {
-                fasterJob = launch { checkFaster(app, session, speaker, t, r, driven) }
+                // Navi L-088: a closed road far ahead before a faster one - never both at once; an offer shown goes on first
+                val calm = nowMs - routeAt >= NaviFarClosure.CALM_MS
+                fasterJob = launch { if (faster.value != null || !calm || !checkFar(app, session, speaker, t, r, driven)) checkFaster(app, session, speaker, t, r, driven) }
             }
         } else if (session.offRoute.value) {
             fasterJob?.cancel()

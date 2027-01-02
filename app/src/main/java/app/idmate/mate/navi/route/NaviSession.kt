@@ -369,16 +369,17 @@ internal class NaviSession(parent: CoroutineScope, internal val valhalla: String
 
     /**
      * F2: the routes from where the car is to the same waypoints (stops and destination), Valhalla's alternatives with
-     * them, kept off the trip's closures - for the faster route while guiding.
+     * them, kept off the trip's closures and of [away] (a closure asked about for this request only, Navi L-088) - for the
+     * faster route while guiding.
      */
-    suspend fun routesFrom(from: Position, waypoints: List<Position>, chargers: List<Position> = emptyList()): List<Route> = withContext(Dispatchers.IO) {
+    suspend fun routesFrom(from: Position, waypoints: List<Position>, chargers: List<Position> = emptyList(), away: List<Position> = emptyList()): List<Route> = withContext(Dispatchers.IO) {
         val here = UserLocation(GeographicCoordinate(from.latitude, from.longitude), 5.0, null, Instant.now(), null)
         // Navi I-075: a planned charger among them as one (not taken to the motorway beside it)
         val points = waypoints.map { w -> GeographicCoordinate(w.latitude, w.longitude).let { at ->
             if (chargers.any { GeoMath.metres(it, w) < CHARGER_SAME_M } || ownChargerAt(w)) chargerWaypoint(at) else Waypoint(at, WaypointKind.BREAK, null) } }
         // no exclusions right at the car: Valhalla finds no start on an excluded road and answers 400 (17.11.2026); the
         // points only, the areas are for the planning - given to this request, the trip's own closures stay as they are
-        val json = options(Kind.FAST, 2, routeOptions, closures.filter { GeoMath.metres(it, from) > NEAR_CAR_M }, emptyList())
+        val json = options(Kind.FAST, 2, routeOptions, NaviClosures.together(away, closures).filter { GeoMath.metres(it, from) > NEAR_CAR_M }, emptyList())
         // the waypoints here are where Valhalla put them on the road: a planned charger within its distance (Navi I-088)
         runCatching { planner(json).getRoutes(here, points).also { rs -> rs.forEach { keepVias(it, viasFrom(waypoints.dropLast(1), chargers, CHARGER_SAME_M)) } } }.getOrElse { e ->
             // Valhalla's own words for the log (Ferrostar keeps only the status)

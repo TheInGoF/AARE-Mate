@@ -77,7 +77,7 @@ internal fun mapStyle(context: Context, night: Boolean, offline: RegionPacks.Loc
     }
     // the land's colour for the guiding veil, from the context (Mate's colours may not be set up yet, e.g. in the phone app)
     val land = String.format("#%06X", context.getColor(net.prototux.aare.R.color.mate_map_land) and 0xFFFFFF)
-    if (offline == null) return withVeil(if (net.prototux.aare.Settings(context).trafficShown && !TomTomBudget.exhausted(context)) withTraffic(context, styled, night) else styled, land, guideVeil(night))
+    if (offline == null) return withVeil(if (net.prototux.aare.Settings(context).trafficShown && !TomTomBudget.exhausted(context, TomTomBudget.Kind.TILES)) withTraffic(context, styled, night) else styled, land, guideVeil(night))
     // without the net: the same style on the region packages on the device - all of them at once, through Mate's own
     // tile service (OfflineTiles), so the regions meet without gaps
     val o = org.json.JSONObject(styled)

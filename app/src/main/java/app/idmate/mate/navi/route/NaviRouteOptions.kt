@@ -71,7 +71,7 @@ internal fun NaviRouteOptions(onBack: () -> Unit, onClose: () -> Unit, trip: Tri
         // with the day's TomTom calls under it (TomTomBudget)
         val ctx = LocalContext.current
         OptionRow(stringResource(R.string.navi_traffic_shown), traffic,
-            stringResource(if (TomTomBudget.exhausted(ctx)) R.string.navi_traffic_budget_out else R.string.navi_traffic_budget, TomTomBudget.usedToday(ctx), TomTomBudget.LIMIT)) {
+            TomTomBudget.line(ctx)) {
             traffic = it; s.trafficShown = it; NaviTrafficSwitch.on.value = it }
         // charging at the car too, as ABRP has it (16.11.2026): the chosen networks only, the least at the destination,
         // the highest level - the same settings as the phone app's Routenplanung (O205, O213)

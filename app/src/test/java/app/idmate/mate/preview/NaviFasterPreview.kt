@@ -92,6 +92,27 @@ class NaviFasterPreview {
         }
     }
 
+    /** Navi L-088: a closed road far ahead - told (no timer), offered with the timer, in a narrow split, and the comparison. */
+    @Test fun farClosure() { if (System.getProperty("preview") == null) return
+        Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        fun round(road: String, cause: String, more: Int) = app.idmate.mate.navi.guide.NaviFarClosure.Round(org.maplibre.spatialk.geojson.Position(12.0, 52.0), 84_000.0, road, cause, more, emptyList(), true)
+        shoot("l088-sperrung-voraus") {
+            CompositionLocalProvider(LocalDensity provides carDensity(1f)) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF1B2A33))) {
+                    Column(Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        NaviFasterHint(0, null, 0f, Modifier, {}, {}, {}, closed = app.idmate.mate.navi.traffic.closedRoad(round("A9", "", 12), 0.0))
+                        NaviFasterHint(0, 27, 0.9f, Modifier, {}, {}, {}, closed = app.idmate.mate.navi.traffic.closedRoad(round("A9", "Unfall mit mehreren Fahrzeugen", 12), 0.0))
+                        NaviFasterCompare(0, 25_400.0, 0, 41_000.0, 21, 0.7f, Modifier, {}, {}, closed = app.idmate.mate.navi.traffic.closedRoad(round("A9", "", 12), 0.0))
+                    }
+                    Column(Modifier.align(Alignment.TopStart).padding(top = 40.dp, start = 16.dp).size(300.dp, 900.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        NaviFasterHint(0, 9, 0.3f, Modifier, {}, null, {}, closed = app.idmate.mate.navi.traffic.closedRoad(round("", "", 1), 0.0))
+                        NaviFasterCompare(0, 25_400.0, 0, 41_000.0, 21, 0.7f, Modifier, {}, {}, closed = app.idmate.mate.navi.traffic.closedRoad(round("A9", "", 12), 0.0))
+                    }
+                }
+            }
+        }
+    }
+
     /** The comparison: the map zoomed to where the roads differ (sketched), the card of the two roads over its corner. */
     @Test fun fasterCompare() { if (System.getProperty("preview") == null) return
         Mate.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())

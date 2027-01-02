@@ -269,9 +269,7 @@ private fun Home() {
                             // route options, with the day's TomTom calls under it
                             item { Section(stringResource(R.string.routing_traffic_title)) {
                                 var traffic by remember { mutableStateOf(settings.trafficShown) }
-                                val budget = TomTomBudget
-                                Toggle(stringResource(R.string.navi_traffic_shown), stringResource(if (budget.exhausted(ctx)) R.string.navi_traffic_budget_out
-                                    else R.string.navi_traffic_budget, budget.usedToday(ctx), TomTomBudget.LIMIT), traffic) {
+                                Toggle(stringResource(R.string.navi_traffic_shown), TomTomBudget.line(ctx), traffic) {
                                     traffic = it; settings.trafficShown = it; NaviTrafficSwitch.on.value = it }
                             } }
                             // O205: the charge levels of the charging plan

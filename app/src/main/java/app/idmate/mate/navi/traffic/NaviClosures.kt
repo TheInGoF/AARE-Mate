@@ -189,6 +189,20 @@ internal object NaviClosures {
     }
 
     /**
+     * The points kept from for a closure found on the way ([fresh]) beside those the trip has already ([known]), never
+     * more than Valhalla takes ([MAX_POINTS]; Navi L-088): a closure of some km alone fills that, and with the planned
+     * trip's points every request for a way round it was refused. Each side is thinned out evenly where both do not fit.
+     */
+    fun together(fresh: List<org.maplibre.spatialk.geojson.Position>, known: List<org.maplibre.spatialk.geojson.Position>): List<org.maplibre.spatialk.geojson.Position> {
+        val rest = known.filter { it !in fresh }
+        if (fresh.size + rest.size <= MAX_POINTS) return fresh + rest
+        fun thinned(ps: List<org.maplibre.spatialk.geojson.Position>, n: Int) =
+            if (ps.size <= n) ps else if (n <= 1) ps.take(n) else (0 until n).map { ps[it * (ps.size - 1) / (n - 1)] }
+        val kept = thinned(fresh, maxOf(MAX_POINTS / 2, MAX_POINTS - rest.size))
+        return kept + thinned(rest, MAX_POINTS - kept.size)
+    }
+
+    /**
      * How many metres of [route] still run on the closed [lines] (checked every ~20 m, close by and along them), leaving
      * out [FREE_ENDS_M] at the start and the end - a trip may start or end on a closed road. 0: the route is free.
      */
@@ -348,7 +362,7 @@ internal object NaviClosures {
     suspend fun closedFlowAlong(context: android.content.Context, line: List<org.maplibre.spatialk.geojson.Position>, maxM: Double = 30_000.0): List<Ahead> =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val base = net.prototux.aare.Settings(context).mapServer.trimEnd('/')
-            if (base.isBlank() || line.size < 2 || TomTomBudget.exhausted(context)) return@withContext emptyList()
+            if (base.isBlank() || line.size < 2 || TomTomBudget.exhausted(context, TomTomBudget.Kind.TILES)) return@withContext emptyList()
             val part = ArrayList<org.maplibre.spatialk.geojson.Position>(); var m = 0.0
             for (k in line.indices) { if (k > 0) m += GeoMath.metres(line[k - 1], line[k]); part += line[k]; if (m > maxM) break }
             val client = NaviServer.client(context)

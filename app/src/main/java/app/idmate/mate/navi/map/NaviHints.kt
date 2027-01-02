@@ -129,15 +129,17 @@ internal fun BoxScope.NaviHints(st: NaviScreenState, guided: uniffi.ferrostar.Ro
             val density = androidx.compose.ui.platform.LocalDensity.current
             // Navi L-078: looked at on the map - the card of the two roads; else the message with "Anzeigen" (not at a
             // quarter of the screen: no map there)
+            // Navi L-088: the way round a closed road far ahead - the same cards, with what is closed and what it costs
+            val closed = fasterNow.round?.let { app.idmate.mate.navi.traffic.closedRoad(it, drivenAt ?: fasterNow.madeAtM) }
             if (fasterLook === fasterNow) NaviFasterCompare(fasterNow.minutes, fasterNow.moreM, fasterNow.delayMin,
                 drivenAt?.let { app.idmate.mate.navi.guide.NaviFaster.forkAheadM(fasterNow, it) }, seconds, left,
                 hintMod.onGloballyPositioned { c -> fasterCardBottom = with(density) { (c.positionInParent().y + c.size.height).toDp().value } },
-                onTake = { takeFaster(fasterNow, "faster route (after a look at it)") },
-                onDiscard = { closeFasterLook(); NaviKeep.leaveFaster(fasterNow) })
+                onTake = { takeFaster(fasterNow, if (closed != null) "the way round a closed road (after a look at it)" else "faster route (after a look at it)") },
+                onDiscard = { closeFasterLook(); NaviKeep.leaveFaster(fasterNow) }, closed = closed)
             else NaviFasterHint(fasterNow.minutes, seconds, left, hintMod,
-                onTake = { takeFaster(fasterNow, "faster route") },
+                onTake = { takeFaster(fasterNow, if (closed != null) "the way round a closed road" else "faster route") },
                 onShow = if (fasterNow.diff != null && share >= 0.3f) ({ showFaster(fasterNow) }) else null,
-                onDismiss = { NaviKeep.leaveFaster(fasterNow) })
+                onDismiss = { NaviKeep.leaveFaster(fasterNow) }, closed = closed)
         }
         // the look ends with its offer (taken by itself, the fork passed, a new route, a panel opened)
         LaunchedEffect(fasterNow) { if (fasterLook != null && fasterLook !== fasterNow) closeFasterLook() }

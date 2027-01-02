@@ -93,7 +93,7 @@ internal object NaviKeep {
     @Volatile var startSoc: Double? = null
     @Volatile private var drivenRoute: Any? = null
     @Volatile private var drivenLast = 0.0
-    fun startTrip(soc: Double?) { drivenTotalM.doubleValue = 0.0; drivenRoute = null; drivenLast = 0.0; startSoc = soc; eta = null; closuresHandled.clear(); visited.clear() }
+    fun startTrip(soc: Double?) { drivenTotalM.doubleValue = 0.0; drivenRoute = null; drivenLast = 0.0; startSoc = soc; eta = null; closuresHandled.clear(); farClosures.clear(); visited.clear() }
     /** Navi I-075: the planned chargers the car reached on this trip (no more stops to guard). */
     val visited: MutableSet<Charger> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
 
@@ -299,6 +299,10 @@ internal object NaviKeep {
 
     /** The closures looked at on this trip: when a way round each was last looked for ([Long.MAX_VALUE]: offered). */
     internal val closuresHandled = HashMap<String, Long>()
+    /** Navi L-088: what was done on this trip about the closed roads far ahead. */
+    internal val farClosures = ArrayList<NaviFarClosure.Known>()
+    /** Navi L-088: a closure only told of is shown until then (uptime ms). */
+    internal var fasterShownUntil = 0L
     /**
      * Navi L-069 (b), I-101: the driver chose the route through a closed road for this trip - no way round is offered
      * on the way and the closed stretch is not kept out of new routes; the closure is still said and shown.
@@ -404,8 +408,8 @@ internal object NaviKeep {
     }
     // every 10 min at first (17.11.2026: "reicht auch, wenn wir alle 10 TomTom fragen"); every 5 min since Navi I-097
     // (04.12.2026: "ich weiß nicht, wie aktuell die sind und wie oft wir die abrufen … stumpf darauf zu vertrauen …
-    // funktioniert halt gerade nicht": at 130 km/h ten minutes are 22 km) - about 100 TomTom calls an hour of driving,
-    // the day's budget (TomTomBudget) still ends it at 2000
+    // funktioniert halt gerade nicht": at 130 km/h ten minutes are 22 km) - the whole way ahead since Navi
+    // L-088: one call for 60 km of it, some 280 on a day of 500 km; the day's budget (TomTomBudget) still ends it
     internal const val TRAFFIC_MS = 300_000L
     /** With less than [TRAFFIC_NEAR_M] of the way left: asked this often. */
     internal const val TRAFFIC_NEAR_MS = 240_000L
@@ -415,8 +419,11 @@ internal object NaviKeep {
     internal const val FASTER_TAKE_MS = 30_000L
     internal const val MIN_DELAY_S = 300.0
     internal const val MIN_SAVING_S = 300.0
+    /** With the day's calls nearly spent ([TomTomBudget.tight]) this much is asked each time, the whole way every [TRAFFIC_FULL_MS]. */
     internal const val TRAFFIC_AHEAD_M = 50_000.0
     internal const val TRAFFIC_FULL_MS = 900_000L
+    /** The flow's tiles are asked for this far ahead (some 20 of them; the whole way would be thousands a day). */
+    internal const val FLOW_AHEAD_M = 30_000.0
     internal fun startM(all: List<Position>, start: Int): Double { var m = 0.0; for (k in 1..start) m += GeoMath.metres(all[k - 1], all[k]); return m }
     internal const val TRAFFIC_SAY_M = 3_000.0
 

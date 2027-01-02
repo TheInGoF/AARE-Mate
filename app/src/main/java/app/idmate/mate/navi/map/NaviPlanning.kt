@@ -337,7 +337,7 @@ internal fun NaviScreenState.askDelay(o: RouteOption) {
     if (!traffic.request(o.kind, o.route)) return
     if (!trafficShown || offlineMap != null) return
     scope.launch {
-        if (app.idmate.mate.navi.traffic.TomTomBudget.exhausted(context)) return@launch
+        if (app.idmate.mate.navi.traffic.TomTomBudget.exhausted(context, app.idmate.mate.navi.traffic.TomTomBudget.Kind.MESSAGES)) return@launch
         val line = raw(o.route)
         val inc = runCatching { NaviTraffic.incidentsAlong(context, line) }.getOrNull() ?: return@launch
         val flow = runCatching { NaviJams.flowAlong(context, line) }.getOrNull().orEmpty()

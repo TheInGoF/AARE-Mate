@@ -21,7 +21,9 @@ internal object NaviFaster {
      * is (negative: shorter).
      */
     class Offer(val source: uniffi.ferrostar.Route, val route: uniffi.ferrostar.Route, val minutes: Int, val diff: NaviRouteDiff.Diff? = null,
-                val madeAtM: Double = 0.0, val forkAtM: Double? = null, val delayMin: Int = 0, val moreM: Double = 0.0)
+                val madeAtM: Double = 0.0, val forkAtM: Double? = null, val delayMin: Int = 0, val moreM: Double = 0.0,
+                /** Navi L-088: the way round a closed road far ahead - not faster, [minutes] is 0 then */
+                val round: NaviFarClosure.Round? = null)
 
     /** Both roads with the same town surcharge, neither with the times learned on a road (Navi L-085): the other one may never have been driven. */
     fun savedS(leftS: Double, delayS: Double, other: List<uniffi.ferrostar.RouteStep>, otherDelayS: Double): Double =
@@ -65,6 +67,41 @@ internal object NaviFaster {
         drivenM..drivenM + minOf(d.forkM, lookedM),
         drivenM + d.forkM..drivenM + d.joinM,
         drivenM + d.joinM..drivenM + d.joinM + (lookedM - d.otherJoinM).coerceAtLeast(0.0))
+
+    /** What is known of the traffic on a road, in its own metres: TomTom's [reports] and the [jams] of reports and flow. */
+    class Seen(val reports: List<NaviTraffic.Ahead>, val jams: List<NaviTraffic.Jam>)
+
+    /** Whether the other road of [d] is asked for from the car on: its fork lies within what it was always looked at for. */
+    private fun fromCar(d: NaviRouteDiff.Diff) = d.otherForkM <= NaviKeep.TRAFFIC_AHEAD_M
+
+    /**
+     * Navi L-088: the stretch of the other road of [d] whose reports are to be asked for, metres along it - to where the
+     * roads meet again, however far that is. Only its first 50 km were looked at before: a jam further on it went
+     * unseen while ours counted in full, and it came out as the faster one (up to 30 min wrong in the made-up drives).
+     */
+    fun lookedAt(d: NaviRouteDiff.Diff): ClosedFloatingPointRange<Double> =
+        (if (fromCar(d)) 0.0 else d.otherForkM - FORK_ROOM_M)..d.otherJoinM + JOIN_ROOM_M
+
+    /**
+     * What the traffic costs on both roads, seconds: on [ours] (the car [drivenM] along it) and on the [other] one (null:
+     * not asked for yet - the least it can cost). The road they have in common counts as [counted] says and for both the
+     * same, as it is known for ours: what the flow shows there reaches not equally far along the two.
+     */
+    fun delays(ours: Seen, drivenM: Double, d: NaviRouteDiff.Diff, other: Seen?): Pair<Double, Double> {
+        val (before, between, after) = counted(drivenM, d, NaviKeep.TRAFFIC_AHEAD_M)
+        fun here(r: ClosedFloatingPointRange<Double>) = delayS(ours.reports, ours.jams, drivenM, listOf(r))
+        // a jam over the fork reaches onto both roads: with the fork near each road is counted from the car on as it was seen
+        val common = here(after) + if (fromCar(d)) 0.0 else here(before)
+        val own = other?.let { delayS(it.reports, it.jams, 0.0, listOf((if (fromCar(d)) 0.0 else d.otherForkM)..d.otherJoinM)) } ?: 0.0
+        return common + here(if (fromCar(d)) before.start..between.endInclusive else between) to common + own
+    }
+
+    /** Whether the other road of [d] is itself closed where it runs apart from ours, by its [reports] (told apart from works). */
+    fun closedItself(reports: List<NaviTraffic.Ahead>, d: NaviRouteDiff.Diff): Boolean =
+        reports.any { it.closed && it.endM > d.otherForkM && it.alongM < d.otherJoinM }
+
+    private const val FORK_ROOM_M = 10_000.0
+    private const val JOIN_ROOM_M = 1_000.0
 
     /**
      * What the guided road costs within [ranges], seconds: the larger of TomTom's own delays for the reports there and

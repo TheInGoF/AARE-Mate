@@ -4,7 +4,6 @@ package app.idmate.mate.navi.guide
 
 import app.idmate.mate.navi.map.freeMs
 import app.idmate.mate.navi.map.NaviDebug
-import app.idmate.mate.navi.route.NaviDetour
 import app.idmate.mate.navi.route.NaviRouteDiff
 import android.content.Context
 import app.idmate.mate.core.GeoMath
@@ -13,7 +12,6 @@ import app.idmate.mate.navi.route.NaviWayTime
 import app.idmate.mate.navi.traffic.NaviClosures
 import app.idmate.mate.navi.traffic.NaviJams
 import app.idmate.mate.navi.traffic.NaviTraffic
-import app.idmate.mate.navi.traffic.NaviTrafficSigns
 import app.idmate.mate.navi.traffic.TomTomBudget
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -25,7 +23,8 @@ internal fun NaviKeep.clearFaster() {
     fasterTakeAt.value = 0L
 }
 
-private fun NaviKeep.drivenNow(session: NaviSession, source: uniffi.ferrostar.Route): Double? {
+/** How far the car is along [source], null when it is not guided along it (any more). */
+internal fun NaviKeep.drivenNow(session: NaviSession, source: uniffi.ferrostar.Route): Double? {
     if (!guiding.value || session.route.value !== source || session.offRoute.value) return null
     val current = session.state.value.tripState as? TripState.Navigating ?: return null
     return source.distance - current.progress.distanceRemaining
@@ -37,7 +36,7 @@ internal fun NaviKeep.closureAhead(driven: Double) = NaviFaster.closureAhead(tra
 
 /**
  * F2 (O218: "er soll auch bei Staus prüfen was schneller ist"): with [MIN_DELAY_S] or more of delay ahead, the routes
- * from here to the same waypoints are planned and each gets its own incidents' delay (the next 50 km); one at least
+ * from here to the same waypoints are planned and each gets its own incidents' delay (to where the roads meet again, Navi L-088); one at least
  * [MIN_SAVING_S] faster is offered - said and shown, as Google does. Checked at most every [FASTER_MS], and only with a
  * jam ahead (the day's TomTom budget).
  *
@@ -55,9 +54,12 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
             clearFaster()
             net.prototux.aare.DiagLog.add("faster route: the car passed where the roads part - the offer is gone", area = "NAVI")
         } else if (fasterTakeAt.value in 1..nowMs) {
-            if (takeFasterNow(session, o, "faster route (by itself after ${FASTER_TAKE_MS / 1000} s without an answer)")) {
-                speaker.warn(app.getString(net.prototux.aare.R.string.traffic_faster_taken_say))
+            if (takeFasterNow(session, o, (if (o.round != null) "the way round a closed road" else "faster route") + " (by itself after ${FASTER_TAKE_MS / 1000} s without an answer)")) {
+                speaker.warn(app.getString(if (o.round != null) net.prototux.aare.R.string.traffic_far_taken_say else net.prototux.aare.R.string.traffic_faster_taken_say))
             }
+        } else if (o.round != null && fasterTakeAt.value == 0L && nowMs > fasterShownUntil) {
+            // Navi L-088: only told of - asked again before the roads part
+            clearFaster()
         }
         return
     }
@@ -83,29 +85,38 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
     val flows = flowAhead.value
     // our road from the car on, and the jams known on it (reports and flow, each place once)
     val all = r.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
-    val jams = NaviJams.jams(reports, flows, driven) { m -> freeMs(r, m) }
+    val ours = NaviFaster.Seen(reports, NaviJams.jams(reports, flows, driven) { m -> freeMs(r, m) })
     class Other(val route: uniffi.ferrostar.Route, val diff: NaviRouteDiff.Diff, val savedS: Double, val countedS: Double, val ownS: Double)
     val others = ArrayList<Other>(); val told = ArrayList<String>()
     for (a in alts) {
         val line = a.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
         val d = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { NaviRouteDiff.of(NaviRouteDiff.tail(all, driven), line) }
         if (d == null) { told += "the road the car is on"; continue }
-        val near = ArrayList<Position>(); var m = 0.0
-        for (k in line.indices) { if (k > 0) m += GeoMath.metres(line[k - 1], line[k]); near += line[k]; if (m > TRAFFIC_AHEAD_M) break }
+        // what our road costs there, and the most the other one can save: with too little of either its traffic is not
+        // asked for (Navi L-088 - the day's calls)
+        val fake = (NaviDebug.fakeDelayS ?: 0).toDouble()
+        val (oursS, leastS) = NaviFaster.delays(ours, driven, d, null)
+        val mostS = NaviFaster.savedS(driveS, oursS + fake, a.steps, leastS)
+        if (oursS + fake < MIN_DELAY_S || mostS < MIN_SAVING_S) {
+            told += "another road %.1f km on: saves %.0f min at best (our delay there %.0f min), not looked at".format(java.util.Locale.ROOT, d.forkM / 1000, mostS / 60, oursS / 60)
+            continue
+        }
         // each other road with its own reports and its own flow, counted as the guided road's (I-097: by the reports alone
         // a road full of diverted traffic looked free)
-        if (TomTomBudget.exhausted(app)) return
-        val own = try {
-            val inc = NaviTraffic.incidentsAlong(app, near, requireComplete = true)
-            val flow = NaviJams.flowAlong(app, near, requireComplete = true)
-            val otherJams = NaviJams.jams(inc, flow, 0.0) { m -> freeMs(a, m) }
-            NaviFaster.delayS(inc, otherJams, 0.0, listOf(0.0..TRAFFIC_AHEAD_M))
+        if (TomTomBudget.exhausted(app, TomTomBudget.Kind.MESSAGES)) return
+        val seen = try {
+            otherRoad(app, a, line, d)
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             told += "another road: traffic unknown (${e.javaClass.simpleName}), skipped"
             continue
         }
-        val counted = NaviFaster.delayS(reports, jams, driven, NaviFaster.counted(driven, d, TRAFFIC_AHEAD_M)) + (NaviDebug.fakeDelayS ?: 0)
+        if (NaviFaster.closedItself(seen.reports, d)) {
+            told += "another road %.1f km on: closed itself, left out".format(java.util.Locale.ROOT, d.forkM / 1000)
+            continue
+        }
+        val own = NaviFaster.delays(ours, driven, d, seen).second
+        val counted = oursS + fake
         val saved = NaviFaster.savedS(driveS, counted, a.steps, own)
         others += Other(a, d, saved, counted, own)
         told += "another road %.1f km on (%.1f km for our %.1f km): our delay there %.0f min, its own %.0f min, saves %.0f min".format(java.util.Locale.ROOT,
@@ -113,7 +124,7 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
     }
     currentCoroutineContext().ensureActive()
     val nowDriven = drivenNow(session, r) ?: return
-    if (closureAhead(nowDriven) != null || TomTomBudget.exhausted(app) || !net.prototux.aare.Settings(app).trafficShown) return
+    if (closureAhead(nowDriven) != null || TomTomBudget.exhausted(app, TomTomBudget.Kind.MESSAGES) || !net.prototux.aare.Settings(app).trafficShown) return
     val worth = others.filter { it.countedS >= MIN_DELAY_S && NaviFaster.worth(it.savedS, it.countedS, it.ownS, session.roadKind != NaviSession.Kind.FAST) && !NaviFaster.passed(driven + it.diff.forkM, driven, nowDriven) }.sortedByDescending { it.savedS }
     val pick = worth.firstOrNull { !NaviFaster.leftBefore(fasterLeft, it.diff, Math.round(it.savedS / 60).toInt()) }
     net.prototux.aare.DiagLog.add("faster route: now %.0f min with %.0f min delay (%.0f reported); %d route(s) from here: %s%s".format(java.util.Locale.ROOT,
@@ -131,19 +142,36 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
     fasterSaid = pick.diff.mid to shownAt
 }
 
+/**
+ * The traffic on another road [a] ([line], where it runs apart from ours: [d]): its reports as far as the roads meet
+ * again, wherever that is, and its flow on the next km (Navi L-088). Throws where a part of it cannot be had.
+ */
+internal suspend fun NaviKeep.otherRoad(app: Context, a: uniffi.ferrostar.Route, line: List<Position>, d: NaviRouteDiff.Diff): NaviFaster.Seen {
+    val span = NaviFaster.lookedAt(d)
+    // the day's calls nearly spent: not for a road that takes more than a call or two
+    if (TomTomBudget.tight(app) && span.endInclusive - span.start > 2 * TRAFFIC_AHEAD_M) throw java.io.IOException("Too long for the calls left today")
+    val found = NaviTraffic.incidentsAlong(app, NaviRouteDiff.sub(line, span.start, span.endInclusive), requireComplete = true).map { it.shifted(span.start) }
+    val flow = if (d.otherForkM < FLOW_AHEAD_M) NaviJams.flowAlong(app, line, FLOW_AHEAD_M, requireComplete = true) else emptyList()
+    return NaviFaster.Seen(NaviClosures.markClosed(NaviTraffic.besideRamps(found, rampsAt(a))), NaviJams.jams(found, flow, 0.0) { m -> freeMs(a, m) })
+}
+
 /** The button and the timeout both check the live route and position, even between two warning ticks. */
 internal fun NaviKeep.takeFasterNow(session: NaviSession, o: NaviFaster.Offer, why: String): Boolean {
     if (faster.value !== o) return false
     val driven = drivenNow(session, o.source)
     clearFaster()
     if (driven == null || NaviFaster.passed(o, driven) || closureAhead(driven) != null) return false
-    o.diff?.let { d -> fasterLeft += NaviFaster.Left(d.oursMid, o.minutes); while (fasterLeft.size > NaviFaster.LEFT_KEPT) fasterLeft.removeAt(0) }
+    val round = o.round
+    if (round != null) {
+        // Navi L-088: the closed stretch is kept out of the trip's new routes from now on, as with one close by
+        session.closures = NaviClosures.together(round.away, session.closures)
+    } else o.diff?.let { d -> fasterLeft += NaviFaster.Left(d.oursMid, o.minutes); while (fasterLeft.size > NaviFaster.LEFT_KEPT) fasterLeft.removeAt(0) }
     takeTrafficRoute(session, o.route, why)
     return true
 }
 
 /** The map follows session.route, including a change made while another panel is open. */
-private fun NaviKeep.takeTrafficRoute(session: NaviSession, route: uniffi.ferrostar.Route, why: String) {
+internal fun NaviKeep.takeTrafficRoute(session: NaviSession, route: uniffi.ferrostar.Route, why: String) {
     session.direction = route.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
     session.roadKind = NaviSession.Kind.FAST
     session.go(route, simulate = session.simulating)
@@ -157,65 +185,17 @@ private fun NaviKeep.takeTrafficRoute(session: NaviSession, route: uniffi.ferros
 internal fun NaviKeep.leaveFaster(o: NaviFaster.Offer) {
     if (faster.value !== o) return
     clearFaster()
+    o.round?.let { c ->
+        // Navi L-088: one only told of is asked about again before the roads part; a no to the question holds
+        if (c.byItself) NaviFarClosure.put(farClosures, NaviFarClosure.Known(c.start, NaviFarClosure.Stage.PUT_AWAY, android.os.SystemClock.uptimeMillis()))
+        net.prototux.aare.DiagLog.add("way round a closed road: put away by the driver - " + (if (c.byItself) "not offered again until the closure is near" else "asked again before the roads part"), area = "NAVI")
+        return
+    }
     o.diff?.let { d -> fasterLeft += NaviFaster.Left(d.mid, o.minutes); while (fasterLeft.size > NaviFaster.LEFT_KEPT) fasterLeft.removeAt(0) }
     net.prototux.aare.DiagLog.add("faster route: put away by the driver (%d min faster) - this road is not offered again unless it saves %d min more".format(
         java.util.Locale.ROOT, o.minutes, NaviFaster.MORE_MIN), area = "NAVI")
 }
 
-
-/**
- * 17.11.2026 (drive): "Er hat eine Straßensperrung erkannt, 3 Kilometer vorher ... aber er leitet mich da trotzdem
- * durch ... Er sagt Straßensperrung, hau durch da." Closures were only kept away from when planning; one that shows up
- * on the way was only said. Now a closure on the route within [CLOSURE_AHEAD_M] is kept from as well: the routes from
- * here are planned without it and a free route is taken at once, even with no map visible.
- * Each closure taken once; one without a free route is looked at again after [CLOSURE_RETRY_MS].
- */
-internal suspend fun NaviKeep.checkClosure(app: Context, session: NaviSession, speaker: NaviSpeaker, t: TripState.Navigating, r: uniffi.ferrostar.Route, driven: Double) {
-    val c = closureAhead(driven) ?: return
-    clearFaster()
-    val key = "%.4f,%.4f".format(java.util.Locale.ROOT, c.incident.start.latitude, c.incident.start.longitude)
-    val nowMs = android.os.SystemClock.uptimeMillis()
-    val tried = closuresHandled[key]
-    if (tried != null && (tried == Long.MAX_VALUE || nowMs - tried < CLOSURE_RETRY_MS)) return
-    // the closed stretch as the route runs over it
-    val all = r.geometry.map { Position(longitude = it.lng, latitude = it.lat) }
-    val closed = NaviRouteDiff.sub(all, (c.alongM - 20).coerceAtLeast(0.0), maxOf(c.endM, c.alongM + 50) + 20)
-    if (closed.size < 2) return
-    val here = Position(longitude = t.userLocation.coordinates.lng, latitude = t.userLocation.coordinates.lat)
-    val waypoints = t.remainingWaypoints.map { Position(longitude = it.coordinate.lng, latitude = it.coordinate.lat) }
-    if (waypoints.isEmpty()) return
-    session.closures = (session.closures + NaviClosures.excludePoints(listOf(closed))).distinct()
-    val alts = runCatching { session.routesFrom(here, waypoints, chargeStops.value.map { it.charger.at }) }.onFailure { android.util.Log.w("MateNavi", "around the closure: $it") }.getOrNull().orEmpty()
-    currentCoroutineContext().ensureActive()
-    val nowDriven = drivenNow(session, r) ?: return
-    if (!NaviFaster.sameClosure(c, closureAhead(nowDriven)) || !net.prototux.aare.Settings(app).trafficShown) return
-    // A cancelled or superseded request must not suppress a new lookup for two minutes.
-    closuresHandled[key] = nowMs
-    val free = alts.firstOrNull { a -> NaviClosures.onClosures(a.geometry.map { Position(longitude = it.lng, latitude = it.lat) }, listOf(closed)) == 0.0 }
-    // into the kept log (24.11.2026: whether a way round a closure was offered could not be seen)
-    net.prototux.aare.DiagLog.add("closure %.0f m ahead: %d routes from here, %s".format(java.util.Locale.ROOT, c.alongM - driven, alts.size,
-        if (free != null) "one free of it - taking it" else "none free of it - looked at again in 2 min"), area = "NAVI")
-    if (free == null) {
-        // Navi I-097: said and shown all the same, once - before, a closure without a way round was kept silent
-        if (tried == null) {
-            closureNotice.value = NaviKeep.ClosureNotice(
-                if (c.incident.road.isEmpty()) app.getString(net.prototux.aare.R.string.detour_popup_title) else app.getString(net.prototux.aare.R.string.detour_popup_title_road, c.incident.road),
-                listOfNotNull(NaviDetour.cause(listOf(c.incident.text)).ifEmpty { null }, app.getString(net.prototux.aare.R.string.detour_none)).joinToString(" · "))
-            speaker.warn(NaviTrafficSigns.spoken(app, c.incident, c.alongM - driven, 8) + ". " + app.getString(net.prototux.aare.R.string.detour_none))
-        }
-        return
-    }
-    closuresHandled[key] = Long.MAX_VALUE
-    val more = NaviWayTime.wholeS(free, learned = false) - NaviWayTime.leftS(t, learned = false)
-    // Navi L-070: what is closed and what the way round costs, as a card over the map
-    val moreMin = Math.round(more / 60).toInt()
-    closureNotice.value = NaviKeep.ClosureNotice(
-        if (c.incident.road.isEmpty()) app.getString(net.prototux.aare.R.string.detour_popup_title) else app.getString(net.prototux.aare.R.string.detour_popup_title_road, c.incident.road),
-        listOfNotNull(NaviDetour.cause(listOf(c.incident.text)).ifEmpty { null }, app.getString(net.prototux.aare.R.string.detour_around),
-            if (moreMin >= NaviDetour.MORE_MIN) app.getString(net.prototux.aare.R.string.detour_more, moreMin) else null).joinToString(" · "))
-    takeTrafficRoute(session, free, "the way round a closed road")
-    speaker.warn(app.getString(net.prototux.aare.R.string.traffic_closure_route_say))
-}
 
 /** Jams of [placed] (delay of a minute or more, along the route) into the session's known jams, newest kept. */
 internal fun NaviKeep.keepJams(session: NaviSession, all: List<Position>, placed: List<NaviTraffic.Ahead>) {
