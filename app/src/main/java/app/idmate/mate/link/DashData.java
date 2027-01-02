@@ -25,6 +25,8 @@ public final class DashData {
     /** Range in km from one source alone ("stick", "backend" …), at most [maxAgeMs] old; or null (System L-087). */
     public static Double rangeKmFrom(Context c, String src, long maxAgeMs) {
         Telemetry.Value v = VehicleHub.get(c).telemetry.from(src, "range");
+        /* the car's own range, told by the stick or read by Mate through an ELM module (System L-163) */
+        if (v == null && "stick".equals(src)) v = VehicleHub.get(c).telemetry.from("obd", "range");
         if (v == null || !(v.v instanceof Number)) return null;
         if (v.tsMs > 0 && System.currentTimeMillis() - v.tsMs > maxAgeMs) return null;
         return ((Number) v.v).doubleValue();

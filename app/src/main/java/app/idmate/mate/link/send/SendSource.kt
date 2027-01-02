@@ -17,26 +17,30 @@ enum class SendValue(val field: String, val key: String, val required: Boolean) 
     COUNTER("kwh_total", "kw", false), HVAC("hvac", "hk", false), CABIN("t_cabin", "ct", false),
 }
 
-/** Puts together the car as it is now from what its own sources told: the stick first, without it Android Auto. Never IDmate's own values. */
+/** Puts together the car as it is now from what its own sources told: the stick first, then Mate's own questions through an ELM module, without both Android Auto. Never IDmate's own values. */
 internal class SendSource(private val telemetry: Telemetry, private val gap: () -> Double?, private val learn: (Double) -> Unit) {
     fun now(nowMs: Long, optional: Set<SendValue> = emptySet()): CarNow? {
-        val at = listOf("speed", "soc", "charging", "power").mapNotNull { telemetry.from(STICK, it)?.tsMs }.maxOrNull()
+        fun at(src: String) = listOf("speed", "soc", "charging", "power").mapNotNull { telemetry.from(src, it)?.tsMs }.maxOrNull()
+            ?.takeIf { nowMs - it in -CLOCK_MS..STICK_MS }
         val car = telemetry.from(CAR, "speed")?.takeIf { nowMs - it.tsMs in -5_000..CAR_MS }
-        val stick = at != null && nowMs - at in -CLOCK_MS..STICK_MS
-        if (!stick && car == null) return null
-        val ts = if (stick) at!! else car!!.tsMs
+        // the two that read the car's bus give the same values in the same way
+        val bus = listOf(STICK, OBD).firstOrNull { at(it) != null }
+        val ts = bus?.let(::at) ?: car?.tsMs ?: return null
         fun value(field: String, within: Long = STICK_MS): Double? =
-            if (stick) telemetry.from(STICK, field)?.takeIf { abs(ts - it.tsMs) <= within }?.let { (it.v as? Number)?.toDouble() } else null
-        fun sign(field: String): Boolean? = if (stick) telemetry.from(STICK, field)?.takeIf { abs(ts - it.tsMs) <= STICK_MS }?.v as? Boolean else null
+            bus?.let { telemetry.from(it, field) }?.takeIf { abs(ts - it.tsMs) <= within }?.let { (it.v as? Number)?.toDouble() }
+        fun sign(field: String): Boolean? = bus?.let { telemetry.from(it, field) }?.takeIf { abs(ts - it.tsMs) <= STICK_MS }?.v as? Boolean
         val speed = value("speed") ?: (car?.v as? Number)?.toDouble()
         val near = if ((speed ?: 0.0) >= RowCapture.DRIVING) 3_000L else 60_000L
-        val (lat, lon) = (if (stick) place(STICK, ts, near) else null) ?: place(CAR, nowMs, CAR_MS) ?: (null to null)
+        val (lat, lon) = (if (bus == STICK) place(STICK, ts, near) else null) ?: place(CAR, nowMs, CAR_MS) ?: (null to null)
         return CarNow(ts / 1000, speed, lat, lon,
-            heading = if (stick) null else (telemetry.from(CAR, "heading")?.takeIf { nowMs - it.tsMs <= CAR_MS }?.v as? Number)?.toDouble(),
+            heading = if (bus == STICK) null else (telemetry.from(CAR, "heading")?.takeIf { nowMs - it.tsMs <= CAR_MS }?.v as? Number)?.toDouble(),
             charging = sign("charging"), dc = sign("dc"), soc = value("soc"), power = value("power"), range = value("range"),
-            odometer = odometer(stick, ts, nowMs), outside = value("t_ext"), battery = value("t_batt"),
-            more = optional.filter { !it.required }.mapNotNull { o -> value(o.field)?.let { o.key to it } }.toMap())
+            odometer = odometer(bus, ts, nowMs), outside = value("t_ext"), battery = value("t_batt"),
+            more = optional.filter { !it.required }.mapNotNull { o -> (value(o.field) ?: asked(o.field, ts))?.let { o.key to it } }.toMap())
     }
+
+    /** A chosen value the stick does not tell over its live data, asked of it or of the car by Mate: some only once a minute. */
+    private fun asked(field: String, ts: Long) = telemetry.from(OBD, field)?.takeIf { abs(ts - it.tsMs) <= ASKED_MS }?.let { (it.v as? Number)?.toDouble() }
 
     private fun place(src: String, at: Long, within: Long): Pair<Double, Double>? {
         val la = telemetry.from(src, "lat") ?: return null
@@ -47,8 +51,8 @@ internal class SendSource(private val telemetry: Telemetry, private val gap: () 
     }
 
     /** The bus's kilometres. The dashboard shows a few more: the difference is learned while both are there, without it nothing is guessed. */
-    private fun odometer(stick: Boolean, ts: Long, nowMs: Long): Double? {
-        val bus = telemetry.from(STICK, "odometer")?.takeIf { stick && abs(ts - it.tsMs) <= 900_000 }?.let { (it.v as? Number)?.toDouble() }
+    private fun odometer(source: String?, ts: Long, nowMs: Long): Double? {
+        val bus = source?.let { telemetry.from(it, "odometer") }?.takeIf { abs(ts - it.tsMs) <= 900_000 }?.let { (it.v as? Number)?.toDouble() }
         val shown = telemetry.from(CAR, "odometer")?.takeIf { nowMs - it.tsMs <= CAR_MS }?.let { (it.v as? Number)?.toDouble() }
         if (bus != null) {
             if (shown != null && abs(shown - bus) < 1000) {
@@ -63,10 +67,12 @@ internal class SendSource(private val telemetry: Telemetry, private val gap: () 
 
     companion object {
         const val STICK = "stick"
+        const val OBD = "obd"
         const val CAR = "car"
         /** A standing car is told every 30 s over Bluetooth. */
         const val STICK_MS = 45_000L
         const val CAR_MS = 5_000L
+        private const val ASKED_MS = 90_000L
         private const val CLOCK_MS = 120_000L
     }
 }

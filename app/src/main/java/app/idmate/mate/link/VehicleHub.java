@@ -12,6 +12,8 @@ package app.idmate.mate.link;
 import android.content.Context;
 import android.content.SharedPreferences;
 import app.idmate.mate.dash.DashView;
+import app.idmate.mate.link.obd.ObdLink;
+import app.idmate.mate.link.obd.ObdModule;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class VehicleHub {
@@ -31,6 +33,8 @@ public final class VehicleHub {
     private boolean mSending;      /* the telemetry sender (link/send) wants the stick, also without a session */
     private ReadApi mApi;
     private StickLink mStick;
+    private ObdLink mObd;
+    private boolean mCarConnected;
 
     private VehicleHub(Context c) {
         mCtx = c;
@@ -124,10 +128,49 @@ public final class VehicleHub {
         return mSending;
     }
 
+    /**
+     * Android Auto connected or gone. Only in between Mate asks the car itself through an ELM module (System L-163, E-070):
+     * the end shuts the line at once.
+     */
+    public synchronized void carConnected(boolean on) {
+        mCarConnected = on;
+        stopObd();
+        if (on) startObd();
+    }
+
+    /** The asking while it runs, else null. */
+    public synchronized ObdLink obd() {
+        return mObd;
+    }
+
+    /** Another module chosen, or none. */
+    public synchronized void obdChanged() {
+        stopObd();
+        startObd();
+        changed();
+    }
+
+    private void startObd() {
+        if (!mCarConnected || mObd != null || !MODE_ALL.equals(mode())) return;
+        ObdModule m = ObdModule.load(mCtx);
+        if (m == null) return;
+        mObd = m.link(mCtx, telemetry, this::changed);
+        Thread t = new Thread(mObd, "mate-obd");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void stopObd() {
+        if (mObd != null) mObd.stop();
+        mObd = null;
+    }
+
     /** Nach geaenderter Verbindung oder Quelle neu starten. */
     synchronized void restart() {
         stopApi();
         stopStick();
+        stopObd();
+        startObd();
         if (mUsers > 0) startApi();
         if (mUsers > 0 || mSending) startStick();
         changed();

@@ -170,13 +170,13 @@
     <string name="send_source_car">Auto über Android Auto</string>
     <string name="send_source_none">nichts empfangen</string>
     <string name="send_source_age">vor %1$d s</string>
-    <string name="send_sources_hint">Der Stick liest die OBD-Werte und gibt sie Mate über Bluetooth. Ohne Stick sendet Mate, was das Auto über Android Auto meldet: Tempo, Kilometerstand und Position.</string>
+    <string name="send_sources_hint">Der Stick liest die OBD-Werte und gibt sie Mate über Bluetooth. Ohne Stick kann Mate das Auto selbst fragen, siehe unten. Ohne beides sendet Mate, was das Auto über Android Auto meldet: Tempo, Kilometerstand und Position.</string>
     <string name="send_stick_setup">Stick einrichten</string>
     <string name="send_values_required">Pflichtwerte</string>
     <string name="send_values_required_hint">Die braucht IDmate für Fahrten, Ladungen und die Live-Ansicht. Sie werden immer gesendet.</string>
     <string name="send_values_optional">Optionale Werte</string>
-    <string name="send_values_optional_hint">Die kann IDmate zusätzlich speichern. Mate sendet sie, sobald der Stick sie liefert.</string>
-    <string name="send_value_missing">Liefert der Stick noch nicht</string>
+    <string name="send_values_optional_hint">Die kann IDmate zusätzlich speichern. Mate sendet sie, sobald der Stick oder die eigene Abfrage sie liefert.</string>
+    <string name="send_value_missing">Kommt noch nicht an</string>
     <string name="send_value_there">vorhanden</string>
     <string name="send_yes">ja</string>
     <string name="send_no">nein</string>
@@ -198,4 +198,28 @@
     <string name="send_v_cabin">Innentemperatur</string>
     <string name="send_help_title">Hilfe</string>
     <string name="send_help">1. Auf dem Server: eigenes Konto für Mate in MQTT_USERS, MQTT_TLS_HOST eingetragen, Zertifikat erzeugt (Anleitung: docs/mate-zweite-quelle.md von IDmate).\n2. In IDmate: Verwaltung → Schnittstellen → Weitere Sender je Fahrzeug: das Konto dem Auto zuweisen und den QR-Code zeigen.\n3. Hier: QR-Code scannen. Die Prüfung läuft von selbst.\n4. Ein Stück fahren: „Zuletzt bestätigt“ zeigt eine Uhrzeit, die Warteschlange geht auf 0.\n\nDer Stick sendet unverändert weiter. Er hat in IDmate Vorrang, Mate füllt nur seine Lücken. Ohne Netz merkt sich Mate bis zu 40.000 Werte und löscht jeden erst, wenn IDmate ihn bestätigt hat. Passwort, Schlüssel und wartende Werte liegen verschlüsselt auf dem Tablet. In der Umzugsdatei sind sie nicht: auf einem neuen Tablet den Code neu scannen.</string>
+    <!-- System L-163: Mate's own questions through an ELM module -->
+    <string name="send_source_obd">Eigene Abfrage (ELM-Modul)</string>
+    <string name="obd_title">Eigene Abfrage (ELM-Modul)</string>
+    <string name="obd_hint">Mate kann das Auto selbst fragen, über ein beliebiges ELM327-Modul mit Bluetooth im OBD-Stecker. Gefragt wird nur, solange Android Auto verbunden ist: So weckt Mate kein schlafendes Auto. Mate liest nur, es ändert nichts am Auto. Solange der Telemetrie-Stick Werte liefert, ruht ein zusätzliches Modul.</string>
+    <string name="obd_module">Modul</string>
+    <string name="obd_answers">Antworten vom Auto</string>
+    <string name="obd_search">Modul suchen</string>
+    <string name="obd_searching">Suche läuft …</string>
+    <string name="obd_other">Anderes Modul</string>
+    <string name="obd_forget">Modul entfernen</string>
+    <string name="obd_test">Modul prüfen</string>
+    <string name="obd_test_ok">✓ Modul antwortet: %1$s. Das Auto wird erst mit Android Auto gefragt.</string>
+    <string name="obd_choose">Welches ist dein Modul?</string>
+    <string name="obd_pair_first">Nicht dabei? Erst in Android koppeln</string>
+    <string name="obd_none_found">Kein Modul gefunden. Steckt es und hat es Strom? Ältere Module zuerst in den Bluetooth-Einstellungen von Android koppeln (PIN meist 1234 oder 0000).</string>
+    <string name="obd_own_stick">Das ist dein Telemetrie-Stick. Mate fragt ihn nur nach den optionalen Werten, die du unten einschaltest. Am Stick muss dafür der ABRP-Helfer an sein. Benutze ABRP dann nicht gleichzeitig über denselben Stick: Die Antworten kommen sonst durcheinander.</string>
+    <string name="obd_s_no_car">Wartet auf Android Auto</string>
+    <string name="obd_s_connecting">Verbindet</string>
+    <string name="obd_s_asking">Fragt das Auto ab</string>
+    <string name="obd_s_stick">Ruht, der Stick liefert</string>
+    <string name="obd_s_stick_missing">Wartet auf den Stick</string>
+    <string name="obd_s_silent">Auto antwortet nicht, neuer Versuch in 1 min</string>
+    <string name="obd_s_no_module">Modul nicht erreicht</string>
+    <string name="obd_s_no_elm">Das Gerät ist kein ELM327-Modul</string>
 </resources>

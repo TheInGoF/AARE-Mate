@@ -42,10 +42,10 @@ import java.util.UUID;
 import net.prototux.aare.R;
 
 @SuppressLint("MissingPermission")      /* geprueft in permitted(); ohne Berechtigung tut die Klasse nichts */
-final class StickLink {
+public final class StickLink {
     private static final String TAG = "IDmateStick";
     static final String SRC = "stick";
-    static final UUID SERVICE = UUID.fromString("1d7e0001-6d61-7465-2d6c-697665000000");
+    public static final UUID SERVICE = UUID.fromString("1d7e0001-6d61-7465-2d6c-697665000000");
     static final UUID TELEGRAM = UUID.fromString("1d7e0002-6d61-7465-2d6c-697665000000");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final int MTU = 247, SCAN_MS = 20000, RETRY_MS = 5000;
@@ -72,19 +72,19 @@ final class StickLink {
     }
 
     /** Android 12+: the Bluetooth runtime rights; before that the install-time Bluetooth rights and the location for the scan. */
-    static String[] permissions() {
+    public static String[] permissions() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
             return new String[] { Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT };
         return new String[] { Manifest.permission.ACCESS_FINE_LOCATION };
     }
 
-    static boolean permitted(Context c) {
+    public static boolean permitted(Context c) {
         for (String p : permissions())
             if (c.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false;
         return true;
     }
 
-    private static String saved(Context c) {
+    public static String saved(Context c) {
         return c.getSharedPreferences("dash_stick", Context.MODE_PRIVATE).getString("address", null);
     }
 

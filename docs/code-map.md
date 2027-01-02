@@ -33,6 +33,7 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 | `track/` | the app Track: laps found in the positions, drag values, power at the road | `LapFinder`, `DragMeter`, `TrackRecorder`, `TrackScreen` |
 | `link/` | connections: IDmate server (read API, logbook, plans) and IDTelemetry stick, IDmate Auto (the car app behind the dashboard) | `VehicleHub`, `Telemetry`, `ReadApi`, `StickLink`, `ServerLogbook` |
 | `link/send/` | the car's values on to IDmate over MQTT with TLS, in the stick's format: rows picked (`RowCapture`), kept sealed (`SendQueue`), sent and confirmed (`SendLoop`, `MqttLink`); the page is `phone/TelemetryPage` | `SendService`, `SendSource`, `StickTelegram`, `SendConfig` |
+| `link/obd/` | Mate's own questions to the car through an ELM327 module, only while Android Auto is connected: what is asked and how it is read (`ObdQuery`), the module's language (`ElmTalk`), when it may be asked (`ObdLink`), the lines (`BluetoothPorts`); chosen on `phone/TelemetryModule` | `ObdLink`, `ElmTalk`, `ObdQuery`, `ObdModule` |
 
 `media/` (AARE) is not `music/`: `media/` is the player on the car screen for every media app (Spotify,
 podcasts, Mate Music); `music/` is Mate Music, one source for it.

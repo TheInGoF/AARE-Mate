@@ -66,13 +66,14 @@ internal fun TelemetryPage() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Connection(now)
         Sources(hub, now)
+        TelemetryModule(hub, now)
         Values(hub.telemetry, now)
         Section(stringResource(R.string.send_help_title)) { Hint(stringResource(R.string.send_help)) }
     }
 }
 
 @Composable
-private fun Hint(text: String) =
+internal fun Hint(text: String) =
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -147,6 +148,7 @@ private fun Sources(hub: VehicleHub, now: Long) {
     }
     Section(stringResource(R.string.send_sources)) {
         DataRow(stringResource(R.string.send_source_stick), if (hub.stickEnabled()) age(SendSource.STICK) else stringResource(R.string.stick_state_off))
+        DataRow(stringResource(R.string.send_source_obd), if (app.idmate.mate.link.obd.ObdModule.load(ctx) != null) age(SendSource.OBD) else stringResource(R.string.stick_state_off))
         DataRow(stringResource(R.string.send_source_car), age(SendSource.CAR))
         Hint(stringResource(R.string.send_sources_hint))
         TextButton(onClick = { ctx.startActivity(Intent(ctx, SetupActivity::class.java)) }) { Text(stringResource(R.string.send_stick_setup)) }
@@ -157,7 +159,7 @@ private fun Sources(hub: VehicleHub, now: Long) {
 private fun Values(telemetry: Telemetry, now: Long) {
     val ctx = LocalContext.current
     var chosen by remember { mutableStateOf(SendConfig.optional(ctx)) }
-    fun current(v: SendValue): Telemetry.Value? = listOf(SendSource.STICK, SendSource.CAR).mapNotNull { telemetry.from(it, v.field) }
+    fun current(v: SendValue): Telemetry.Value? = listOf(SendSource.STICK, SendSource.OBD, SendSource.CAR).mapNotNull { telemetry.from(it, v.field) }
         .filter { now - it.tsMs < 120_000 || v == SendValue.ODOMETER && now - it.tsMs < 900_000 }.maxByOrNull { it.tsMs }
     Section(stringResource(R.string.send_values_required)) {
         Hint(stringResource(R.string.send_values_required_hint))

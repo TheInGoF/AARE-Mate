@@ -83,6 +83,7 @@ public final class DashView {
     public static void carStart(Context ctx) {
         if (sCar) return;
         sCar = true;
+        VehicleHub.get(ctx.getApplicationContext()).carConnected(true);
         VehicleHub.get(ctx.getApplicationContext()).acquire();
         /* the map's data at hand while the car is connected: no waiting when the dashboard opens */
         DashMapCache.INSTANCE.start(ctx);
@@ -92,6 +93,7 @@ public final class DashView {
     public static void carStop(Context ctx) {
         if (!sCar) return;
         sCar = false;
+        VehicleHub.get(ctx.getApplicationContext()).carConnected(false);
         VehicleHub.get(ctx.getApplicationContext()).release();
         DashMapCache.INSTANCE.stop();
         /* nothing of the gone connection kept: neither its navigation (holding its runtime) nor views of its screen */
