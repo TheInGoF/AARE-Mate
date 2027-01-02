@@ -123,7 +123,7 @@ internal fun trafficGrade(): String {
  * 0 standing ... 1 free): only what is slow, as Google colours it - orange, red, dark red. Closed roads are not a colour
  * (dark red is standing traffic): small red crosses in a red ring along them, drawn by the screen (wish 17.11.2026). Under
  * the labels, beside the road for each direction; tiles of zoom 10-12 only, drawn larger beyond (each tile is a TomTom
- * call - the day's budget, TomTomBudget); none once the budget is used up.
+ * call - the month's budget, TomTomBudget); none once the budget is used up.
  */
 private fun withTraffic(context: Context, style: String, night: Boolean): String = runCatching {
     val base = net.prototux.aare.Settings(context).mapServer.trimEnd('/').ifBlank { return style }

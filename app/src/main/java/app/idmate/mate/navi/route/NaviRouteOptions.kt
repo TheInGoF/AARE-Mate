@@ -68,7 +68,7 @@ internal fun NaviRouteOptions(onBack: () -> Unit, onClose: () -> Unit, trip: Tri
         OptionRow(stringResource(R.string.navi_avoid_borders), avoid.avoidBorders) { avoid(avoid.copy(avoidBorders = it)) }
         // F2: the traffic on the map (TomTom through the map server)
         var traffic by remember { mutableStateOf(s.trafficShown) }
-        // with the day's TomTom calls under it (TomTomBudget)
+        // with the month's TomTom calls under it (TomTomBudget)
         val ctx = LocalContext.current
         OptionRow(stringResource(R.string.navi_traffic_shown), traffic,
             TomTomBudget.line(ctx)) {

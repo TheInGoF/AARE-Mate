@@ -7,25 +7,25 @@ import androidx.core.content.edit
 import okhttp3.Interceptor
 
 /**
- * The day's budget of TomTom calls (17.11.2026: "Wir müssen auch die TomTom Daten begrenzen, dass wir nicht über die 2500
+ * The month's budget of TomTom calls (17.11.2026: "Wir müssen auch die TomTom Daten begrenzen, dass wir nicht über die 2500
  * Aufrufe pro Tag kommen"). Every request to the gate's TomTom paths (/verkehr/traffic/...) that goes out to the net is
- * counted per calendar day; from the limit on none goes out until midnight - the map shows no traffic then and the
+ * counted per calendar month; from the limit on none goes out until the next month - the map shows no traffic then and the
  * planning does without it. Answers are kept [KEEP_S] s (the HTTP cache), so the same tile or question does not go out
  * twice.
  *
- * Navi L-088 (02.01.2027: "TomTom so weit wie möglich aufbauen, aber eben auch die Token nicht überlasten"): TomTom has
- * two free allowances a day, 50,000 tiles and 2,500 other calls. Both were counted against the 2,500 together, and most
- * of it went to the flow's tiles - counted apart now, each with a reserve of its own ([Kind.limit]).
+ * Navi L-088 (02.01.2027: "TomTom so weit wie möglich aufbauen, aber eben auch die Token nicht überlasten"): the
+ * account shows an allowance per interface (Navi O-026), and TomTom's price page says they are for a month: 2,500 reports
+ * (Traffic Incident Details) and 200,000 vector tiles of the flow. Each is counted apart, with a reserve ([Kind.limit]).
  */
 internal object TomTomBudget {
     enum class Kind(val limit: Int) {
         /** The reports (jams, closures, works): one call for 60 km of road. */
-        MESSAGES(2_000),
+        MESSAGES(2_300),
         /** The flow's tiles: the colours on the map, the slow stretches of the next km. */
-        TILES(10_000),
+        TILES(180_000),
     }
 
-    /** From this many reports calls on the day is nearly spent: the whole way is asked less often ([tight]). */
+    /** From this many reports calls on the month is nearly spent: the whole way is asked less often ([tight]). */
     const val TIGHT = 1_500
     private const val KEEP_S = 180
     private const val PATH = "/verkehr/traffic/"
@@ -34,17 +34,19 @@ internal object TomTomBudget {
     fun kindOf(path: String): Kind = if ("/tile/" in path) Kind.TILES else Kind.MESSAGES
 
     private fun prefs(c: Context) = c.getSharedPreferences("tomtom_budget", Context.MODE_PRIVATE)
-    private fun today() = java.time.LocalDate.now().toString()
+    private fun month() = java.time.LocalDate.now().toString().take(7)
+    /** The month the counts are of; before 2.5.83 they were a day's ("day"), which begins its month's. */
+    private fun counted(p: android.content.SharedPreferences) = p.getString("month", null) ?: p.getString("day", "").orEmpty().take(7)
 
-    /** The calls of [kind] gone out today. */
-    fun usedToday(c: Context, kind: Kind): Int = prefs(c).let { if (it.getString("day", "") == today()) it.getInt(kind.name, 0) else 0 }
-    fun exhausted(c: Context, kind: Kind) = usedToday(c, kind) >= kind.limit
-    /** Whether the reports are to be asked for sparingly for the rest of the day. */
-    fun tight(c: Context) = usedToday(c, Kind.MESSAGES) >= TIGHT
+    /** The calls of [kind] gone out this month. */
+    fun used(c: Context, kind: Kind): Int = prefs(c).let { if (counted(it) == month()) it.getInt(kind.name, 0) else 0 }
+    fun exhausted(c: Context, kind: Kind) = used(c, kind) >= kind.limit
+    /** Whether the reports are to be asked for sparingly for the rest of the month. */
+    fun tight(c: Context) = used(c, Kind.MESSAGES) >= TIGHT
 
-    /** The day's calls in one line, for the settings. */
+    /** The month's calls in one line, for the settings. */
     fun line(c: Context): String {
-        val m = usedToday(c, Kind.MESSAGES); val t = usedToday(c, Kind.TILES)
+        val m = used(c, Kind.MESSAGES); val t = used(c, Kind.TILES)
         val text = when {
             m >= Kind.MESSAGES.limit -> net.prototux.aare.R.string.navi_traffic_budget_out
             t >= Kind.TILES.limit -> net.prototux.aare.R.string.navi_traffic_budget_tiles_out
@@ -54,11 +56,11 @@ internal object TomTomBudget {
     }
 
     @Synchronized internal fun count(c: Context, kind: Kind) {
-        val p = prefs(c); val d = today()
-        val sameDay = p.getString("day", "") == d
-        val n = if (sameDay) p.getInt(kind.name, 0) + 1 else 1
-        p.edit { if (!sameDay) clear(); putString("day", d); putInt(kind.name, n) }
-        if (n == kind.limit) net.prototux.aare.DiagLog.add("TomTom: the day's ${kind.limit} ${kind.name.lowercase(java.util.Locale.ROOT)} are used up - none until midnight", area = "NAVI")
+        val p = prefs(c); val m = month()
+        val same = counted(p) == m
+        val n = if (same) p.getInt(kind.name, 0) + 1 else 1
+        p.edit { if (!same) clear(); putString("month", m); putInt(kind.name, n) }
+        if (n == kind.limit) net.prototux.aare.DiagLog.add("TomTom: the month's ${kind.limit} ${kind.name.lowercase(java.util.Locale.ROOT)} are used up - none until next month", area = "NAVI")
     }
 
     /** Before the cache: over the budget, a TomTom request is not answered from the net (a cached answer still is). */

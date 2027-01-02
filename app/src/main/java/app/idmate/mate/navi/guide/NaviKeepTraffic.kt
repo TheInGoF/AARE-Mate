@@ -149,7 +149,7 @@ internal suspend fun NaviKeep.checkFaster(app: Context, session: NaviSession, sp
 internal suspend fun NaviKeep.otherRoad(app: Context, a: uniffi.ferrostar.Route, line: List<Position>, d: NaviRouteDiff.Diff): NaviFaster.Seen {
     val span = NaviFaster.lookedAt(d)
     // the day's calls nearly spent: not for a road that takes more than a call or two
-    if (TomTomBudget.tight(app) && span.endInclusive - span.start > 2 * TRAFFIC_AHEAD_M) throw java.io.IOException("Too long for the calls left today")
+    if (TomTomBudget.tight(app) && span.endInclusive - span.start > 2 * TRAFFIC_AHEAD_M) throw java.io.IOException("Too long for the calls left this month")
     val found = NaviTraffic.incidentsAlong(app, NaviRouteDiff.sub(line, span.start, span.endInclusive), requireComplete = true).map { it.shifted(span.start) }
     val flow = if (d.otherForkM < FLOW_AHEAD_M) NaviJams.flowAlong(app, line, FLOW_AHEAD_M, requireComplete = true) else emptyList()
     return NaviFaster.Seen(NaviClosures.markClosed(NaviTraffic.besideRamps(found, rampsAt(a))), NaviJams.jams(found, flow, 0.0) { m -> freeMs(a, m) })

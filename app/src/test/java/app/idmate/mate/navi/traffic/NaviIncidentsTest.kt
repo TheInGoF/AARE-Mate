@@ -72,13 +72,24 @@ class NaviIncidentsTest {
         repeat(TomTomBudget.Kind.MESSAGES.limit - TomTomBudget.TIGHT) { TomTomBudget.count(app, TomTomBudget.Kind.MESSAGES) }
         assertTrue(TomTomBudget.exhausted(app, TomTomBudget.Kind.MESSAGES))
         assertFalse("the colours go on", TomTomBudget.exhausted(app, TomTomBudget.Kind.TILES))
-        assertEquals(TomTomBudget.TIGHT, TomTomBudget.usedToday(app, TomTomBudget.Kind.TILES))
+        assertEquals(TomTomBudget.TIGHT, TomTomBudget.used(app, TomTomBudget.Kind.TILES))
     }
 
-    @Test fun aNewDayStartsAtNothing() {
+    @Test fun aNewMonthStartsAtNothing() {
         app.getSharedPreferences("tomtom_budget", 0).edit().putString("day", "2026-12-31").putInt("MESSAGES", 1999).putInt("TILES", 9000).putInt("count", 2000).commit()
-        assertEquals(0, TomTomBudget.usedToday(app, TomTomBudget.Kind.MESSAGES))
+        assertEquals(0, TomTomBudget.used(app, TomTomBudget.Kind.MESSAGES))
         TomTomBudget.count(app, TomTomBudget.Kind.MESSAGES)
-        assertEquals(1, TomTomBudget.usedToday(app, TomTomBudget.Kind.MESSAGES)); assertEquals(0, TomTomBudget.usedToday(app, TomTomBudget.Kind.TILES))
+        assertEquals(1, TomTomBudget.used(app, TomTomBudget.Kind.MESSAGES)); assertEquals(0, TomTomBudget.used(app, TomTomBudget.Kind.TILES))
+    }
+
+    /** O-026: the allowances are a month's. The count of the day before the update begins the month, a later day goes on with it. */
+    @Test fun theMonthGoesOnOverItsDays() {
+        val first = java.time.LocalDate.now().withDayOfMonth(1)
+        app.getSharedPreferences("tomtom_budget", 0).edit().putString("day", first.toString()).putInt("MESSAGES", 300).commit()
+        assertEquals(300, TomTomBudget.used(app, TomTomBudget.Kind.MESSAGES))
+        TomTomBudget.count(app, TomTomBudget.Kind.MESSAGES)
+        assertEquals(301, TomTomBudget.used(app, TomTomBudget.Kind.MESSAGES))
+        app.getSharedPreferences("tomtom_budget", 0).edit().putString("month", first.minusMonths(1).toString().take(7)).commit()
+        assertEquals(0, TomTomBudget.used(app, TomTomBudget.Kind.MESSAGES))
     }
 }

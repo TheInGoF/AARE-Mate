@@ -409,7 +409,7 @@ internal object NaviKeep {
     // every 10 min at first (17.11.2026: "reicht auch, wenn wir alle 10 TomTom fragen"); every 5 min since Navi I-097
     // (04.12.2026: "ich weiß nicht, wie aktuell die sind und wie oft wir die abrufen … stumpf darauf zu vertrauen …
     // funktioniert halt gerade nicht": at 130 km/h ten minutes are 22 km) - the whole way ahead since Navi
-    // L-088: one call for 60 km of it, some 280 on a day of 500 km; the day's budget (TomTomBudget) still ends it
+    // L-088: one call for 60 km of it, some 280 on a day of 500 km; the month's budget (TomTomBudget) still ends it
     internal const val TRAFFIC_MS = 300_000L
     /** With less than [TRAFFIC_NEAR_M] of the way left: asked this often. */
     internal const val TRAFFIC_NEAR_MS = 240_000L
@@ -419,7 +419,7 @@ internal object NaviKeep {
     internal const val FASTER_TAKE_MS = 30_000L
     internal const val MIN_DELAY_S = 300.0
     internal const val MIN_SAVING_S = 300.0
-    /** With the day's calls nearly spent ([TomTomBudget.tight]) this much is asked each time, the whole way every [TRAFFIC_FULL_MS]. */
+    /** With the month's calls nearly spent ([TomTomBudget.tight]) this much is asked each time, the whole way every [TRAFFIC_FULL_MS]. */
     internal const val TRAFFIC_AHEAD_M = 50_000.0
     internal const val TRAFFIC_FULL_MS = 900_000L
     /** The flow's tiles are asked for this far ahead (some 20 of them; the whole way would be thousands a day). */

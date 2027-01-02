@@ -652,9 +652,9 @@
     <string name="routing_networks_only">Only these networks</string>
     <string name="routing_networks_only_hint">On: only at the chosen ones; where they do not reach the destination, Mate plans others and says so. Off: prefer the chosen ones.</string>
     <string name="navi_traffic_shown">Traffic on the map</string>
-    <string name="navi_traffic_budget">TomTom today: %1$d of %2$d reports, %3$d of %4$d tiles</string>
-    <string name="navi_traffic_budget_out">TomTom reports used up for today (%1$d of %2$d) – traffic again after midnight</string>
-    <string name="navi_traffic_budget_tiles_out">TomTom tiles used up for today (%3$d of %4$d) – colours again after midnight, reports go on</string>
+    <string name="navi_traffic_budget">TomTom this month: %1$d of %2$d reports, %3$d of %4$d tiles</string>
+    <string name="navi_traffic_budget_out">TomTom reports used up for this month (%1$d of %2$d) – traffic again next month</string>
+    <string name="navi_traffic_budget_tiles_out">TomTom tiles used up for this month (%3$d of %4$d) – colours again next month, reports go on</string>
     <string name="car_category_projection">Google service</string>
     <string name="car_category_settings">Settings</string>
     <string name="car_category_poi">Places</string>
