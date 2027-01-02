@@ -198,10 +198,10 @@ abstract class ScreenMatrix internal constructor(private val car: CarMeasure, pr
     @Test fun splitTemplate() = (listOf(50) + shares).forEach { split(it, "vorlage", abrp.id) }
     @Test fun splitMaps() = (listOf(50) + shares).forEach { split(it, "maps", Sample.MAPS) }
 
-    private fun split(share: Int, name: String, id: String) {
+    private fun split(share: Int, name: String, id: String, picture: String = "teilung-$name-$share", act: () -> Unit = {}) {
         val app = if (id == abrp.id) abrp.packageName else Sample.MAPS_PACKAGE
         context.getSharedPreferences("idmate_choice", Context.MODE_PRIVATE).edit().putString("navi", app).commit()
-        shoot("teilung-$name-$share", share, setup = { activeNavAppId = id; screen = CarScreen.App(id) })
+        shoot(picture, share, setup = { activeNavAppId = id; screen = CarScreen.App(id) }, act)
     }
 
     /** Mate Navi's panels on the whole screen and in half of it: a list with a place picked beside it, the sign's card. */
@@ -227,7 +227,8 @@ abstract class ScreenMatrix internal constructor(private val car: CarMeasure, pr
         for (share in listOf(null, 50)) shoot("tastatur-musik-${if (share == null) "voll" else "halb"}", share, setup = { if (share == null) screen = CarScreen.App(Sample.SPOTIFY) })
     }
 
-    @Test fun keyboardMaps() = shoot("tastatur-maps", setup = { screen = CarScreen.App(Sample.MAPS); ProjectedInput.request("Hier suchen") })
+    @Test fun keyboardMaps() = shoot("tastatur-maps", setup = { screen = CarScreen.App(Sample.MAPS) }) { ProjectedInput.request("Hier suchen") }
+    @Test fun keyboardMapsSplit() = split(50, "maps", Sample.MAPS, "tastatur-maps-halb") { ProjectedInput.request("Hier suchen") }
 }
 
 @Config(sdk = [36], qualifiers = "de-w800dp-h480dp-mdpi")

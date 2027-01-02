@@ -400,6 +400,7 @@ class CarRuntime(
         if (primary) {
             // the projected app kept behind another area (I-081) ends with the car's connection
             net.prototux.aare.host.projected.ProjectedKeep.releaseAll("the car's connection ended")
+            net.prototux.aare.host.projected.ProjectedHost.dropWaiting()
             TripWatch.stop(context)
             app.idmate.mate.navi.traffic.DrivenPace.stop()
             DashView.carStop(context)

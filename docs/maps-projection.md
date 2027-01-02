@@ -83,7 +83,7 @@ touchscreen") brings the search card back and makes back/close work (checked 14.
 desktop head unit's mock location). The other fields stay 0; `debug_ui_info` sets them for experiments.
 Keyboard: a tap on Maps' search field arrives as **callback tx 16** (start input): the field's `EditorInfo`
 (hint "Alle Ziele durchsuchen", action search) and a `com.google.android.gms.car.input.IProxyInputConnection`
-binder; tx 17 ends it. Mate does not speak that connection: it shows its own German car keyboard
+binder; tx 17 ends it. The log says `maps: keyboard asked`; a field that cannot be read opens it too. Mate does not speak that connection: it shows its own German car keyboard
 (`ProjectedInput`, typing in bursts while driving) and hands the text to Maps as `geo:0,0?q=…`, which opens Maps'
 result list - checked: "louvre" → Louvre with route and Start.
 

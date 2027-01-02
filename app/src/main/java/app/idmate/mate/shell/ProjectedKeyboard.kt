@@ -5,10 +5,12 @@ package app.idmate.mate.shell
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +22,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,9 +35,28 @@ import app.idmate.mate.carlink.ProjectedInput
 import app.idmate.mate.theme.Mate
 import net.prototux.aare.R
 import app.idmate.mate.input.BurstKeyboard
+import net.prototux.aare.media.KEYBOARD_SHARE
 import net.prototux.aare.ui.car.CarKeyboard
 import net.prototux.aare.ui.car.KeyboardMode
 import net.prototux.aare.ui.car.keyboardSink
+
+/** From this width on a keyboard takes the driver's part of the screen only, below it the whole width. */
+private val KEYBOARD_PART_FROM = 900.dp
+
+/**
+ * The place of [ProjectedKeyboard] over the whole car screen, at the driver's side, above the controls. [shown]: the
+ * projected app is on the screen, alone or in the [split] (System I-202: in the split every wish for it was turned down);
+ * with the app gone, or between split and full screen (System I-167), it closes.
+ */
+@Composable
+internal fun BoxWithConstraintsScope.ProjectedTyping(shown: Boolean, split: Boolean, driving: Boolean, driverOnRight: Boolean) {
+    val asked = ProjectedInput.hint != null
+    DisposableEffect(shown, split) { onDispose { if (shown) ProjectedInput.close() } }
+    LaunchedEffect(shown, asked) { if (!shown && asked) ProjectedInput.close() }
+    if (shown && asked) ProjectedKeyboard(driving, Modifier.align(if (driverOnRight) Alignment.TopEnd else Alignment.TopStart)
+        .fillMaxWidth(if (maxWidth >= KEYBOARD_PART_FROM) KEYBOARD_SHARE else 1f)
+        .height(minOf(maxHeight * 0.88f, maxHeight - ControlsHeight - ControlsMargin)))
+}
 
 /**
  * The keyboard for a projected app's text field (O97): Maps' search, typed here and handed to Maps as a search.
@@ -44,14 +67,14 @@ import net.prototux.aare.ui.car.keyboardSink
 internal fun ProjectedKeyboard(driving: Boolean, modifier: Modifier) {
     val input = ProjectedInput
     val bursts = app.idmate.mate.input.rememberTypingBursts(driving)
-    // the width comes from the caller: the driver's part of the screen (test drive U1)
-    Column(modifier.fillMaxHeight(0.88f).padding(16.dp).clip(RoundedCornerShape(22.dp)).background(Ink).padding(16.dp)) {
+    // the size comes from the caller: the driver's part of the screen (test drive U1)
+    Column(modifier.fillMaxHeight().padding(16.dp).clip(RoundedCornerShape(22.dp)).background(Ink).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(Mate.plate).clickable { input.close() }, contentAlignment = Alignment.Center) {
                 Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.idmate_dictate_cancel), tint = Mate.text, modifier = Modifier.size(28.dp))
             }
             Spacer(Modifier.width(16.dp))
-            Text(input.text.ifEmpty { input.hint.orEmpty() }, color = if (input.text.isEmpty()) TextDim else Mate.text, fontSize = Mate.display, maxLines = 1,
+            Text(input.text.ifEmpty { input.hint.orEmpty().ifEmpty { stringResource(R.string.media_action_search) } }, color = if (input.text.isEmpty()) TextDim else Mate.text, fontSize = Mate.display, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Mate.plate).padding(horizontal = 20.dp, vertical = 12.dp))
         }
         Spacer(Modifier.height(12.dp))

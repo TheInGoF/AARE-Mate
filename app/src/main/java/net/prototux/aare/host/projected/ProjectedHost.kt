@@ -66,36 +66,7 @@ class ProjectedHost(
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             seen("callback", code, data, flags)
             if (code <= 0x00ffffff) Log.d(TAG, "callback $code (${data.dataSize()} bytes)")
-            if (code == 16 || code == 17) {
-                // what Maps asks for when its search field is tapped (O97 keyboard): log its pieces
-                val pos = data.dataPosition()
-                runCatching {
-                    data.setDataPosition(0)
-                    data.enforceInterface(ProjectedProtocol.CALLBACK)
-                    val parts = StringBuilder()
-                    repeat(4) {
-                        val at = data.dataPosition()
-                        val present = data.readInt()
-                        parts.append("[$at] int=$present ")
-                        if (present == 1) {
-                            data.setDataPosition(at + 4)
-                            val ei = runCatching { android.view.inputmethod.EditorInfo.CREATOR.createFromParcel(data) }.getOrNull()
-                            if (ei != null) { parts.append("EditorInfo(type=${ei.inputType}, action=${ei.imeOptions}, hint=${ei.hintText}, pkg=${ei.packageName}) "); return@repeat }
-                            data.setDataPosition(at + 4)
-                        }
-                        data.setDataPosition(at)
-                        val b = runCatching { data.readStrongBinder() }.getOrNull()
-                        if (b != null) parts.append("Binder(${runCatching { b.interfaceDescriptor }.getOrNull()}) ") else data.setDataPosition(at + 4)
-                    }
-                    Log.i(TAG, "callback $code: $parts")
-                    if (code == 16) {
-                        val hint = Regex("hint=([^,)]*)").find(parts)?.groupValues?.get(1)?.takeIf { it != "null" }.orEmpty()
-                        android.os.Handler(android.os.Looper.getMainLooper()).post { ProjectedInput.request(hint) }
-                    }
-                }.onFailure { Log.i(TAG, "callback $code unreadable: $it") }
-                data.setDataPosition(pos)
-                if (code == 17) android.os.Handler(android.os.Looper.getMainLooper()).post { ProjectedInput.close() }
-            }
+            ProjectedInput.onCallback(code, data)
             if (code <= 0x00ffffff) Recorder.event("RUECKRUF $code ${data.dataSize()} B")
             reply?.writeNoException()
             return true
@@ -169,7 +140,9 @@ class ProjectedHost(
         if (who != "callback") Log.d(TAG, "call $who $code (${data.dataSize()} bytes)")
         if (asked.add("$who/$code")) {
             val pos = data.dataPosition()
-            val raw = runCatching { data.setDataPosition(0); data.marshall() }.getOrNull()
+            // nothing of a text field's (callback 16): it may bring what stands in it
+            val field = who == "callback" && code == ProjectedInput.TX_START_INPUT
+            val raw = if (field) null else runCatching { data.setDataPosition(0); data.marshall() }.getOrNull()
             data.setDataPosition(pos)
             // the readable pieces (UTF-16 text of at least 3 letters) and the raw words after the interface name
             val text = raw?.let { b -> Regex("[\\x20-\\x7e]{3,}").findAll(String(b, Charsets.UTF_16LE)).map { it.value }.filter { "ICar" !in it }.joinToString(" | ") }.orEmpty()
@@ -234,7 +207,10 @@ class ProjectedHost(
         // Google Maps registers the car's sensors (the energy model for charging stops) only once its
         // navigation provider is started, as Android Auto does next to the projection
         if (component.packageName == NavigationProvider.MAPS && NavigationProvider.enabled) navigation = NavigationProvider(context).also { it.start() }
-        pending?.let { pending = null; newIntent(it) }
+        waiting.take(android.os.SystemClock.elapsedRealtime(), dropped = { net.prototux.aare.DiagLog.add("maps: waiting place dropped (too old)") }) {
+            net.prototux.aare.DiagLog.add("maps: waiting place handed over")
+            newIntent(it)
+        }
     }
 
     /** Hands the app a task (tx 3, its onNewIntent) - a place to search for or to navigate to. */
@@ -430,7 +406,10 @@ class ProjectedHost(
         /** The host whose app is on the car screen, and a task waiting for the app to come up. */
         @Volatile var live: ProjectedHost? = null
             private set
-        @Volatile private var pending: Intent? = null
+        private val waiting = WaitingPlace<Intent>()
+
+        /** The car is gone: what still waited for the app is not for the next drive. */
+        fun dropWaiting() = waiting.clear()
 
         /** Day or night on the car screen; a change goes at once to the app on the car screen. */
         @Volatile var night: Boolean = true
@@ -441,10 +420,14 @@ class ProjectedHost(
                 live?.configurationChanged()
             }
 
-        /** Gives [intent] to the projected app: at once if it is on the car screen, else as soon as it is. */
+        /** Gives [intent] to the projected app: at once if it is on the car screen, else as soon as it is ([PLACE_WAITS_MS] at most). */
         fun deliver(intent: Intent) {
             val host = live
-            if (host != null) host.newIntent(intent) else pending = intent
+            // without its service (the app ended, bound afresh meanwhile) it waits as well: newIntent would drop it
+            val running = host != null && host.service != null
+            net.prototux.aare.DiagLog.add(if (running) "maps: place handed over" else "maps: not running - the place waits until it is")
+            // handed over at once: an older one still waiting must not come after it
+            if (running) { waiting.clear(); host.newIntent(intent) } else waiting.put(intent, android.os.SystemClock.elapsedRealtime())
         }
     }
 }

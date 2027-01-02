@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -38,7 +37,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.idmate.mate.carlink.ProjectedInput
 import app.idmate.mate.dash.NoticeOverlay
 import app.idmate.mate.debug.ShellDebug
 import app.idmate.mate.navi.charge.ChargeAsk
@@ -509,8 +507,10 @@ internal fun IdmateShell(
             // no host that it guides (no notification, no call), and the time and reception are the car's anyway.
             val naviFront = !splitOn && inner == null && (state.screen as? CarScreen.App)?.let { s -> naviList.any { it.id == s.appId } } == true
             // A projected app's text field asked for a keyboard (Maps' search, O97): ours, German, in bursts while driving
-            if (naviFront && ProjectedInput.hint != null) ProjectedKeyboard(state.drivingRestricted, Modifier.align(if (state.driverOnRight) Alignment.TopEnd else Alignment.TopStart).fillMaxWidth(net.prototux.aare.media.KEYBOARD_SHARE))
-            else if (ProjectedInput.hint != null && !naviFront) ProjectedInput.close()
+            val frontNavi = if (inner != null) null else if (splitOn) splitNaviEntry(splitNavi, naviList, naviApp(naviList, choice))
+                else (state.screen as? CarScreen.App)?.let { s -> naviList.firstOrNull { it.id == s.appId } }
+            // the switcher ("Bereiche") opened under it: typing is over
+            ProjectedTyping(shown = !switcher && frontNavi?.kind == CarAppKind.PROJECTED, splitOn, state.drivingRestricted, state.driverOnRight)
             // what the voice heard and did, above the controls at the driver's side; a tap closes it
             androidx.compose.runtime.DisposableEffect(Unit) {
                 VoiceAssistant.host = object : VoiceAssistant.Host {
