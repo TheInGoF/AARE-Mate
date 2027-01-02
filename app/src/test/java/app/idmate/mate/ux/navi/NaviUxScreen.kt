@@ -92,17 +92,19 @@ internal fun NaviUxScreen(f: FakeNaviSteps, planWidth: Dp = 560.dp) {
     }
 }
 
+/** The panels over the placeholder map, above what the controls cover (nothing in [NaviUxScreen], the bar in the preview's matrix). */
 @Composable
-private fun BoxScope.NaviUxPanels(f: FakeNaviSteps, planWidth: Dp) {
+internal fun BoxScope.NaviUxPanels(f: FakeNaviSteps, planWidth: Dp) {
     Box(Modifier.fillMaxSize().background(Color(0xFF2B3A2E)).clickable { f.controlsShown = true }, contentAlignment = Alignment.Center) {
         Text(NAVI_MAP, color = Color.White)
     }
-    val panelMod = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp, bottom = 12.dp).width(planWidth)
-    val hubMod = Modifier.align(Alignment.TopStart).padding(16.dp)
+    val below = net.prototux.aare.host.templates.LocalCarBottomInset.current + 12.dp
+    val panelMod = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp, bottom = below).width(planWidth)
+    val hubMod = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = below + 4.dp)
     val title = naviPickTitle(f.purpose, replacing = false)
     if (f.signCard) SignFixCard(f.sign, 100, Modifier.align(Alignment.TopEnd).padding(16.dp).width(620.dp), onPick = { f.sign = it; f.signCard = false }, onClose = { f.signCard = false })
     when (val st = f.panel) {
-        NaviStep.None -> Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        NaviStep.None -> Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = below), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!f.guiding) {
                 f.resume?.let { r -> NaviResumeButton(r.name, Modifier, onGo = { f.purpose = Purpose.NEW; f.pickPlace(r) }, onForget = { f.resume = null }) }
                 NaviDestinationButton(Modifier) { f.openLists(Purpose.NEW) }
@@ -128,7 +130,7 @@ private fun BoxScope.NaviUxPanels(f: FakeNaviSteps, planWidth: Dp) {
                 onDropCharge = { c -> f.panel = NaviStep.None; f.dropCharge(c) },
                 onLevel = { ch, pct -> f.levels[ch] = pct; f.log += "level:${ch.operator}:${pct?.toInt()}" }, levelFor = { f.levels[it] })
         }
-        NaviStep.Search -> NaviPanel(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp, bottom = 12.dp).fillMaxHeight()
+        NaviStep.Search -> NaviPanel(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp, bottom = below).fillMaxHeight()
             .fillMaxWidth(net.prototux.aare.media.KEYBOARD_SHARE)) {
             NaviSearchPanel(NaviSample.car, driving = false, categories = NaviSample::found, alongRoute = f.guiding, title = title,
                 onPick = { h -> f.pickPlace(Places.Place("search", "", h.name, h.address, h.at.latitude, h.at.longitude)) },

@@ -203,14 +203,20 @@ internal fun UxContent(state: CarUiState, app: CarAppEntry, modifier: Modifier) 
     }
 }
 
-/** The car's frame: 1920 x 1080 px at 183 dpi, Mate's measure 1.3 times that, the car's own bars kept free. */
+/** A car's screen in px with its density; [top] and [bottom]: what the car's own bars cover. */
+internal class CarMeasure(val width: Int, val height: Int, val dpi: Int, val top: Int = 0, val bottom: Int = 0) {
+    override fun toString() = "${width}x$height-$dpi"
+}
+internal val ID7 = CarMeasure(1920, 1080, 183, top = 122, bottom = 121)
+
+/** The car's frame: [car]'s screen at its density, Mate's measure 1.3 times that, the car's own bars kept free. */
 @Composable
-internal fun CarFrame(content: @Composable () -> Unit) {
-    val scale = 183f / 160f * Settings.SHELL_BASE
+internal fun CarFrame(car: CarMeasure = ID7, content: @Composable () -> Unit) {
+    val scale = car.dpi / 160f * Settings.SHELL_BASE
     CarTheme(night = true) {
-        Box(Modifier.size(1920.dp, 1080.dp).background(Color(0xFF101418))) {
+        Box(Modifier.size(car.width.dp, car.height.dp).background(Color(0xFF101418))) {
             CompositionLocalProvider(LocalDensity provides Density(scale, 1f)) {
-                Box(Modifier.fillMaxSize().padding(top = 122.dp / scale, bottom = 121.dp / scale)) { content() }
+                Box(Modifier.fillMaxSize().padding(top = car.top.dp / scale, bottom = car.bottom.dp / scale)) { content() }
             }
         }
     }
