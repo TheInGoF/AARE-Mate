@@ -28,6 +28,7 @@ public final class VehicleHub {
     private final Context mCtx;
     private final CopyOnWriteArrayList<Runnable> mListeners = new CopyOnWriteArrayList<>();
     private int mUsers;
+    private boolean mSending;      /* the telemetry sender (link/send) wants the stick, also without a session */
     private ReadApi mApi;
     private StickLink mStick;
 
@@ -70,7 +71,7 @@ public final class VehicleHub {
     }
 
     /** Stick benutzen (am Tablet eingeschaltet, sobald der Benutzer "Stick suchen" gewaehlt hat). */
-    boolean stickEnabled() {
+    public boolean stickEnabled() {
         return prefs().getBoolean("stick", false);
     }
 
@@ -99,20 +100,36 @@ public final class VehicleHub {
 
     /** Ein Nutzer mehr (Android-Auto-Sitzung oder offene Seite): Quellen laufen, solange es Nutzer gibt. */
     public synchronized void acquire() {
-        if (mUsers++ == 0) start();
+        if (mUsers++ == 0) { startApi(); startStick(); }
     }
 
     public synchronized void release() {
         if (--mUsers <= 0) {
             mUsers = 0;
-            stop();
+            stopApi();
+            if (!mSending) stopStick();
         }
+    }
+
+    /**
+     * System L-157: the stick stays connected while Mate sends to IDmate, the server's read API is asked only for users.
+     */
+    public synchronized void sending(boolean on) {
+        mSending = on;
+        if (on) startStick();
+        else if (mUsers == 0) stopStick();
+    }
+
+    public synchronized boolean sending() {
+        return mSending;
     }
 
     /** Nach geaenderter Verbindung oder Quelle neu starten. */
     synchronized void restart() {
-        stop();
-        if (mUsers > 0) start();
+        stopApi();
+        stopStick();
+        if (mUsers > 0) startApi();
+        if (mUsers > 0 || mSending) startStick();
         changed();
     }
 
@@ -123,21 +140,28 @@ public final class VehicleHub {
         return !mApi.rainFresh();
     }
 
-    private void start() {
+    private void startApi() {
         Link link = Link.load(mCtx);
         if (link != null && !MODE_STICK.equals(mode()) && !MODE_CAR.equals(mode())) {
             mApi = new ReadApi(mCtx, link, telemetry, this::changed);
             mApi.start();
         }
+    }
+
+    private void startStick() {
+        if (mStick != null) return;
         if (!MODE_BACKEND.equals(mode()) && !MODE_CAR.equals(mode()) && stickEnabled()) {
             mStick = new StickLink(mCtx, telemetry, this::changed);
             mStick.start();
         }
     }
 
-    private void stop() {
+    private void stopApi() {
         if (mApi != null) mApi.stop();
         mApi = null;
+    }
+
+    private void stopStick() {
         if (mStick != null) mStick.stop();
         mStick = null;
     }

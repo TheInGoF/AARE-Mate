@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.ElectricCar
@@ -176,6 +177,8 @@ internal enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: Imag
     // (17.11.2026: the first release comes with a new key - Mate installed afresh)
     // System L-119: Mate's three models of the car, to look at (consumption, charging, warming the battery)
     VEHICLE(R.string.vehicle_title, R.string.vehicle_sub, Icons.Rounded.ElectricCar, Group.SYSTEM),
+    // System L-162: what Mate passes on to IDmate - the connection, its check, the values
+    TELEMETRY(R.string.send_title, R.string.send_page_sub, Icons.Rounded.CloudUpload, Group.SYSTEM),
     CONNECTION(R.string.setup_page_connection_title, R.string.setup_page_connection_subtitle, Icons.Rounded.Bluetooth, Group.SYSTEM),
     CAR_DATA(R.string.setup_page_car_data_title, R.string.setup_page_car_data_subtitle, Icons.Rounded.DirectionsCar, Group.SYSTEM),
     // System L-147 V7: saving the log is a page of its own, not below four cards of Erweitert
@@ -196,7 +199,7 @@ private fun Home() {
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     // the settings of Mate and the system behind one panel (O169); a page opened from there goes back to that list
     var inSettings by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { SelfAdb.ensureShizuku(ctx, "phone app opened"); ProjectionService.startIdleIfEnabled(ctx); ProjectionService.probeUsb(ctx); ProjectionService.probeWireless(ctx) }
+    LaunchedEffect(Unit) { SelfAdb.ensureShizuku(ctx, "phone app opened"); ProjectionService.startIdleIfEnabled(ctx); app.idmate.mate.link.send.SendService.apply(ctx); ProjectionService.probeUsb(ctx); ProjectionService.probeWireless(ctx) }
     // Re-check permissions and capture methods whenever the user comes back to the app.
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycle) {
@@ -335,6 +338,7 @@ private fun Home() {
                         }
                         Page.MAP_SERVER -> item { MapServerPage(settings) }
                         Page.REGIONS -> item { RegionsPage() }
+                        Page.TELEMETRY -> item { app.idmate.mate.phone.TelemetryPage() }
                         Page.TRANSFER -> item { TransferPage() }
                         // System L-113: trips, charges (with the chargers to rate, where the count on the panel leads, N-039)
                         // and the chargers rated, as tabs of the page

@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * System L-126: GeoMath took the place of the same sums in ChargerIndex, DashDrive, ChargeEnergy and NaviRoundabout.
+ * System L-126: GeoMath took the place of the same sums in ChargerIndex, CarMotion, ChargeEnergy and NaviRoundabout.
  * The sums as they stood there (2.5.37), against GeoMath, for many points: the same results.
  */
 class GeoMathBacktest {

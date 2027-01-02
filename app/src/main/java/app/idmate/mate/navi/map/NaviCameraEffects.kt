@@ -9,10 +9,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import app.idmate.mate.core.CarMotion
 import app.idmate.mate.navi.route.Preview
+import kotlinx.coroutines.launch
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.spatialk.geojson.Position
 import uniffi.ferrostar.TripState
+
+/** How often the standing car is looked at without a route (Navi I-126). */
+private const val STANDING_LOOK_MS = 200L
 
 /** The car on the map: it glides between positions, the camera follows it and comes back after a touch; the controls shown for a while after a touch (from MateNaviScreen, System E-061). */
 @Composable
@@ -23,16 +28,41 @@ internal fun NaviScreenState.CameraEffects(here: uniffi.ferrostar.UserLocation?,
         g.next(here.coordinates.lat, here.coordinates.lng, android.os.SystemClock.uptimeMillis())
     }
     // F1: not guiding and not testing - the map shows where the car is and follows it, as Google Maps does before a trip
+    // Navi I-126 (02.01.2027: "Der Pfeil springt alle 1–2 s ein Stück vorwärts, statt wie bei laufender Route … flüssig
+    // weiterzulaufen"): between two positions the car is carried on, at the map's rate as while guiding
     LaunchedEffect(testDrive, guiding) {
         if (testDrive || guiding) return@LaunchedEffect
-        live.locationUpdates(1000).collect { l ->
-            val p = Position(longitude = l.longitude, latitude = l.latitude)
-            lastPoint = p; carAt = p
-            // without a route no tiles: the car back in the middle of the width (Navi I-114: the padding of the last trip is not kept)
-            if (mapFollow.following && panel == NaviStep.None) camera.position = camera.position.copy(target = p, bearing = 0.0, tilt = 0.0,
-                padding = PaddingValues(top = minOf(camera.position.padding.calculateTopPadding(), NaviFocus.top(mapSize.height.value).dp)))
-            camera.projection?.screenLocationFromPosition(p)?.let { arrowAt = it }
-            if (l.hasBearing()) arrowTurn = (((l.bearing - camera.position.bearing + 540) % 360) - 180).toFloat()
+        val motion = CarMotion()
+        launch {
+            live.locationUpdates(1000).collect { l ->
+                val p = Position(longitude = l.longitude, latitude = l.latitude)
+                carAt = p
+                motion.place(p, if (l.hasBearing()) l.bearing.toDouble() else null, android.os.SystemClock.uptimeMillis(),
+                    if (l.hasSpeed()) l.speed.toDouble() else null)
+            }
+        }
+        var shown: Position? = null
+        var heading: Double? = null
+        var turnAt = 0L
+        while (true) {
+            val now = android.os.SystemClock.uptimeMillis()
+            motion.at(now)?.let { (p, h) ->
+                // without a route no tiles: the car back in the middle of the width (Navi I-114: the padding of the last trip is not kept)
+                val follow = mapFollow.following && panel == NaviStep.None
+                val want = camera.position.copy(target = p, bearing = 0.0, tilt = 0.0,
+                    padding = PaddingValues(top = minOf(camera.position.padding.calculateTopPadding(), NaviFocus.top(mapSize.height.value).dp)))
+                lastPoint = p
+                if (follow && want != camera.position) camera.position = want        // its move places the car (the collector below)
+                else if (p != shown || arrowAt == null) camera.projection?.screenLocationFromPosition(p)?.let { arrowAt = it }
+                shown = p
+                // a bend turns the arrow along, not in one step
+                if (h != null) heading = heading?.let { CarMotion.turned(it, h, now - turnAt) } ?: h
+                turnAt = now
+                heading?.let { arrowTurn = (((it - camera.position.bearing + 540) % 360) - 180).toFloat() }
+            }
+            // standing: looked at a few times a second only, nothing moves
+            val step = if (motion.moving(now)) 1000L / mapFps() else STANDING_LOOK_MS
+            kotlinx.coroutines.delay(step - (android.os.SystemClock.uptimeMillis() - now).coerceAtMost(step - 1))
         }
     }
     // Catch a gesture onset (including double-tap zoom) at camera speed, once per transition.

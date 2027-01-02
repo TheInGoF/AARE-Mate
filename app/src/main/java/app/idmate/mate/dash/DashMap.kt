@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.idmate.mate.core.CarMotion
 import app.idmate.mate.core.GeoMath
 import app.idmate.mate.language.Clock
 import app.idmate.mate.link.DashData
@@ -193,7 +194,7 @@ private fun DashMap(go: (String) -> Unit) {
             if (l == null || (l.latitude == 0.0 && l.longitude == 0.0)) return@collect
             if (fromCar != true) { fromCar = true; net.prototux.aare.DiagLog.add("dashboard map: the car's place from the car's own GPS (as the navigation's)") }
             car = Position(longitude = l.longitude, latitude = l.latitude)
-            if (l.hasBearing() && l.hasSpeed() && l.speed > DashDrive.MOVING_MS) heading = l.bearing.toDouble()
+            if (l.hasBearing() && l.hasSpeed() && l.speed > CarMotion.MOVING_MS) heading = l.bearing.toDouble()
         }
     }
     LaunchedEffect(Unit) {
@@ -320,7 +321,7 @@ private fun DashMap(go: (String) -> Unit) {
     // navigation's car is - a new place only corrects it softly; the direction from its moves where the stick gives none
     var shown by remember { mutableStateOf<Position?>(null) }
     var shownHeading by remember { mutableStateOf<Double?>(null) }
-    val track = remember { DashDrive() }
+    val track = remember { CarMotion() }
     LaunchedEffect(car, heading) { car?.let { track.place(it, heading, android.os.SystemClock.uptimeMillis()) } }
     LaunchedEffect(Unit) {
         var lastFollow: Position? = null

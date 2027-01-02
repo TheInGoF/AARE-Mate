@@ -29,7 +29,8 @@ import org.json.JSONObject
  */
 internal object MateTransfer {
     /** Preferences not taken: the web view's and the map library's own, the day's TomTom count, a trip in progress. */
-    private val SKIP_PREFS = setOf("AwOriginVisitLoggerPrefs", "MapboxSharedPreferences", "WebViewChromiumPrefs", "tomtom_budget", "navi_resume", "storage")
+    private val SKIP_PREFS = setOf("AwOriginVisitLoggerPrefs", "MapboxSharedPreferences", "WebViewChromiumPrefs", "tomtom_budget", "navi_resume", "storage",
+        app.idmate.mate.link.send.SendConfig.PREFS)
     /** Preference keys bound to this device: asked permissions, root granted here (not true on a new device). */
     private val SKIP_KEYS = setOf("requested_permissions", "root_audio")
     /** Files and folders taken from the app's files directory. */

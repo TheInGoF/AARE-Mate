@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 /**
  * Distance and compass direction between two points on the flat earth around them: exact enough for the short stretches
  * Mate measures (well below 0.1 % up to some 100 km). The one place for these sums (System L-126: they stood in
- * ChargerIndex, DashDrive, ChargeEnergy and NaviRoundabout, the same each time). TripDetector keeps its great-circle sum
+ * ChargerIndex, CarMotion, ChargeEnergy and NaviRoundabout, the same each time). TripDetector keeps its great-circle sum
  * for whole trips; NaviTrack, NaviTraffic and NaviFlowTiles keep their own variants (latitude of the start point).
  */
 object GeoMath {

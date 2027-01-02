@@ -11,7 +11,7 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 
 | Folder | What | Main files |
 |---|---|---|
-| `core/` | base: storage places, token vault, memory watch, geo sums, Shizuku shell, moved class names | `Storage`, `Memory`, `GeoMath`, `ShizukuShell`, `MovedComponents` |
+| `core/` | base: storage places, token vault, memory watch, geo sums, the car's smooth way between two positions, Shizuku shell, moved class names | `Storage`, `Memory`, `GeoMath`, `CarMotion`, `ShizukuShell`, `MovedComponents` |
 | `theme/` | Mate's look: its colours (from `res/values/mate_colors.xml`) | `Mate` |
 | `language/` | everything per language: the language Mate uses, regional clock times, pronunciation for the voices, the navigation's phrases; the voice command words in `app/src/main/resources/app/idmate/mate/language/` (screen texts: `res/values-<language>/`, see `docs/language-library.md`) | `Language`, `Clock`, `Pronounce`, `NaviPhrases` |
 | `debug/` | diagnosis: fault note, recorders, what the car's models see kept in small files (`ModelBook`), the screen's thread watched, battery and power for the log, test hooks of the car screen | `FaultMark`, `CarRecorder`, `MainWatch`, `BatteryWatch`, `ShellDebug` |
@@ -32,6 +32,7 @@ Where to find what in the app module (`app/src/main/java`). Two roots:
 | `sound/` | Mate Sound: equaliser, measuring, presets, loudness, fades | `CarEq`, `CarSound`, `Loudness` |
 | `track/` | the app Track: laps found in the positions, drag values, power at the road | `LapFinder`, `DragMeter`, `TrackRecorder`, `TrackScreen` |
 | `link/` | connections: IDmate server (read API, logbook, plans) and IDTelemetry stick, IDmate Auto (the car app behind the dashboard) | `VehicleHub`, `Telemetry`, `ReadApi`, `StickLink`, `ServerLogbook` |
+| `link/send/` | the car's values on to IDmate over MQTT with TLS, in the stick's format: rows picked (`RowCapture`), kept sealed (`SendQueue`), sent and confirmed (`SendLoop`, `MqttLink`); the page is `phone/TelemetryPage` | `SendService`, `SendSource`, `StickTelegram`, `SendConfig` |
 
 `media/` (AARE) is not `music/`: `media/` is the player on the car screen for every media app (Spotify,
 podcasts, Mate Music); `music/` is Mate Music, one source for it.

@@ -117,7 +117,7 @@ public final class DashView {
      * GPS live).
      */
     public static void carValues(Context ctx, Float speedKmh, Float odometerKm, Double lat, Double lon, Float heading) {
-        if (!sHeld && !sCar) return;
+        if (!sHeld && !sCar && !VehicleHub.get(ctx.getApplicationContext()).sending()) return;
         JSONObject d = new JSONObject();
         try {
             if (speedKmh != null) d.put("speed", Math.round(speedKmh * 10) / 10.0);
